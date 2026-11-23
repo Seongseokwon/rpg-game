@@ -62,9 +62,26 @@ def main() -> int:
           out.showcaseH=Math.round(document.getElementById('summon-showcase').getBoundingClientRect().height); return out; })()""")
         check(all(v for k, v in r.items() if k != "showcaseH") and r["showcaseH"] >= 150, "tabs, showcase, odds, free/1/10 all fit on screen", r)
 
-        # showcase keyvisual loads
-        r = js("(() => { const img = document.querySelector('#summon-showcase img.keyvisual'); return img && img.complete && img.naturalWidth > 0; })()")
-        check(r, "showcase keyvisual image loads", r)
+        # showcase: 6 sprite images present, visible, no overlap
+        r = js("""(() => {
+          const imgs = document.querySelectorAll('#summon-showcase .showcase-sprite');
+          if (imgs.length !== 6) return { count: imgs.length, loaded: false, visible: false, noOverlap: false };
+          const loaded = [...imgs].every(i => i.complete && i.naturalWidth > 0);
+          const visible = [...imgs].every(i => { const r=i.getBoundingClientRect(); return r.width>0 && r.height>0; });
+          const rects = [...imgs].map(i => i.getBoundingClientRect());
+          const overlaps = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+          let noOverlap = true;
+          for (let i=0; i<rects.length; i++) {
+            for (let j=i+1; j<rects.length; j++) {
+              if (overlaps(rects[i], rects[j])) { noOverlap = false; break; }
+            }
+          }
+          return { count: 6, loaded, visible, noOverlap };
+        })()""")
+        check(r.get("count") == 6, "showcase has exactly 6 sprite images", r)
+        check(r.get("loaded"), "all 6 sprites load", r)
+        check(r.get("visible"), "all 6 sprites are visible", r)
+        check(r.get("noOverlap"), "sprites do not overlap", r)
 
         # only standard banner is active
         r = js("[...document.querySelectorAll('#summon-tabs button')].map(b => [b.textContent.trim(), b.disabled, b.getAttribute('aria-selected')])")

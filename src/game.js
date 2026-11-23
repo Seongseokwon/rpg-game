@@ -3179,9 +3179,19 @@ function openSummon() {
   const ov = document.getElementById('summon-overlay');
   const show = document.getElementById('summon-showcase');
   if (!show.childElementCount) {
-    const isNarrow = window.innerWidth < 500;
-    const src = isNarrow ? (ART.summonKeyvisualPortrait||'') : (ART.summonKeyvisualWide||'');
-    show.innerHTML = '<div class="stage"><img class="keyvisual" src="' + src + '" alt=""></div>';
+    const isWide = window.innerWidth >= 600;
+    const companions = ['miri', 'saebyeol', 'noel', 'haneul', 'nunhwa', 'tani'];
+    const container = document.createElement('div');
+    container.className = isWide ? 'showcase-wide' : 'showcase-phone';
+    companions.forEach((name, i) => {
+      const img = document.createElement('img');
+      img.src = ART[name];
+      img.alt = name;
+      img.className = 'showcase-sprite';
+      img.dataset.index = i;
+      container.appendChild(img);
+    });
+    show.appendChild(container);
   }
   ov.hidden = false;
   document.getElementById('phone').classList.add('summon-open');

@@ -36,8 +36,6 @@ ART_MAP = {
     "mushroom": "mushroom.png",
     "wolf": "wolf.png",
     "kingslime": "kingslime.png",
-    "summonKeyvisualWide": "summon-keyvisual-wide.webp",
-    "summonKeyvisualPortrait": "summon-keyvisual-portrait.webp",
     "gold": "cur-gold.png",
     "stone": "cur-stone.png",
     "star": "cur-star.png",
