@@ -2151,7 +2151,7 @@ function renderUI() {
 
   if (!enhFx) renderEnhance();
   if (S.tab==='party' && !starFx) renderPartyPane();
-  if (S.tab==='party') renderGachaPity();
+  renderSummon();
   if (S.tab==='shop') renderShopSkins();
   if (S.tab==='skill' && !skillSheetOpen) { renderSkills(); renderJobs(); }
   if (S.tab==='train') renderTraining();
@@ -3049,10 +3049,13 @@ function applyPullUnit(unit) {
   }
   return res;
 }
-function pull(n, forced) {
+function pull(n, forced, free) {
   const cost = n===10?1000:100;
-  if (!forced && S.star < cost) { toast('별 구슬이 부족합니다'); return null; }
-  if (!forced) S.star -= cost;
+  if (free) {
+    if (!freeSummonReady()) { toast('오늘 무료 소환은 이미 사용했습니다'); return null; }
+    S.gachaFreeDay = seoulDay();
+  } else if (!forced && S.star < cost) { toast('별 구슬이 부족합니다'); return null; }
+  if (!forced && !free) S.star -= cost;
   const units = [];
   for (let i=0;i<n;i++) {
     if (forced && forced[i]) units.push({ ...GACHA_POOL.find(x=>x.id===forced[i]) });
@@ -3107,7 +3110,57 @@ function showGachaResult(got) {
     sum.textContent = bits.join(' ') || '소원 우물 결과입니다.';
   }
   document.getElementById('gacha-result').showModal();
+  renderSummon();
+}
+// Daily free summon resets at midnight Asia/Seoul.
+const SEOUL_DAY = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' });
+function seoulDay(now) { return SEOUL_DAY.format(now == null ? Date.now() : now); }
+function freeSummonReady() { return S.gachaFreeDay !== seoulDay(); }
+const SUMMON_SHOWCASE = ['miri','saebyeol','noel','haneul','nunhwa','tani'];
+function renderSummonBadge() {
+  const badge = document.getElementById('summon-badge');
+  const btn = document.getElementById('btn-summon');
+  if (!badge || !btn) return;
+  const ready = freeSummonReady();
+  badge.hidden = !ready;
+  btn.setAttribute('aria-label', ready ? '소환, 오늘 무료 소환 가능' : '소환');
+}
+function renderSummon() {
+  renderSummonBadge();
+  if (!summonOpen) return;
+  document.getElementById('summon-star-n').textContent = fmt(S.star);
+  const free = document.getElementById('btn-pull-free');
+  const ready = freeSummonReady();
+  free.disabled = !ready;
+  free.textContent = ready ? '무료 1회 소환 (0/1)' : '무료 소환 1/1 사용 · 내일 다시';
   renderGachaPity();
+}
+let summonOpen = false;
+function openSummon() {
+  if (typeof closeMail === 'function') closeMail();
+  summonOpen = true;
+  const ov = document.getElementById('summon-overlay');
+  const show = document.getElementById('summon-showcase');
+  if (!show.childElementCount) {
+    show.innerHTML = '<div class="stage">' + SUMMON_SHOWCASE.map((id, i) => `<img class="sc sc${i}" src="${ART[id]||''}" alt="">`).join('') + '</div>';
+  }
+  ov.hidden = false;
+  document.getElementById('phone').classList.add('summon-open');
+  document.getElementById('btn-summon').setAttribute('aria-expanded', 'true');
+  renderSummon();
+  document.getElementById('summon-close').focus({ preventScroll: true });
+}
+function closeSummon() {
+  const res = document.getElementById('gacha-result');
+  if (res.open) { res.close(); return; }   // close the result first, then the screen
+  const odds = document.getElementById('gacha-odds');
+  if (odds.open) odds.close();
+  summonOpen = false;
+  document.getElementById('summon-overlay').hidden = true;
+  document.getElementById('phone').classList.remove('summon-open');
+  const btn = document.getElementById('btn-summon');
+  btn.setAttribute('aria-expanded', 'false');
+  btn.focus({ preventScroll: true });
 }
 function renderGachaPity() {
   const el = document.getElementById('gacha-pity');
@@ -3115,6 +3168,8 @@ function renderGachaPity() {
   const pity = S.gachaPity||0;
   el.textContent = '전설 천장 ' + pity + '/' + PITY_HARD + (pity >= PITY_SOFT ? ' · 전설 확률이 높아지는 구간입니다' : '');
   el.classList.toggle('soft', pity >= PITY_SOFT);
+  const op = document.getElementById('odds-pity');
+  if (op) op.textContent = '현재 ' + el.textContent;
 }
 function fmtRate(v) { return (Math.round(v*10)/10) + '%'; }
 function openGachaOdds() {
@@ -3129,6 +3184,7 @@ function openGachaOdds() {
        <li>10회 뽑기에서 영웅 이상이 한 장도 없으면 마지막 장이 영웅으로 바뀝니다. 이 보정은 전설 천장 횟수를 바꾸지 않습니다.</li>
      </ul>
      <p class="odds-pool">${[1,2,3,4].map(g => '<b>'+RARE_KR[g]+'</b> '+names(g)).join('<br>')}</p>`;
+  renderGachaPity();
   document.getElementById('gacha-odds').showModal();
 }
 
@@ -3604,6 +3660,11 @@ function bind() {
   document.getElementById('use-protect').checked = !!S.useProtect;
   document.getElementById('btn-pull1').onclick = () => pull(1);
   document.getElementById('btn-pull10').onclick = () => pull(10);
+  document.getElementById('btn-pull-free').onclick = () => pull(1, null, true);
+  document.getElementById('btn-summon').onclick = (e) => { e.stopPropagation(); showSettings(false); summonOpen ? closeSummon() : openSummon(); };
+  document.getElementById('summon-back').onclick = closeSummon;
+  document.getElementById('summon-close').onclick = closeSummon;
+  document.getElementById('summon-overlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeSummon(); } });
   document.getElementById('gacha-ok').onclick = () => document.getElementById('gacha-result').close();
   document.getElementById('btn-gacha-odds').onclick = openGachaOdds;
   document.getElementById('gacha-odds-ok').onclick = () => document.getElementById('gacha-odds').close();
@@ -3766,6 +3827,7 @@ window.__gs = {
   arrived() { return battle.mobs.filter(m => m.hp>0 && m.arrived).length; },
   resetCompanions: () => resetCompanions(false),
   pull, pullForced: (arr) => pull(arr.length, arr), gachaOdds, openGachaOdds,
+  openSummon, closeSummon, pullFree: () => pull(1, null, true), seoulDay,
   grant(id, star, shards) {
     S.owned[id] = { star: star||1, shards: shards||0 };
     if (S.skins) S.skins[id+'-base']=true;
