@@ -374,7 +374,7 @@ html, body {
   position: relative;
 }
 .navbtn svg { width: 24px; height: 24px; }
-.navbtn .navico { font-size: 22px; line-height: 1; filter: drop-shadow(0 1px 0 rgba(0,0,0,.3)); }
+.navbtn .navico { width: 26px; height: 26px; object-fit: contain; filter: drop-shadow(0 1px 0 rgba(0,0,0,.3)); }
 .navbtn.on { color: #ffe9a0; background: linear-gradient(180deg, #2a5a34, transparent); }
 .navbtn.on::before {
   content: ""; position: absolute; top: 0; left: 16%; right: 16%; height: 3px;
@@ -487,7 +487,7 @@ button:focus-visible, input:focus-visible {
   background: var(--forest); box-shadow: none;
   color: #f4e7c2; font-size: 20px; line-height: 1; cursor: pointer; flex: none;
 }
-#btn-mail .mail-glyph { display: block; font-size: 22px; }
+#btn-mail .mail-glyph, #btn-settings .hud-ico { display: block; width: 28px; height: 28px; margin: auto; object-fit: contain; }
 #mail-badge {
   position: absolute; top: -5px; right: -5px;
   min-width: 18px; height: 18px; padding: 0 5px;
@@ -632,7 +632,7 @@ button:focus-visible, input:focus-visible {
 .job-card.locked { opacity: 1; background: #ede0c4; }
 #nav { grid-area: nav; height: 58px; padding: 3px; gap: 2px; border: 1px solid var(--forest-line); border-radius: 12px; background: var(--forest); }
 .navbtn { min-width: 0; gap: 4px; border-radius: 8px; font-size: 12px; font-weight: 700; }
-.navbtn .navico { font-size: 17px; }
+.navbtn .navico { width: 24px; height: 24px; }
 .navbtn.on { background: #32503d; color: #ffe5a8; }
 .navbtn.on::before { top: auto; bottom: 0; left: 35%; right: 35%; height: 2px; }
 

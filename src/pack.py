@@ -46,6 +46,14 @@ ART_MAP = {
     "boots": "gear-boots.png",
     "cape": "gear-cape.png",
     "avatar": "avatar-roro.png",
+    "navBattle": "nav-battle.png",
+    "navEnhance": "nav-enhance.png",
+    "navTrain": "nav-train.png",
+    "navParty": "nav-party.png",
+    "navSkill": "nav-skill.png",
+    "navShop": "nav-shop.png",
+    "hudMail": "hud-mail.png",
+    "hudSettings": "hud-settings.png",
 }
 
 def data_uri(path: Path, mime: str = "") -> str:
