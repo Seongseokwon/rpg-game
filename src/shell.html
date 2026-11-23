@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>여신의 샘</title>
 <link rel="icon" href="data:,">
 <style>/*__CSS__*/</style>
@@ -41,33 +41,39 @@
 
     </header>
 
-    <section id="field-wrap" aria-label="전투 화면">
+    <main id="game-main">
+    <section id="field-wrap" aria-label="전투 화면" tabindex="-1">
       <div id="stagebar">
         <div class="stage-heading">
           <div><div class="stage-region" id="st-region">샘마을 숲</div><h2 class="st-name" id="st-name">1-1</h2></div>
           <div class="stage-progress">
             <div class="progress-label"><span>스테이지 진행</span><span id="stage-count">1 / 20 단계</span></div>
-            <progress id="st-fill" max="60" value="0" aria-label="스테이지 진행률"></progress>
+            <div class="stage-track"><progress id="st-fill" max="60" value="0" aria-label="스테이지 진행률"></progress></div>
           </div>
         </div>
       </div>
       <div id="battle-scene">
-      <canvas id="field" width="860" height="536" aria-hidden="true"></canvas>
-      <div id="field-ui">
-        <div id="boss-banner"><div>중간 보스</div><div class="t" id="boss-time">00:30</div></div>
-        <div id="boss-hp"><div class="lab" id="boss-name">우두머리</div><div class="bar"><i id="boss-hp-i"></i></div></div>
-        <div id="wave-tag">웨이브 1/3</div>
-      </div>
+        <canvas id="field" width="860" height="536" aria-hidden="true"></canvas>
+        <div id="field-ui">
+          <div id="boss-banner" hidden>
+            <div class="boss-heading">
+              <strong id="boss-name">중간 보스</strong>
+              <span id="boss-time">접근 중</span>
+            </div>
+            <meter id="boss-hp" min="0" max="100" value="100" aria-label="보스 체력"></meter>
+          </div>
+          <div id="wave-tag">웨이브 1 / 3</div>
+        </div>
       </div>
     </section>
 
     <section id="skills" aria-labelledby="skills-title">
       <h2 id="skills-title">전투 스킬</h2>
       <div id="skill-row">
-      <button class="sk" data-sk="0"><div class="ring"><div class="ico" id="sk0"></div><div class="cd hide"></div></div><span class="lab">빛의 베기</span></button>
-      <button class="sk" data-sk="1"><div class="ring"><div class="ico" id="sk1"></div><div class="cd hide"></div></div><span class="lab">불꽃 비</span></button>
-      <button class="sk" data-sk="2"><div class="ring"><div class="ico" id="sk2"></div><div class="cd hide"></div></div><span class="lab">불꽃 망치</span></button>
-      <button class="sk" data-sk="3"><div class="ring"><div class="ico" id="sk3"></div><div class="cd hide"></div></div><span class="lab">번개 창</span></button>
+        <button type="button" class="sk" disabled><span class="ring" aria-hidden="true"><span class="ico" id="sk0"></span></span><span class="lab">빛의 베기</span><span class="skill-state"></span></button>
+        <button type="button" class="sk empty" disabled><span class="ring" aria-hidden="true"><span class="ico" id="sk1"></span></span><span class="lab">빈 자리</span><span class="skill-state"></span></button>
+        <button type="button" class="sk empty" disabled><span class="ring" aria-hidden="true"><span class="ico" id="sk2"></span></span><span class="lab">빈 자리</span><span class="skill-state"></span></button>
+        <button type="button" class="sk empty" disabled><span class="ring" aria-hidden="true"><span class="ico" id="sk3"></span></span><span class="lab">빈 자리</span><span class="skill-state"></span></button>
       </div>
       <div id="auto-col">
         <button id="btn-auto" aria-pressed="true">자동 스킬 <span class="chk">켜짐</span></button>
@@ -83,15 +89,13 @@
       <section id="battle-strip" aria-labelledby="battle-title">
         <div class="battle-heading"><h2 id="battle-title">전투 현황</h2><span id="battle-status">사냥 중</span></div>
         <p id="battle-goal">중간 보스까지 9단계</p>
-        <p id="battle-detail">적을 물리치면 다음 웨이브로 이동합니다.</p>
-        <button id="btn-boss">보스 재도전</button>
-        <button id="btn-stage">스테이지 도전</button>
+        <p id="battle-detail">한 단계마다 웨이브가 세 번 이어집니다.</p>
         <div id="battle-party">
           <h3>파티 체력</h3>
           <ul id="battle-party-list"></ul>
         </div>
       </section>
-      <div class="pane" id="pane-enhance">
+      <section class="pane" id="pane-enhance" aria-labelledby="enh-title" tabindex="-1">
         <div id="enh-title">장비 강화</div>
         <div id="enh-grid">
           <button type="button" class="gslot" data-slot="helm"><img alt=""><span>투구</span><span class="plus">+0</span></button>
@@ -110,9 +114,9 @@
           <button type="button" id="btn-restore">복원석 사용 (<span id="restore-n">0</span>)</button>
         </div>
         <div id="enh-flash"></div>
-      </div>
-      <div class="pane" id="pane-party">
-        <div class="sec-title">전투 파티</div>
+      </section>
+      <section class="pane" id="pane-party" aria-labelledby="party-title" tabindex="-1">
+        <div class="sec-title" id="party-title">전투 파티</div>
         <div class="party-row" id="party-row"></div>
         <div class="sec-title">보유 동료</div>
         <div id="roster-list"></div>
@@ -127,15 +131,15 @@
             <button id="btn-pull10">10회 뽑기</button>
           </div>
         </div>
-      </div>
-      <div class="pane" id="pane-skill">
-        <div class="sec-title">스킬</div>
+      </section>
+      <section class="pane" id="pane-skill" aria-labelledby="jobs-title" tabindex="-1">
+        <div class="sec-title" id="jobs-title">스킬과 전직</div>
         <div id="skill-bento"></div>
         <div class="sec-title job-head">로로의 전직</div>
         <div id="job-list"></div>
-      </div>
-      <div class="pane" id="pane-train">
-        <div class="sec-title">로로 훈련</div>
+      </section>
+      <section class="pane" id="pane-train" aria-labelledby="train-title" tabindex="-1">
+        <div class="sec-title" id="train-title">로로 훈련</div>
         <div id="train-power"></div>
         <div id="train-track"></div>
         <div id="train-mult" role="group" aria-label="구매 수량">
@@ -145,9 +149,9 @@
         </div>
         <div id="train-list"></div>
         <p class="train-note">공격력 훈련은 장비 강화 비율과 곱하지 않고 기본 공격력에 더해집니다. 동료는 로로가 훈련한 공격력과 체력의 15%를 함께 받습니다. 탭하면 1회, 길게 누르면 연속으로 올립니다.</p>
-      </div>
-      <div class="pane" id="pane-shop">
-        <div class="sec-title">상점</div>
+      </section>
+      <section class="pane" id="pane-shop" aria-labelledby="shop-title" tabindex="-1">
+        <div class="sec-title" id="shop-title">상점</div>
         <div class="shop-item">
           <div class="ico">📜</div>
           <div class="info"><b>보호 주문서</b><span>+21 이상에서 하락과 파괴를 막습니다. 샘빛돌 50개와 골드 1,500이 듭니다.</span></div>
@@ -165,32 +169,41 @@
         </div>
         <div class="sec-title">동료 스킨</div>
         <div id="shop-skins"></div>
-      </div>
+      </section>
     </div>
+    </main>
+
+    <section id="boss-action" aria-label="보스 도전" hidden>
+      <div>
+        <strong id="boss-action-title"></strong>
+        <span id="boss-action-detail"></span>
+      </div>
+      <button type="button" id="btn-boss-challenge"></button>
+    </section>
 
     <nav id="nav" aria-label="게임 메뉴">
-      <button class="navbtn on" data-tab="battle">
-        <span class="navico">⚔️</span>
+      <button type="button" class="navbtn on" data-tab="battle" aria-controls="battle-strip" aria-current="page">
+        <span class="navico" aria-hidden="true">⚔️</span>
         전투
       </button>
-      <button class="navbtn" data-tab="enhance">
-        <span class="navico">⚒️</span>
+      <button type="button" class="navbtn" data-tab="enhance" aria-controls="pane-enhance">
+        <span class="navico" aria-hidden="true">⚒️</span>
         강화
       </button>
-      <button class="navbtn" data-tab="train">
-        <span class="navico">⬆</span>
+      <button type="button" class="navbtn" data-tab="train" aria-controls="pane-train">
+        <span class="navico" aria-hidden="true">⬆</span>
         훈련
       </button>
-      <button class="navbtn" data-tab="party">
-        <span class="navico">🌿</span>
+      <button type="button" class="navbtn" data-tab="party" aria-controls="pane-party">
+        <span class="navico" aria-hidden="true">🌿</span>
         동료
       </button>
-      <button class="navbtn" data-tab="skill">
-        <span class="navico">📖</span>
+      <button type="button" class="navbtn" data-tab="skill" aria-controls="pane-skill">
+        <span class="navico" aria-hidden="true">📖</span>
         전직
       </button>
-      <button class="navbtn" data-tab="shop">
-        <span class="navico">🏪</span>
+      <button type="button" class="navbtn" data-tab="shop" aria-controls="pane-shop">
+        <span class="navico" aria-hidden="true">🏪</span>
         상점
       </button>
     </nav>

@@ -48,9 +48,10 @@ ART_MAP = {
     "avatar": "avatar-roro.png",
 }
 
-def data_uri(path: Path) -> str:
+def data_uri(path: Path, mime: str = "") -> str:
     raw = path.read_bytes()
-    mime = "image/jpeg" if path.suffix.lower() in {".jpg", ".jpeg"} else "image/png"
+    if not mime:
+        mime = "image/jpeg" if path.suffix.lower() in {".jpg", ".jpeg"} else "image/png"
     return f"data:{mime};base64," + base64.b64encode(raw).decode("ascii")
 
 missing = [k for k, fn in ART_MAP.items() if not (art / fn).exists()]
@@ -62,7 +63,12 @@ for k, fn in ART_MAP.items():
     parts.append(f'  {k}: "{data_uri(art / fn)}"')
 art_js = "window.__ART = {\n" + ",\n".join(parts) + "\n};\n"
 
-css = (src / "game.css").read_text()
+font = Path("fonts/Jua-Regular.woff2")
+css = (src / "game.css").read_text().replace(
+    f"../art/{font.as_posix()}", data_uri(art / font, "font/woff2")
+)
+font_license = (art / font.with_name("OFL-Jua.txt")).read_text().strip()
+css = f"/*\n{font_license}\n*/\n{css}"
 js = (src / "game.js").read_text()
 shell = (src / "shell.html").read_text()
 html = shell.replace("/*__CSS__*/", css).replace("/*__ART__*/", art_js).replace("/*__JS__*/", js)

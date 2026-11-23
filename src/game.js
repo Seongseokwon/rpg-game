@@ -1,6 +1,7 @@
 'use strict';
 
 const SAVE_KEY = 'goddess-spring-v03';
+const GAME_FONT = 'Jua, "Noto Sans CJK KR", sans-serif';
 const SLOTS = ['helm','armor','weapon','gloves','boots','cape'];
 const SLOT_KR = {helm:'투구', armor:'갑옷', weapon:'무기', gloves:'장갑', boots:'신발', cape:'망토'};
 const HEROES = {
@@ -1759,7 +1760,7 @@ function draw() {
       const nx = laid.feetX;
       if (S.showNames && HEROES[p.id]) {
         const nm = HEROES[p.id].name;
-        ctx.font = '600 '+Math.round(11*sx)+'px "Gothic A1", sans-serif';
+        ctx.font = '600 '+Math.round(11*sx)+'px '+GAME_FONT;
         ctx.textAlign = 'center';
         const tw = ctx.measureText(nm).width;
         const ny = laid.bodyY - laid.h - 8;
@@ -1787,7 +1788,7 @@ function draw() {
         ctx.fillStyle = m.boss ? '#e14b4b' : '#4cce63';
         ctx.fillRect(bx-bw/2, by, bw*(m.hp/m.maxhp), 7);
         if (m.elite) {
-          ctx.fillStyle = '#ffd76a'; ctx.font = '700 '+Math.round(12*sx/2)+'px Jua, sans-serif';
+          ctx.fillStyle = '#ffd76a'; ctx.font = '700 '+Math.round(12*sx/2)+'px '+GAME_FONT;
           ctx.textAlign='center'; ctx.strokeStyle='#3a2a10'; ctx.lineWidth=3;
           ctx.strokeText('엘리트', bx, by-8);
           ctx.fillText('엘리트', bx, by-8);
@@ -1968,16 +1969,16 @@ function draw() {
     ctx.textAlign = 'center';
     if (f.crit) {
       ctx.fillStyle = '#ff3b2e';
-      ctx.font = '900 '+Math.round(22*sx)+'px Jua, "Do Hyeon", sans-serif';
+      ctx.font = '900 '+Math.round(22*sx)+'px '+GAME_FONT;
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
       ctx.strokeText(fmt(f.n)+'!', X(f.x), Y(f.y));
       ctx.fillText(fmt(f.n)+'!', X(f.x), Y(f.y));
-      ctx.font = '700 '+Math.round(11*sx)+'px Jua, sans-serif';
+      ctx.font = '700 '+Math.round(11*sx)+'px '+GAME_FONT;
       ctx.fillStyle = '#fff';
       ctx.fillText('치명타!', X(f.x), Y(f.y)-28);
     } else {
       ctx.fillStyle = '#fff8d0';
-      ctx.font = '800 '+Math.round(16*sx)+'px Jua, "Do Hyeon", sans-serif';
+      ctx.font = '800 '+Math.round(16*sx)+'px '+GAME_FONT;
       ctx.strokeStyle = '#3a2a10'; ctx.lineWidth = 4;
       ctx.strokeText(fmt(f.n), X(f.x), Y(f.y));
       ctx.fillText(fmt(f.n), X(f.x), Y(f.y));
@@ -2065,30 +2066,8 @@ function renderUI() {
   document.getElementById('st-name').textContent = S.stage + '스테이지';
   document.getElementById('stage-count').textContent = S.step + ' / 20 단계';
   document.getElementById('st-fill').value = (S.step-1)*3 + S.wave-1;
-  const waveTag = document.getElementById('wave-tag');
-  waveTag.hidden = battle.bossActive;
-  waveTag.textContent = '웨이브 ' + S.wave + ' / 3';
+  renderBattleStatus();
 
-  const bb = document.getElementById('boss-banner');
-  const bh = document.getElementById('boss-hp');
-  if (battle.bossActive) {
-    bb.classList.add('show');
-    bh.classList.add('show');
-    const sec = Math.max(0, Math.ceil(battle.bossTimer));
-    document.getElementById('boss-time').textContent = '00:' + String(sec).padStart(2,'0');
-    const boss = battle.mobs.find(m=>m.boss);
-    if (boss) {
-      document.getElementById('boss-name').textContent = boss.name;
-      document.getElementById('boss-hp-i').style.width = (100*boss.hp/boss.maxhp) + '%';
-      bb.firstChild.textContent = S.step===10 ? '중간 보스!' : (S.stage===20 && S.step===20 ? '챕터 보스!' : '스테이지 보스!');
-    }
-  } else { bb.classList.remove('show'); bh.classList.remove('show'); }
-
-  const btnBoss = document.getElementById('btn-boss');
-  const btnStage = document.getElementById('btn-stage');
-  btnBoss.classList.toggle('show', !!S.farmBoss);
-  btnBoss.classList.toggle('pulse', !!S.farmBoss);
-  btnStage.classList.toggle('show', !!S.pendingStage);
   const auto = document.getElementById('btn-auto');
   auto.classList.toggle('off', !S.auto);
   auto.setAttribute('aria-pressed', S.auto);
@@ -2099,63 +2078,33 @@ function renderUI() {
     b.setAttribute('aria-pressed', selected);
   });
 
-  const approaching = battle.phase === 'advance' || battle.mobs.some(m => m.hp>0 && !m.arrived);
-  const bossComing = battle.bossActive && !battle.mobs.some(m => m.boss && m.arrived);
-  const bossStep = S.step <= 10 ? 10 : 20;
-  const bossType = bossStep === 10 ? '중간 보스' : (S.stage === 20 ? '챕터 보스' : '스테이지 보스');
-  const remaining = bossStep-S.step;
-  let status = approaching ? '웨이브 준비 중' : '사냥 중';
-  let goal = remaining ? `${bossType}까지 ${remaining}단계` : `${bossType} 도전`;
-  let detail = S.auto ? '스킬을 자동으로 사용하고 있습니다.' : '스킬 버튼을 눌러 직접 사용하세요.';
-  if (S.pendingStage) {
-    status = '반복 사냥 중';
-    goal = '스테이지 보스 도전 가능';
-    detail = '19단계를 반복 사냥하는 중입니다. 스테이지 도전을 누르면 보스와 싸울 수 있습니다.';
-  } else if (S.farmBoss) {
-    status = '반복 사냥 중';
-    goal = `${S.stage}스테이지 ${S.step}단계 반복 사냥`;
-    detail = '장비를 강화하거나 보스에게 다시 도전할 수 있습니다.';
-  } else if (bossComing) {
-    status = '웨이브 준비 중';
-    goal = bossType + ' 접근 중';
-    detail = '보스가 다가오고 있습니다.';
-  } else if (battle.bossActive) {
-    status = '보스전';
-    goal = bossType + '와 전투 중';
-    detail = '제한 시간 안에 보스를 쓰러뜨리세요.';
-  } else if (approaching) {
-    status = '웨이브 준비 중';
-    detail = '다음 웨이브가 다가오고 있습니다.';
-  } else {
-    detail = '제자리에서 공격하고 있습니다. ' + detail;
-  }
-  document.getElementById('battle-status').textContent = status;
-  document.getElementById('battle-goal').textContent = goal;
-  document.getElementById('battle-detail').textContent = detail;
-
   const partyHealth = document.querySelectorAll('#battle-party-list li');
   S.party.forEach((id, i) => {
-    const p = battle.party.find(x=>x.id===id);
+    const p = battle.party.find(member => member.id === id);
+    if (!p) return;
+    const down = p.down > 0;
+    const pct = down ? 0 : Math.max(0, Math.min(100, Math.ceil(100 * p.hp / p.maxhp)));
     const health = partyHealth[i];
-    if (p && health) {
-      const pct = Math.ceil(100*p.hp/p.maxhp);
+    if (health) {
       health.querySelector('meter').value = pct;
-      health.querySelector('.health-value').textContent = p.down > 0 ? '회복 중' : pct + '%';
+      health.querySelector('.health-value').textContent = down ? '회복 중' : pct + '%';
+      health.classList.toggle('wounded', pct <= 25);
     }
-    const el = document.querySelector('.sk[data-hid="'+id+'"]') || document.querySelectorAll('.sk')[i];
-    if (!el || el.classList.contains('empty')) return;
-    const cd = el.querySelector('.cd');
-    const remain = p ? p.skillCd : 0;
-    const max = skillDef(id).cd;
-    const ready = !!p && p.down <= 0 && remain <= 0;
-    el.classList.toggle('ready', ready);
-    if (ready) {
-      cd.classList.add('hide');
-    } else {
-      cd.classList.remove('hide');
-      cd.textContent = p?.down > 0 ? '회복 중' : p?.queued ? '예약' : remain.toFixed(1) + '초';
-      cd.style.setProperty('--cd', Math.min(100, 100*remain/max) + '%');
-    }
+    const skill = document.querySelector('.sk[data-hid="' + id + '"]');
+    if (!skill) return;
+    const remain = Math.max(0, p.skillCd);
+    const hasTarget = remain === 0 && !p.mot && battle.phase === 'fight' && !!pickTarget(p);
+    const ready = !down && !p.queued && hasTarget;
+    let label = '대상 대기';
+    if (down) label = '회복 중';
+    else if (p.queued) label = '사용 예약';
+    else if (remain > 0) label = (Math.ceil(remain * 10) / 10).toFixed(1) + '초';
+    else if (p.mot) label = '공격 중';
+    else if (ready) label = '사용 가능';
+    skill.classList.toggle('ready', ready);
+    skill.classList.toggle('queued', !down && !!p.queued);
+    skill.querySelector('.skill-state').textContent = label;
+    skill.style.setProperty('--cooldown', Math.min(100, 100 * remain / skillDef(id).cd) + '%');
   });
 
   if (!enhFx) renderEnhance();
@@ -2166,6 +2115,62 @@ function renderUI() {
   updatePartyBadge();
   document.getElementById('protect-n').textContent = S.protect;
   document.getElementById('restore-n').textContent = S.restore;
+}
+
+function renderBattleStatus() {
+  const boss = battle.bossActive ? battle.mobs.find(m => m.boss) : null;
+  const bossBanner = document.getElementById('boss-banner');
+  const waveTag = document.getElementById('wave-tag');
+  bossBanner.hidden = !boss;
+  waveTag.hidden = !!boss;
+  if (boss) {
+    const sec = Math.max(0, Math.ceil(battle.bossTimer));
+    document.getElementById('boss-name').textContent = boss.name;
+    document.getElementById('boss-time').textContent = battle.bossTicking ? '남은 시간 ' + sec + '초' : '접근 중';
+    document.getElementById('boss-hp').value = Math.max(0, Math.ceil(100 * boss.hp / boss.maxhp));
+    bossBanner.classList.toggle('urgent', battle.bossTicking && sec <= 10);
+  } else {
+    waveTag.textContent = '웨이브 ' + S.wave + ' / 3';
+  }
+
+  const bossAction = document.getElementById('boss-action');
+  const challengeReady = S.pendingStage || S.farmBoss;
+  bossAction.hidden = !challengeReady;
+  if (challengeReady) {
+    const target = S.pendingStage ? (S.stage === 20 ? '왕슬라임' : '스테이지 보스') : '중간 보스';
+    const action = S.pendingStage ? '도전하기' : '재도전';
+    document.getElementById('boss-action-title').textContent = target;
+    document.getElementById('boss-action-detail').textContent = S.step + '단계 반복 사냥 중';
+    const btn = document.getElementById('btn-boss-challenge');
+    btn.textContent = action;
+    btn.setAttribute('aria-label', target + ' ' + action);
+  }
+
+  const approaching = battle.phase === 'advance' || battle.mobs.some(m => m.hp>0 && !m.arrived);
+  const bossStep = S.step <= 10 ? 10 : 20;
+  const bossType = bossStep === 10 ? '중간 보스' : (S.stage === 20 ? '챕터 보스' : '스테이지 보스');
+  const remaining = bossStep - S.step;
+  let status = approaching ? '웨이브 준비 중' : '사냥 중';
+  let goal = remaining ? `${bossType}까지 ${remaining}단계` : `${bossType} 도전`;
+  let detail = '한 단계마다 웨이브가 세 번 이어집니다.';
+  let mode = 'normal';
+  if (challengeReady) {
+    mode = 'farm';
+    status = '반복 사냥 중';
+    goal = '보스 도전 준비';
+    detail = '사냥은 도전 버튼을 누를 때까지 계속됩니다.';
+  } else if (boss) {
+    mode = 'boss';
+    status = battle.bossTicking ? '보스전' : '보스 접근 중';
+    goal = boss.name;
+    detail = '보스가 도착하면 제한 시간 30초가 시작됩니다.';
+    if (battle.bossTicking) detail = '제한 시간 안에 보스를 쓰러뜨리세요.';
+  }
+  const battleStatus = document.getElementById('battle-status');
+  battleStatus.textContent = status;
+  battleStatus.dataset.mode = mode;
+  document.getElementById('battle-goal').textContent = goal;
+  document.getElementById('battle-detail').textContent = detail;
 }
 
 function renderEnhance() {
@@ -2245,15 +2250,26 @@ function starBtnHtml(id) {
   const cost = gold ? ' · 골드 '+fmt(gold) : '';
   return `<button type="button" class="btn-starup${ready?' ready':''}${ult?' ult':''}" data-starup="${id}">${label}${ready?cost:''}</button>`;
 }
+
+const paneMarkup = new WeakMap();
+function updatePaneMarkup(element, html) {
+  // Background battles refresh the UI frequently. Keep unchanged controls focused and clickable.
+  if (paneMarkup.get(element) === html) return false;
+  element.innerHTML = html;
+  paneMarkup.set(element, html);
+  return true;
+}
+
 function renderPartyPane() {
   const row = document.getElementById('party-row');
   if (!row) return;
   const slots = [S.party[0]||'roro', S.party[1]||'', S.party[2]||'', S.party[3]||''];
-  row.innerHTML = slots.map((id,i) => partySlotHtml(id, i===0)).join('');
-  row.querySelectorAll('.party-slot[data-pid]').forEach(el => {
-    if (el.dataset.pid==='roro') return;
-    el.onclick = () => toggleParty(el.dataset.pid);
-  });
+  if (updatePaneMarkup(row, slots.map((id,i) => partySlotHtml(id, i===0)).join(''))) {
+    row.querySelectorAll('.party-slot[data-pid]').forEach(el => {
+      if (el.dataset.pid==='roro') return;
+      el.onclick = () => toggleParty(el.dataset.pid);
+    });
+  }
   const synEl = document.getElementById('synergy-line') || (function(){
     const row = document.getElementById('party-row');
     if (!row) return null;
@@ -2273,14 +2289,22 @@ function renderPartyPane() {
     if (!filters) {
       filters = document.createElement('div');
       filters.id = 'roster-filters';
-      filters.setAttribute('role','tablist');
+      filters.setAttribute('role', 'group');
+      filters.setAttribute('aria-label', '동료 속성');
       roster.parentNode.insertBefore(filters, roster);
     }
     const tabs = ['전체', ...EL_ORDER];
-    filters.innerHTML = tabs.map(t => '<button type="button" data-elf="'+t+'" class="'+(rosterFilter===t?'on':'')+'">'+t+'</button>').join('');
-    filters.querySelectorAll('[data-elf]').forEach(b => b.onclick = () => { rosterFilter = b.dataset.elf; renderUI(); });
+    if (!filters.children.length) {
+      filters.innerHTML = tabs.map(t => '<button type="button" data-elf="'+t+'">'+t+'</button>').join('');
+      filters.querySelectorAll('[data-elf]').forEach(b => b.onclick = () => { rosterFilter = b.dataset.elf; renderUI(); });
+    }
+    filters.querySelectorAll('[data-elf]').forEach(b => {
+      const selected = b.dataset.elf === rosterFilter;
+      b.classList.toggle('on', selected);
+      b.setAttribute('aria-pressed', selected);
+    });
     const shown = COMPANION_IDS.filter(id => rosterFilter==='전체' || (HEROES[id]&&HEROES[id].el===rosterFilter));
-    roster.innerHTML = shown.map(id => {
+    const cards = shown.map(id => {
       const h = HEROES[id];
       const o = S.owned[id];
       if (!o) {
@@ -2301,13 +2325,15 @@ function renderPartyPane() {
         <div class="meta">${inP?'파티에서 빼기':'파티에 넣기'}</div>
       </div>`;
     }).join('');
-    roster.querySelectorAll('.roster-card[data-rid]').forEach(el => {
-      el.onclick = (e) => {
-        if (e.target.closest('[data-starup]')) return;
-        toggleParty(el.dataset.rid);
-      };
-    });
-    roster.querySelectorAll('[data-starup]').forEach(b => b.onclick = (e) => { e.stopPropagation(); startStarUp(b.dataset.starup); });
+    if (updatePaneMarkup(roster, cards)) {
+      roster.querySelectorAll('.roster-card[data-rid]').forEach(el => {
+        el.onclick = (e) => {
+          if (e.target.closest('[data-starup]')) return;
+          toggleParty(el.dataset.rid);
+        };
+      });
+      roster.querySelectorAll('[data-starup]').forEach(b => b.onclick = (e) => { e.stopPropagation(); startStarUp(b.dataset.starup); });
+    }
   }
   renderSkinPanel();
   renderShopSkins();
@@ -2443,26 +2469,15 @@ function bindTrainEvents() {
 
 function renderSkillBar() {
   const ids = ['roro', ...S.party.filter(x => x!=='roro')];
-  const specs = { roro:'slash', miri:'fire', tani:'hammer', haneul:'bolt' };
   document.querySelectorAll('.sk').forEach((el, i) => {
     const id = ids[i];
-    el.dataset.sk = String(i);
-    if (!id) {
-      el.dataset.hid = '';
-      el.classList.add('empty');
-      el.disabled = true;
-      const lab = el.querySelector('.lab');
-      if (lab) lab.textContent = '빈 자리';
-      const cd = el.querySelector('.cd');
-      if (cd) cd.classList.add('hide');
-      el.classList.remove('ready');
-    } else {
-      el.dataset.hid = id;
-      el.classList.remove('empty');
-      el.disabled = false;
-      const lab = el.querySelector('.lab');
-      if (lab) lab.textContent = skillDef(id).name;
-    }
+    el.dataset.hid = id || '';
+    el.classList.toggle('empty', !id);
+    el.classList.remove('ready', 'queued');
+    el.disabled = !id;
+    el.querySelector('.lab').textContent = id ? skillDef(id).name : '빈 자리';
+    el.querySelector('.skill-state').textContent = '';
+    el.style.removeProperty('--cooldown');
   });
   paintSkillIcons();
 }
@@ -2481,7 +2496,7 @@ function renderSkinPanel() {
   if (!bonus || !panel) return;
   const sb = skinBonus();
   bonus.innerHTML = '<div class="sum">보유 효과 합계</div>로로 적용 · 공격력 '+fmtPct(sb.atk)+' · 체력 '+fmtPct(sb.hp)+' · 치명타 '+fmtPct(sb.crit);
-  panel.innerHTML = ['miri','tani','haneul'].map(hero => {
+  const cards = ['miri','tani','haneul'].map(hero => {
     const set = SKIN_SET[hero];
     const complete = hasSkinSet(hero);
     const ownedEff = SKINS.filter(s => s.hero===hero && ownsSkin(s.id)).map(skinEffText).join(', ');
@@ -2498,13 +2513,15 @@ function renderSkinPanel() {
       <div class="sh-set${complete?' on':''}">${complete?'세트 완성 · ':'세트 '}${set.name} (${skinEffText(set)})</div></div></div>
       <div class="skin-row">${chips}</div></div>`;
   }).join('');
-  panel.querySelectorAll('[data-skin]').forEach(b => b.onclick = () => onSkinClick(b.dataset.skin));
+  if (updatePaneMarkup(panel, cards)) {
+    panel.querySelectorAll('[data-skin]').forEach(b => b.onclick = () => onSkinClick(b.dataset.skin));
+  }
 }
 
 function renderShopSkins() {
   const box = document.getElementById('shop-skins');
   if (!box) return;
-  box.innerHTML = SKINS.filter(s => s.tier!=='기본').map(s => {
+  const cards = SKINS.filter(s => s.tier!=='기본').map(s => {
     const owned = ownsSkin(s.id);
     const hero = HEROES[s.hero].name;
     return `<div class="shop-skin${owned?' owned':''}">
@@ -2515,7 +2532,9 @@ function renderShopSkins() {
         '<button data-buyskin="'+s.id+'" data-pay="gold">골드 '+fmt(s.gold)+'</button>'}</div>
     </div>`;
   }).join('');
-  box.querySelectorAll('[data-buyskin]').forEach(b => b.onclick = () => buySkin(b.dataset.buyskin, b.dataset.pay));
+  if (updatePaneMarkup(box, cards)) {
+    box.querySelectorAll('[data-buyskin]').forEach(b => b.onclick = () => buySkin(b.dataset.buyskin, b.dataset.pay));
+  }
 }
 
 function onSkinClick(id) {
@@ -2559,7 +2578,7 @@ function renderJobs() {
     { job:3, title:'3차 전직', desc:'광산 챕터(스테이지 40)에서 해금됩니다. 이 프로토타입에는 들어 있지 않습니다.', lock:true },
   ];
   const box = document.getElementById('job-list');
-  box.innerHTML = need.map(j => {
+  const cards = need.map(j => {
     let can = false;
     if (j.job===1) can = S.job===0 && reachedStageClear(10);
     if (j.job===2) can = S.job===1 && reachedStageClear(20);
@@ -2575,6 +2594,7 @@ function renderJobs() {
     const status = S.job>j.job || (j.job===0 && S.job>=0) ? (j.job===2 && S.branch ? '선택함: '+branchTxt : (j.job===0||S.job>=j.job?'해금됨':'')) : '';
     return `<div class="job-card ${(!can && j.job>S.job)?'locked':''}"><h4>${j.title}</h4><p>${j.desc}</p>${status?`<p><b>${status}</b></p>`:''}${S.job===j.job-1?extra:''}</div>`;
   }).join('');
+  if (!updatePaneMarkup(box, cards)) return;
   box.querySelectorAll('[data-job]').forEach(b => b.onclick = () => doJob(+b.dataset.job, null));
   box.querySelectorAll('[data-branch]').forEach(b => b.onclick = () => doJob(2, b.dataset.branch));
 }
@@ -2804,7 +2824,7 @@ function skillList() {
 function renderSkills() {
   const box = document.getElementById('skill-bento');
   if (!box) return;
-  box.innerHTML = skillList().map(s => {
+  const cards = skillList().map(s => {
     const cls = 'sk-tile '+s.size+(s.learned?'':' locked')+(s.kind==='ultimate'?' ultimate':'')+(s.kind==='signature'?' signature':'');
     return `<button type="button" class="${cls}" data-skid="${s.id}">
       ${s.learned?'':'<span class="lock">🔒</span>'}
@@ -2814,7 +2834,9 @@ function renderSkills() {
       ${s.learned?'':'<div class="sk-cond">'+s.unlock+'</div>'}
     </button>`;
   }).join('');
-  box.querySelectorAll('[data-skid]').forEach(b => b.onclick = () => openSkillSheet(b.dataset.skid));
+  if (updatePaneMarkup(box, cards)) {
+    box.querySelectorAll('[data-skid]').forEach(b => b.onclick = () => openSkillSheet(b.dataset.skid));
+  }
 }
 
 function openSkillSheet(id) {
@@ -2916,7 +2938,7 @@ function startSkillPreview(s) {
       ctx.strokeStyle='#5a3a16'; ctx.beginPath(); ctx.moveTo(-12,0); ctx.lineTo(8,0); ctx.stroke();
       ctx.restore();
     }
-    ctx.fillStyle='#e8f0d8'; ctx.font='12px Gothic A1,sans-serif'; ctx.fillText(s.name, 12, 18);
+    ctx.fillStyle='#e8f0d8'; ctx.font='12px '+GAME_FONT; ctx.fillText(s.name, 12, 18);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -3128,7 +3150,8 @@ function useRestore() {
   save(); renderUI();
 }
 
-function setTab(tab) {
+function setTab(tab, focusContent = false) {
+  if (S.tab === 'train' && tab !== 'train') stopTrainHold();
   S.tab = tab;
   document.querySelectorAll('.navbtn').forEach(b => {
     const selected = b.dataset.tab === tab;
@@ -3138,19 +3161,16 @@ function setTab(tab) {
   });
   const panel = document.getElementById('panel');
   const fw = document.getElementById('field-wrap');
-  document.querySelectorAll('#panel .pane').forEach(p => p.classList.remove('on'));
-  if (tab==='battle') {
-    panel.classList.add('battle-mode');
-    fw.classList.remove('compact');
-  } else {
-    panel.classList.remove('battle-mode');
-    fw.classList.add('compact');
-    const map = { enhance:'pane-enhance', party:'pane-party', skill:'pane-skill', shop:'pane-shop', train:'pane-train' };
-    const pane = document.getElementById(map[tab]);
-    if (pane) pane.classList.add('on');
-  }
+  const battleTab = tab === 'battle';
+  const pane = battleTab ? null : document.getElementById('pane-' + tab);
+  document.querySelectorAll('#panel .pane').forEach(p => p.classList.toggle('on', p === pane));
+  panel.classList.toggle('battle-mode', battleTab);
+  fw.classList.toggle('compact', !battleTab);
   if (tab==='skill' && skillSheetOpen) closeSkillSheet();
   renderUI();
+  const main = document.getElementById('game-main');
+  if (main.clientHeight) main.scrollTop = pane ? panel.offsetTop : 0;
+  if (focusContent) (pane || fw).focus({ preventScroll: true });
 }
 
 let toastTimer;
@@ -3472,10 +3492,14 @@ function claimAllMail() {
 }
 
 function bind() {
-  document.querySelectorAll('.navbtn').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+  document.querySelectorAll('.navbtn').forEach(b => b.onclick = e => setTab(b.dataset.tab, e.detail === 0));
   document.getElementById('btn-auto').onclick = () => { S.auto = !S.auto; renderUI(); };
-  document.getElementById('btn-boss').onclick = tryBoss;
-  document.getElementById('btn-stage').onclick = tryStage;
+  document.getElementById('btn-boss-challenge').onclick = e => {
+    if (S.pendingStage) tryStage();
+    else if (S.farmBoss) tryBoss();
+    else return;
+    setTab('battle', e.detail === 0);
+  };
   document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => { S.speed = +b.dataset.sp; renderUI(); });
   document.querySelectorAll('.gslot').forEach(el => el.onclick = () => { S.selSlot = el.dataset.slot; renderEnhance(); });
   document.getElementById('btn-enh').onclick = () => doEnhance();
@@ -3490,11 +3514,15 @@ function bind() {
     buy(b.dataset.buy);
   });
   document.querySelectorAll('.sk').forEach(b => b.onclick = () => {
-    const id = b.dataset.hid || S.party[+b.dataset.sk];
-    if (!id) return;
-    const p = battle.party.find(x=>x.id===id);
-    if (p && p.skillCd<=0 && p.down<=0 && !p.mot) { if (castSkill(id)) p.skillCd = skillDef(id).cd; }
-    else if (p) p.queued = true;
+    const id = b.dataset.hid;
+    const p = battle.party.find(member => member.id === id);
+    if (!p) return;
+    if (p.skillCd <= 0 && castSkill(id)) {
+      p.skillCd = skillDef(id).cd;
+      p.queued = false;
+    } else {
+      p.queued = true;
+    }
   });
   document.getElementById('btn-restore').onclick = useRestore;
   const setBtn = document.getElementById('btn-settings');
