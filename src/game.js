@@ -743,6 +743,7 @@ function hitMob(m, dmg, crit, color) {
 }
 
 function onKill(m) {
+  missionAdd('kill', 1);
   const g = 8 * S.stage;
   S.gold += g;
   spawnLoot(m.x, m.y, 'gold', g);
@@ -969,6 +970,7 @@ function buyTrain(key) {
   const crossed = [];
   const tBefore = trainTotalLevel();
   S.gold -= cost;
+  missionAdd('train', n);
   for (let i=0;i<n;i++) {
     const lv = ++S.train[key];
     if (TRAIN_MILE.includes(lv)) crossed.push(d.name+' '+lv+'단계 달성');
@@ -1310,6 +1312,7 @@ function fireBasic(p) {
 }
 
 function stepClearReward() {
+  missionAdd('step', 1);
   S.gold += 30 * S.stage;
   const baseStone = 1 + Math.floor((S.stage-1)/10);
   S.stone += baseStone;
@@ -2165,6 +2168,7 @@ function renderUI() {
   if (!enhFx) renderEnhance();
   if (S.tab==='party' && !starFx) renderPartyPane();
   renderSummon();
+  renderMission();
   if (S.tab==='shop') renderShopSkins();
   if (S.tab==='skill' && !skillSheetOpen) { renderSkills(); renderJobs(); }
   if (S.tab==='train') renderTraining();
@@ -2838,6 +2842,7 @@ function doEnhance(forceResult) {
   if (enhFx) return;
   const plan = rollEnhance(forceResult || null);
   if (!plan) return;
+  if (!forceResult) missionAdd('enhance', 1);   // a real roll that spent materials
   startEnhanceFx(plan);
 }
 
@@ -3069,6 +3074,7 @@ function pull(n, forced, free) {
     S.gachaFreeDay = seoulDay();
   } else if (!forced && S.star < cost) { toast('별 구슬이 부족합니다'); return null; }
   if (!forced && !free) S.star -= cost;
+  if (!forced) missionAdd('summon', n);
   const units = [];
   for (let i=0;i<n;i++) {
     if (forced && forced[i]) units.push({ ...GACHA_POOL.find(x=>x.id===forced[i]) });
@@ -3151,6 +3157,7 @@ function renderSummon() {
 let summonOpen = false;
 function openSummon() {
   if (typeof closeMail === 'function') closeMail();
+  if (missionOpen) closeMission();
   summonOpen = true;
   const ov = document.getElementById('summon-overlay');
   const show = document.getElementById('summon-showcase');
@@ -3298,8 +3305,9 @@ function buy(what) {
   } else if (what==='safeline') {
     const broken = SLOTS.filter(s=>S.gear[s].broken);
     if (!broken.length) { toast('파손된 장비가 없습니다'); return; }
-    if (S.stone<40 || S.gold<1000) { toast('재화가 부족합니다'); return; }
-    S.stone-=40; S.gold-=1000;
+    if (S.safeTicket > 0) S.safeTicket--;   // monthly attendance voucher pays for it
+    else if (S.stone<40 || S.gold<1000) { toast('재화가 부족합니다'); return; }
+    else { S.stone-=40; S.gold-=1000; }
     const s = S.selSlot && S.gear[S.selSlot].broken ? S.selSlot : broken[0];
     S.gear[s].broken=false; S.gear[s].lv=Math.min(S.gear[s].lv,20);
     toast(josa(SLOT_KR[s],'을','를')+' 안전선으로 복구했습니다');
@@ -3727,6 +3735,7 @@ function claimMails(ids) {
     claimed.push(m);
   }
   if (!claimed.length) { toast('받을 우편이 없습니다.'); return false; }
+  missionAdd('mail', 1);
   const from = { gold:S.gold, stone:S.stone, star:S.star };
   const origins = {};
   for (const typ of ['gold','stone','star']) {
@@ -3756,6 +3765,204 @@ function claimAllMail() {
   return claimMails(S.mail.items.filter(m => !m.claimed && (m.expireAt||0) > now).map(m => m.id));
 }
 
+/* ===== missions and attendance (issue #15). Days reset at 00:00 Asia/Seoul, weeks on Monday. ===== */
+const DAILY_MISSIONS = [
+  { id:'kill',    name:'몬스터 처치',      goal:100, reward:{ gold:5000 }, pt:20 },
+  { id:'enhance', name:'장비 강화 시도',   goal:5,   reward:{ stone:20 },  pt:20 },
+  { id:'train',   name:'훈련 레벨 구매',   goal:10,  reward:{ gold:3000 }, pt:20 },
+  { id:'summon',  name:'소원 우물 소환',   goal:1,   reward:{ star:30 },   pt:30 },
+  { id:'step',    name:'스텝 클리어',      goal:10,  reward:{ gold:8000 }, pt:20 },
+  { id:'mail',    name:'우편 받기',        goal:1,   reward:{ gold:2000 }, pt:10 },
+];
+const DAILY_CHESTS = [
+  { pt:50,  reward:{ gold:10000, stone:30 } },
+  { pt:100, reward:{ star:50 } },
+  { pt:120, reward:{ star:80, protect:1 } },
+];
+const WEEKLY_MISSIONS = [
+  { id:'kill',    name:'몬스터 처치',      goal:1000, reward:{ gold:30000 }, pt:20 },
+  { id:'enhance', name:'장비 강화 시도',   goal:30,   reward:{ stone:80 },   pt:20 },
+  { id:'train',   name:'훈련 레벨 구매',   goal:50,   reward:{ gold:20000 }, pt:20 },
+  { id:'summon',  name:'소원 우물 소환',   goal:15,   reward:{ star:100 },   pt:30 },
+  { id:'step',    name:'스텝 클리어',      goal:80,   reward:{ gold:40000 }, pt:20 },
+  { id:'attend',  name:'출석하기',         goal:5,    reward:{ stone:50 },   pt:20, unit:'일' },
+];
+const WEEKLY_CHESTS = [
+  { pt:50,  reward:{ gold:50000, stone:80 } },
+  { pt:100, reward:{ star:150 } },
+  { pt:130, reward:{ star:200, restore:1 } },
+];
+const ATTEND_7 = [
+  { star:80 }, { star:80 }, { star:100, gold:5000 }, { star:100 },
+  { star:120, stone:20 }, { star:150 }, { star:200, protect:1 },
+];
+const ATTEND_MONTH = [
+  { days:7,  reward:{ gold:30000, star:100 } },
+  { days:14, reward:{ stone:80, star:150 } },
+  { days:21, reward:{ star:200, protect:1 } },
+  { days:28, reward:{ star:400, restore:1, safeTicket:1 } },
+];
+const REWARD_KR = { gold:'골드', stone:'샘빛돌', star:'별 구슬', protect:'보호 주문서', restore:'복원석', safeTicket:'안전선 복구권' };
+function rewardText(r) { return Object.keys(r).map(k => REWARD_KR[k] + ' ' + fmt(r[k])).join(' · '); }
+function grantReward(r) { for (const k of Object.keys(r)) S[k] = (S[k]||0) + r[k]; }
+
+function dayShift(day, n) { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function weekKeyOf(day) { const dow = (new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7; return dayShift(day, -dow); }   // Monday
+function emptyBoard(defs) { const tasks = {}; for (const d of defs) tasks[d.id] = { p:0, c:false }; return { tasks, points:0, chests:[] }; }
+function ensureMissions() {
+  const today = seoulDay(), week = weekKeyOf(today), month = today.slice(0, 7);
+  if (!S.mission || typeof S.mission !== 'object') S.mission = {};
+  if (!S.attend || typeof S.attend !== 'object') S.attend = {};
+  const m = S.mission, a = S.attend;
+  // A key only resets once real today passes it, so a rolled-back clock never re-opens rewards.
+  if (!m.dayKey || today > m.dayKey || !m.daily) { m.dayKey = today; m.daily = emptyBoard(DAILY_MISSIONS); }
+  if (!m.weekKey || week > m.weekKey || !m.weekly) { m.weekKey = week; m.weekly = emptyBoard(WEEKLY_MISSIONS); }
+  if (!a.monthKey || month > a.monthKey) { a.monthKey = month; a.monthDays = []; a.monthChests = []; }
+  if (!Array.isArray(a.monthDays)) a.monthDays = [];
+  if (!Array.isArray(a.monthChests)) a.monthChests = [];
+  a.streak = a.streak|0;
+  return today;
+}
+// Live play only: offline settlement and the idle chest never call this.
+function missionAdd(id, n) {
+  ensureMissions();
+  for (const [board, defs] of [[S.mission.daily, DAILY_MISSIONS], [S.mission.weekly, WEEKLY_MISSIONS]]) {
+    const d = defs.find(x => x.id === id);
+    if (!d) continue;
+    const t = board.tasks[d.id];
+    t.p = Math.min(d.goal, t.p + n);
+  }
+}
+function claimMission(kind, id) {
+  ensureMissions();
+  const board = S.mission[kind], defs = kind === 'daily' ? DAILY_MISSIONS : WEEKLY_MISSIONS;
+  const d = defs.find(x => x.id === id), t = d && board.tasks[id];
+  if (!t || t.c || t.p < d.goal) return false;
+  t.c = true;
+  board.points += d.pt;
+  grantReward(d.reward);
+  save(); toast(d.name + ' 완료: ' + rewardText(d.reward) + ' · ' + d.pt + '포인트'); renderUI();
+  return true;
+}
+function claimMissionChest(kind, pt) {
+  ensureMissions();
+  const board = S.mission[kind], c = (kind === 'daily' ? DAILY_CHESTS : WEEKLY_CHESTS).find(x => x.pt === pt);
+  if (!c || board.points < pt || board.chests.includes(pt)) return false;
+  board.chests.push(pt);
+  grantReward(c.reward);
+  save(); toast(pt + '포인트 상자: ' + rewardText(c.reward)); renderUI();
+  return true;
+}
+function canAttend() { const today = ensureMissions(); return !S.attend.lastDay || today > S.attend.lastDay; }
+function nextStreak(today) { const a = S.attend; return a.lastDay === dayShift(today, -1) ? (a.streak % 7) + 1 : 1; }
+function attendToday() {
+  const today = ensureMissions(), a = S.attend;
+  if (a.lastDay && today <= a.lastDay) { toast('오늘은 이미 출석했습니다'); return false; }
+  a.streak = nextStreak(today);
+  a.lastDay = today;
+  if (!a.monthDays.includes(today)) a.monthDays.push(today);
+  const r = ATTEND_7[a.streak - 1];
+  grantReward(r);
+  missionAdd('attend', 1);
+  save(); toast('출석 ' + a.streak + '일째: ' + rewardText(r)); renderUI();
+  return true;
+}
+function claimMonthChest(days) {
+  ensureMissions();
+  const a = S.attend, c = ATTEND_MONTH.find(x => x.days === days);
+  if (!c || a.monthDays.length < days || a.monthChests.includes(days)) return false;
+  a.monthChests.push(days);
+  grantReward(c.reward);
+  save(); toast('이번 달 ' + days + '일 출석 상자: ' + rewardText(c.reward)); renderUI();
+  return true;
+}
+function boardClaimable(kind) {
+  const board = S.mission[kind], defs = kind === 'daily' ? DAILY_MISSIONS : WEEKLY_MISSIONS, chests = kind === 'daily' ? DAILY_CHESTS : WEEKLY_CHESTS;
+  return defs.some(d => !board.tasks[d.id].c && board.tasks[d.id].p >= d.goal) || chests.some(c => board.points >= c.pt && !board.chests.includes(c.pt));
+}
+function attendClaimable() { return canAttend() || ATTEND_MONTH.some(c => S.attend.monthDays.length >= c.days && !S.attend.monthChests.includes(c.days)); }
+let missionOpen = false, missionTab = 'daily';
+function renderMissionBadge() {
+  const badge = document.getElementById('mission-badge');
+  if (!badge) return;
+  ensureMissions();
+  const any = boardClaimable('daily') || boardClaimable('weekly') || attendClaimable();
+  badge.hidden = !any;
+  document.getElementById('btn-mission').setAttribute('aria-label', any ? '미션, 받을 보상 있음' : '미션');
+}
+function boardHtml(kind) {
+  const board = S.mission[kind], defs = kind === 'daily' ? DAILY_MISSIONS : WEEKLY_MISSIONS, chests = kind === 'daily' ? DAILY_CHESTS : WEEKLY_CHESTS;
+  const max = chests[chests.length - 1].pt;
+  const chestBtns = chests.map(c => {
+    const got = board.chests.includes(c.pt), ok = board.points >= c.pt && !got;
+    return `<button type="button" class="m-chest${ok ? ' ready' : ''}${got ? ' got' : ''}" data-chest="${c.pt}" ${ok ? '' : 'disabled'} aria-label="${c.pt}포인트 상자, ${rewardText(c.reward)}${got ? ', 받음' : ''}"><b>${got ? '✓ ' : ''}${c.pt}P</b><small>${rewardText(c.reward)}</small></button>`;
+  }).join('');
+  const rows = defs.map(d => {
+    const t = board.tasks[d.id], done = t.p >= d.goal;
+    const btn = t.c ? '<button type="button" class="m-claim" disabled>완료</button>'
+      : `<button type="button" class="m-claim" data-claim="${d.id}" ${done ? '' : 'disabled'}>받기</button>`;
+    return `<li class="m-row${t.c ? ' claimed' : ''}"><div class="m-main"><div class="m-name">${d.name}<span class="m-pt">+${d.pt}</span></div>
+      <div class="m-bar"><i style="width:${Math.min(100, 100 * t.p / d.goal)}%"></i></div>
+      <div class="m-sub"><span>${fmt(t.p)}/${fmt(d.goal)}${d.unit || ''}</span><span>${rewardText(d.reward)}</span></div></div>${btn}</li>`;
+  }).join('');
+  const reset = kind === 'daily' ? '매일 0시(서울)에 초기화' : '매주 월요일 0시(서울)에 초기화';
+  return `<div class="m-points"><div class="m-points-head"><b>${kind === 'daily' ? '일일' : '주간'} 포인트 ${board.points}</b><small>${reset}</small></div>
+    <div class="m-track"><i style="width:${Math.min(100, 100 * board.points / max)}%"></i></div><div class="m-chests">${chestBtns}</div></div><ul class="m-list">${rows}</ul>`;
+}
+function attendHtml() {
+  const a = S.attend, today = seoulDay(), can = canAttend(), next = can ? nextStreak(today) : 0;
+  const cells = ATTEND_7.map((r, i) => {
+    const day = i + 1, got = can ? day < next : day <= a.streak;
+    return `<li class="a-cell${got ? ' got' : ''}${day === next ? ' next' : ''}"><b>${day}일</b><span>${rewardText(r)}</span></li>`;
+  }).join('');
+  const n = a.monthDays.length;
+  const month = ATTEND_MONTH.map(c => {
+    const got = a.monthChests.includes(c.days), ok = n >= c.days && !got;
+    return `<li class="a-month${got ? ' got' : ''}"><div><b>${c.days}일</b><span>${rewardText(c.reward)}</span></div><button type="button" class="m-claim" data-month="${c.days}" ${ok ? '' : 'disabled'}>${got ? '완료' : '받기'}</button></li>`;
+  }).join('');
+  return `<div class="a-head"><b>7일 연속 출석</b><small>하루를 놓치면 1일째부터 다시 시작합니다</small></div>
+    <ol class="a-week">${cells}</ol>
+    <button type="button" id="btn-attend" ${can ? '' : 'disabled'}>${can ? '오늘 출석하기 (' + next + '일째)' : '오늘 출석 완료'}</button>
+    <div class="a-head"><b>이번 달 출석 ${n}일</b><small>매월 1일 0시(서울)에 초기화 · 연속이 아니어도 됩니다</small></div>
+    <ul class="a-months">${month}</ul>`;
+}
+function renderMission() {
+  renderMissionBadge();
+  if (!missionOpen) return;
+  ensureMissions();
+  document.querySelectorAll('#mission-tabs button').forEach(b => {
+    const k = b.dataset.mtab, on = k === missionTab;
+    b.classList.toggle('on', on); b.setAttribute('aria-selected', on);
+    b.classList.toggle('dot', k === 'attend' ? attendClaimable() : boardClaimable(k));
+  });
+  const body = document.getElementById('mission-body');
+  if (!updatePaneMarkup(body, missionTab === 'attend' ? attendHtml() : boardHtml(missionTab))) return;
+  body.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => claimMission(missionTab, b.dataset.claim));
+  body.querySelectorAll('[data-chest]').forEach(b => b.onclick = () => claimMissionChest(missionTab, +b.dataset.chest));
+  body.querySelectorAll('[data-month]').forEach(b => b.onclick = () => claimMonthChest(+b.dataset.month));
+  const att = document.getElementById('btn-attend');
+  if (att) att.onclick = attendToday;
+}
+function openMission(tab) {
+  if (summonOpen) closeSummon();
+  if (typeof closeMail === 'function') closeMail();
+  missionOpen = true;
+  if (tab) missionTab = tab;
+  document.getElementById('mission-overlay').hidden = false;
+  document.getElementById('phone').classList.add('mission-open');
+  document.getElementById('btn-mission').setAttribute('aria-expanded', 'true');
+  renderMission();
+  document.getElementById('mission-close').focus({ preventScroll: true });
+}
+function closeMission() {
+  missionOpen = false;
+  document.getElementById('mission-overlay').hidden = true;
+  document.getElementById('phone').classList.remove('mission-open');
+  const btn = document.getElementById('btn-mission');
+  btn.setAttribute('aria-expanded', 'false');
+  btn.focus({ preventScroll: true });
+}
+
 function bind() {
   document.querySelectorAll('.navbtn').forEach(b => b.onclick = e => setTab(b.dataset.tab, e.detail === 0));
   document.getElementById('btn-auto').onclick = () => { S.auto = !S.auto; renderUI(); };
@@ -3775,6 +3982,11 @@ function bind() {
   document.getElementById('btn-pull-free').onclick = () => pull(1, null, true);
   document.getElementById('btn-summon').onclick = (e) => { e.stopPropagation(); showSettings(false); summonOpen ? closeSummon() : openSummon(); };
   document.getElementById('summon-back').onclick = closeSummon;
+  document.getElementById('btn-mission').onclick = (e) => { e.stopPropagation(); showSettings(false); missionOpen ? closeMission() : openMission(); };
+  document.getElementById('mission-back').onclick = closeMission;
+  document.getElementById('mission-close').onclick = closeMission;
+  document.getElementById('mission-overlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeMission(); } });
+  document.querySelectorAll('#mission-tabs button').forEach(b => b.onclick = () => { missionTab = b.dataset.mtab; renderMission(); });
   document.getElementById('summon-close').onclick = closeSummon;
   document.getElementById('summon-overlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeSummon(); } });
   document.getElementById('gacha-ok').onclick = () => document.getElementById('gacha-result').close();
@@ -3941,7 +4153,7 @@ window.__gs = {
   arrived() { return battle.mobs.filter(m => m.hp>0 && m.arrived).length; },
   resetCompanions: () => resetCompanions(false),
   pull, pullForced: (arr) => pull(arr.length, arr), gachaOdds, openGachaOdds,
-  openSummon, closeSummon,
+  openSummon, closeSummon, openMission, closeMission, missionAdd, claimMission, claimMissionChest, attendToday, claimMonthChest,
   away(ms) { S.pendingOffline = null; S.lastSeen = Date.now() - ms; grantOffline(); return S.pendingOffline; },
   addChestTime, claimChest, claimOffline, doubleOffline, tickChest, idleReward, pullFree: () => pull(1, null, true), seoulDay,
   grant(id, star, shards) {

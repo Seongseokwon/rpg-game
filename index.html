@@ -585,14 +585,14 @@ button:focus-visible, input:focus-visible {
 .cur small { color: #b9c9bc; font-size: 11px; }
 .cur span { font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 #hud-actions { grid-column: 3; grid-row: 1; display: flex; align-items: center; gap: 6px; }
-#btn-summon, #btn-mail, #btn-settings {
+#btn-summon, #btn-mission, #btn-mail, #btn-settings {
   position: relative;
   width: 44px; height: 44px; margin: 0; padding: 0;
   border: 1px solid var(--forest-line); border-radius: 10px;
   background: var(--forest); box-shadow: none;
   color: #f4e7c2; font-size: 20px; line-height: 1; cursor: pointer; flex: none;
 }
-#btn-mail .mail-glyph, #btn-settings .hud-ico, #btn-summon .hud-ico { display: block; width: 28px; height: 28px; margin: auto; object-fit: contain; }
+#btn-mail .mail-glyph, #btn-settings .hud-ico, #btn-summon .hud-ico, #btn-mission .hud-ico { display: block; width: 28px; height: 28px; margin: auto; object-fit: contain; }
 #mail-badge {
   position: absolute; top: -5px; right: -5px;
   min-width: 18px; height: 18px; padding: 0 5px;
@@ -602,8 +602,8 @@ button:focus-visible, input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 #mail-badge[hidden] { display: none !important; }
-#summon-badge { position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; background: #e4453a; box-shadow: 0 0 0 2px var(--forest-deep, #132016); }
-#summon-badge[hidden] { display: none !important; }
+#summon-badge, #mission-badge { position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; background: #e4453a; box-shadow: 0 0 0 2px var(--forest-deep, #132016); }
+#summon-badge[hidden], #mission-badge[hidden] { display: none !important; }
 #settings-pop { top: 50px; right: 2px; min-width: 196px; }
 #settings-pop label { min-height: 36px; }
 
@@ -1470,7 +1470,7 @@ button:focus-visible, input:focus-visible {
 }
 
 /* ===== summon screen (issue #11): covers the phone incl. HUD and nav ===== */
-#summon-overlay {
+#summon-overlay, #mission-overlay {
   position: absolute; inset: 0; z-index: 30;
   display: flex; flex-direction: column; gap: 8px;
   padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom));
@@ -1478,22 +1478,22 @@ button:focus-visible, input:focus-visible {
   background: radial-gradient(ellipse at 50% 35%, #2e5a3c 0%, #142a1c 60%, #0b170f 100%);
   color: #f4e7c2;
 }
-#summon-overlay[hidden] { display: none; }
+#summon-overlay[hidden], #mission-overlay[hidden] { display: none; }
 .summon-top { display: grid; grid-template-columns: 44px minmax(0,1fr) auto 44px; align-items: center; gap: 6px; flex: none; }
 .summon-top h2 { font-size: 20px; text-align: center; margin: 0; }
-#summon-back, #summon-close {
+#summon-back, #summon-close, #mission-back, #mission-close {
   width: 44px; height: 44px; border: 1px solid var(--forest-line); border-radius: 10px;
   background: var(--forest); color: #f4e7c2; font-size: 22px; line-height: 1; cursor: pointer;
 }
 .summon-star { display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: #0b170fcc; border: 1px solid var(--forest-line); font-size: 14px; font-variant-numeric: tabular-nums; }
 .summon-star img { width: 20px; height: 20px; object-fit: contain; }
-#summon-tabs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; flex: none; }
-#summon-tabs button {
+#summon-tabs, #mission-tabs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; flex: none; }
+#summon-tabs button, #mission-tabs button {
   min-height: 44px; padding: 4px; border-radius: 10px; border: 1px solid var(--forest-line);
   background: #17251e; color: #d9e4cf; font: inherit; font-size: 13px; line-height: 1.2; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; word-break: keep-all;
 }
-#summon-tabs button.on { background: var(--amber); color: #37280d; border-color: var(--amber); }
+#summon-tabs button.on, #mission-tabs button.on { background: var(--amber); color: #37280d; border-color: var(--amber); }
 #summon-tabs button:disabled { opacity: .55; cursor: not-allowed; }
 #summon-tabs small { font-size: 11px; color: #b9c9bc; }
 #summon-showcase { position: relative; flex: 1 1 auto; min-height: 150px; overflow: hidden; }
@@ -1550,6 +1550,47 @@ button:focus-visible, input:focus-visible {
 .offline-btns .ok { flex: 1; width: auto; margin: 0; }
 #offline-double { flex: 1; min-height: 44px; border: 0; border-radius: 9px; background: linear-gradient(180deg, #7b5cff, #4a2ad0); color: #fff; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
 #offline-double[hidden] { display: none; }
+
+/* ===== missions and attendance (issue #15) ===== */
+#mission-tabs button { position: relative; font-size: 15px; }
+#mission-tabs button.dot::after { content: ""; position: absolute; top: 5px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: #e4453a; }
+#mission-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding-bottom: 4px; }
+.m-points, .m-list li, .a-week, .a-months li, .a-head { background: #f7edd7; color: #4a3318; border-radius: 12px; }
+.m-points { padding: 10px 12px; border: 2px solid #c9a36a; }
+.m-points-head, .a-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.m-points-head small, .a-head small { font-size: 11px; color: #7a6040; }
+.m-track { position: relative; height: 10px; margin: 10px 0 8px; border-radius: 5px; background: #e0cfa8; }
+.m-track > i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: linear-gradient(90deg, #f2c14b, #e09a22); }
+.m-chests { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+.m-chest { min-height: 44px; padding: 4px; border-radius: 10px; border: 2px solid #b08a52; background: #fff8e8; color: #5a3a16; font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; cursor: default; }
+.m-chest b { font-size: 13px; }
+.m-chest small { font-size: 10px; color: #6a5335; word-break: keep-all; text-align: center; }
+.m-chest.ready { background: linear-gradient(180deg, #ffd56a, #f5a320); border-color: #a56010; cursor: pointer; animation: chest-bob 1.2s ease-in-out infinite; }
+.m-chest.got { background: #cfe6c8; border-color: #4a805a; color: #2f6a3a; }
+.m-list { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; }
+.m-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid #e0cfa8; }
+.m-row.claimed { opacity: .6; }
+.m-name { font-size: 14px; font-weight: 800; display: flex; gap: 6px; align-items: baseline; }
+.m-pt { font-size: 11px; color: #a2470f; }
+.m-bar { height: 7px; margin: 5px 0 3px; border-radius: 4px; background: #e0cfa8; overflow: hidden; }
+.m-bar > i { display: block; height: 100%; background: #4a805a; }
+.m-sub { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: #6a5335; font-variant-numeric: tabular-nums; }
+.m-claim { min-width: 64px; min-height: 44px; border: 0; border-radius: 10px; background: linear-gradient(180deg, #ffd56a, #f5a320); color: #3a2a16; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.m-claim:disabled { background: #d5c8a8; color: #6a5a40; cursor: default; }
+.a-head { padding: 8px 12px; }
+.a-week { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; margin: 0; padding: 8px; }
+.a-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 9px; background: #fff8e8; border: 1px solid #e0cfa8; text-align: center; font-size: 11px; line-height: 1.3; word-break: keep-all; }
+.a-cell b { font-size: 13px; }
+.a-cell.got { background: #cfe6c8; border-color: #4a805a; }
+.a-cell.next { border: 2px solid #e09a22; background: #fff1c8; }
+#btn-attend { flex: none; min-height: 48px; border: 0; border-radius: 12px; font: inherit; font-size: 16px; cursor: pointer; background: linear-gradient(180deg, #6fd18a, #2f9a52); color: #fff; box-shadow: 0 3px 0 #1d6a36; }
+#btn-attend:disabled { background: #2a3a30; color: #e2ecd8; box-shadow: none; cursor: default; }
+.a-months { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; }
+.a-month { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 8px 10px; }
+.a-month div { display: flex; flex-direction: column; font-size: 12px; }
+.a-month b { font-size: 14px; }
+.a-month.got { opacity: .6; }
+@media (prefers-reduced-motion: reduce) { .m-chest.ready { animation: none; } }
 </style>
 </head>
 <body>
@@ -1571,6 +1612,10 @@ button:focus-visible, input:focus-visible {
           <button type="button" id="btn-summon" aria-label="소환" aria-expanded="false" aria-controls="summon-overlay">
             <img class="hud-ico" data-art="star" alt="">
             <span id="summon-badge" hidden></span>
+          </button>
+          <button type="button" id="btn-mission" aria-label="미션" aria-expanded="false" aria-controls="mission-overlay">
+            <svg class="hud-ico" viewBox="0 0 28 28" aria-hidden="true"><rect x="5" y="3" width="18" height="22" rx="3" fill="#f7edd7" stroke="#8a5a20" stroke-width="2"/><rect x="10" y="1.5" width="8" height="4" rx="1.5" fill="#c9a36a"/><path d="M9 11l2 2 4-4M9 18l2 2 4-4" fill="none" stroke="#2f9a52" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 12h3M17 19h3" stroke="#8a5a20" stroke-width="2" stroke-linecap="round"/></svg>
+            <span id="mission-badge" hidden></span>
           </button>
           <button type="button" id="btn-mail" aria-label="우편함" aria-expanded="false" aria-controls="mail-overlay">
             <img class="mail-glyph" data-art="hudMail" alt="">
@@ -1859,6 +1904,20 @@ button:focus-visible, input:focus-visible {
           <button id="btn-pull10">10회 소환<small>별 구슬 1,000</small></button>
         </div>
       </div>
+    </div>
+    <div id="mission-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="mission-title">
+      <div class="summon-top">
+        <button type="button" id="mission-back" aria-label="뒤로 가기">‹</button>
+        <h2 id="mission-title">미션</h2>
+        <span></span>
+        <button type="button" id="mission-close" aria-label="닫기">✕</button>
+      </div>
+      <div id="mission-tabs" role="tablist" aria-label="미션 분류">
+        <button type="button" role="tab" data-mtab="daily" class="on" aria-selected="true">일일</button>
+        <button type="button" role="tab" data-mtab="weekly" aria-selected="false">주간</button>
+        <button type="button" role="tab" data-mtab="attend" aria-selected="false">출석</button>
+      </div>
+      <div id="mission-body"></div>
     </div>
     <div id="power-pop" aria-hidden="true"></div>
     <div id="toast" role="status"></div>
@@ -2658,6 +2717,7 @@ function hitMob(m, dmg, crit, color) {
 }
 
 function onKill(m) {
+  missionAdd('kill', 1);
   const g = 8 * S.stage;
   S.gold += g;
   spawnLoot(m.x, m.y, 'gold', g);
@@ -2884,6 +2944,7 @@ function buyTrain(key) {
   const crossed = [];
   const tBefore = trainTotalLevel();
   S.gold -= cost;
+  missionAdd('train', n);
   for (let i=0;i<n;i++) {
     const lv = ++S.train[key];
     if (TRAIN_MILE.includes(lv)) crossed.push(d.name+' '+lv+'단계 달성');
@@ -3225,6 +3286,7 @@ function fireBasic(p) {
 }
 
 function stepClearReward() {
+  missionAdd('step', 1);
   S.gold += 30 * S.stage;
   const baseStone = 1 + Math.floor((S.stage-1)/10);
   S.stone += baseStone;
@@ -4080,6 +4142,7 @@ function renderUI() {
   if (!enhFx) renderEnhance();
   if (S.tab==='party' && !starFx) renderPartyPane();
   renderSummon();
+  renderMission();
   if (S.tab==='shop') renderShopSkins();
   if (S.tab==='skill' && !skillSheetOpen) { renderSkills(); renderJobs(); }
   if (S.tab==='train') renderTraining();
@@ -4753,6 +4816,7 @@ function doEnhance(forceResult) {
   if (enhFx) return;
   const plan = rollEnhance(forceResult || null);
   if (!plan) return;
+  if (!forceResult) missionAdd('enhance', 1);   // a real roll that spent materials
   startEnhanceFx(plan);
 }
 
@@ -4984,6 +5048,7 @@ function pull(n, forced, free) {
     S.gachaFreeDay = seoulDay();
   } else if (!forced && S.star < cost) { toast('별 구슬이 부족합니다'); return null; }
   if (!forced && !free) S.star -= cost;
+  if (!forced) missionAdd('summon', n);
   const units = [];
   for (let i=0;i<n;i++) {
     if (forced && forced[i]) units.push({ ...GACHA_POOL.find(x=>x.id===forced[i]) });
@@ -5066,6 +5131,7 @@ function renderSummon() {
 let summonOpen = false;
 function openSummon() {
   if (typeof closeMail === 'function') closeMail();
+  if (missionOpen) closeMission();
   summonOpen = true;
   const ov = document.getElementById('summon-overlay');
   const show = document.getElementById('summon-showcase');
@@ -5213,8 +5279,9 @@ function buy(what) {
   } else if (what==='safeline') {
     const broken = SLOTS.filter(s=>S.gear[s].broken);
     if (!broken.length) { toast('파손된 장비가 없습니다'); return; }
-    if (S.stone<40 || S.gold<1000) { toast('재화가 부족합니다'); return; }
-    S.stone-=40; S.gold-=1000;
+    if (S.safeTicket > 0) S.safeTicket--;   // monthly attendance voucher pays for it
+    else if (S.stone<40 || S.gold<1000) { toast('재화가 부족합니다'); return; }
+    else { S.stone-=40; S.gold-=1000; }
     const s = S.selSlot && S.gear[S.selSlot].broken ? S.selSlot : broken[0];
     S.gear[s].broken=false; S.gear[s].lv=Math.min(S.gear[s].lv,20);
     toast(josa(SLOT_KR[s],'을','를')+' 안전선으로 복구했습니다');
@@ -5642,6 +5709,7 @@ function claimMails(ids) {
     claimed.push(m);
   }
   if (!claimed.length) { toast('받을 우편이 없습니다.'); return false; }
+  missionAdd('mail', 1);
   const from = { gold:S.gold, stone:S.stone, star:S.star };
   const origins = {};
   for (const typ of ['gold','stone','star']) {
@@ -5671,6 +5739,204 @@ function claimAllMail() {
   return claimMails(S.mail.items.filter(m => !m.claimed && (m.expireAt||0) > now).map(m => m.id));
 }
 
+/* ===== missions and attendance (issue #15). Days reset at 00:00 Asia/Seoul, weeks on Monday. ===== */
+const DAILY_MISSIONS = [
+  { id:'kill',    name:'몬스터 처치',      goal:100, reward:{ gold:5000 }, pt:20 },
+  { id:'enhance', name:'장비 강화 시도',   goal:5,   reward:{ stone:20 },  pt:20 },
+  { id:'train',   name:'훈련 레벨 구매',   goal:10,  reward:{ gold:3000 }, pt:20 },
+  { id:'summon',  name:'소원 우물 소환',   goal:1,   reward:{ star:30 },   pt:30 },
+  { id:'step',    name:'스텝 클리어',      goal:10,  reward:{ gold:8000 }, pt:20 },
+  { id:'mail',    name:'우편 받기',        goal:1,   reward:{ gold:2000 }, pt:10 },
+];
+const DAILY_CHESTS = [
+  { pt:50,  reward:{ gold:10000, stone:30 } },
+  { pt:100, reward:{ star:50 } },
+  { pt:120, reward:{ star:80, protect:1 } },
+];
+const WEEKLY_MISSIONS = [
+  { id:'kill',    name:'몬스터 처치',      goal:1000, reward:{ gold:30000 }, pt:20 },
+  { id:'enhance', name:'장비 강화 시도',   goal:30,   reward:{ stone:80 },   pt:20 },
+  { id:'train',   name:'훈련 레벨 구매',   goal:50,   reward:{ gold:20000 }, pt:20 },
+  { id:'summon',  name:'소원 우물 소환',   goal:15,   reward:{ star:100 },   pt:30 },
+  { id:'step',    name:'스텝 클리어',      goal:80,   reward:{ gold:40000 }, pt:20 },
+  { id:'attend',  name:'출석하기',         goal:5,    reward:{ stone:50 },   pt:20, unit:'일' },
+];
+const WEEKLY_CHESTS = [
+  { pt:50,  reward:{ gold:50000, stone:80 } },
+  { pt:100, reward:{ star:150 } },
+  { pt:130, reward:{ star:200, restore:1 } },
+];
+const ATTEND_7 = [
+  { star:80 }, { star:80 }, { star:100, gold:5000 }, { star:100 },
+  { star:120, stone:20 }, { star:150 }, { star:200, protect:1 },
+];
+const ATTEND_MONTH = [
+  { days:7,  reward:{ gold:30000, star:100 } },
+  { days:14, reward:{ stone:80, star:150 } },
+  { days:21, reward:{ star:200, protect:1 } },
+  { days:28, reward:{ star:400, restore:1, safeTicket:1 } },
+];
+const REWARD_KR = { gold:'골드', stone:'샘빛돌', star:'별 구슬', protect:'보호 주문서', restore:'복원석', safeTicket:'안전선 복구권' };
+function rewardText(r) { return Object.keys(r).map(k => REWARD_KR[k] + ' ' + fmt(r[k])).join(' · '); }
+function grantReward(r) { for (const k of Object.keys(r)) S[k] = (S[k]||0) + r[k]; }
+
+function dayShift(day, n) { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function weekKeyOf(day) { const dow = (new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7; return dayShift(day, -dow); }   // Monday
+function emptyBoard(defs) { const tasks = {}; for (const d of defs) tasks[d.id] = { p:0, c:false }; return { tasks, points:0, chests:[] }; }
+function ensureMissions() {
+  const today = seoulDay(), week = weekKeyOf(today), month = today.slice(0, 7);
+  if (!S.mission || typeof S.mission !== 'object') S.mission = {};
+  if (!S.attend || typeof S.attend !== 'object') S.attend = {};
+  const m = S.mission, a = S.attend;
+  // A key only resets once real today passes it, so a rolled-back clock never re-opens rewards.
+  if (!m.dayKey || today > m.dayKey || !m.daily) { m.dayKey = today; m.daily = emptyBoard(DAILY_MISSIONS); }
+  if (!m.weekKey || week > m.weekKey || !m.weekly) { m.weekKey = week; m.weekly = emptyBoard(WEEKLY_MISSIONS); }
+  if (!a.monthKey || month > a.monthKey) { a.monthKey = month; a.monthDays = []; a.monthChests = []; }
+  if (!Array.isArray(a.monthDays)) a.monthDays = [];
+  if (!Array.isArray(a.monthChests)) a.monthChests = [];
+  a.streak = a.streak|0;
+  return today;
+}
+// Live play only: offline settlement and the idle chest never call this.
+function missionAdd(id, n) {
+  ensureMissions();
+  for (const [board, defs] of [[S.mission.daily, DAILY_MISSIONS], [S.mission.weekly, WEEKLY_MISSIONS]]) {
+    const d = defs.find(x => x.id === id);
+    if (!d) continue;
+    const t = board.tasks[d.id];
+    t.p = Math.min(d.goal, t.p + n);
+  }
+}
+function claimMission(kind, id) {
+  ensureMissions();
+  const board = S.mission[kind], defs = kind === 'daily' ? DAILY_MISSIONS : WEEKLY_MISSIONS;
+  const d = defs.find(x => x.id === id), t = d && board.tasks[id];
+  if (!t || t.c || t.p < d.goal) return false;
+  t.c = true;
+  board.points += d.pt;
+  grantReward(d.reward);
+  save(); toast(d.name + ' 완료: ' + rewardText(d.reward) + ' · ' + d.pt + '포인트'); renderUI();
+  return true;
+}
+function claimMissionChest(kind, pt) {
+  ensureMissions();
+  const board = S.mission[kind], c = (kind === 'daily' ? DAILY_CHESTS : WEEKLY_CHESTS).find(x => x.pt === pt);
+  if (!c || board.points < pt || board.chests.includes(pt)) return false;
+  board.chests.push(pt);
+  grantReward(c.reward);
+  save(); toast(pt + '포인트 상자: ' + rewardText(c.reward)); renderUI();
+  return true;
+}
+function canAttend() { const today = ensureMissions(); return !S.attend.lastDay || today > S.attend.lastDay; }
+function nextStreak(today) { const a = S.attend; return a.lastDay === dayShift(today, -1) ? (a.streak % 7) + 1 : 1; }
+function attendToday() {
+  const today = ensureMissions(), a = S.attend;
+  if (a.lastDay && today <= a.lastDay) { toast('오늘은 이미 출석했습니다'); return false; }
+  a.streak = nextStreak(today);
+  a.lastDay = today;
+  if (!a.monthDays.includes(today)) a.monthDays.push(today);
+  const r = ATTEND_7[a.streak - 1];
+  grantReward(r);
+  missionAdd('attend', 1);
+  save(); toast('출석 ' + a.streak + '일째: ' + rewardText(r)); renderUI();
+  return true;
+}
+function claimMonthChest(days) {
+  ensureMissions();
+  const a = S.attend, c = ATTEND_MONTH.find(x => x.days === days);
+  if (!c || a.monthDays.length < days || a.monthChests.includes(days)) return false;
+  a.monthChests.push(days);
+  grantReward(c.reward);
+  save(); toast('이번 달 ' + days + '일 출석 상자: ' + rewardText(c.reward)); renderUI();
+  return true;
+}
+function boardClaimable(kind) {
+  const board = S.mission[kind], defs = kind === 'daily' ? DAILY_MISSIONS : WEEKLY_MISSIONS, chests = kind === 'daily' ? DAILY_CHESTS : WEEKLY_CHESTS;
+  return defs.some(d => !board.tasks[d.id].c && board.tasks[d.id].p >= d.goal) || chests.some(c => board.points >= c.pt && !board.chests.includes(c.pt));
+}
+function attendClaimable() { return canAttend() || ATTEND_MONTH.some(c => S.attend.monthDays.length >= c.days && !S.attend.monthChests.includes(c.days)); }
+let missionOpen = false, missionTab = 'daily';
+function renderMissionBadge() {
+  const badge = document.getElementById('mission-badge');
+  if (!badge) return;
+  ensureMissions();
+  const any = boardClaimable('daily') || boardClaimable('weekly') || attendClaimable();
+  badge.hidden = !any;
+  document.getElementById('btn-mission').setAttribute('aria-label', any ? '미션, 받을 보상 있음' : '미션');
+}
+function boardHtml(kind) {
+  const board = S.mission[kind], defs = kind === 'daily' ? DAILY_MISSIONS : WEEKLY_MISSIONS, chests = kind === 'daily' ? DAILY_CHESTS : WEEKLY_CHESTS;
+  const max = chests[chests.length - 1].pt;
+  const chestBtns = chests.map(c => {
+    const got = board.chests.includes(c.pt), ok = board.points >= c.pt && !got;
+    return `<button type="button" class="m-chest${ok ? ' ready' : ''}${got ? ' got' : ''}" data-chest="${c.pt}" ${ok ? '' : 'disabled'} aria-label="${c.pt}포인트 상자, ${rewardText(c.reward)}${got ? ', 받음' : ''}"><b>${got ? '✓ ' : ''}${c.pt}P</b><small>${rewardText(c.reward)}</small></button>`;
+  }).join('');
+  const rows = defs.map(d => {
+    const t = board.tasks[d.id], done = t.p >= d.goal;
+    const btn = t.c ? '<button type="button" class="m-claim" disabled>완료</button>'
+      : `<button type="button" class="m-claim" data-claim="${d.id}" ${done ? '' : 'disabled'}>받기</button>`;
+    return `<li class="m-row${t.c ? ' claimed' : ''}"><div class="m-main"><div class="m-name">${d.name}<span class="m-pt">+${d.pt}</span></div>
+      <div class="m-bar"><i style="width:${Math.min(100, 100 * t.p / d.goal)}%"></i></div>
+      <div class="m-sub"><span>${fmt(t.p)}/${fmt(d.goal)}${d.unit || ''}</span><span>${rewardText(d.reward)}</span></div></div>${btn}</li>`;
+  }).join('');
+  const reset = kind === 'daily' ? '매일 0시(서울)에 초기화' : '매주 월요일 0시(서울)에 초기화';
+  return `<div class="m-points"><div class="m-points-head"><b>${kind === 'daily' ? '일일' : '주간'} 포인트 ${board.points}</b><small>${reset}</small></div>
+    <div class="m-track"><i style="width:${Math.min(100, 100 * board.points / max)}%"></i></div><div class="m-chests">${chestBtns}</div></div><ul class="m-list">${rows}</ul>`;
+}
+function attendHtml() {
+  const a = S.attend, today = seoulDay(), can = canAttend(), next = can ? nextStreak(today) : 0;
+  const cells = ATTEND_7.map((r, i) => {
+    const day = i + 1, got = can ? day < next : day <= a.streak;
+    return `<li class="a-cell${got ? ' got' : ''}${day === next ? ' next' : ''}"><b>${day}일</b><span>${rewardText(r)}</span></li>`;
+  }).join('');
+  const n = a.monthDays.length;
+  const month = ATTEND_MONTH.map(c => {
+    const got = a.monthChests.includes(c.days), ok = n >= c.days && !got;
+    return `<li class="a-month${got ? ' got' : ''}"><div><b>${c.days}일</b><span>${rewardText(c.reward)}</span></div><button type="button" class="m-claim" data-month="${c.days}" ${ok ? '' : 'disabled'}>${got ? '완료' : '받기'}</button></li>`;
+  }).join('');
+  return `<div class="a-head"><b>7일 연속 출석</b><small>하루를 놓치면 1일째부터 다시 시작합니다</small></div>
+    <ol class="a-week">${cells}</ol>
+    <button type="button" id="btn-attend" ${can ? '' : 'disabled'}>${can ? '오늘 출석하기 (' + next + '일째)' : '오늘 출석 완료'}</button>
+    <div class="a-head"><b>이번 달 출석 ${n}일</b><small>매월 1일 0시(서울)에 초기화 · 연속이 아니어도 됩니다</small></div>
+    <ul class="a-months">${month}</ul>`;
+}
+function renderMission() {
+  renderMissionBadge();
+  if (!missionOpen) return;
+  ensureMissions();
+  document.querySelectorAll('#mission-tabs button').forEach(b => {
+    const k = b.dataset.mtab, on = k === missionTab;
+    b.classList.toggle('on', on); b.setAttribute('aria-selected', on);
+    b.classList.toggle('dot', k === 'attend' ? attendClaimable() : boardClaimable(k));
+  });
+  const body = document.getElementById('mission-body');
+  if (!updatePaneMarkup(body, missionTab === 'attend' ? attendHtml() : boardHtml(missionTab))) return;
+  body.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => claimMission(missionTab, b.dataset.claim));
+  body.querySelectorAll('[data-chest]').forEach(b => b.onclick = () => claimMissionChest(missionTab, +b.dataset.chest));
+  body.querySelectorAll('[data-month]').forEach(b => b.onclick = () => claimMonthChest(+b.dataset.month));
+  const att = document.getElementById('btn-attend');
+  if (att) att.onclick = attendToday;
+}
+function openMission(tab) {
+  if (summonOpen) closeSummon();
+  if (typeof closeMail === 'function') closeMail();
+  missionOpen = true;
+  if (tab) missionTab = tab;
+  document.getElementById('mission-overlay').hidden = false;
+  document.getElementById('phone').classList.add('mission-open');
+  document.getElementById('btn-mission').setAttribute('aria-expanded', 'true');
+  renderMission();
+  document.getElementById('mission-close').focus({ preventScroll: true });
+}
+function closeMission() {
+  missionOpen = false;
+  document.getElementById('mission-overlay').hidden = true;
+  document.getElementById('phone').classList.remove('mission-open');
+  const btn = document.getElementById('btn-mission');
+  btn.setAttribute('aria-expanded', 'false');
+  btn.focus({ preventScroll: true });
+}
+
 function bind() {
   document.querySelectorAll('.navbtn').forEach(b => b.onclick = e => setTab(b.dataset.tab, e.detail === 0));
   document.getElementById('btn-auto').onclick = () => { S.auto = !S.auto; renderUI(); };
@@ -5690,6 +5956,11 @@ function bind() {
   document.getElementById('btn-pull-free').onclick = () => pull(1, null, true);
   document.getElementById('btn-summon').onclick = (e) => { e.stopPropagation(); showSettings(false); summonOpen ? closeSummon() : openSummon(); };
   document.getElementById('summon-back').onclick = closeSummon;
+  document.getElementById('btn-mission').onclick = (e) => { e.stopPropagation(); showSettings(false); missionOpen ? closeMission() : openMission(); };
+  document.getElementById('mission-back').onclick = closeMission;
+  document.getElementById('mission-close').onclick = closeMission;
+  document.getElementById('mission-overlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeMission(); } });
+  document.querySelectorAll('#mission-tabs button').forEach(b => b.onclick = () => { missionTab = b.dataset.mtab; renderMission(); });
   document.getElementById('summon-close').onclick = closeSummon;
   document.getElementById('summon-overlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeSummon(); } });
   document.getElementById('gacha-ok').onclick = () => document.getElementById('gacha-result').close();
@@ -5856,7 +6127,7 @@ window.__gs = {
   arrived() { return battle.mobs.filter(m => m.hp>0 && m.arrived).length; },
   resetCompanions: () => resetCompanions(false),
   pull, pullForced: (arr) => pull(arr.length, arr), gachaOdds, openGachaOdds,
-  openSummon, closeSummon,
+  openSummon, closeSummon, openMission, closeMission, missionAdd, claimMission, claimMissionChest, attendToday, claimMonthChest,
   away(ms) { S.pendingOffline = null; S.lastSeen = Date.now() - ms; grantOffline(); return S.pendingOffline; },
   addChestTime, claimChest, claimOffline, doubleOffline, tickChest, idleReward, pullFree: () => pull(1, null, true), seoulDay,
   grant(id, star, shards) {
