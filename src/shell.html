@@ -67,6 +67,7 @@
             <meter id="boss-hp" min="0" max="100" value="100" aria-label="보스 체력"></meter>
           </div>
           <div id="wave-tag">웨이브 1 / 3</div>
+          <button type="button" id="idle-chest" aria-label="방치 상자"><span class="chest-ico" aria-hidden="true"></span><span id="idle-chest-n">0/4</span></button>
         </div>
       </div>
     </section>
@@ -207,7 +208,10 @@
     <dialog class="modal" id="offline-modal" aria-labelledby="offline-modal-title"><div class="box">
       <h3 id="offline-modal-title">자리를 비운 동안</h3>
       <div id="offline-body"></div>
-      <button class="ok" id="offline-ok">받기</button>
+      <div class="offline-btns">
+        <button type="button" id="offline-double">광고 보고 2배</button>
+        <button class="ok" id="offline-ok">받기</button>
+      </div>
     </div></dialog>
     <dialog class="modal" id="gacha-result" aria-labelledby="gacha-result-title"><div class="box">
       <h3 id="gacha-result-title">소원 우물 결과</h3>

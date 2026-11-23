@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Acceptance checks for idle rewards (issue #14) on a packed file:// build:
+offline formula and cap, pay-on-claim (survives reload), one-time ad double, clock rollback,
+boss steps never farmed, idle chest (30 min/charge, max 4, no overlap with offline), old saves.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+SAVE_KEY = "goddess-spring-v03"
+CHROME = os.environ.get("CHROME", "/usr/bin/google-chrome-stable")
+H = 3600 * 1000
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--index", type=Path, default=ROOT / "index.html")
+    url = ap.parse_args().index.resolve().as_uri()
+    fails: list[str] = []
+
+    def check(ok: bool, name: str, info: object = "") -> None:
+        print(("PASS " if ok else "FAIL ") + name, info)
+        if not ok:
+            fails.append(name)
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME, headless=True)
+
+        def page(query="?test", init=None, ctx=None):
+            ctx = ctx or browser.new_context(viewport={"width": 390, "height": 844})
+            if init:
+                ctx.add_init_script(init)
+            pg = ctx.new_page()
+            errs: list[str] = []
+            pg.on("pageerror", lambda e: errs.append(str(e)))
+            pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
+            pg.goto(url + query)
+            pg.wait_for_function("window.__gs")
+            pg.wait_for_timeout(300)
+            return pg, errs
+
+        pg, errs = page()
+        js = pg.evaluate
+        js("(() => { const s=__gs.state(); s.stage=10; s.step=5; s.wave=1; s.farmBoss=false; s.pendingStage=false; })()")
+        wealth = "(() => { const s=__gs.state(); return { gold:s.gold, stone:s.stone, star:s.star, exp:s.exp, level:s.level }; })()"
+
+        # under 2 minutes: nothing
+        w0 = js(wealth)
+        r = js(f"__gs.away(90*1000)")
+        check(r is None and not js("document.getElementById('offline-modal').open") and js(wealth) == w0, "under 2 minutes: no popup, no change", r)
+
+        # 3 hours at stage 10: 44,000 gold/h, 15 stars/h, not paid yet
+        r = js(f"__gs.away(3*{H})")
+        check(abs(r["hours"] - 3) < 0.01 and (r["stage"], r["step"]) == (10, 4), "3h away farms 10-4 for 3h", r)
+        exp = js("__gs.idleReward(3, 10, 4)")
+        check(r["gold"] == 132000 and exp["gold"] == 132000 and r["stone"] == 120 and r["star"] == 45 and r["exp"] == 2160,
+              "3h formula: gold 132,000 (44k/h), stone 120, star 45, exp 2,160", r)
+        check(js("document.getElementById('offline-modal').open") and js(wealth) == w0, "popup shown, nothing paid before claim")
+        body = js("document.getElementById('offline-body').innerText")
+        check("10-4" in body and "132,000" in body.replace("13.2만", "132,000") or "13.2만" in body, "popup shows step and totals", body[:80])
+
+        # reload: same pending, still unpaid, no extra time added
+        pg.reload(); pg.wait_for_function("window.__gs"); pg.wait_for_timeout(300)
+        r2 = js("__gs.state().pendingOffline")
+        check(r2 == r and js("document.getElementById('offline-modal').open") and js(wealth)["gold"] == w0["gold"], "after reload the same pending reward is shown, unpaid", r2 and r2["gold"])
+
+        # Esc closes without paying
+        pg.keyboard.press("Escape")
+        check(js("__gs.state().pendingOffline") is not None and js(wealth)["gold"] == w0["gold"], "closing the popup keeps the pending reward")
+
+        # double once in ?test, paid on claim
+        js("__gs.doubleOffline(); __gs.doubleOffline()")
+        r3 = js("__gs.state().pendingOffline")
+        check(r3["doubled"] and r3["gold"] == 264000 and r3["star"] == 90 and js("document.getElementById('offline-double').hidden"), "2x applies once and hides the button", r3)
+        before = js(wealth)
+        js("__gs.claimOffline()")
+        after = js(wealth)
+        check(after["gold"] - before["gold"] == 264000 and after["star"] - before["star"] == 90 and after["stone"] - before["stone"] == 240,
+              "claim pays doubled reward", {k: after[k] - before[k] for k in ("gold", "stone", "star")})
+        r = js("(() => { const s=__gs.state(); return { pending: s.pendingOffline, ago: Date.now() - s.lastSeen }; })()")
+        check(r["pending"] is None and 0 <= r["ago"] < 2000, "claim clears pending and sets lastSeen to now", r)
+
+        # cap at 8h
+        r = js(f"__gs.away(9*{H})")
+        check(abs(r["hours"] - 8) < 1e-9 and r["gold"] == 352000 and r["star"] == 120, "9h away pays the 8h cap", r)
+        js("__gs.claimOffline()")
+
+        # clock rolled back
+        r = js(f"""(() => {{ const s=__gs.state(); const future = Date.now() + {H}; s.lastSeen = future; s.pendingOffline = null;
+          const g = s.gold; __gs.away; grantOffline(); __gs.save();
+          return {{ pending: s.pendingOffline, lastSeenKept: s.lastSeen === future, gold: s.gold === g }}; }})()""")
+        check(r == {"pending": None, "lastSeenKept": True, "gold": True}, "clock rollback: no reward and lastSeen untouched", r)
+        js("__gs.state().lastSeen = Date.now()")
+
+        # boss steps never farmed
+        r = js("""(() => { const s=__gs.state(); const out=[];
+          for (const [st, sp, fb, ps] of [[3,11,false,false],[4,1,false,false],[5,10,true,false],[6,20,false,true]]) {
+            s.stage=st; s.step=sp; s.farmBoss=fb; s.pendingStage=ps; const f=farmStepForOffline(); out.push(f.step); }
+          s.stage=10; s.step=5; s.farmBoss=false; s.pendingStage=false; return out; })()""")
+        check(all(x not in (10, 20) for x in r), "offline farm step is never a boss step", r)
+
+        # idle chest
+        js("__gs.state().chestStored=0; __gs.state().chestAccMs=0")
+        js("__gs.addChestTime(29*60000)")
+        c1 = js("__gs.state().chestStored")
+        js("__gs.addChestTime(60000)")
+        c2 = js("__gs.state().chestStored")
+        js(f"__gs.addChestTime(3*{H})")
+        c3 = js("({ n: __gs.state().chestStored, acc: __gs.state().chestAccMs, label: document.getElementById('idle-chest-n').textContent })")
+        check(c1 == 0 and c2 == 1 and c3 == {"n": 4, "acc": 0, "label": "가득"}, "chest: 1 charge per 30 min, max 4, shows 가득", (c1, c2, c3))
+        before = js(wealth)
+        pg.click("#idle-chest")
+        after = js(wealth)
+        exp2 = js("__gs.idleReward(2, 10, 4)")
+        check(after["gold"] - before["gold"] == exp2["gold"] and after["star"] - before["star"] == 28 and js("__gs.state().chestStored") == 0,
+              "tapping the chest pays 4 x 30 min (stars 7 each) and empties it", {"gold": after["gold"] - before["gold"], "star": after["star"] - before["star"]})
+        r = js(f"(() => {{ const s=__gs.state(); s.chestAccMs=0; s.chestStored=0; __gs.tickChest(); __gs.tickChest(Date.now() + 3*{H}); return s.chestAccMs; }})()")
+        check(0 < r <= 65000 + 2000, "a 3h gap between ticks adds at most 65 s to the chest (offline pays that time)", r)  # +2 s: the live 1 s ticker
+        check(not errs, "no page/console errors", errs)
+        pg.context.close()
+
+        # ad slot outside ?test
+        pg, errs = page("")
+        js = pg.evaluate
+        js(f"__gs.away(3*{H}); __gs.doubleOffline()")
+        check(js("document.getElementById('toast').textContent") == "광고 준비 중입니다" and not js("__gs.state().pendingOffline.doubled"),
+              "without ?test the 2x button only says the ad is not ready")
+        pg.context.close()
+
+        # old save without new fields keeps party; recent lastSeen -> no popup
+        old = {"ver": 4, "gold": 500, "party": ["roro", "miri"], "owned": {"roro": {"star": 1, "shards": 0}, "miri": {"star": 2, "shards": 1}},
+               "train": {"atk": 0, "hp": 0, "crit": 0, "cdmg": 0, "aspd": 0}}
+        init = f"if(!sessionStorage.s){{const d={json.dumps(old)}; d.lastSeen=Date.now()-30000; localStorage.setItem('{SAVE_KEY}', JSON.stringify(d)); sessionStorage.s=1;}}"
+        pg, errs = page(init=init)
+        r = pg.evaluate("(() => { const s=__gs.state(); return { party: s.party, cap: s.offlineCapHours, chest: [s.chestAccMs, s.chestStored], pending: s.pendingOffline, open: document.getElementById('offline-modal').open }; })()")
+        check(r == {"party": ["roro", "miri"], "cap": 8, "chest": [0, 0], "pending": None, "open": False}, "old save loads with defaults, party kept, no popup", r)
+        check(not errs, "no errors on old save", errs)
+        browser.close()
+
+    print("---")
+    print("all idle checks passed" if not fails else f"{len(fails)} failed: {fails}")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

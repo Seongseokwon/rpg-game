@@ -241,6 +241,10 @@ function defaultState() {
     lastSeen: Date.now(),
     showNames: false,
     mail: { items: [], seeded: false },
+    offlineCapHours: 8,
+    pendingOffline: null,
+    chestAccMs: 0,
+    chestStored: 0,
   };
 }
 
@@ -254,7 +258,9 @@ let rosterFilter = '전체';
 let curAnim = { gold:null, stone:null, star:null };
 
 function save() {
-  S.lastSeen = Date.now();
+  const now = Date.now();
+  // Frozen while an offline reward is unclaimed; never moves backwards when the clock is rolled back.
+  if (!S.pendingOffline && now >= (S.lastSeen || 0)) S.lastSeen = now;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
 }
 function load() {
@@ -268,6 +274,10 @@ function load() {
     if (!S.skins) S.skins = {};
     if (!S.skinEq) S.skinEq = {};
     if (!S.clearedStage) S.clearedStage = {};
+    if (!(S.offlineCapHours > 0)) S.offlineCapHours = 8;
+    if (!S.pendingOffline || typeof S.pendingOffline !== 'object') S.pendingOffline = null;
+    S.chestAccMs = Math.max(0, +S.chestAccMs || 0);
+    S.chestStored = Math.max(0, Math.min(CHEST_MAX, S.chestStored|0));
     S.gachaPity = Math.max(0, Math.min(PITY_HARD, S.gachaPity|0));
     ensureTrain();
     if ((S.ver||0) < SAVE_VER) resetCompanions(true);
@@ -1303,7 +1313,10 @@ function stepClearReward() {
   S.gold += 30 * S.stage;
   const baseStone = 1 + Math.floor((S.stage-1)/10);
   S.stone += baseStone;
-  S.exp += 8 + S.stage;
+  addExp(8 + S.stage);
+}
+function addExp(n) {
+  S.exp += n;
   while (S.exp >= S.level * 20) { S.exp -= S.level * 20; S.level++; }
 }
 
@@ -3337,33 +3350,132 @@ function toast(msg) {
 
 function farmStepForOffline() {
   // already cleared steps only, no boss
-  if (S.farmBoss || S.pendingStage) return { stage:S.stage, step:S.step };
   let stage = S.stage, step = S.step;
-  if (step===1 && stage>1) { stage -= 1; step = 20; }
-  else if (step>1) step -= 1;
-  if (step===10 || step===20) step -= 1;
+  if (!S.farmBoss && !S.pendingStage) {
+    if (step===1 && stage>1) { stage -= 1; step = 20; }
+    else if (step>1) step -= 1;
+  }
+  if (step===10 || step===20) step -= 1;   // never farm a boss step
   return { stage, step };
 }
 
+const OFFLINE_MIN_MS = 2 * 60000;
+const OFFLINE_STEPS_PER_HOUR = 40;
+const OFFLINE_STAR_PER_HOUR = 15;
+const CHEST_FILL_MS = 30 * 60000;
+const CHEST_MAX = 4;
+// Rewards for farming already-cleared normal steps for `hours` (offline popup and idle chest share this).
+function idleReward(hours, stage, step) {
+  const steps = hours * OFFLINE_STEPS_PER_HOUR;
+  return {
+    hours, stage, step,
+    gold: Math.floor(steps * (30*stage + 80*stage)),
+    stone: Math.floor(steps * (1 + Math.floor((stage-1)/10))),
+    exp: Math.floor(steps * (8+stage)),
+    star: Math.floor(hours * OFFLINE_STAR_PER_HOUR),
+    doubled: false,
+  };
+}
+function grantIdle(r) {
+  S.gold += r.gold; S.stone += r.stone; S.star += r.star;
+  addExp(r.exp);
+}
 function grantOffline() {
+  if (S.pendingOffline) { showOfflineModal(); return; }
   const now = Date.now();
-  const ms = now - (S.lastSeen || now);
-  const hours = Math.min(8, ms / 3600000);
-  if (hours < 2/60) return; // ignore under 2 minutes
+  const last = S.lastSeen || now;
+  if (now < last) return;   // clock rolled back: no reward and lastSeen stays put
+  const ms = now - last;
+  if (ms < OFFLINE_MIN_MS) return;
+  const hours = Math.min(S.offlineCapHours || 8, ms / 3600000);
   const { stage, step } = farmStepForOffline();
-  const steps = hours * 40;
-  const gold = Math.floor(steps * (30*stage + 80*stage));
-  const stone = Math.floor(steps * (1 + Math.floor((stage-1)/10)));
-  const exp = Math.floor(steps * (8+stage));
-  S.gold += gold; S.stone += stone; S.exp += exp;
-  while (S.exp >= S.level * 20) { S.exp -= S.level * 20; S.level++; }
-  const h = Math.floor(hours), m = Math.floor((hours-h)*60);
-  document.getElementById('offline-body').innerHTML =
-    `<p>이미 클리어한 ${stage}-${step} 스텝을 약 ${h}시간 ${m}분 동안 반복 사냥한 보상입니다. 보스는 포함되지 않습니다.</p>
-     <ul><li>골드 ${fmt(gold)}</li><li>샘빛돌 ${fmt(stone)}</li><li>경험치 ${fmt(exp)}</li></ul>`;
-  document.getElementById('offline-modal').showModal();
-  S.lastSeen = now;
+  S.pendingOffline = idleReward(hours, stage, step);
   save();
+  showOfflineModal();
+}
+function idleRewardHtml(r) {
+  const row = (art, label, v) => `<li><img src="${ART[art]||''}" alt=""><span>${label}</span><b>${fmt(v)}</b></li>`;
+  return `<ul class="idle-rewards">${row('gold','골드',r.gold)}${row('stone','샘빛돌',r.stone)}${row('star','별 구슬',r.star)}<li><span class="exp-ico" aria-hidden="true">EXP</span><span>경험치</span><b>${fmt(r.exp)}</b></li></ul>`;
+}
+function showOfflineModal() {
+  const r = S.pendingOffline;
+  if (!r) return;
+  const h = Math.floor(r.hours), m = Math.floor((r.hours-h)*60);
+  document.getElementById('offline-body').innerHTML =
+    `<p>이미 클리어한 ${r.stage}-${r.step} 스텝을 약 ${h}시간 ${m}분 동안 반복 사냥한 보상입니다. 보스는 포함되지 않습니다.${r.doubled ? ' <b>2배 적용됨</b>' : ''}</p>` + idleRewardHtml(r);
+  document.getElementById('offline-double').hidden = !!r.doubled;
+  const dlg = document.getElementById('offline-modal');
+  if (!dlg.open) dlg.showModal();
+}
+function claimOffline() {
+  const r = S.pendingOffline;
+  if (!r) return;
+  grantIdle(r);
+  S.pendingOffline = null;
+  S.lastSeen = Date.now();
+  save();
+  document.getElementById('offline-modal').close();
+  toast('자리 비움 보상을 받았습니다');
+  renderUI();
+}
+// Ad slot only: no SDK yet. Succeeds instantly in ?test builds.
+function watchRewardedAd(cb) {
+  if (TEST_MODE) cb();
+  else toast('광고 준비 중입니다');
+}
+function doubleOffline() {
+  const r = S.pendingOffline;
+  if (!r || r.doubled) return;
+  watchRewardedAd(() => {
+    if (!S.pendingOffline || S.pendingOffline.doubled) return;
+    for (const k of ['gold','stone','star','exp']) r[k] *= 2;
+    r.doubled = true;
+    save();
+    showOfflineModal();
+  });
+}
+
+// Idle chest: fills while the page is alive. Each tick adds at most CHEST_TICK_CAP so time spent
+// frozen/closed is paid only by the offline popup, never twice.
+const CHEST_TICK_CAP = 65000;
+let chestLastTick = Date.now();
+function tickChest(now) {
+  now = now == null ? Date.now() : now;
+  const dt = Math.max(0, Math.min(CHEST_TICK_CAP, now - chestLastTick));
+  chestLastTick = now;
+  addChestTime(dt);
+}
+function addChestTime(dt) {
+  if (S.chestStored >= CHEST_MAX) { S.chestAccMs = 0; return; }
+  S.chestAccMs = (S.chestAccMs||0) + dt;
+  while (S.chestAccMs >= CHEST_FILL_MS && S.chestStored < CHEST_MAX) { S.chestAccMs -= CHEST_FILL_MS; S.chestStored++; }
+  if (S.chestStored >= CHEST_MAX) S.chestAccMs = 0;
+  renderChest();
+}
+function renderChest() {
+  const btn = document.getElementById('idle-chest');
+  if (!btn) return;
+  const full = S.chestStored >= CHEST_MAX;
+  const pct = full ? 100 : Math.floor(100 * (S.chestAccMs||0) / CHEST_FILL_MS);
+  btn.style.setProperty('--fill', pct + '%');
+  btn.classList.toggle('ready', S.chestStored > 0);
+  btn.classList.toggle('full', full);
+  document.getElementById('idle-chest-n').textContent = full ? '가득' : S.chestStored + '/' + CHEST_MAX;
+  const left = Math.ceil((CHEST_FILL_MS - (S.chestAccMs||0)) / 60000);
+  btn.setAttribute('aria-label', '방치 상자, ' + S.chestStored + '회분 쌓임' + (full ? ', 가득 참' : ', 다음까지 ' + left + '분'));
+}
+function claimChest() {
+  const n = S.chestStored;
+  if (!n) { toast('상자가 아직 차지 않았습니다 · 30분마다 1회분'); return; }
+  const { stage, step } = farmStepForOffline();
+  const r = idleReward(0.5 * n, stage, step);
+  r.star = n * Math.floor(0.5 * OFFLINE_STAR_PER_HOUR);   // 7 per charge, as the spec rounds per 30 min
+  grantIdle(r);
+  S.chestStored = 0;
+  save();
+  renderChest();
+  toast('방치 상자 ' + n + '회분: 골드 ' + fmt(r.gold) + ' · 샘빛돌 ' + fmt(r.stone) + ' · 별 구슬 ' + r.star);
+  renderUI();
 }
 
 
@@ -3668,7 +3780,9 @@ function bind() {
   document.getElementById('gacha-ok').onclick = () => document.getElementById('gacha-result').close();
   document.getElementById('btn-gacha-odds').onclick = openGachaOdds;
   document.getElementById('gacha-odds-ok').onclick = () => document.getElementById('gacha-odds').close();
-  document.getElementById('offline-ok').onclick = () => document.getElementById('offline-modal').close();
+  document.getElementById('offline-ok').onclick = claimOffline;
+  document.getElementById('offline-double').onclick = doubleOffline;
+  document.getElementById('idle-chest').onclick = claimChest;
   document.querySelectorAll('.shop-item button').forEach(b => b.onclick = () => {
     if (b.dataset.buy==='restore' && S.gear[S.selSlot].broken && S.restore>0) { useRestore(); return; }
     buy(b.dataset.buy);
@@ -3827,7 +3941,9 @@ window.__gs = {
   arrived() { return battle.mobs.filter(m => m.hp>0 && m.arrived).length; },
   resetCompanions: () => resetCompanions(false),
   pull, pullForced: (arr) => pull(arr.length, arr), gachaOdds, openGachaOdds,
-  openSummon, closeSummon, pullFree: () => pull(1, null, true), seoulDay,
+  openSummon, closeSummon,
+  away(ms) { S.pendingOffline = null; S.lastSeen = Date.now() - ms; grantOffline(); return S.pendingOffline; },
+  addChestTime, claimChest, claimOffline, doubleOffline, tickChest, idleReward, pullFree: () => pull(1, null, true), seoulDay,
   grant(id, star, shards) {
     S.owned[id] = { star: star||1, shards: shards||0 };
     if (S.skins) S.skins[id+'-base']=true;
@@ -3870,4 +3986,8 @@ Promise.resolve(loadImages()).then(() => {
   window.addEventListener('resize', resizeCanvas);
   loop(performance.now());
   setInterval(save, 5000);
+  renderChest();
+  setInterval(() => tickChest(), 1000);
+  // Returning to a tab the browser froze: settle the gap like a fresh boot.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { chestLastTick = Date.now(); grantOffline(); } });
 });
