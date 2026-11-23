@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Regression: ally feet stay on groundY after the field resizes.
+
+Shows or hides the boss-challenge bar and switches tabs at 390x844 and
+1100x800. Packed index.html is copied and a temporary __unitPos probe is
+injected for the check only; it is not part of the game source.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+CHROME = os.environ.get("CHROME", "/usr/bin/google-chrome-stable")
+TOL_PX = 2.0
+
+PROBE = """
+  unitPos() {
+    resizeCanvas();
+    const w = world();
+    const vw = battle.viewW, vh = battle.viewH;
+    const dpr = (canvas() && vw) ? (canvas().width / vw) : 2;
+    const party = (battle.party||[]).map(p => {
+      const lay = (partyLayout().find(s => s.id===p.id) || {});
+      const feetCss = (p.y + w.yOff) * w.sx / dpr;
+      const t = (p.groundT != null ? p.groundT : lay.groundT) || 0;
+      const expectedCss = vh * (0.62 + t * 0.22);
+      return {id:p.id, x:p.x, y:p.y, layoutY:lay.y, groundT:t, scale:p.scale,
+        feetCss, expectedCss, dyCss: feetCss - expectedCss};
+    });
+    return {viewW:vw, viewH:vh, yOff:w.yOff, sx:w.sx, compact: !!(document.getElementById('field-wrap')&&document.getElementById('field-wrap').classList.contains('compact')),
+      bossActionHidden: !!(document.getElementById('boss-action')&&document.getElementById('boss-action').hidden), party};
+  },
+  layout: partyLayout,"""
+
+
+def inject_probe(src: Path, dest: Path) -> None:
+    html = src.read_text()
+    needle = "layout: partyLayout,"
+    if needle not in html:
+        raise SystemExit("could not inject unitPos probe: layout: partyLayout, not found")
+    dest.write_text(html.replace(needle, PROBE, 1))
+
+
+def worst_dy(snap: dict) -> float:
+    party = snap.get("party") or []
+    if not party:
+        return 999.0
+    return max(abs(p.get("dyCss") or 0) for p in party)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--index", type=Path, default=ROOT / "index.html")
+    args = ap.parse_args()
+    index = args.index.resolve()
+    if not index.is_file():
+        print("FAIL missing packed index at", index)
+        return 1
+
+    fails: list[str] = []
+
+    def check(ok: bool, name: str, info: object = "") -> None:
+        print(("PASS " if ok else "FAIL ") + name, info)
+        if not ok:
+            fails.append(name)
+
+    with tempfile.TemporaryDirectory() as td:
+        probed = Path(td) / "index.html"
+        inject_probe(index, probed)
+        url = probed.as_uri()
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, headless=True)
+
+            def open_page(width: int, height: int):
+                ctx = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=1 if width >= 860 else 2)
+                pg = ctx.new_page()
+                errs: list[str] = []
+                pg.on("pageerror", lambda e: errs.append(str(e)))
+                pg.goto(url + "?test", wait_until="domcontentloaded")
+                pg.wait_for_function("window.__gs")
+                pg.wait_for_timeout(400)
+                pg.evaluate(
+                    """() => {
+                      __gs.grant('danbi', 1, 0);
+                      __gs.grant('tani', 1, 0);
+                      __gs.grant('haneul', 1, 0);
+                      __gs.setNames(true);
+                      __gs.tab('battle');
+                      __gs.farmStage();
+                    }"""
+                )
+                pg.wait_for_timeout(400)
+                return pg, errs
+
+            def snap(pg):
+                pg.evaluate("() => { resizeCanvas && 0; }")
+                # wait a couple of frames so draw() can resize + relayout
+                pg.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+                return pg.evaluate("() => __gs.unitPos()")
+
+            def assert_ground(pg, name: str, errs: list[str]) -> dict:
+                s = snap(pg)
+                dy = worst_dy(s)
+                check(not errs, name + " no page errors", errs)
+                check(len(s.get("party") or []) == 4, name + " party of 4", [p.get("id") for p in (s.get("party") or [])])
+                check(dy <= TOL_PX, name + " feet within 2px of groundY",
+                      {"maxDyCss": round(dy, 3), "view": [s.get("viewW"), s.get("viewH")],
+                       "compact": s.get("compact"), "barHidden": s.get("bossActionHidden"),
+                       "party": s.get("party")})
+                return s
+
+            # --- 390x844 ---
+            pg, errs = open_page(390, 844)
+            s0 = assert_ground(pg, "390 bar shown (farmStage)", errs)
+            # hide the bar
+            pg.evaluate("() => { const S=__gs.state(); S.pendingStage=false; S.farmBoss=false; __gs.tab('battle'); }")
+            pg.wait_for_timeout(300)
+            assert_ground(pg, "390 bar hidden", errs)
+            # show again
+            pg.evaluate("() => { const S=__gs.state(); S.pendingStage=true; S.step=19; __gs.tab('battle'); }")
+            pg.wait_for_timeout(300)
+            assert_ground(pg, "390 bar shown again", errs)
+            pg.evaluate("() => __gs.tab('train')")
+            pg.wait_for_timeout(300)
+            assert_ground(pg, "390 train tab compact", errs)
+            pg.evaluate("() => __gs.tab('battle')")
+            pg.wait_for_timeout(300)
+            assert_ground(pg, "390 back to battle", errs)
+            pg.context.close()
+
+            # --- wide 1100x800, where #phone:has(#boss-action) shrinks the field ---
+            pg, errs = open_page(1100, 800)
+            s1 = assert_ground(pg, "wide bar shown (farmStage)", errs)
+            check(s1.get("bossActionHidden") is False, "wide boss-action visible", s1.get("bossActionHidden"))
+            # field should actually have shrunk vs a hidden-bar size
+            pg.evaluate("() => { const S=__gs.state(); S.pendingStage=false; S.farmBoss=false; __gs.tab('battle'); }")
+            pg.wait_for_timeout(300)
+            s2 = assert_ground(pg, "wide bar hidden", errs)
+            check((s2.get("viewH") or 0) > (s1.get("viewH") or 0), "wide field grows when bar hides",
+                  {"barOn": s1.get("viewH"), "barOff": s2.get("viewH")})
+            pg.evaluate("() => { const S=__gs.state(); S.pendingStage=true; S.step=19; __gs.tab('battle'); }")
+            pg.wait_for_timeout(300)
+            assert_ground(pg, "wide bar shown again", errs)
+            pg.evaluate("() => __gs.tab('train')")
+            pg.wait_for_timeout(300)
+            assert_ground(pg, "wide train tab compact", errs)
+            pg.evaluate("() => __gs.tab('battle')")
+            pg.wait_for_timeout(300)
+            assert_ground(pg, "wide back to battle", errs)
+            pg.context.close()
+            browser.close()
+
+    if fails:
+        print(len(fails), "relayout checks failed")
+        return 1
+    print("all relayout checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
