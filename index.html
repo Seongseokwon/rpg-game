@@ -791,6 +791,11 @@ button:focus-visible, input:focus-visible {
   }
   #skills { flex: none; }
   #panel .pane { height: auto; overflow: visible; }
+  /* Battle tab must fit above the nav on a 390x844 phone; party health goes first so short screens cut the hint text, not HP. */
+  #battle-scene { min-height: clamp(180px, 52vw, 300px); }
+  #panel.battle-mode #battle-strip { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 9px 13px; }
+  #battle-party { order: -1; margin: 0 0 8px; padding: 0 0 8px; border-top: 0; border-bottom: 1px solid #d9c6a5; }
+  #battle-goal { margin-top: 4px; }
 }
 @media (max-height: 640px) {
   #stagebar { padding: 7px 10px; }
@@ -3982,12 +3987,17 @@ function renderEnhance() {
   const g = S.gear[S.selSlot];
   const lv = g.lv;
   const t = Math.min(25, lv+1);
-  document.getElementById('enh-title').textContent = `${SLOT_KR[S.selSlot]} +${lv}`;
+  document.getElementById('enh-title').textContent = `${SLOT_KR[S.selSlot]} ${g.broken ? '파손 ' : ''}+${lv}`;
   const btn = document.getElementById('btn-enh');
   const restore = document.getElementById('btn-restore');
   if (restore) restore.disabled = !g.broken || S.restore <= 0;
   const row = ENHANCE[t];
-  if (lv>=25) {
+  if (g.broken) {
+    document.getElementById('enh-chance').textContent = '파손된 장비는 강화할 수 없습니다. 복원석으로 +'+lv+' 그대로 고치거나, 상점의 안전선 복구(+20으로 복구)를 쓰세요.';
+    document.getElementById('enh-cost').textContent = '보유 복원석 ' + fmt(S.restore) + '개';
+    btn.textContent = '장비 파손';
+    btn.disabled = true;
+  } else if (lv>=25) {
     document.getElementById('enh-chance').textContent = '이미 최고 단계입니다';
     document.getElementById('enh-cost').textContent = '';
     btn.textContent = g.broken ? '장비 파손' : '최고 강화 단계';
@@ -4143,12 +4153,12 @@ function toggleParty(id) {
   if (i>=0) {
     S.party = S.party.filter(x => x!==id);
     if (!S.party.includes('roro')) S.party.unshift('roro');
-    toast(HEROES[id].name+'을 파티에서 뺐습니다');
+    toast(josa(HEROES[id].name,'을','를')+' 파티에서 뺐습니다');
   } else {
     const comps = S.party.filter(x => x!=='roro');
     if (comps.length>=3) { toast('파티는 동료 세 명까지 넣을 수 있습니다'); return; }
     S.party = ['roro', ...comps, id];
-    toast(HEROES[id].name+'이 파티에 합류했습니다');
+    toast(josa(HEROES[id].name,'이','가')+' 파티에 합류했습니다');
   }
   syncPartyCombat();
   renderSkillBar();
@@ -4347,7 +4357,7 @@ function onSkinClick(id) {
     if (!S.owned[s.hero]) { toast('동료를 보유해야 스킨을 착용할 수 있습니다'); return; }
     S.skinEq[s.hero] = id;
     save(); renderUI();
-    toast(s.name+'을 착용했습니다');
+    toast(josa(s.name,'을','를')+' 착용했습니다');
     return;
   }
   // locked: offer cheapest test path via a toast; shop also sells
@@ -4367,7 +4377,7 @@ function buySkin(id, pay) {
   S.skins[id] = true;
   if (S.owned[s.hero]) S.skinEq[s.hero] = id;
   save(); renderUI();
-  toast(s.name+'을 얻었습니다. 보유 효과는 로로에게 적용됩니다.');
+  toast(josa(s.name,'을','를')+' 얻었습니다. 보유 효과는 로로에게 적용됩니다.');
 }
 
 
@@ -4583,6 +4593,8 @@ function hasBatchim(word) {
   if (c < 0xAC00 || c > 0xD7A3) return false;
   return ((c - 0xAC00) % 28) !== 0;
 }
+// josa('미리','이','가') -> '미리가'
+function josa(word, withBatchim, without) { return word + (hasBatchim(word) ? withBatchim : without); }
 function skillList() {
   const lv = (id) => S.skillLv[id] || 1;
   return [
@@ -4709,7 +4721,7 @@ function levelSkill() {
   S.gold -= s.cost;
   S.skillLv[s.id] = (S.skillLv[s.id]||1) + 1;
   save(); renderUI(); openSkillSheet(s.id);
-  toast(s.name+' 레벨이 '+S.skillLv[s.id]+'이 되었습니다');
+  toast(s.name+' 레벨이 올랐습니다 (Lv.'+S.skillLv[s.id]+')');
 }
 
 function startSkillPreview(s) {
@@ -4841,7 +4853,7 @@ function showGachaResult(got) {
     const nw = got.filter(g=>g.isNew).map(g=>g.name);
     const sh = got.filter(g=>g.shard).length;
     const bits = [];
-    if (nw.length) bits.push(nw.join(', ')+'이 새로 합류했습니다.');
+    if (nw.length) bits.push(josa(nw.join(', '),'이','가')+' 새로 합류했습니다.');
     if (sh) bits.push('중복 '+sh+'장은 조각으로 들어갔습니다.');
     sum.textContent = bits.join(' ') || '소원 우물 결과입니다.';
   }
@@ -4949,7 +4961,7 @@ function buy(what) {
     S.stone-=40; S.gold-=1000;
     const s = S.selSlot && S.gear[S.selSlot].broken ? S.selSlot : broken[0];
     S.gear[s].broken=false; S.gear[s].lv=Math.min(S.gear[s].lv,20);
-    toast(SLOT_KR[s]+'를 안전선으로 복구했습니다');
+    toast(josa(SLOT_KR[s],'을','를')+' 안전선으로 복구했습니다');
   }
   save(); renderUI();
 }
@@ -4959,7 +4971,7 @@ function useRestore() {
   if (!S.gear[s].broken) { toast('파손된 부위가 아닙니다'); return; }
   if (S.restore<=0) { toast('복원석이 없습니다'); return; }
   S.restore--; S.gear[s].broken=false;
-  toast(SLOT_KR[s]+'를 복원했습니다');
+  toast(josa(SLOT_KR[s],'을','를')+' 복원했습니다');
   save(); renderUI();
 }
 

@@ -689,6 +689,11 @@ button:focus-visible, input:focus-visible {
   }
   #skills { flex: none; }
   #panel .pane { height: auto; overflow: visible; }
+  /* Battle tab must fit above the nav on a 390x844 phone; party health goes first so short screens cut the hint text, not HP. */
+  #battle-scene { min-height: clamp(180px, 52vw, 300px); }
+  #panel.battle-mode #battle-strip { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 9px 13px; }
+  #battle-party { order: -1; margin: 0 0 8px; padding: 0 0 8px; border-top: 0; border-bottom: 1px solid #d9c6a5; }
+  #battle-goal { margin-top: 4px; }
 }
 @media (max-height: 640px) {
   #stagebar { padding: 7px 10px; }

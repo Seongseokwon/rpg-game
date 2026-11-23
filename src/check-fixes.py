@@ -86,6 +86,29 @@ def main() -> int:
           const br = __gs.heroStats('roro').atk; s.gear.weapon.lv = 0; const base = __gs.heroStats('roro').atk;
           s.gear.weapon.broken = false; return { ok, br, base }; }""")
         check(r["br"] < r["ok"] and abs(r["br"] - r["base"]) < 1e-9, "broken weapon grants no attack", r)
+
+        # #6 enhance pane for broken gear hides chance and cost
+        r = pg.evaluate("""() => { const s = __gs.state(); s.selSlot = 'weapon'; s.gear.weapon.lv = 11; s.gear.weapon.broken = true;
+          __gs.tab('enhance'); const t = id => document.getElementById(id).textContent;
+          const out = { title: t('enh-title'), chance: t('enh-chance'), cost: t('enh-cost') };
+          s.gear.weapon.broken = false; s.gear.weapon.lv = 0; __gs.tab('battle'); return out; }""")
+        check("파손" in r["title"] and "성공 확률" not in r["chance"] and "골드" not in r["cost"], "#6 broken gear pane shows no chance/cost", r)
+
+        # #7 Korean particles follow the final consonant
+        r = pg.evaluate("[josa('미리','이','가'), josa('노을','이','가'), josa('갑옷','을','를'), josa('투구','을','를')]")
+        check(r == ["미리가", "노을이", "갑옷을", "투구를"], "#7 josa picks 이/가 and 을/를", r)
+        pg.evaluate("__gs.pullForced(['miri'])")
+        summary = pg.evaluate("document.getElementById('gacha-summary').textContent")
+        check("미리가 새로 합류" in summary, "#7 gacha summary particle", summary)
+
+        # #8 full party health list is visible above the nav without scrolling (390x844)
+        pg.evaluate("__gs.grant('tani',1,0); __gs.grant('haneul',1,0); __gs.tab('battle')")
+        pg.wait_for_timeout(300)
+        r = pg.evaluate("""() => { const m = document.getElementById('game-main'); m.scrollTop = 0;
+          const l = document.getElementById('battle-party-list').getBoundingClientRect();
+          return { rows: document.querySelectorAll('#battle-party-list li').length, listBottom: l.bottom,
+                   mainBottom: m.getBoundingClientRect().bottom, navTop: document.getElementById('nav').getBoundingClientRect().top }; }""")
+        check(r["rows"] == 4 and r["listBottom"] <= min(r["mainBottom"], r["navTop"]), "#8 4-member party health visible above nav", r)
         check(not errs, "no page errors", errs)
         browser.close()
 
