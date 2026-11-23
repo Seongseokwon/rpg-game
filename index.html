@@ -426,14 +426,6 @@ html, body {
 .card .cn { font-weight: 800; font-size: 12px; }
 .card .meta { font-size: 10px; color: var(--ink-soft); }
 .card .stars { color: #e09a22; font-size: 11px; letter-spacing: -1px; }
-#gacha-box {
-  margin-top: 8px; background: #efe0bc; border: 2px solid #c9a36a; border-radius: 12px; padding: 8px;
-  text-align: center;
-}
-#gacha-box p { font-size: 12px; color: #5a3a16; margin-bottom: 6px; }
-#gacha-pity { font-weight: 800; color: #6a3a10; }
-#gacha-pity.soft { color: #a2470f; }
-#btn-gacha-odds { margin-top: 8px; min-height: 44px; padding: 0 14px; border: 1px solid #b08a52; border-radius: 10px; background: #f7ecd0; color: #5a3a16; font: inherit; font-size: 13px; cursor: pointer; }
 #gacha-odds .odds { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
 #gacha-odds .odds th, #gacha-odds .odds td { padding: 6px 4px; border-bottom: 1px solid #e0cfa8; text-align: center; }
 .odds .rb { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; color: #fff; }
@@ -593,14 +585,14 @@ button:focus-visible, input:focus-visible {
 .cur small { color: #b9c9bc; font-size: 11px; }
 .cur span { font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 #hud-actions { grid-column: 3; grid-row: 1; display: flex; align-items: center; gap: 6px; }
-#btn-mail, #btn-settings {
+#btn-summon, #btn-mail, #btn-settings {
   position: relative;
   width: 44px; height: 44px; margin: 0; padding: 0;
   border: 1px solid var(--forest-line); border-radius: 10px;
   background: var(--forest); box-shadow: none;
   color: #f4e7c2; font-size: 20px; line-height: 1; cursor: pointer; flex: none;
 }
-#btn-mail .mail-glyph, #btn-settings .hud-ico { display: block; width: 28px; height: 28px; margin: auto; object-fit: contain; }
+#btn-mail .mail-glyph, #btn-settings .hud-ico, #btn-summon .hud-ico { display: block; width: 28px; height: 28px; margin: auto; object-fit: contain; }
 #mail-badge {
   position: absolute; top: -5px; right: -5px;
   min-width: 18px; height: 18px; padding: 0 5px;
@@ -610,6 +602,8 @@ button:focus-visible, input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 #mail-badge[hidden] { display: none !important; }
+#summon-badge { position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; background: #e4453a; box-shadow: 0 0 0 2px var(--forest-deep, #132016); }
+#summon-badge[hidden] { display: none !important; }
 #settings-pop { top: 50px; right: 2px; min-width: 196px; }
 #settings-pop label { min-height: 36px; }
 
@@ -1474,6 +1468,60 @@ button:focus-visible, input:focus-visible {
 @media (max-width: 859px) {
   #panel .pane.on { padding-bottom: 72px; }
 }
+
+/* ===== summon screen (issue #11): covers the phone incl. HUD and nav ===== */
+#summon-overlay {
+  position: absolute; inset: 0; z-index: 30;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom));
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 50% 35%, #2e5a3c 0%, #142a1c 60%, #0b170f 100%);
+  color: #f4e7c2;
+}
+#summon-overlay[hidden] { display: none; }
+.summon-top { display: grid; grid-template-columns: 44px minmax(0,1fr) auto 44px; align-items: center; gap: 6px; flex: none; }
+.summon-top h2 { font-size: 20px; text-align: center; margin: 0; }
+#summon-back, #summon-close {
+  width: 44px; height: 44px; border: 1px solid var(--forest-line); border-radius: 10px;
+  background: var(--forest); color: #f4e7c2; font-size: 22px; line-height: 1; cursor: pointer;
+}
+.summon-star { display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: #0b170fcc; border: 1px solid var(--forest-line); font-size: 14px; font-variant-numeric: tabular-nums; }
+.summon-star img { width: 20px; height: 20px; object-fit: contain; }
+#summon-tabs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; flex: none; }
+#summon-tabs button {
+  min-height: 44px; padding: 4px; border-radius: 10px; border: 1px solid var(--forest-line);
+  background: #17251e; color: #d9e4cf; font: inherit; font-size: 13px; line-height: 1.2; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; word-break: keep-all;
+}
+#summon-tabs button.on { background: var(--amber); color: #37280d; border-color: var(--amber); }
+#summon-tabs button:disabled { opacity: .55; cursor: not-allowed; }
+#summon-tabs small { font-size: 11px; color: #b9c9bc; }
+#summon-showcase { position: relative; flex: 1 1 auto; min-height: 150px; overflow: hidden; }
+#summon-showcase .stage { position: absolute; left: 0; right: 0; top: 50%; height: min(100%, 340px); transform: translateY(-50%); }
+#summon-showcase .stage::before { content: ""; position: absolute; left: 10%; right: 10%; bottom: 4%; height: 22%; border-radius: 50%; background: radial-gradient(ellipse, #f2c14b55, transparent 70%); }
+#summon-showcase .sc { position: absolute; bottom: 6%; height: 62%; max-width: 46%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 6px 8px #0008); }
+#summon-showcase .sc0 { left: 2%;  height: 50%; }
+#summon-showcase .sc5 { right: 2%; height: 50%; }
+#summon-showcase .sc1 { left: 14%; height: 66%; bottom: 10%; }
+#summon-showcase .sc4 { right: 14%; height: 66%; bottom: 10%; }
+#summon-showcase .sc2 { left: 30%; height: 80%; bottom: 8%; z-index: 1; }
+#summon-showcase .sc3 { right: 26%; height: 84%; bottom: 6%; z-index: 2; }
+.summon-info { flex: none; background: #f7edd7; color: #4a3318; border: 2px solid #c9a36a; border-radius: 14px; padding: 10px 12px; }
+.summon-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.summon-head h3 { font-size: 17px; color: #5a3a16; margin: 0; }
+#btn-gacha-odds { min-height: 44px; padding: 0 12px; border: 1px solid #b08a52; border-radius: 10px; background: #fff8e8; color: #5a3a16; font: inherit; font-size: 13px; cursor: pointer; flex: none; }
+.summon-info p { font-size: 13px; line-height: 1.45; margin-top: 4px; word-break: keep-all; }
+#gacha-pity { font-weight: 800; color: #6a3a10; }
+#gacha-pity.soft { color: #a2470f; }
+#odds-pity { text-align: center; font-weight: 800; color: #6a3a10; margin: 2px 0 4px; }
+.summon-btns { flex: none; display: flex; flex-direction: column; gap: 8px; }
+#btn-pull-free {
+  min-height: 44px; border: 0; border-radius: 12px; font: inherit; font-size: 15px; cursor: pointer;
+  background: linear-gradient(180deg, #6fd18a, #2f9a52); color: #fff; box-shadow: 0 3px 0 #1d6a36;
+}
+#btn-pull-free:disabled { background: #3a4a40; color: #b9c9bc; box-shadow: none; cursor: default; }
+.summon-btns .gbtns button { flex: 1; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+.summon-btns .gbtns small { font-size: 12px; opacity: .9; }
 </style>
 </head>
 <body>
@@ -1492,6 +1540,10 @@ button:focus-visible, input:focus-visible {
           <div class="cur" id="cur-star"><img alt=""><div><small>별 구슬</small><span>0</span></div></div>
         </div>
         <div id="hud-actions">
+          <button type="button" id="btn-summon" aria-label="소환" aria-expanded="false" aria-controls="summon-overlay">
+            <img class="hud-ico" data-art="star" alt="">
+            <span id="summon-badge" hidden></span>
+          </button>
           <button type="button" id="btn-mail" aria-label="우편함" aria-expanded="false" aria-controls="mail-overlay">
             <img class="mail-glyph" data-art="hudMail" alt="">
             <span id="mail-badge" hidden>0</span>
@@ -1592,16 +1644,6 @@ button:focus-visible, input:focus-visible {
         <div id="skin-bonus"></div>
         <div class="sec-title">동료 스킨</div>
         <div id="skin-panel"></div>
-        <div id="gacha-box">
-          <div class="sec-title">샘마을 소원 우물</div>
-          <p>별 구슬로 동료를 뽑습니다. 1회 100개, 10회 1,000개이며, 10회는 영웅 이상 1장을 보장합니다.</p>
-          <p id="gacha-pity" aria-live="polite"></p>
-          <div class="gbtns">
-            <button id="btn-pull1">1회 뽑기</button>
-            <button id="btn-pull10">10회 뽑기</button>
-          </div>
-          <button type="button" id="btn-gacha-odds">출현 확률 보기</button>
-        </div>
       </section>
       <section class="pane" id="pane-skill" aria-labelledby="jobs-title" tabindex="-1">
         <div class="sec-title" id="jobs-title">스킬과 전직</div>
@@ -1692,6 +1734,7 @@ button:focus-visible, input:focus-visible {
     </div></dialog>
     <dialog class="modal" id="gacha-odds" aria-labelledby="gacha-odds-title"><div class="box">
       <h3 id="gacha-odds-title">소원 우물 출현 확률</h3>
+      <p id="odds-pity"></p>
       <div id="gacha-odds-body"></div>
       <button class="ok" id="gacha-odds-ok">닫기</button>
     </div></dialog>
@@ -1753,6 +1796,35 @@ button:focus-visible, input:focus-visible {
         <div class="mail-foot">
           <button type="button" class="ok" id="mail-claim-all">모두 받기</button>
           <button type="button" id="mail-close">닫기</button>
+        </div>
+      </div>
+    </div>
+    <div id="summon-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="summon-title">
+      <div class="summon-top">
+        <button type="button" id="summon-back" aria-label="뒤로 가기">‹</button>
+        <h2 id="summon-title">동료 소환</h2>
+        <span class="summon-star"><img data-art="star" alt=""><span id="summon-star-n">0</span></span>
+        <button type="button" id="summon-close" aria-label="닫기">✕</button>
+      </div>
+      <div id="summon-tabs" role="tablist" aria-label="소환 분류">
+        <button type="button" role="tab" aria-selected="true" class="on">상시 동료 소환</button>
+        <button type="button" role="tab" aria-selected="false" disabled>픽업 소환<small>준비 중</small></button>
+        <button type="button" role="tab" aria-selected="false" disabled>장비 소환<small>준비 중</small></button>
+      </div>
+      <div id="summon-showcase" aria-hidden="true"></div>
+      <div class="summon-info">
+        <div class="summon-head">
+          <h3>샘마을 소원 우물</h3>
+          <button type="button" id="btn-gacha-odds" aria-label="확률 정보">ⓘ 확률 정보</button>
+        </div>
+        <p>별 구슬로 샘마을의 동료를 부릅니다. 1회 100개, 10회 1,000개이며, 10회는 영웅 이상 1장을 보장합니다.</p>
+        <p id="gacha-pity" aria-live="polite"></p>
+      </div>
+      <div class="summon-btns">
+        <button type="button" id="btn-pull-free">무료 1회 소환</button>
+        <div class="gbtns">
+          <button id="btn-pull1">1회 소환<small>별 구슬 100</small></button>
+          <button id="btn-pull10">10회 소환<small>별 구슬 1,000</small></button>
         </div>
       </div>
     </div>
@@ -3962,7 +4034,7 @@ function renderUI() {
 
   if (!enhFx) renderEnhance();
   if (S.tab==='party' && !starFx) renderPartyPane();
-  if (S.tab==='party') renderGachaPity();
+  renderSummon();
   if (S.tab==='shop') renderShopSkins();
   if (S.tab==='skill' && !skillSheetOpen) { renderSkills(); renderJobs(); }
   if (S.tab==='train') renderTraining();
@@ -4860,10 +4932,13 @@ function applyPullUnit(unit) {
   }
   return res;
 }
-function pull(n, forced) {
+function pull(n, forced, free) {
   const cost = n===10?1000:100;
-  if (!forced && S.star < cost) { toast('별 구슬이 부족합니다'); return null; }
-  if (!forced) S.star -= cost;
+  if (free) {
+    if (!freeSummonReady()) { toast('오늘 무료 소환은 이미 사용했습니다'); return null; }
+    S.gachaFreeDay = seoulDay();
+  } else if (!forced && S.star < cost) { toast('별 구슬이 부족합니다'); return null; }
+  if (!forced && !free) S.star -= cost;
   const units = [];
   for (let i=0;i<n;i++) {
     if (forced && forced[i]) units.push({ ...GACHA_POOL.find(x=>x.id===forced[i]) });
@@ -4918,7 +4993,57 @@ function showGachaResult(got) {
     sum.textContent = bits.join(' ') || '소원 우물 결과입니다.';
   }
   document.getElementById('gacha-result').showModal();
+  renderSummon();
+}
+// Daily free summon resets at midnight Asia/Seoul.
+const SEOUL_DAY = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' });
+function seoulDay(now) { return SEOUL_DAY.format(now == null ? Date.now() : now); }
+function freeSummonReady() { return S.gachaFreeDay !== seoulDay(); }
+const SUMMON_SHOWCASE = ['miri','saebyeol','noel','haneul','nunhwa','tani'];
+function renderSummonBadge() {
+  const badge = document.getElementById('summon-badge');
+  const btn = document.getElementById('btn-summon');
+  if (!badge || !btn) return;
+  const ready = freeSummonReady();
+  badge.hidden = !ready;
+  btn.setAttribute('aria-label', ready ? '소환, 오늘 무료 소환 가능' : '소환');
+}
+function renderSummon() {
+  renderSummonBadge();
+  if (!summonOpen) return;
+  document.getElementById('summon-star-n').textContent = fmt(S.star);
+  const free = document.getElementById('btn-pull-free');
+  const ready = freeSummonReady();
+  free.disabled = !ready;
+  free.textContent = ready ? '무료 1회 소환 (0/1)' : '무료 소환 1/1 사용 · 내일 다시';
   renderGachaPity();
+}
+let summonOpen = false;
+function openSummon() {
+  if (typeof closeMail === 'function') closeMail();
+  summonOpen = true;
+  const ov = document.getElementById('summon-overlay');
+  const show = document.getElementById('summon-showcase');
+  if (!show.childElementCount) {
+    show.innerHTML = '<div class="stage">' + SUMMON_SHOWCASE.map((id, i) => `<img class="sc sc${i}" src="${ART[id]||''}" alt="">`).join('') + '</div>';
+  }
+  ov.hidden = false;
+  document.getElementById('phone').classList.add('summon-open');
+  document.getElementById('btn-summon').setAttribute('aria-expanded', 'true');
+  renderSummon();
+  document.getElementById('summon-close').focus({ preventScroll: true });
+}
+function closeSummon() {
+  const res = document.getElementById('gacha-result');
+  if (res.open) { res.close(); return; }   // close the result first, then the screen
+  const odds = document.getElementById('gacha-odds');
+  if (odds.open) odds.close();
+  summonOpen = false;
+  document.getElementById('summon-overlay').hidden = true;
+  document.getElementById('phone').classList.remove('summon-open');
+  const btn = document.getElementById('btn-summon');
+  btn.setAttribute('aria-expanded', 'false');
+  btn.focus({ preventScroll: true });
 }
 function renderGachaPity() {
   const el = document.getElementById('gacha-pity');
@@ -4926,6 +5051,8 @@ function renderGachaPity() {
   const pity = S.gachaPity||0;
   el.textContent = '전설 천장 ' + pity + '/' + PITY_HARD + (pity >= PITY_SOFT ? ' · 전설 확률이 높아지는 구간입니다' : '');
   el.classList.toggle('soft', pity >= PITY_SOFT);
+  const op = document.getElementById('odds-pity');
+  if (op) op.textContent = '현재 ' + el.textContent;
 }
 function fmtRate(v) { return (Math.round(v*10)/10) + '%'; }
 function openGachaOdds() {
@@ -4940,6 +5067,7 @@ function openGachaOdds() {
        <li>10회 뽑기에서 영웅 이상이 한 장도 없으면 마지막 장이 영웅으로 바뀝니다. 이 보정은 전설 천장 횟수를 바꾸지 않습니다.</li>
      </ul>
      <p class="odds-pool">${[1,2,3,4].map(g => '<b>'+RARE_KR[g]+'</b> '+names(g)).join('<br>')}</p>`;
+  renderGachaPity();
   document.getElementById('gacha-odds').showModal();
 }
 
@@ -5415,6 +5543,11 @@ function bind() {
   document.getElementById('use-protect').checked = !!S.useProtect;
   document.getElementById('btn-pull1').onclick = () => pull(1);
   document.getElementById('btn-pull10').onclick = () => pull(10);
+  document.getElementById('btn-pull-free').onclick = () => pull(1, null, true);
+  document.getElementById('btn-summon').onclick = (e) => { e.stopPropagation(); showSettings(false); summonOpen ? closeSummon() : openSummon(); };
+  document.getElementById('summon-back').onclick = closeSummon;
+  document.getElementById('summon-close').onclick = closeSummon;
+  document.getElementById('summon-overlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeSummon(); } });
   document.getElementById('gacha-ok').onclick = () => document.getElementById('gacha-result').close();
   document.getElementById('btn-gacha-odds').onclick = openGachaOdds;
   document.getElementById('gacha-odds-ok').onclick = () => document.getElementById('gacha-odds').close();
@@ -5577,6 +5710,7 @@ window.__gs = {
   arrived() { return battle.mobs.filter(m => m.hp>0 && m.arrived).length; },
   resetCompanions: () => resetCompanions(false),
   pull, pullForced: (arr) => pull(arr.length, arr), gachaOdds, openGachaOdds,
+  openSummon, closeSummon, pullFree: () => pull(1, null, true), seoulDay,
   grant(id, star, shards) {
     S.owned[id] = { star: star||1, shards: shards||0 };
     if (S.skins) S.skins[id+'-base']=true;
