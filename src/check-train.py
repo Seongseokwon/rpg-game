@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -20,7 +21,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_INDEX = ROOT / "index.html"
 SAVE_KEY = "goddess-spring-v03"
-CHROME = "/usr/bin/google-chrome-stable"
+CHROME = os.environ.get("CHROME", "/usr/bin/google-chrome-stable")
 
 OLD_SAVE = {
     "gold": 50000,
@@ -368,6 +369,14 @@ def main() -> int:
         poor = snapshot("atk")
         check(poor["disabled"] and poor["lv"] == 0, "low gold disables buy",
               f"disabled={poor['disabled']} text={poor['btnText']}")
+
+        # --- leaving the train tab must still switch tabs (regression: setTab threw) ---
+        page.evaluate("() => window.__gs.tab('train')")
+        for tab in ["battle", "enhance", "train", "party", "skill", "shop"]:
+            page.locator(f'.navbtn[data-tab="{tab}"]').click(timeout=3000)
+            page.wait_for_timeout(80)
+            now = page.evaluate("() => window.__gs.state().tab")
+            check(now == tab, f"nav click switches to {tab}", f"tab={now}")
 
         check(not page_errors, "no page errors", " | ".join(page_errors[:5]))
         # ignore isolated file:// noise if any slipped in as error; still report

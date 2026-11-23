@@ -2431,6 +2431,10 @@ function clearTrainHold() {
   clearTimeout(trainHold); clearInterval(trainHold);
   trainHold = null;
 }
+// Cancels a press in progress (leaving the tab, pointercancel, window blur) without buying.
+function stopTrainHold() {
+  trainPress = null; trainHeld = false; clearTrainHold();
+}
 function bindTrainEvents() {
   const list = document.getElementById('train-list');
   if (!list || list._trainBound) return;
@@ -2464,7 +2468,8 @@ function bindTrainEvents() {
     trainHeld = false;
   };
   document.addEventListener('pointerup', endPress, true);
-  document.addEventListener('pointercancel', () => { trainPress=null; trainHeld=false; clearTrainHold(); }, true);
+  document.addEventListener('pointercancel', stopTrainHold, true);
+  window.addEventListener('blur', stopTrainHold);
 }
 
 function renderSkillBar() {
