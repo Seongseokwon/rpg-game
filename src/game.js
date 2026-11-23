@@ -3613,6 +3613,7 @@ function applyArt() {
   if (ART.gold) document.querySelector('#cur-gold img').src = ART.gold;
   if (ART.stone) document.querySelector('#cur-stone img').src = ART.stone;
   if (ART.star) document.querySelector('#cur-star img').src = ART.star;
+  document.querySelectorAll('img[data-art]').forEach(img => { if (ART[img.dataset.art]) img.src = ART[img.dataset.art]; });
   if (ART.roro) document.querySelector('#enh-char img').src = ART.roro;
   const map = {helm:'helm',armor:'armor',weapon:'weapon',gloves:'gloves',boots:'boots',cape:'cape'};
   for (const s of SLOTS) {
