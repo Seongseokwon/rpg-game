@@ -669,7 +669,7 @@ function spawnWave() {
     const hp = mobHp(type === 'kingslime' ? 'slime' : type, false, kind === 'king' ? 'stage' : kind, stage, step);
     mobs.push(makeMob({
       type: type === 'kingslime' ? 'kingslime' : type, elite: false, boss: true, name,
-      hp, maxhp: hp, homeX: 338, y: groundY(0.58), scale: depthScale(0.58), atkCd: 1.2, speed: 110,
+      hp, maxhp: hp, homeX: 338, y: groundY(0.58), scale: depthScale(0.58), groundT: 0.58, atkCd: 1.2, speed: 110,
     }));
     const adds = 1 + (Math.random() < 0.5 ? 1 : 0);
     for (let i = 0; i < adds; i++) {
@@ -677,7 +677,7 @@ function spawnWave() {
       const eh = mobHp(typ, false, 'normal', stage, step) * 0.7;
       const t = 0.22 + i * 0.40;
       mobs.push(makeMob({ type:typ, elite:false, boss:false, name:'', hp:eh, maxhp:eh,
-        homeX: ENGAGE_X + 8 + i*30, y: groundY(t), scale: depthScale(t), atkCd: 1+Math.random(), speed: 150 }));
+        homeX: ENGAGE_X + 8 + i*30, y: groundY(t), scale: depthScale(t), groundT: t, atkCd: 1+Math.random(), speed: 150 }));
     }
     battle.bossTimer = 30;
     battle.bossActive = true;
@@ -696,7 +696,7 @@ function spawnWave() {
         type, elite, boss:false, name: elite ? '엘리트' : '',
         hp, maxhp: hp,
         homeX: ENGAGE_X + col*30 + Math.random()*6,
-        y: groundY(t), scale: depthScale(t),
+        y: groundY(t), scale: depthScale(t), groundT: t,
         atkCd: 0.8+Math.random(), speed: 150,
       }));
     }
@@ -1619,16 +1619,24 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y, x+w, y, r);
   ctx.closePath();
 }
+function relayoutCombat() {
+  if (battle.party && battle.party.length) syncPartyCombat();
+  for (const m of battle.mobs || []) {
+    if (typeof m.groundT === 'number') m.y = groundY(m.groundT);
+  }
+}
 function resizeCanvas() {
   const fw = document.getElementById('battle-scene') || document.getElementById('field-wrap');
   const c = canvas();
   if (!fw || !c) return;
   const dpr = 2;
   const w = Math.max(1, fw.clientWidth), h = Math.max(1, fw.clientHeight);
-  if (c.width !== w*dpr || c.height !== h*dpr) {
+  const changed = c.width !== w*dpr || c.height !== h*dpr;
+  if (changed) {
     c.width = w * dpr; c.height = h * dpr;
   }
   battle.viewW = w; battle.viewH = h;
+  if (changed) relayoutCombat();
 }
 function world() {
   const c = canvas();
@@ -4061,7 +4069,7 @@ function spawnDungeonBoss() {
   const dg = battle.dungeon, diff = diffDef(dg.diff), def = DUNGEONS.find(x => x.id === dg.kind);
   const hp = dungeonBossHp(diff);
   battle.mobs = [makeMob({ type:'kingslime', elite:false, boss:true, name: def.name + ' ' + diff.name,
-    hp, maxhp: hp, atk: dungeonBossAtk(diff), homeX: 338, y: groundY(0.58), scale: depthScale(0.58), atkCd: 1.2, speed: 110 })];
+    hp, maxhp: hp, atk: dungeonBossAtk(diff), homeX: 338, y: groundY(0.58), scale: depthScale(0.58), groundT: 0.58, atkCd: 1.2, speed: 110 })];
   battle.bossTimer = diff.time;
   battle.bossActive = true;
   battle.bossTicking = false;
