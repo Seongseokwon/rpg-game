@@ -329,6 +329,17 @@ html, body {
   text-align: center;
 }
 #gacha-box p { font-size: 12px; color: #5a3a16; margin-bottom: 6px; }
+#gacha-pity { font-weight: 800; color: #6a3a10; }
+#gacha-pity.soft { color: #a2470f; }
+#btn-gacha-odds { margin-top: 8px; min-height: 44px; padding: 0 14px; border: 1px solid #b08a52; border-radius: 10px; background: #f7ecd0; color: #5a3a16; font: inherit; font-size: 13px; cursor: pointer; }
+#gacha-odds .odds { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+#gacha-odds .odds th, #gacha-odds .odds td { padding: 6px 4px; border-bottom: 1px solid #e0cfa8; text-align: center; }
+.odds .rb { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; color: #fff; }
+.odds .rb.r2 { background: #2f7cc4; }
+.odds .rb.r3 { background: #8a2ee0; }
+.odds .rb.r4 { background: linear-gradient(90deg,#d4a017,#f0c14b,#d4a017); color: #3a2a10; }
+.odds-notes { text-align: left; list-style: disc; margin: 6px 0 0 18px; font-size: 12px; line-height: 1.5; word-break: keep-all; }
+.odds-pool { margin-top: 8px; font-size: 12px; line-height: 1.6; word-break: keep-all; }
 .gbtns { display: flex; gap: 8px; justify-content: center; }
 .gbtns button, .shop-item button, .job-card button {
   font-family: Jua, "Do Hyeon", sans-serif; font-size: 15px;
@@ -1004,6 +1015,9 @@ button:focus-visible, input:focus-visible {
   width: auto; height: 94%; max-width: 96%; object-fit: contain; object-position: center bottom;
   position: relative; z-index: 1;
 }
+#gacha-result .rcard.r1 .art { background: radial-gradient(circle at 50% 78%, #eef3ea 0%, #8fa39a 58%, #4a5a52 100%); }
+#gacha-result .rcard.r1 .face { border-color: #8fa39a; box-shadow: 0 0 10px #8fa39a88; }
+#gacha-result .rcard.r1 .rb, .odds .rb.r1 { background: #7d8f86; color: #fff; }
 #gacha-result .rcard.r2 .art { background: radial-gradient(circle at 50% 78%, #c8e6ff 0%, #3a7ec4 58%, #163a66 100%); }
 #gacha-result .rcard.r3 .art { background: radial-gradient(circle at 50% 78%, #eed0ff 0%, #8a3ad0 58%, #3a1468 100%); }
 #gacha-result .rcard.r4 .art { background: radial-gradient(circle at 50% 78%, #fff0b0 0%, #e0b020 55%, #7a4a08 100%); }
@@ -1036,6 +1050,25 @@ button:focus-visible, input:focus-visible {
 #gacha-result .rcard.is-max .res { background: #efe8d6; color: #6a5335; }
 #gacha-summary { font-size: 12px; font-weight: 700; color: #4a3318; text-align: center; margin: 6px 0 2px; line-height: 1.45; word-break: keep-all; overflow-wrap: break-word; }
 @keyframes cardflip { to { transform: rotateY(0deg); } }
+/* hero/legend: hold face-down a beat, then flip with a flash (legend longer and brighter) */
+#gacha-result .rcard.reveal-hero .flip { animation-name: cardflip-hero; animation-duration: .8s; }
+#gacha-result .rcard.reveal-legend .flip { animation-name: cardflip-legend; animation-duration: 1.15s; }
+@keyframes cardflip-hero {
+  0%, 35% { transform: rotateY(180deg) scale(1); }
+  45% { transform: rotateY(180deg) scale(1.05); }
+  85% { filter: brightness(1.45); }
+  100% { transform: rotateY(0deg) scale(1); filter: none; }
+}
+@keyframes cardflip-legend {
+  0%, 30% { transform: rotateY(180deg) scale(1); }
+  38%, 52% { transform: rotateY(180deg) scale(1.08) rotate(-2deg); }
+  45% { transform: rotateY(180deg) scale(1.08) rotate(2deg); }
+  82% { transform: rotateY(0deg) scale(1.1); filter: brightness(1.9) drop-shadow(0 0 14px #f0c14b); }
+  100% { transform: rotateY(0deg) scale(1); filter: drop-shadow(0 0 6px #f0c14baa); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #gacha-result .rcard.reveal-hero .flip, #gacha-result .rcard.reveal-legend .flip { animation-name: cardflip; animation-duration: .01s; }
+}
 @media (max-width: 500px) {
   #gacha-result { width: min(calc(100% - 16px), 378px); max-height: 92dvh; }
   #gacha-result .cards {
