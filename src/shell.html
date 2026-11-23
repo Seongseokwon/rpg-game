@@ -125,11 +125,13 @@
         <div id="skin-panel"></div>
         <div id="gacha-box">
           <div class="sec-title">샘마을 소원 우물</div>
-          <p>별 구슬로 동료를 뽑습니다. 1회 100개, 10회 1,000개입니다.</p>
+          <p>별 구슬로 동료를 뽑습니다. 1회 100개, 10회 1,000개이며, 10회는 영웅 이상 1장을 보장합니다.</p>
+          <p id="gacha-pity" aria-live="polite"></p>
           <div class="gbtns">
             <button id="btn-pull1">1회 뽑기</button>
             <button id="btn-pull10">10회 뽑기</button>
           </div>
+          <button type="button" id="btn-gacha-odds">출현 확률 보기</button>
         </div>
       </section>
       <section class="pane" id="pane-skill" aria-labelledby="jobs-title" tabindex="-1">
@@ -218,6 +220,11 @@
       <div class="cards" id="gacha-cards"></div>
       <div id="gacha-summary"></div>
       <button class="ok" id="gacha-ok">확인</button>
+    </div></dialog>
+    <dialog class="modal" id="gacha-odds" aria-labelledby="gacha-odds-title"><div class="box">
+      <h3 id="gacha-odds-title">소원 우물 출현 확률</h3>
+      <div id="gacha-odds-body"></div>
+      <button class="ok" id="gacha-odds-ok">닫기</button>
     </div></dialog>
     
     <div id="enh-overlay">

@@ -9,28 +9,35 @@ const HEROES = {
   danbi:    { name:'단비', role:'지원', el:'빛',  skill:'샘물 치유', cd:6.8, rare:2, motion:'caster', target:'cluster', period:1.5, range:400, fly:false, concept:'숲 샘물을 다루는 어린 치유사' },
   toto:     { name:'토토', role:'방어', el:'빛',  skill:'빛의 방패', cd:5.8, rare:3, motion:'melee',  target:'front',   period:1.6, range:350, fly:false, concept:'태양 문장의 작은 숲 수호자' },
   saebyeol: { name:'새별', role:'공격', el:'빛',  skill:'별빛 검무', cd:7.4, rare:4, motion:'melee',  target:'nearest', period:1.0, range:365, fly:false, concept:'별이 깃든 검의 전설 검사' },
-  iseul:    { name:'이슬', role:'공격', el:'빛',  skill:'빛 화살',   cd:6.2, rare:2, motion:'ranged', target:'lowhp',   period:0.85,range:420, fly:false, concept:'이슬 맺힌 빛의 숲 궁수' },
-  haram:    { name:'하람', role:'지원', el:'빛',  skill:'축복의 종', cd:7.0, rare:3, motion:'caster', target:'cluster', period:1.5, range:400, fly:false, concept:'축복의 종을 울리는 성소의 아이' },
+  iseul:    { name:'이슬', role:'공격', el:'빛',  skill:'빛 화살',   cd:6.2, rare:1, motion:'ranged', target:'lowhp',   period:0.85,range:420, fly:false, concept:'이슬 맺힌 빛의 숲 궁수' },
+  haram:    { name:'하람', role:'지원', el:'빛',  skill:'축복의 종', cd:7.0, rare:2, motion:'caster', target:'cluster', period:1.5, range:400, fly:false, concept:'축복의 종을 울리는 성소의 아이' },
   miri:     { name:'미리', role:'공격', el:'불',  skill:'불꽃 비',   cd:6.5, rare:2, motion:'caster', target:'cluster', period:1.4, range:400, fly:false, concept:'불꽃 비를 내리는 숲의 마법사' },
   tani:     { name:'탄이', role:'방어', el:'불',  skill:'불꽃 망치', cd:5.5, rare:3, motion:'melee',  target:'front',   period:1.8, range:350, fly:false, concept:'화덕을 지키는 든든한 대장장이' },
   noel:     { name:'노을', role:'공격', el:'불',  skill:'석양 폭발', cd:7.6, rare:4, motion:'caster', target:'cluster', period:1.35,range:410, fly:false, concept:'석양을 불꽃으로 부르는 전설 마법사' },
-  bulssi:   { name:'불씨', role:'지원', el:'불',  skill:'화덕 가호', cd:6.9, rare:2, motion:'caster', target:'cluster', period:1.6, range:390, fly:false, concept:'화덕의 불씨를 지키는 광산의 아이' },
-  hwasan:   { name:'화산', role:'공격', el:'불',  skill:'용암 돌진', cd:6.4, rare:3, motion:'melee',  target:'nearest', period:1.1, range:355, fly:false, concept:'용암처럼 밀어붙이는 광산 투사' },
+  bulssi:   { name:'불씨', role:'지원', el:'불',  skill:'화덕 가호', cd:6.9, rare:1, motion:'caster', target:'cluster', period:1.6, range:390, fly:false, concept:'화덕의 불씨를 지키는 광산의 아이' },
+  hwasan:   { name:'화산', role:'공격', el:'불',  skill:'용암 돌진', cd:6.4, rare:2, motion:'melee',  target:'nearest', period:1.1, range:355, fly:false, concept:'용암처럼 밀어붙이는 광산 투사' },
   seori:    { name:'서리', role:'공격', el:'얼음', skill:'고드름 화살', cd:6.3, rare:2, motion:'ranged', target:'lowhp', period:0.85,range:420, fly:false, concept:'고드름 화살을 쏘는 차가운 숲 궁수' },
   bingha:   { name:'빙하', role:'방어', el:'얼음', skill:'얼음 방벽', cd:5.9, rare:3, motion:'melee',  target:'front',   period:1.7, range:350, fly:false, concept:'얼음 방패로 앞줄을 막는 수호자' },
   nunhwa:   { name:'눈꽃', role:'지원', el:'얼음', skill:'눈보라 춤', cd:7.5, rare:4, motion:'caster', target:'cluster', period:1.45,range:410, fly:false, concept:'눈보라를 춤으로 부르는 전설의 무희' },
-  chani:    { name:'찬이', role:'지원', el:'얼음', skill:'냉기 숨결', cd:6.7, rare:2, motion:'caster', target:'cluster', period:1.55,range:400, fly:false, concept:'찬 숨결로 아군을 감싸는 숲의 아이' },
-  sujeong:  { name:'수정', role:'공격', el:'얼음', skill:'수정 창',   cd:6.6, rare:3, motion:'ranged', target:'nearest', period:0.9, range:410, fly:false, concept:'수정 창으로 찌르는 광산의 창수' },
+  chani:    { name:'찬이', role:'지원', el:'얼음', skill:'냉기 숨결', cd:6.7, rare:1, motion:'caster', target:'cluster', period:1.55,range:400, fly:false, concept:'찬 숨결로 아군을 감싸는 숲의 아이' },
+  sujeong:  { name:'수정', role:'공격', el:'얼음', skill:'수정 창',   cd:6.6, rare:2, motion:'ranged', target:'nearest', period:0.9, range:410, fly:false, concept:'수정 창으로 찌르는 광산의 창수' },
   haneul:   { name:'하늘', role:'공격', el:'번개', skill:'번개 창',  cd:8.1, rare:4, motion:'ranged', target:'lowhp',   period:0.7, range:430, fly:true,  concept:'날개를 펴고 번개 창을 던지는 숲의 순찰자' },
   hari:     { name:'하루', role:'공격', el:'번개', skill:'별 화살',   cd:6.4, rare:3, motion:'ranged', target:'lowhp',   period:0.75,range:425, fly:false, concept:'별이 깃든 화살을 쏘는 창공의 궁수' },
   byeorak:  { name:'벼락', role:'방어', el:'번개', skill:'뇌전 방패', cd:5.8, rare:2, motion:'melee',  target:'front',   period:1.65,range:350, fly:false, concept:'번개가 서린 방패로 막는 수호자' },
-  eunbit:   { name:'은빛', role:'지원', el:'번개', skill:'정전기 치유',cd:6.8, rare:2, motion:'caster', target:'cluster', period:1.5, range:400, fly:false, concept:'은빛 정전기로 상처를 다스리는 숲의 치유사' },
-  gureum:   { name:'구름', role:'지원', el:'번개', skill:'구름 사슬', cd:7.2, rare:3, motion:'caster', target:'cluster', period:1.4, range:405, fly:true,  concept:'구름 사슬로 적을 묶는 하늘 정령' },
+  eunbit:   { name:'은빛', role:'지원', el:'번개', skill:'정전기 치유',cd:6.8, rare:1, motion:'caster', target:'cluster', period:1.5, range:400, fly:false, concept:'은빛 정전기로 상처를 다스리는 숲의 치유사' },
+  gureum:   { name:'구름', role:'지원', el:'번개', skill:'구름 사슬', cd:7.2, rare:2, motion:'caster', target:'cluster', period:1.4, range:405, fly:true,  concept:'구름 사슬로 적을 묶는 하늘 정령' },
 };
 const GACHA_POOL = Object.keys(HEROES).filter(id => id!=='roro').map(id => {
   const h = HEROES[id];
   return { id, name:h.name, rare:h.rare, el:h.el, role:h.role };
 });
+// Wishing well odds (issue #10). The odds dialog is built from these, so the shown numbers match the code.
+const GACHA_RATE = { 1:58, 2:30, 3:10, 4:2 };   // percent, before soft pity
+const PITY_SOFT = 40;   // legend chance rises from roll 41
+const PITY_STEP = 10;   // +10%p per roll past PITY_SOFT
+const PITY_HARD = 50;   // roll 50 is always a legend
+const DUP_SHARDS = { 1:1, 2:1, 3:2, 4:3 };
+const GRADE_STAT = { 1:0.85, 2:1.00, 3:1.15, 4:1.35 };
 const SAVE_VER = 4;
 const COMPANION_IDS = GACHA_POOL.map(x => x.id);
 const EL_ORDER = ['빛','불','얼음','번개'];
@@ -41,6 +48,7 @@ const STAR_MAX = 10;
 const TRAIN_SHARE = 0.15;
 // shards needed to go from current star -> next. Higher rarity needs fewer dupes.
 const SHARD_NEED = {
+  1: {1:5, 2:8, 3:13, 4:20, 5:30, 6:40, 7:52, 8:64, 9:80},
   2: {1:4, 2:6, 3:10, 4:16, 5:24, 6:32, 7:40, 8:50, 9:64},
   3: {1:3, 2:5, 3:8,  4:12, 5:18, 6:24, 7:32, 8:40, 9:50},
   4: {1:2, 2:3, 3:5,  4:8,  5:12, 6:18, 7:24, 8:32, 9:40},
@@ -260,6 +268,7 @@ function load() {
     if (!S.skins) S.skins = {};
     if (!S.skinEq) S.skinEq = {};
     if (!S.clearedStage) S.clearedStage = {};
+    S.gachaPity = Math.max(0, Math.min(PITY_HARD, S.gachaPity|0));
     ensureTrain();
     if ((S.ver||0) < SAVE_VER) resetCompanions(true);
     ensureSkins();
@@ -492,9 +501,10 @@ function heroCombatStats(id) {
   if (id==='roro') {
     return { atk: (gearPart + trainPart) * el, hp: st.hp, def: st.def, crit: st.crit, aspd: st.aspd, cdmg: st.cdmg, sk: st.sk };
   }
-  const atk = gearPart * star * el + trainPart * TRAIN_SHARE * star;
+  const grade = GRADE_STAT[heroRare(id)] || 1;
+  const atk = (gearPart * star * el + trainPart * TRAIN_SHARE * star) * grade;
   const tHp = (st.train && st.train.hp) || 0;
-  const hp = (st.baseHp + tHp * TRAIN_SHARE) * star;
+  const hp = (st.baseHp + tHp * TRAIN_SHARE) * star * grade;
   return { atk, hp, def: st.def, crit: st.crit, aspd: st.aspd, cdmg: st.cdmg, sk: st.sk };
 }
 function combatPower() {
@@ -2141,6 +2151,7 @@ function renderUI() {
 
   if (!enhFx) renderEnhance();
   if (S.tab==='party' && !starFx) renderPartyPane();
+  if (S.tab==='party') renderGachaPity();
   if (S.tab==='shop') renderShopSkins();
   if (S.tab==='skill' && !skillSheetOpen) { renderSkills(); renderJobs(); }
   if (S.tab==='train') renderTraining();
@@ -2999,16 +3010,23 @@ function startSkillPreview(s) {
 }
 
 
-function rollGachaUnit() {
-  S.gachaPity = (S.gachaPity||0)+1;
-  const r = Math.random()*100;
-  let rare;
-  if (S.gachaPity>=30 || r<6) { S.gachaPity=0; rare=4; }
-  else if (r<30) rare=3;
-  else rare=2;
+// Grade odds (percent) for the next roll when `pity` non-legend rolls have happened since the last legend.
+function gachaOdds(pity) {
+  const n = (pity||0) + 1;
+  const legend = n > PITY_SOFT ? Math.min(100, GACHA_RATE[4] + PITY_STEP * (n - PITY_SOFT)) : GACHA_RATE[4];
+  const k = (100 - legend) / (100 - GACHA_RATE[4]);   // other grades keep 58:30:10
+  return { 1: GACHA_RATE[1]*k, 2: GACHA_RATE[2]*k, 3: GACHA_RATE[3]*k, 4: legend };
+}
+function pickFromGrade(rare) {
   const pool = GACHA_POOL.filter(x => x.rare===rare);
-  const pick = pool[Math.floor(Math.random()*Math.max(1, pool.length))] || GACHA_POOL[0];
-  return { ...pick };
+  return { ...(pool[Math.floor(Math.random()*pool.length)] || GACHA_POOL[0]) };
+}
+function rollGachaUnit() {
+  const odds = gachaOdds(S.gachaPity);
+  let r = Math.random()*100, rare = 4;
+  for (const g of [4,3,2,1]) { if (r < odds[g]) { rare = g; break; } r -= odds[g]; }
+  S.gachaPity = rare===4 ? 0 : (S.gachaPity||0) + 1;
+  return pickFromGrade(rare);
 }
 function applyPullUnit(unit) {
   const res = { id: unit.id, name: unit.name, rare: unit.rare, isNew: false, shard: 0, star:1, starBefore:0 };
@@ -3023,8 +3041,9 @@ function applyPullUnit(unit) {
       res.joined = true;
     }
   } else {
-    S.owned[unit.id].shards = (S.owned[unit.id].shards||0)+1;
-    res.shard = 1;
+    const sh = DUP_SHARDS[unit.rare] || 1;
+    S.owned[unit.id].shards = (S.owned[unit.id].shards||0)+sh;
+    res.shard = sh;
     res.star = S.owned[unit.id].star;
     res.starBefore = S.owned[unit.id].star;
   }
@@ -3034,16 +3053,14 @@ function pull(n, forced) {
   const cost = n===10?1000:100;
   if (!forced && S.star < cost) { toast('별 구슬이 부족합니다'); return null; }
   if (!forced) S.star -= cost;
-  const got = [];
-  let gotHaneul = false;
+  const units = [];
   for (let i=0;i<n;i++) {
-    let unit;
-    if (forced && forced[i]) unit = { ...GACHA_POOL.find(x=>x.id===forced[i]) };
-    else unit = rollGachaUnit();
-    if (unit.id==='haneul') gotHaneul = true;
-    got.push(applyPullUnit(unit));
+    if (forced && forced[i]) units.push({ ...GACHA_POOL.find(x=>x.id===forced[i]) });
+    else units.push(rollGachaUnit());
   }
-  if (n===10 && !forced && !got.some(g=>g.id)) { /* always have units */ }
+  // 10-pull guarantee: hero or better. Does not touch the legend pity counter.
+  if (n===10 && !forced && !units.some(u => u.rare>=3)) units[9] = pickFromGrade(3);
+  const got = units.map(applyPullUnit);
   const joins = got.filter(g => g.joined);
   showGachaResult(got);
   if (joins.length) {
@@ -3059,10 +3076,12 @@ function pull(n, forced) {
 }
 function showGachaResult(got) {
   const box = document.getElementById('gacha-cards');
+  // Lower grades flip first; hero and legend wait an extra beat (legend longest).
+  const order = got.map((u,i) => i).sort((a,b) => got[a].rare - got[b].rare || a - b);
   box.innerHTML = got.map((u,i) => {
-    const delay = (0.08+i*0.11).toFixed(2);
-    const cls = 'rcard r'+u.rare+(u.isNew?' is-new':' is-star');
-    const res = u.isNew ? '신규 획득' : '+조각 x1';
+    const delay = (0.08 + order.indexOf(i)*0.11 + (u.rare>=3 ? 0.25 : 0) + (u.rare===4 ? 0.35 : 0)).toFixed(2);
+    const cls = 'rcard r'+u.rare+(u.isNew?' is-new':' is-star')+(u.rare===4?' reveal-legend':u.rare===3?' reveal-hero':'');
+    const res = u.isNew ? '신규 획득' : '+조각 x'+u.shard;
     const h = HEROES[u.id] || {};
     const el = h.el || '';
     const elMark = { '빛':'✦', '불':'🔥', '얼음':'❄', '번개':'⚡' }[el] || '•';
@@ -3081,12 +3100,36 @@ function showGachaResult(got) {
   if (sum) {
     const nw = got.filter(g=>g.isNew).map(g=>g.name);
     const sh = got.filter(g=>g.shard).length;
+    const shTotal = got.reduce((t,g) => t + (g.shard||0), 0);
     const bits = [];
     if (nw.length) bits.push(josa(nw.join(', '),'이','가')+' 새로 합류했습니다.');
-    if (sh) bits.push('중복 '+sh+'장은 조각으로 들어갔습니다.');
+    if (sh) bits.push('중복 '+sh+'장은 조각 '+shTotal+'개로 들어갔습니다.');
     sum.textContent = bits.join(' ') || '소원 우물 결과입니다.';
   }
   document.getElementById('gacha-result').showModal();
+  renderGachaPity();
+}
+function renderGachaPity() {
+  const el = document.getElementById('gacha-pity');
+  if (!el) return;
+  const pity = S.gachaPity||0;
+  el.textContent = '전설 천장 ' + pity + '/' + PITY_HARD + (pity >= PITY_SOFT ? ' · 전설 확률이 높아지는 구간입니다' : '');
+  el.classList.toggle('soft', pity >= PITY_SOFT);
+}
+function fmtRate(v) { return (Math.round(v*10)/10) + '%'; }
+function openGachaOdds() {
+  const names = g => GACHA_POOL.filter(x => x.rare===g).map(x => x.name).join(', ');
+  const rows = [1,2,3,4].map(g => `<tr><th scope="row"><span class="rb r${g}">${RARE_KR[g]}</span></th><td>${fmtRate(GACHA_RATE[g])}</td><td>${fmtRate(GACHA_RATE[g]/GACHA_POOL.filter(x=>x.rare===g).length)}</td><td>${DUP_SHARDS[g]}개</td></tr>`).join('');
+  const soft = [PITY_SOFT+1, PITY_SOFT+2, PITY_HARD-1].map(n => n+'회 '+fmtRate(gachaOdds(n-1)[4])).join(' · ');
+  document.getElementById('gacha-odds-body').innerHTML =
+    `<table class="odds"><thead><tr><th>등급</th><th>확률</th><th>1명당</th><th>중복 조각</th></tr></thead><tbody>${rows}</tbody></table>
+     <ul class="odds-notes">
+       <li>1회 별 구슬 100개, 10회 1,000개입니다. 등급을 먼저 고른 뒤 그 등급 안에서 똑같은 확률로 한 명이 나옵니다.</li>
+       <li>전설 천장: 전설이 아닌 뽑기가 ${PITY_SOFT}회를 넘으면 회차마다 전설 확률이 ${PITY_STEP}%p씩 오릅니다 (${soft}). ${PITY_HARD}회째는 전설이 확정됩니다. 전설이 나오면 0회부터 다시 셉니다. 나머지 등급은 ${GACHA_RATE[1]}:${GACHA_RATE[2]}:${GACHA_RATE[3]} 비율로 줄어듭니다.</li>
+       <li>10회 뽑기에서 영웅 이상이 한 장도 없으면 마지막 장이 영웅으로 바뀝니다. 이 보정은 전설 천장 횟수를 바꾸지 않습니다.</li>
+     </ul>
+     <p class="odds-pool">${[1,2,3,4].map(g => '<b>'+RARE_KR[g]+'</b> '+names(g)).join('<br>')}</p>`;
+  document.getElementById('gacha-odds').showModal();
 }
 
 function startStarUp(id) {
@@ -3562,6 +3605,8 @@ function bind() {
   document.getElementById('btn-pull1').onclick = () => pull(1);
   document.getElementById('btn-pull10').onclick = () => pull(10);
   document.getElementById('gacha-ok').onclick = () => document.getElementById('gacha-result').close();
+  document.getElementById('btn-gacha-odds').onclick = openGachaOdds;
+  document.getElementById('gacha-odds-ok').onclick = () => document.getElementById('gacha-odds').close();
   document.getElementById('offline-ok').onclick = () => document.getElementById('offline-modal').close();
   document.querySelectorAll('.shop-item button').forEach(b => b.onclick = () => {
     if (b.dataset.buy==='restore' && S.gear[S.selSlot].broken && S.restore>0) { useRestore(); return; }
@@ -3720,7 +3765,7 @@ window.__gs = {
   approaching() { return battle.mobs.filter(m => m.hp>0 && !m.arrived).length; },
   arrived() { return battle.mobs.filter(m => m.hp>0 && m.arrived).length; },
   resetCompanions: () => resetCompanions(false),
-  pull, pullForced: (arr) => pull(arr.length, arr),
+  pull, pullForced: (arr) => pull(arr.length, arr), gachaOdds, openGachaOdds,
   grant(id, star, shards) {
     S.owned[id] = { star: star||1, shards: shards||0 };
     if (S.skins) S.skins[id+'-base']=true;
