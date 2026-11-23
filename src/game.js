@@ -37,7 +37,7 @@ const TARGET_KR = { nearest:'가장 가까운 적', front:'전열', lowhp:'체�
 const STAR_ATK_HP = 0.20;
 const STAR_ULT_ATK_HP = 0.40;
 const STAR_MAX = 10;
-const TRAIN_SHARE = 0.30;
+const TRAIN_SHARE = 0.15;
 // shards needed to go from current star -> next. Higher rarity needs fewer dupes.
 const SHARD_NEED = {
   2: {1:4, 2:6, 3:10, 4:16, 5:24, 6:32, 7:40, 8:50, 9:64},
@@ -228,6 +228,7 @@ function defaultState() {
     gear,
     highest: { stage: 1, step: 0 },
     clearedBoss: {},
+    clearedStage: {},
     lastSeen: Date.now(),
     showNames: false,
     mail: { items: [], seeded: false },
@@ -256,6 +257,7 @@ function load() {
     if (!S.skillLv) S.skillLv = {};
     if (!S.skins) S.skins = {};
     if (!S.skinEq) S.skinEq = {};
+    if (!S.clearedStage) S.clearedStage = {};
     ensureTrain();
     if ((S.ver||0) < SAVE_VER) resetCompanions(true);
     ensureSkins();
@@ -365,16 +367,20 @@ function playerStats() {
   else if (n5>=3) atkP += 0.03;
   const sb = skinBonus();
   const tb = trainBonus();
-  const atkMul = 1 + atkP + sb.atk/100;
+  const gearAtk = atk * (1 + atkP);
+  const skinAtkMul = 1 + sb.atk/100;
+  const skinHpMul = 1 + sb.hp/100;
   return {
-    atk: (atk + tb.atk) * atkMul,
-    hp: (hp + tb.hp) * (1 + sb.hp/100),
+    gearAtk,
+    trainAtk: tb.atk,
+    atk: gearAtk * skinAtkMul + tb.atk,
+    hp: (hp + tb.hp) * skinHpMul,
     def, crit: Math.min(0.75, crit + sb.crit/100 + tb.crit),
     aspd: Math.min(0.7, aspd + tb.aspd),
     cdmg: 1.8 + tb.cdmg,
     sk: skP, skin: sb, train: tb,
-    baseAtk: atk * atkMul,
-    baseHp: hp * (1 + sb.hp/100),
+    baseAtk: gearAtk * skinAtkMul,
+    baseHp: hp * skinHpMul,
   };
 }
 function heroStarMul(id) {
@@ -462,12 +468,17 @@ function synergyInfo() {
 }
 function heroCombatStats(id) {
   const st = playerStats();
-  const mul = heroStarMul(id) * elAtkMul(id);
-  if (id==='roro') return { atk: st.atk * elAtkMul(id), hp: st.hp, def: st.def, crit: st.crit, aspd: st.aspd, cdmg: st.cdmg, sk: st.sk };
-  const tAtk = (st.train && st.train.atk) || 0;
+  const el = elAtkMul(id);
+  const star = heroStarMul(id);
+  const skinMul = 1 + ((st.skin && st.skin.atk) || 0)/100;
+  const gearPart = (st.gearAtk || st.baseAtk || 0) * skinMul;
+  const trainPart = st.trainAtk || (st.train && st.train.atk) || 0;
+  if (id==='roro') {
+    return { atk: (gearPart + trainPart) * el, hp: st.hp, def: st.def, crit: st.crit, aspd: st.aspd, cdmg: st.cdmg, sk: st.sk };
+  }
+  const atk = gearPart * star * el + trainPart * TRAIN_SHARE * star;
   const tHp = (st.train && st.train.hp) || 0;
-  const atk = (st.atk - tAtk + tAtk * TRAIN_SHARE) * mul;
-  const hp = (st.hp - tHp + tHp * TRAIN_SHARE) * heroStarMul(id);
+  const hp = (st.baseHp + tHp * TRAIN_SHARE) * star;
   return { atk, hp, def: st.def, crit: st.crit, aspd: st.aspd, cdmg: st.cdmg, sk: st.sk };
 }
 function combatPower() {
@@ -564,14 +575,49 @@ function syncPartyCombat(joinId) {
   });
 }
 
+const MOB_HP_BASE = 120;
+const MOB_ATK_BASE = 9;
+const MOB_STEP_K = 0.05;
+const MOB_WALL_21 = 1.6;
+const MOB_WALL_41 = 1.6;
+const MOB_MINI_MUL = 7.5;
+const MOB_STAGE_MUL = 11;
+const MOB_REGION_MUL = 16;
+
+function isRegionBossStage(stage) {
+  return stage === 20 || stage === 40 || stage === 60;
+}
+function mobGrowth(stage) {
+  stage = Math.max(1, stage||1);
+  const g1 = 1.13, g2 = 1.06, g3 = 1.045;
+  if (stage <= 20) return Math.pow(g1, stage-1);
+  if (stage <= 40) return Math.pow(g1, 19) * MOB_WALL_21 * Math.pow(g2, stage-21);
+  return Math.pow(g1, 19) * MOB_WALL_21 * Math.pow(g2, 19) * MOB_WALL_41 * Math.pow(g3, stage-41);
+}
+function mobStepMul(step) {
+  return 1 + (Math.max(1, step||1)-1) * MOB_STEP_K;
+}
+function mobScale(stage, step) {
+  return mobGrowth(stage) * mobStepMul(step);
+}
+function mobKindMul(kind) {
+  if (kind === 'mini') return MOB_MINI_MUL;
+  if (kind === 'stage') return MOB_STAGE_MUL;
+  if (kind === 'king' || kind === 'region') return MOB_REGION_MUL;
+  return 1;
+}
 function mobHp(type, elite, kind, stage, step) {
-  let hp = 36 * stage * (1 + (step-1) * 0.06);
+  let hp = MOB_HP_BASE * mobScale(stage, step) * mobKindMul(kind);
   if (type === 'mushroom') hp *= 0.9;
   if (type === 'wolf') hp *= 1.25;
   if (elite) hp *= 2.3;
-  if (kind === 'mini') hp *= 7.5;
-  if (kind === 'stage') hp *= stage === 20 ? 16 : 11;
-  return Math.floor(hp);
+  return Math.max(1, Math.floor(hp));
+}
+function mobAtkValue(elite, boss, kind, stage, step) {
+  let atk = MOB_ATK_BASE * mobScale(stage, step);
+  if (elite) atk *= 1.6;
+  if (boss) atk *= (kind === 'king' || kind === 'region' || isRegionBossStage(stage)) ? 2.6 : 2.2;
+  return atk;
 }
 
 function spawnWave() {
@@ -580,7 +626,7 @@ function spawnWave() {
   const isBossWave = (step === 10 || step === 20) && wave === 3;
   const mobs = [];
   if (isBossWave) {
-    const kind = (step === 20 && stage === 20) ? 'king' : (step === 20 ? 'stage' : 'mini');
+    const kind = (step === 20 && isRegionBossStage(stage)) ? 'king' : (step === 20 ? 'stage' : 'mini');
     const type = kind === 'king' ? 'kingslime' : (kind === 'mini' ? miniBossType(stage) : (stage >= 15 ? 'wolf' : 'slime'));
     const name = kind === 'king' ? '왕슬라임' : (kind === 'mini' ? '중간 보스' : '스테이지 보스');
     const hp = mobHp(type === 'kingslime' ? 'slime' : type, false, kind === 'king' ? 'stage' : kind, stage, step);
@@ -697,21 +743,28 @@ function skillDef(id) {
 function punchRecoil(p) { p.recoil = 0.18; }
 
 const TRAIN_DEFS = {
-  atk:  { name:'공격력',     per:3,    base:80,  ratio:1.085, cap:null, kind:'flat', unit:'' },
-  hp:   { name:'체력',       per:12,   base:70,  ratio:1.08,  cap:null, kind:'flat', unit:'' },
-  crit: { name:'치명타 확률', per:0.15, base:200, ratio:1.10,  cap:40,   kind:'pct',  unit:'%' },
-  cdmg: { name:'치명타 피해', per:1,    base:160, ratio:1.09,  cap:200,  kind:'pct',  unit:'%' },
-  aspd: { name:'공격 속도',   per:0.25, base:220, ratio:1.11,  cap:50,   kind:'pct',  unit:'%' },
+  atk:  { name:'공격력',     base:80,  ratio:1.07, cap:250, kind:'flat', unit:'' },
+  hp:   { name:'체력',       per:18,   base:70,  ratio:1.08, cap:null, kind:'flat', unit:'' },
+  crit: { name:'치명타 확률', per:0.20, base:180, ratio:1.10, cap:40,   kind:'pct',  unit:'%' },
+  cdmg: { name:'치명타 피해', per:1.2,  base:150, ratio:1.09, cap:200,  kind:'pct',  unit:'%' },
+  aspd: { name:'공격 속도',   per:0.30, base:200, ratio:1.11, cap:50,   kind:'pct',  unit:'%' },
 };
 const TRAIN_KEYS = ['atk','hp','crit','cdmg','aspd'];
 const TRAIN_MILE = [50,100,150,200,250,300];
 const TRAIN_TRACK = [50,100,200,400,600];
 let trainMult = 1;
 let trainHold = null;
+let trainHeld = false;
+let trainPress = null;
 
 function ensureTrain() {
-  if (!S.train) S.train = { atk:0, hp:0, crit:0, cdmg:0, aspd:0 };
-  for (const k of TRAIN_KEYS) if (typeof S.train[k] !== 'number') S.train[k] = 0;
+  if (!S.train || typeof S.train !== 'object' || Array.isArray(S.train))
+    S.train = { atk:0, hp:0, crit:0, cdmg:0, aspd:0 };
+  for (const k of TRAIN_KEYS) {
+    const v = S.train[k];
+    if (typeof v !== 'number' || !isFinite(v) || v < 0) S.train[k] = 0;
+    else S.train[k] = Math.floor(v);
+  }
 }
 function trainCost(key, level) {
   const d = TRAIN_DEFS[key];
@@ -719,25 +772,48 @@ function trainCost(key, level) {
 }
 function trainCapLevel(key) {
   const d = TRAIN_DEFS[key];
+  if (key==='atk') return 250;
   if (d.cap == null) return 9999;
   return Math.floor(d.cap / d.per + 1e-9);
+}
+function trainAtkGain(i) {
+  if (i < 50) return 1.2;
+  if (i < 100) return 0.8;
+  if (i < 150) return 0.5;
+  if (i < 200) return 0.3;
+  return 0.15;
+}
+function trainAtkValue(lv) {
+  const cap = trainCapLevel('atk');
+  lv = Math.max(0, Math.min(cap, lv||0));
+  let v = 0;
+  for (let i = 0; i < lv; i++) v += trainAtkGain(i);
+  if (lv>=50) v += 2;
+  if (lv>=100) v += 2;
+  if (lv>=150) v += 3;
+  if (lv>=200) v += 3;
+  if (lv>=250) v += 3;
+  return v;
 }
 function trainRaw(key) {
   const d = TRAIN_DEFS[key];
   const lv = S.train[key]||0;
+  if (key==='atk') return trainAtkValue(lv);
   let v = d.per * lv;
   if (d.cap != null) v = Math.min(d.cap, v);
   return v;
 }
 function trainMilestonePct(key) {
+  // ATK uses small flat milestone bonuses in trainAtkValue, not a percent that stacks with gear.
+  if (key==='atk') return 0;
   const lv = S.train[key]||0;
   let pct = 0;
-  if (lv>=50) pct += 2;
-  if (lv>=100) pct += 3;
-  if (lv>=150) pct += 3;
-  if (lv>=200) pct += 4;
-  if (lv>=250) pct += 4;
-  if (lv>=300) pct += 5;
+  if (lv>=50) pct += 1;
+  if (lv>=100) pct += 1;
+  if (lv>=150) pct += 1;
+  if (lv>=200) pct += 2;
+  if (lv>=250) pct += 2;
+  if (lv>=300) pct += 2;
   return pct;
 }
 function trainTotalLevel() {
@@ -747,26 +823,58 @@ function trainTotalLevel() {
 function trainTrackPct() {
   const tot = trainTotalLevel();
   let pct = 0;
-  if (tot>=50) pct += 2;
-  if (tot>=100) pct += 3;
-  if (tot>=200) pct += 5;
-  if (tot>=400) pct += 6;
-  if (tot>=600) pct += 8;
+  if (tot>=50) pct += 1;
+  if (tot>=100) pct += 1;
+  if (tot>=200) pct += 2;
+  if (tot>=400) pct += 2;
+  if (tot>=600) pct += 3;
   return pct;
 }
 function trainBonus() {
   ensureTrain();
   const all = trainTrackPct()/100;
-  const atkM = trainMilestonePct('atk')/100 + all;
   const hpM = trainMilestonePct('hp')/100 + all;
   return {
-    atk: trainRaw('atk') * (1+atkM),
+    atk: trainAtkValue(S.train.atk||0),
     hp: trainRaw('hp') * (1+hpM),
     crit: trainRaw('crit')/100,
     cdmg: trainRaw('cdmg')/100,
     aspd: trainRaw('aspd')/100,
   };
 }
+
+function balanceDebugInfo() {
+  const stage = S.stage, step = S.step;
+  const st = playerStats();
+  const roro = heroCombatStats('roro');
+  const hpN = mobHp('slime', false, 'normal', stage, step);
+  const hpMini = mobHp('slime', false, 'mini', stage, 10);
+  const hpStage = mobHp('slime', false, 'stage', stage, 20);
+  const hpKing = mobHp('slime', false, 'king', stage, 20);
+  const atkN = mobAtkValue(false, false, 'normal', stage, step);
+  return {
+    stage, step,
+    growth: mobGrowth(stage),
+    scale: mobScale(stage, step),
+    wall: (stage>=41?MOB_WALL_21*MOB_WALL_41: stage>=21?MOB_WALL_21:1),
+    mobHp: hpN, mobAtk: atkN,
+    miniHp: hpMini, stageHp: hpStage, regionHp: hpKing,
+    gearAtk: st.gearAtk, trainAtk: st.trainAtk, roroAtk: roro.atk,
+    train: { ...S.train },
+    power: combatPower(),
+  };
+}
+function renderBalanceDebug() {
+  const el = document.getElementById('balance-debug');
+  if (!el) return;
+  const i = balanceDebugInfo();
+  el.innerHTML = '<div class="set-title">몬스터 스케일링</div>'+
+    '<p>스테이지 '+i.stage+'-'+i.step+' · 성장 ×'+i.growth.toFixed(2)+' · 장벽 ×'+i.wall.toFixed(2)+'</p>'+
+    '<p>일반 HP '+fmt(i.mobHp)+' · 공격 '+fmt(i.mobAtk)+'</p>'+
+    '<p>중간 보스 HP '+fmt(i.miniHp)+' · 스테이지 보스 '+fmt(i.stageHp)+' · 지역 보스 '+fmt(i.regionHp)+'</p>'+
+    '<p>로로 장비 공격 '+fmt(i.gearAtk)+' + 훈련 '+fmt(i.trainAtk)+' = '+fmt(i.roroAtk)+' · 전투력 '+fmt(i.power)+'</p>';
+}
+
 function fmtTrainVal(key, v) {
   const d = TRAIN_DEFS[key];
   if (d.kind==='pct') return (Math.round(v*10)/10) + '%';
@@ -819,6 +927,7 @@ function buyTrain(key) {
   const after = combatPower();
   showPowerPop(d.name, beforeV, trainRaw(key), before, after, n);
   if (crossed.length) toast(crossed[0] + (crossed.length>1 ? ' 외 '+ (crossed.length-1)+'개' : ''));
+  if (Array.isArray(window.__trainLog)) window.__trainLog.push({ key, n, cost, gold: S.gold, lv: S.train[key] });
   renderUI();
   return true;
 }
@@ -1156,7 +1265,7 @@ function stepClearReward() {
 }
 
 function bossClearReward() {
-  const isChapter = S.stage === 20 && S.step === 20;
+  const isChapter = S.step === 20 && isRegionBossStage(S.stage);
   const isMini = S.step === 10;
   if (isChapter) {
     S.gold += 5000; S.stone += 80; S.star += 40;
@@ -1165,6 +1274,14 @@ function bossClearReward() {
   } else if (isMini) {
     S.gold += 400; S.stone += 6; S.star += 5;
   }
+}
+function stageFirstClearReward(stage) {
+  if (!S.clearedStage) S.clearedStage = {};
+  if (S.clearedStage[stage]) return;
+  S.clearedStage[stage] = true;
+  // Documented first-clear bonus so 1,200-step totals stay consistent.
+  S.gold += 80 * stage;
+  S.star += 5;
 }
 
 function markHighest() {
@@ -1180,6 +1297,7 @@ function advanceStep() {
   if (S.step === 20) {
     S.pendingStage = false;
     S.farmBoss = false;
+    stageFirstClearReward(S.stage);
     if (S.stage < 20) {
       S.stage++; S.step = 1; S.wave = 1;
     } else {
@@ -1341,7 +1459,8 @@ function updateBattle(dt) {
       m.atkCd -= dt;
       if (m.atkCd<=0 && aliveP.length) {
         const tgt = aliveP[Math.floor(Math.random()*aliveP.length)];
-        const rawD = (8 + S.stage * 3 + S.step * 0.4) * (m.elite?1.6:1) * (m.boss?2.2:1);
+        const kind = m.boss ? (isRegionBossStage(S.stage) && S.step===20 ? 'king' : (S.step===20 ? 'stage' : 'mini')) : 'normal';
+        const rawD = mobAtkValue(!!m.elite, !!m.boss, kind, S.stage, S.step);
         const stt = playerStats();
         const dmg = Math.max(1, Math.floor(rawD * (100/(100+stt.def))));
         m.mot = { kind:'atk', t:0, fired:false, tgt, dmg };
@@ -2213,6 +2332,18 @@ function toggleParty(id) {
   save(); renderUI();
 }
 
+function trainNextGain(key) {
+  const lv = S.train[key]||0;
+  if (lv >= trainCapLevel(key)) return 0;
+  if (key==='atk') {
+    let g = trainAtkGain(lv);
+    if (lv===49 || lv===99) g += 2;
+    if (lv===149 || lv===199 || lv===249) g += 3;
+    return g;
+  }
+  return TRAIN_DEFS[key].per;
+}
+
 function renderTraining() {
   const pow = document.getElementById('train-power');
   const track = document.getElementById('train-track');
@@ -2234,38 +2365,80 @@ function renderTraining() {
     const on = (v==='max' && (trainMult==='max'||trainMult===0)) || String(trainMult)===v;
     b.classList.toggle('on', on);
   });
-  list.innerHTML = TRAIN_KEYS.map(key => {
+  const rowsNeeded = TRAIN_KEYS.join(',');
+  const existing = [...list.querySelectorAll('.train-row')].map(r => r.dataset.tk).join(',');
+  if (existing !== rowsNeeded) {
+    list.innerHTML = TRAIN_KEYS.map(key =>
+      `<div class="train-row" data-tk="${key}">
+        <div><div class="tn">${TRAIN_DEFS[key].name} <span class="meta lv"></span></div>
+          <div class="tv"></div>
+          <div class="meta next"></div>
+          <div class="badges"></div></div>
+        <button type="button" class="buy" data-train="${key}"></button>
+      </div>`
+    ).join('');
+  }
+  TRAIN_KEYS.forEach(key => {
     const d = TRAIN_DEFS[key];
     const lv = S.train[key]||0;
     const cap = trainCapLevel(key);
     const atCap = lv>=cap;
     const { n, cost } = trainBuyCount(key);
     const cur = trainRaw(key);
-    const nextN = atCap ? 0 : d.per * Math.min(n||1, cap-lv);
-    const mile = TRAIN_MILE.map(m => '<span class="badge'+(lv>=m?' on':'')+'">'+m+'</span>').join('');
-    const capTxt = d.cap!=null ? ' · 상한 '+fmtTrainVal(key, d.cap) : '';
-    const btn = atCap ? '최대' : (!n ? '골드 부족' : (n>1?n+'회 ':'')+fmt(cost)+' 골드');
-    return `<div class="train-row" data-tk="${key}">
-      <div><div class="tn">${d.name} <span class="meta">Lv.${lv}</span></div>
-        <div class="tv">${fmtTrainVal(key, cur)}</div>
-        <div class="meta">${atCap?'최고 단계입니다':('다음 +'+fmtTrainVal(key, nextN))+capTxt}</div>
-        <div class="badges">${mile}</div></div>
-      <button type="button" class="buy" data-train="${key}" ${(!n||atCap)?'disabled':''}>${btn}</button>
-    </div>`;
-  }).join('');
-  list.querySelectorAll('[data-train]').forEach(b => {
-    const key = b.dataset.train;
-    b.onclick = () => buyTrain(key);
-    b.onpointerdown = (e) => {
-      if (e.button) return;
-      clearTimeout(trainHold); clearInterval(trainHold);
-      trainHold = setTimeout(() => {
-        trainHold = setInterval(() => { if (!buyTrain(key)) { clearInterval(trainHold); trainHold=null; } }, 110);
-      }, 280);
-    };
-    const stop = () => { clearTimeout(trainHold); clearInterval(trainHold); trainHold=null; };
-    b.onpointerup = stop; b.onpointerleave = stop; b.onpointercancel = stop;
+    const nextN = atCap ? 0 : (key==='atk' ? trainNextGain(key) * Math.max(1, n||1) : d.per * Math.min(n||1, cap-lv));
+    const row = list.querySelector('.train-row[data-tk="'+key+'"]');
+    if (!row) return;
+    row.querySelector('.lv').textContent = 'Lv.'+lv;
+    row.querySelector('.tv').textContent = fmtTrainVal(key, cur);
+    const capTxt = d.cap!=null || key==='atk' ? ' · 상한 '+(key==='atk' ? '250단계' : fmtTrainVal(key, d.cap)) : '';
+    row.querySelector('.next').textContent = atCap ? '최고 단계입니다' : ('다음 +'+fmtTrainVal(key, key==='atk' && n<=1 ? trainNextGain(key) : nextN))+capTxt;
+    const badgeHtml = TRAIN_MILE.map(m => '<span class="badge'+(lv>=m?' on':'')+'">'+m+'</span>').join('');
+    const badgeBox = row.querySelector('.badges');
+    if (badgeBox.innerHTML !== badgeHtml) badgeBox.innerHTML = badgeHtml;
+    const btn = row.querySelector('.buy');
+    btn.textContent = atCap ? '최대' : (!n ? '골드 부족' : (n>1?n+'회 ':'')+fmt(cost)+' 골드');
+    btn.disabled = !n || atCap;
   });
+}
+
+function clearTrainHold() {
+  clearTimeout(trainHold); clearInterval(trainHold);
+  trainHold = null;
+}
+function bindTrainEvents() {
+  const list = document.getElementById('train-list');
+  if (!list || list._trainBound) return;
+  list._trainBound = true;
+  list.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('[data-train]');
+    if (!b || b.disabled || e.button) return;
+    const key = b.dataset.train;
+    trainHeld = false;
+    trainPress = { key };
+    clearTrainHold();
+    trainHold = setTimeout(() => {
+      if (!trainPress || trainPress.key !== key) return;
+      trainHeld = true;
+      if (!buyTrain(key)) { trainPress = null; return; }
+      trainHold = setInterval(() => {
+        if (!trainPress || !buyTrain(trainPress.key)) { clearTrainHold(); trainPress = null; }
+      }, 110);
+    }, 280);
+  });
+  const endPress = (e) => {
+    if (!trainPress) return;
+    const key = trainPress.key;
+    const held = trainHeld;
+    const origin = trainPress;
+    trainPress = null;
+    clearTrainHold();
+    // A tap uses pointerup (click is unreliable because the list used to be rebuilt every frame,
+    // and a leftover click after a hold would double-buy).
+    if (!held && origin) buyTrain(key);
+    trainHeld = false;
+  };
+  document.addEventListener('pointerup', endPress, true);
+  document.addEventListener('pointercancel', () => { trainPress=null; trainHeld=false; clearTrainHold(); }, true);
 }
 
 function renderSkillBar() {
@@ -3331,6 +3504,7 @@ function bind() {
   function showSettings(open) {
     setPop.classList.toggle('show', open);
     setBtn.setAttribute('aria-expanded', open);
+    if (open && typeof renderBalanceDebug === 'function') renderBalanceDebug();
   }
   setBtn.onclick = () => showSettings(!setPop.classList.contains('show'));
   setPop.onkeydown = e => {
@@ -3379,6 +3553,7 @@ function bind() {
     trainMult = b.dataset.tm==='max' ? 'max' : +b.dataset.tm;
     renderTraining();
   });
+  bindTrainEvents();
   const starOv = document.getElementById('star-overlay');
   if (starOv) starOv.addEventListener('click', (e) => {
     if (e.target && e.target.id==='star-ok') { e.stopPropagation(); closeStarFx(); return; }
@@ -3472,6 +3647,7 @@ window.__gs = {
   startStarUp, skipStarUp, closeStarFx,
   starPhase: () => starFx ? starFx.phase : null,
   buyTrain, power: combatPower,
+  heroStats: heroCombatStats,
   setTrain(k,v) { ensureTrain(); if (k in S.train) S.train[k]=v; syncPartyCombat(); renderUI(); },
   previewBg(name) {
     battle.bgOverride = name || null;
@@ -3482,6 +3658,8 @@ window.__gs = {
   },
   layout: partyLayout,
   openMail, closeMail, reseedMail, claimMail, claimAllMail,
+  mobHp, mobAtkValue, mobScale, mobGrowth, trainAtkValue, trainBonus,
+  balanceDebug: () => balanceDebugInfo(),
 };
 
 
