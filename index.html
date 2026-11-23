@@ -1959,7 +1959,8 @@ function loadImages() {
   })));
 }
 
-const TEST_MODE = true;
+// Dev wealth only when the page is opened with ?test (check-train.py does this).
+const TEST_MODE = /[?&]test(=|&|$)/.test(location.search);
 const TEST_WEALTH = { gold: 100000000, stone: 1000000, star: 100000, protect: 999, restore: 999 };
 
 function applyTestWealth(force) {
@@ -1974,8 +1975,7 @@ function defaultState() {
   const gear = {};
   for (const s of SLOTS) gear[s] = { lv: 0, broken: false, pity: 0 };
   return {
-    gold: TEST_WEALTH.gold, stone: TEST_WEALTH.stone, star: TEST_WEALTH.star,
-    protect: TEST_WEALTH.protect, restore: TEST_WEALTH.restore,
+    gold: 0, stone: 0, star: 0, protect: 0, restore: 0,
     level: 5, exp: 0,
     stage: 1, step: 1, wave: 1,
     farmBoss: false,
@@ -2003,6 +2003,7 @@ function defaultState() {
 }
 
 let S = defaultState();
+let loadFailed = false;
 let enhFx = null;
 let skillSheetOpen = false;
 let skillSheetId = null;
@@ -2030,7 +2031,17 @@ function load() {
     ensureSkins();
     applyTestWealth(false);
     ensureMail();
-  } catch (e) {}
+  } catch (e) {
+    // Never let the 5 s autosave silently replace a save we failed to read.
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) localStorage.setItem(SAVE_KEY + '-corrupt-' + Date.now(), raw);
+    } catch (e2) {}
+    S = defaultState();
+    applyTestWealth(false);
+    ensureMail();
+    loadFailed = true;
+  }
 }
 function resetCompanions(fromMigrate) {
   S.party = ['roro'];
@@ -2110,16 +2121,20 @@ function miniBossType(stage) {
   return 'wolf';
 }
 
+function gearStat(slot) {
+  const g = S.gear[slot];
+  return g.broken ? 0 : slotStat(slot, g.lv);
+}
 function playerStats() {
-  const atk = 18 + S.level * 2 + slotStat('weapon', S.gear.weapon.lv);
-  const hp  = 180 + S.level * 18 + slotStat('helm', S.gear.helm.lv);
-  const def = 4 + S.level + slotStat('armor', S.gear.armor.lv);
-  const crit = 0.08 + slotStat('gloves', S.gear.gloves.lv) / 100;
-  const aspd = slotStat('boots', S.gear.boots.lv) / 100;
-  const sk   = slotStat('cape', S.gear.cape.lv) / 100;
+  const atk = 18 + S.level * 2 + gearStat('weapon');
+  const hp  = 180 + S.level * 18 + gearStat('helm');
+  const def = 4 + S.level + gearStat('armor');
+  const crit = 0.08 + gearStat('gloves') / 100;
+  const aspd = gearStat('boots') / 100;
+  const sk   = gearStat('cape') / 100;
   let n5=0,n10=0,n15=0,n20=0,n25=0;
   for (const s of SLOTS) {
-    const lv = S.gear[s].lv;
+    const lv = S.gear[s].broken ? 0 : S.gear[s].lv;
     if (lv>=5) n5++; if (lv>=10) n10++; if (lv>=15) n15++; if (lv>=20) n20++; if (lv>=25) n25++;
   }
   let atkP = 0, skP = sk;
@@ -2491,7 +2506,24 @@ function spawnLoot(x, y, typ, amt) {
 }
 function addPart(p) { battle.parts.push(p); }
 
+const SKILL_LV_MAX = 10;
+const SKILL_LV_BONUS = 0.10; // +10% skill damage per level above 1; tune with balance pass
+// Skills that are cast in battle, keyed by skillList id -> hero id.
+const SKILL_HERO = { 'roro-sig':'roro', 'miri-rain':'miri', 'tani-hammer':'tani', 'haneul-spear':'haneul' };
+function heroOfSkill(sid) {
+  if (SKILL_HERO[sid]) return SKILL_HERO[sid];
+  const h = sid.endsWith('-sig') && sid.slice(0, -4);
+  return h && HEROES[h] && !Object.values(SKILL_HERO).includes(h) ? h : null;
+}
+function skillIdOf(hid) {
+  return Object.keys(SKILL_HERO).find(k => SKILL_HERO[k]===hid) || hid+'-sig';
+}
 function skillDef(id) {
+  const d = baseSkillDef(id);
+  d.mul *= 1 + SKILL_LV_BONUS * ((S.skillLv[skillIdOf(id)] || 1) - 1);
+  return d;
+}
+function baseSkillDef(id) {
   const r = skillRank(id);
   const h = HEROES[id] || {};
   const mot = h.motion || motionRoleOf(id);
@@ -4419,7 +4451,7 @@ function rollEnhance(forceResult) {
   return {
     slot, result, useP, beforeLv, afterLv, broken: result==='break',
     beforeStat: slotStat(slot, beforeLv),
-    afterStat: result==='break' ? slotStat(slot, beforeLv) : slotStat(slot, afterLv),
+    afterStat: result==='break' ? 0 : slotStat(slot, afterLv),
   };
 }
 
@@ -4589,7 +4621,12 @@ function skillList() {
     { id:'job-elem', name:'원소 연쇄', size:'small', kind:'job', kindKr:'전직 가지',
       learned: S.branch==='elem', unlock:'2차 전직에서 원소 검사를 고르면 배웁니다.',
       dmg:'공격력 240%', cd:8, target:'범위', desc:'불, 번개, 빛이 차례로 퍼집니다.' },
-  ].map(s => Object.assign(s, { level: lv(s.id), cost: 400 * lv(s.id) + 200 }));
+  ].map(s => {
+    const hid = heroOfSkill(s.id);
+    if (hid) s.dmg = '공격력 ' + Math.round(skillDef(hid).mul*100) + '%';
+    // job/ultimate skills are not cast in battle yet, so they cannot be levelled
+    return Object.assign(s, { level: lv(s.id), cost: 600 * (lv(s.id) + 1), upgradable: !!hid });
+  });
 }
 
 function renderSkills() {
@@ -4647,8 +4684,12 @@ function openSkillSheet(id) {
     up.disabled = true;
     up.textContent = '아직 배우지 못했습니다';
   } else {
-    up.disabled = S.gold < s.cost;
-    up.textContent = '골드로 레벨 올리기 ('+fmt(s.cost)+')';
+    if (!s.upgradable) { up.disabled = true; up.textContent = '아직 전투에 나오지 않는 스킬입니다'; }
+    else if (s.level >= SKILL_LV_MAX) { up.disabled = true; up.textContent = '최고 레벨'; }
+    else {
+      up.disabled = S.gold < s.cost;
+      up.textContent = '골드로 레벨 올리기 ('+fmt(s.cost)+')';
+    }
   }
   startSkillPreview(s);
 }
@@ -4662,7 +4703,8 @@ function closeSkillSheet() {
 
 function levelSkill() {
   const s = skillList().find(x => x.id===skillSheetId);
-  if (!s || !s.learned) return;
+  if (!s || !s.learned || !s.upgradable) return;
+  if (s.level >= SKILL_LV_MAX) { toast('이미 최고 레벨입니다'); return; }
   if (S.gold < s.cost) { toast('골드가 부족합니다'); return; }
   S.gold -= s.cost;
   S.skillLv[s.id] = (S.skillLv[s.id]||1) + 1;
@@ -5446,7 +5488,7 @@ window.__gs = {
   },
   startStarUp, skipStarUp, closeStarFx,
   starPhase: () => starFx ? starFx.phase : null,
-  buyTrain, power: combatPower,
+  buyTrain, power: combatPower, skillMul: (id) => skillDef(id).mul,
   heroStats: heroCombatStats,
   setTrain(k,v) { ensureTrain(); if (k in S.train) S.train[k]=v; syncPartyCombat(); renderUI(); },
   previewBg(name) {
@@ -5474,6 +5516,7 @@ Promise.resolve(loadImages()).then(() => {
   resetPartyCombat();
   beginAdvance(0.45);
   grantOffline();
+  if (loadFailed) toast('저장 데이터를 읽지 못해 새로 시작합니다. 기존 데이터는 따로 보관했습니다.');
   renderUI();
   resizeCanvas();
   window.addEventListener('resize', resizeCanvas);

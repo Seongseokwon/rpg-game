@@ -89,7 +89,7 @@ def main() -> int:
     if not index.is_file():
         print("FAIL missing packed index:", index)
         return 2
-    url = index.as_uri()
+    url = index.as_uri() + "?test"
     fails: list[str] = []
     logs: list[str] = []
 
