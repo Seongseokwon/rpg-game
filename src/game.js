@@ -3184,12 +3184,15 @@ function openSummon() {
     const container = document.createElement('div');
     container.className = isWide ? 'showcase-wide' : 'showcase-phone';
     companions.forEach((name, i) => {
+      const cell = document.createElement('div');
+      cell.className = 'showcase-cell';
       const img = document.createElement('img');
       img.src = ART[name];
       img.alt = name;
       img.className = 'showcase-sprite';
       img.dataset.index = i;
-      container.appendChild(img);
+      cell.appendChild(img);
+      container.appendChild(cell);
     });
     show.appendChild(container);
   }
