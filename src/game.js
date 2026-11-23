@@ -3179,7 +3179,9 @@ function openSummon() {
   const ov = document.getElementById('summon-overlay');
   const show = document.getElementById('summon-showcase');
   if (!show.childElementCount) {
-    show.innerHTML = '<div class="stage"><img class="keyvisual" src="' + (ART.summonKeyvisual||'') + '" alt=""></div>';
+    const isNarrow = window.innerWidth < 500;
+    const src = isNarrow ? (ART.summonKeyvisualPortrait||'') : (ART.summonKeyvisualWide||'');
+    show.innerHTML = '<div class="stage"><img class="keyvisual" src="' + src + '" alt=""></div>';
   }
   ov.hidden = false;
   document.getElementById('phone').classList.add('summon-open');
