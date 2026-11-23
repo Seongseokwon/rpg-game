@@ -62,9 +62,9 @@ def main() -> int:
           out.showcaseH=Math.round(document.getElementById('summon-showcase').getBoundingClientRect().height); return out; })()""")
         check(all(v for k, v in r.items() if k != "showcaseH") and r["showcaseH"] >= 150, "tabs, showcase, odds, free/1/10 all fit on screen", r)
 
-        # showcase images load
-        r = js("[...document.querySelectorAll('#summon-showcase img')].map(i => i.complete && i.naturalWidth > 0)")
-        check(len(r) >= 5 and all(r), "showcase uses loaded companion sprites", r)
+        # showcase keyvisual loads
+        r = js("(() => { const img = document.querySelector('#summon-showcase img.keyvisual'); return img && img.complete && img.naturalWidth > 0; })()")
+        check(r, "showcase keyvisual image loads", r)
 
         # only standard banner is active
         r = js("[...document.querySelectorAll('#summon-tabs button')].map(b => [b.textContent.trim(), b.disabled, b.getAttribute('aria-selected')])")

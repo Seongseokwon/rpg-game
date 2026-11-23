@@ -3153,7 +3153,6 @@ function showGachaResult(got) {
 const SEOUL_DAY = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' });
 function seoulDay(now) { return SEOUL_DAY.format(now == null ? Date.now() : now); }
 function freeSummonReady() { return S.gachaFreeDay !== seoulDay(); }
-const SUMMON_SHOWCASE = ['miri-showcase','saebyeol-showcase','noel-showcase','haneul-showcase','nunhwa-showcase','tani-showcase'];
 function renderSummonBadge() {
   const badge = document.getElementById('summon-badge');
   const btn = document.getElementById('btn-summon');
@@ -3180,7 +3179,7 @@ function openSummon() {
   const ov = document.getElementById('summon-overlay');
   const show = document.getElementById('summon-showcase');
   if (!show.childElementCount) {
-    show.innerHTML = '<div class="stage">' + SUMMON_SHOWCASE.map((id, i) => `<img class="sc sc${i}" src="${ART[id]||''}" alt="">`).join('') + '</div>';
+    show.innerHTML = '<div class="stage"><img class="keyvisual" src="' + (ART.summonKeyvisual||'') + '" alt=""></div>';
   }
   ov.hidden = false;
   document.getElementById('phone').classList.add('summon-open');

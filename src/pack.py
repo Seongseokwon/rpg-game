@@ -36,12 +36,7 @@ ART_MAP = {
     "mushroom": "mushroom.png",
     "wolf": "wolf.png",
     "kingslime": "kingslime.png",
-    "miri-showcase": "miri-showcase.png",
-    "saebyeol-showcase": "saebyeol-showcase.png",
-    "noel-showcase": "noel-showcase.png",
-    "haneul-showcase": "haneul-showcase.png",
-    "nunhwa-showcase": "nunhwa-showcase.png",
-    "tani-showcase": "tani-showcase.png",
+    "summonKeyvisual": "summon-keyvisual.webp",
     "gold": "cur-gold.png",
     "stone": "cur-stone.png",
     "star": "cur-star.png",
@@ -65,7 +60,13 @@ ART_MAP = {
 def data_uri(path: Path, mime: str = "") -> str:
     raw = path.read_bytes()
     if not mime:
-        mime = "image/jpeg" if path.suffix.lower() in {".jpg", ".jpeg"} else "image/png"
+        ext = path.suffix.lower()
+        if ext in {".jpg", ".jpeg"}:
+            mime = "image/jpeg"
+        elif ext == ".webp":
+            mime = "image/webp"
+        else:
+            mime = "image/png"
     return f"data:{mime};base64," + base64.b64encode(raw).decode("ascii")
 
 missing = [k for k, fn in ART_MAP.items() if not (art / fn).exists()]
