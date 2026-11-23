@@ -93,15 +93,14 @@ def main() -> int:
         check(3 in r[:9] and r[9] == 1, "10-pull with a hero already is left alone (last card not replaced)", r)
 
         # pity UI
-        before = pg.evaluate("__gs.tab('party'); document.getElementById('gacha-pity').textContent")
-        pg.evaluate("__gs.state().gachaPity=12; __gs.tab('party')")
+        pg.evaluate("__gs.state().gachaPity=12; __gs.openSummon()")
         pg.wait_for_timeout(150)
         txt = pg.evaluate("document.getElementById('gacha-pity').textContent")
         check(txt.startswith("전설 천장 12/50"), "pity counter shown", txt)
         pg.evaluate("__gs.state().gachaPity=0; __gs.state().star=1000; __gs.pull(1); document.getElementById('gacha-result').close()")
         txt2 = pg.evaluate("document.getElementById('gacha-pity').textContent")
         check(txt2 != txt, "pity counter changes after a pull", [txt, txt2])
-        pg.evaluate("__gs.state().gachaPity=44; __gs.tab('party')")
+        pg.evaluate("__gs.state().gachaPity=44; __gs.closeSummon(); __gs.openSummon()")
         pg.wait_for_timeout(150)
         check("높아지는" in pg.evaluate("document.getElementById('gacha-pity').textContent"), "soft pity hint shown")
 

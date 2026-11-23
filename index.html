@@ -426,14 +426,6 @@ html, body {
 .card .cn { font-weight: 800; font-size: 12px; }
 .card .meta { font-size: 10px; color: var(--ink-soft); }
 .card .stars { color: #e09a22; font-size: 11px; letter-spacing: -1px; }
-#gacha-box {
-  margin-top: 8px; background: #efe0bc; border: 2px solid #c9a36a; border-radius: 12px; padding: 8px;
-  text-align: center;
-}
-#gacha-box p { font-size: 12px; color: #5a3a16; margin-bottom: 6px; }
-#gacha-pity { font-weight: 800; color: #6a3a10; }
-#gacha-pity.soft { color: #a2470f; }
-#btn-gacha-odds { margin-top: 8px; min-height: 44px; padding: 0 14px; border: 1px solid #b08a52; border-radius: 10px; background: #f7ecd0; color: #5a3a16; font: inherit; font-size: 13px; cursor: pointer; }
 #gacha-odds .odds { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
 #gacha-odds .odds th, #gacha-odds .odds td { padding: 6px 4px; border-bottom: 1px solid #e0cfa8; text-align: center; }
 .odds .rb { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; color: #fff; }
@@ -593,14 +585,14 @@ button:focus-visible, input:focus-visible {
 .cur small { color: #b9c9bc; font-size: 11px; }
 .cur span { font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 #hud-actions { grid-column: 3; grid-row: 1; display: flex; align-items: center; gap: 6px; }
-#btn-mail, #btn-settings {
+#btn-summon, #btn-mail, #btn-settings {
   position: relative;
   width: 44px; height: 44px; margin: 0; padding: 0;
   border: 1px solid var(--forest-line); border-radius: 10px;
   background: var(--forest); box-shadow: none;
   color: #f4e7c2; font-size: 20px; line-height: 1; cursor: pointer; flex: none;
 }
-#btn-mail .mail-glyph, #btn-settings .hud-ico { display: block; width: 28px; height: 28px; margin: auto; object-fit: contain; }
+#btn-mail .mail-glyph, #btn-settings .hud-ico, #btn-summon .hud-ico { display: block; width: 28px; height: 28px; margin: auto; object-fit: contain; }
 #mail-badge {
   position: absolute; top: -5px; right: -5px;
   min-width: 18px; height: 18px; padding: 0 5px;
@@ -610,6 +602,8 @@ button:focus-visible, input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 #mail-badge[hidden] { display: none !important; }
+#summon-badge { position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; background: #e4453a; box-shadow: 0 0 0 2px var(--forest-deep, #132016); }
+#summon-badge[hidden] { display: none !important; }
 #settings-pop { top: 50px; right: 2px; min-width: 196px; }
 #settings-pop label { min-height: 36px; }
 
@@ -1474,6 +1468,88 @@ button:focus-visible, input:focus-visible {
 @media (max-width: 859px) {
   #panel .pane.on { padding-bottom: 72px; }
 }
+
+/* ===== summon screen (issue #11): covers the phone incl. HUD and nav ===== */
+#summon-overlay {
+  position: absolute; inset: 0; z-index: 30;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom));
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 50% 35%, #2e5a3c 0%, #142a1c 60%, #0b170f 100%);
+  color: #f4e7c2;
+}
+#summon-overlay[hidden] { display: none; }
+.summon-top { display: grid; grid-template-columns: 44px minmax(0,1fr) auto 44px; align-items: center; gap: 6px; flex: none; }
+.summon-top h2 { font-size: 20px; text-align: center; margin: 0; }
+#summon-back, #summon-close {
+  width: 44px; height: 44px; border: 1px solid var(--forest-line); border-radius: 10px;
+  background: var(--forest); color: #f4e7c2; font-size: 22px; line-height: 1; cursor: pointer;
+}
+.summon-star { display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: #0b170fcc; border: 1px solid var(--forest-line); font-size: 14px; font-variant-numeric: tabular-nums; }
+.summon-star img { width: 20px; height: 20px; object-fit: contain; }
+#summon-tabs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; flex: none; }
+#summon-tabs button {
+  min-height: 44px; padding: 4px; border-radius: 10px; border: 1px solid var(--forest-line);
+  background: #17251e; color: #d9e4cf; font: inherit; font-size: 13px; line-height: 1.2; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; word-break: keep-all;
+}
+#summon-tabs button.on { background: var(--amber); color: #37280d; border-color: var(--amber); }
+#summon-tabs button:disabled { opacity: .55; cursor: not-allowed; }
+#summon-tabs small { font-size: 11px; color: #b9c9bc; }
+#summon-showcase { position: relative; flex: 1 1 auto; min-height: 150px; overflow: hidden; }
+#summon-showcase .stage { position: absolute; left: 0; right: 0; top: 50%; height: min(100%, 340px); transform: translateY(-50%); }
+#summon-showcase .stage::before { content: ""; position: absolute; left: 10%; right: 10%; bottom: 4%; height: 22%; border-radius: 50%; background: radial-gradient(ellipse, #f2c14b55, transparent 70%); }
+#summon-showcase .sc { position: absolute; bottom: 6%; height: 62%; max-width: 46%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 6px 8px #0008); }
+#summon-showcase .sc0 { left: 2%;  height: 50%; }
+#summon-showcase .sc5 { right: 2%; height: 50%; }
+#summon-showcase .sc1 { left: 14%; height: 66%; bottom: 10%; }
+#summon-showcase .sc4 { right: 14%; height: 66%; bottom: 10%; }
+#summon-showcase .sc2 { left: 30%; height: 80%; bottom: 8%; z-index: 1; }
+#summon-showcase .sc3 { right: 26%; height: 84%; bottom: 6%; z-index: 2; }
+.summon-info { flex: none; background: #f7edd7; color: #4a3318; border: 2px solid #c9a36a; border-radius: 14px; padding: 10px 12px; }
+.summon-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.summon-head h3 { font-size: 17px; color: #5a3a16; margin: 0; }
+#btn-gacha-odds { min-height: 44px; padding: 0 12px; border: 1px solid #b08a52; border-radius: 10px; background: #fff8e8; color: #5a3a16; font: inherit; font-size: 13px; cursor: pointer; flex: none; }
+.summon-info p { font-size: 13px; line-height: 1.45; margin-top: 4px; word-break: keep-all; }
+#gacha-pity { font-weight: 800; color: #6a3a10; }
+#gacha-pity.soft { color: #a2470f; }
+#odds-pity { text-align: center; font-weight: 800; color: #6a3a10; margin: 2px 0 4px; }
+.summon-btns { flex: none; display: flex; flex-direction: column; gap: 8px; }
+#btn-pull-free {
+  min-height: 44px; border: 0; border-radius: 12px; font: inherit; font-size: 15px; cursor: pointer;
+  background: linear-gradient(180deg, #6fd18a, #2f9a52); color: #fff; box-shadow: 0 3px 0 #1d6a36;
+}
+#btn-pull-free:disabled { background: #3a4a40; color: #b9c9bc; box-shadow: none; cursor: default; }
+.summon-btns .gbtns button { flex: 1; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+.summon-btns .gbtns small { font-size: 12px; opacity: .9; }
+
+/* ===== idle rewards (issue #14) ===== */
+#idle-chest {
+  position: absolute; left: 10px; bottom: 10px; pointer-events: auto;
+  width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: conic-gradient(#f2c14b var(--fill, 0%), #14251ecc 0);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  box-shadow: 0 2px 6px #0007;
+}
+#idle-chest::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: #14251ef0; }
+#idle-chest > * { position: relative; }
+.chest-ico { width: 24px; height: 18px; margin-top: -2px; border-radius: 4px 4px 3px 3px; background: linear-gradient(#b8742a 0 40%, #f2c14b 40% 52%, #8a5320 52%); box-shadow: inset 0 0 0 2px #5a3410; }
+#idle-chest-n { font-size: 11px; font-weight: 800; color: #f8f2dc; line-height: 1; margin-top: 2px; font-variant-numeric: tabular-nums; }
+#idle-chest.ready .chest-ico { animation: chest-bob 1.2s ease-in-out infinite; }
+#idle-chest.ready::after { content: ""; position: absolute; top: 0; right: 0; width: 12px; height: 12px; border-radius: 50%; background: #e4453a; box-shadow: 0 0 0 2px #14251e; }
+#idle-chest.full #idle-chest-n { color: #f2c14b; }
+@keyframes chest-bob { 50% { transform: translateY(-2px) rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { #idle-chest.ready .chest-ico { animation: none; } }
+.idle-rewards { list-style: none; display: grid; gap: 6px; margin: 10px 0 4px; padding: 0; }
+.idle-rewards li { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: #fff8e8; border: 1px solid #e0cfa8; font-size: 14px; }
+.idle-rewards img { width: 24px; height: 24px; object-fit: contain; }
+.idle-rewards span { text-align: left; }
+.idle-rewards b { font-variant-numeric: tabular-nums; }
+.exp-ico { font-size: 10px; font-weight: 800; color: #fff; background: #4a805a; border-radius: 6px; text-align: center; padding: 3px 0; }
+.offline-btns { display: flex; gap: 8px; margin-top: 8px; }
+.offline-btns .ok { flex: 1; width: auto; margin: 0; }
+#offline-double { flex: 1; min-height: 44px; border: 0; border-radius: 9px; background: linear-gradient(180deg, #7b5cff, #4a2ad0); color: #fff; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+#offline-double[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -1492,6 +1568,10 @@ button:focus-visible, input:focus-visible {
           <div class="cur" id="cur-star"><img alt=""><div><small>별 구슬</small><span>0</span></div></div>
         </div>
         <div id="hud-actions">
+          <button type="button" id="btn-summon" aria-label="소환" aria-expanded="false" aria-controls="summon-overlay">
+            <img class="hud-ico" data-art="star" alt="">
+            <span id="summon-badge" hidden></span>
+          </button>
           <button type="button" id="btn-mail" aria-label="우편함" aria-expanded="false" aria-controls="mail-overlay">
             <img class="mail-glyph" data-art="hudMail" alt="">
             <span id="mail-badge" hidden>0</span>
@@ -1532,6 +1612,7 @@ button:focus-visible, input:focus-visible {
             <meter id="boss-hp" min="0" max="100" value="100" aria-label="보스 체력"></meter>
           </div>
           <div id="wave-tag">웨이브 1 / 3</div>
+          <button type="button" id="idle-chest" aria-label="방치 상자"><span class="chest-ico" aria-hidden="true"></span><span id="idle-chest-n">0/4</span></button>
         </div>
       </div>
     </section>
@@ -1592,16 +1673,6 @@ button:focus-visible, input:focus-visible {
         <div id="skin-bonus"></div>
         <div class="sec-title">동료 스킨</div>
         <div id="skin-panel"></div>
-        <div id="gacha-box">
-          <div class="sec-title">샘마을 소원 우물</div>
-          <p>별 구슬로 동료를 뽑습니다. 1회 100개, 10회 1,000개이며, 10회는 영웅 이상 1장을 보장합니다.</p>
-          <p id="gacha-pity" aria-live="polite"></p>
-          <div class="gbtns">
-            <button id="btn-pull1">1회 뽑기</button>
-            <button id="btn-pull10">10회 뽑기</button>
-          </div>
-          <button type="button" id="btn-gacha-odds">출현 확률 보기</button>
-        </div>
       </section>
       <section class="pane" id="pane-skill" aria-labelledby="jobs-title" tabindex="-1">
         <div class="sec-title" id="jobs-title">스킬과 전직</div>
@@ -1682,7 +1753,10 @@ button:focus-visible, input:focus-visible {
     <dialog class="modal" id="offline-modal" aria-labelledby="offline-modal-title"><div class="box">
       <h3 id="offline-modal-title">자리를 비운 동안</h3>
       <div id="offline-body"></div>
-      <button class="ok" id="offline-ok">받기</button>
+      <div class="offline-btns">
+        <button type="button" id="offline-double">광고 보고 2배</button>
+        <button class="ok" id="offline-ok">받기</button>
+      </div>
     </div></dialog>
     <dialog class="modal" id="gacha-result" aria-labelledby="gacha-result-title"><div class="box">
       <h3 id="gacha-result-title">소원 우물 결과</h3>
@@ -1692,6 +1766,7 @@ button:focus-visible, input:focus-visible {
     </div></dialog>
     <dialog class="modal" id="gacha-odds" aria-labelledby="gacha-odds-title"><div class="box">
       <h3 id="gacha-odds-title">소원 우물 출현 확률</h3>
+      <p id="odds-pity"></p>
       <div id="gacha-odds-body"></div>
       <button class="ok" id="gacha-odds-ok">닫기</button>
     </div></dialog>
@@ -1753,6 +1828,35 @@ button:focus-visible, input:focus-visible {
         <div class="mail-foot">
           <button type="button" class="ok" id="mail-claim-all">모두 받기</button>
           <button type="button" id="mail-close">닫기</button>
+        </div>
+      </div>
+    </div>
+    <div id="summon-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="summon-title">
+      <div class="summon-top">
+        <button type="button" id="summon-back" aria-label="뒤로 가기">‹</button>
+        <h2 id="summon-title">동료 소환</h2>
+        <span class="summon-star"><img data-art="star" alt=""><span id="summon-star-n">0</span></span>
+        <button type="button" id="summon-close" aria-label="닫기">✕</button>
+      </div>
+      <div id="summon-tabs" role="tablist" aria-label="소환 분류">
+        <button type="button" role="tab" aria-selected="true" class="on">상시 동료 소환</button>
+        <button type="button" role="tab" aria-selected="false" disabled>픽업 소환<small>준비 중</small></button>
+        <button type="button" role="tab" aria-selected="false" disabled>장비 소환<small>준비 중</small></button>
+      </div>
+      <div id="summon-showcase" aria-hidden="true"></div>
+      <div class="summon-info">
+        <div class="summon-head">
+          <h3>샘마을 소원 우물</h3>
+          <button type="button" id="btn-gacha-odds" aria-label="확률 정보">ⓘ 확률 정보</button>
+        </div>
+        <p>별 구슬로 샘마을의 동료를 부릅니다. 1회 100개, 10회 1,000개이며, 10회는 영웅 이상 1장을 보장합니다.</p>
+        <p id="gacha-pity" aria-live="polite"></p>
+      </div>
+      <div class="summon-btns">
+        <button type="button" id="btn-pull-free">무료 1회 소환</button>
+        <div class="gbtns">
+          <button id="btn-pull1">1회 소환<small>별 구슬 100</small></button>
+          <button id="btn-pull10">10회 소환<small>별 구슬 1,000</small></button>
         </div>
       </div>
     </div>
@@ -2052,6 +2156,10 @@ function defaultState() {
     lastSeen: Date.now(),
     showNames: false,
     mail: { items: [], seeded: false },
+    offlineCapHours: 8,
+    pendingOffline: null,
+    chestAccMs: 0,
+    chestStored: 0,
   };
 }
 
@@ -2065,7 +2173,9 @@ let rosterFilter = '전체';
 let curAnim = { gold:null, stone:null, star:null };
 
 function save() {
-  S.lastSeen = Date.now();
+  const now = Date.now();
+  // Frozen while an offline reward is unclaimed; never moves backwards when the clock is rolled back.
+  if (!S.pendingOffline && now >= (S.lastSeen || 0)) S.lastSeen = now;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
 }
 function load() {
@@ -2079,6 +2189,10 @@ function load() {
     if (!S.skins) S.skins = {};
     if (!S.skinEq) S.skinEq = {};
     if (!S.clearedStage) S.clearedStage = {};
+    if (!(S.offlineCapHours > 0)) S.offlineCapHours = 8;
+    if (!S.pendingOffline || typeof S.pendingOffline !== 'object') S.pendingOffline = null;
+    S.chestAccMs = Math.max(0, +S.chestAccMs || 0);
+    S.chestStored = Math.max(0, Math.min(CHEST_MAX, S.chestStored|0));
     S.gachaPity = Math.max(0, Math.min(PITY_HARD, S.gachaPity|0));
     ensureTrain();
     if ((S.ver||0) < SAVE_VER) resetCompanions(true);
@@ -3114,7 +3228,10 @@ function stepClearReward() {
   S.gold += 30 * S.stage;
   const baseStone = 1 + Math.floor((S.stage-1)/10);
   S.stone += baseStone;
-  S.exp += 8 + S.stage;
+  addExp(8 + S.stage);
+}
+function addExp(n) {
+  S.exp += n;
   while (S.exp >= S.level * 20) { S.exp -= S.level * 20; S.level++; }
 }
 
@@ -3962,7 +4079,7 @@ function renderUI() {
 
   if (!enhFx) renderEnhance();
   if (S.tab==='party' && !starFx) renderPartyPane();
-  if (S.tab==='party') renderGachaPity();
+  renderSummon();
   if (S.tab==='shop') renderShopSkins();
   if (S.tab==='skill' && !skillSheetOpen) { renderSkills(); renderJobs(); }
   if (S.tab==='train') renderTraining();
@@ -4860,10 +4977,13 @@ function applyPullUnit(unit) {
   }
   return res;
 }
-function pull(n, forced) {
+function pull(n, forced, free) {
   const cost = n===10?1000:100;
-  if (!forced && S.star < cost) { toast('별 구슬이 부족합니다'); return null; }
-  if (!forced) S.star -= cost;
+  if (free) {
+    if (!freeSummonReady()) { toast('오늘 무료 소환은 이미 사용했습니다'); return null; }
+    S.gachaFreeDay = seoulDay();
+  } else if (!forced && S.star < cost) { toast('별 구슬이 부족합니다'); return null; }
+  if (!forced && !free) S.star -= cost;
   const units = [];
   for (let i=0;i<n;i++) {
     if (forced && forced[i]) units.push({ ...GACHA_POOL.find(x=>x.id===forced[i]) });
@@ -4918,7 +5038,57 @@ function showGachaResult(got) {
     sum.textContent = bits.join(' ') || '소원 우물 결과입니다.';
   }
   document.getElementById('gacha-result').showModal();
+  renderSummon();
+}
+// Daily free summon resets at midnight Asia/Seoul.
+const SEOUL_DAY = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' });
+function seoulDay(now) { return SEOUL_DAY.format(now == null ? Date.now() : now); }
+function freeSummonReady() { return S.gachaFreeDay !== seoulDay(); }
+const SUMMON_SHOWCASE = ['miri','saebyeol','noel','haneul','nunhwa','tani'];
+function renderSummonBadge() {
+  const badge = document.getElementById('summon-badge');
+  const btn = document.getElementById('btn-summon');
+  if (!badge || !btn) return;
+  const ready = freeSummonReady();
+  badge.hidden = !ready;
+  btn.setAttribute('aria-label', ready ? '소환, 오늘 무료 소환 가능' : '소환');
+}
+function renderSummon() {
+  renderSummonBadge();
+  if (!summonOpen) return;
+  document.getElementById('summon-star-n').textContent = fmt(S.star);
+  const free = document.getElementById('btn-pull-free');
+  const ready = freeSummonReady();
+  free.disabled = !ready;
+  free.textContent = ready ? '무료 1회 소환 (0/1)' : '무료 소환 1/1 사용 · 내일 다시';
   renderGachaPity();
+}
+let summonOpen = false;
+function openSummon() {
+  if (typeof closeMail === 'function') closeMail();
+  summonOpen = true;
+  const ov = document.getElementById('summon-overlay');
+  const show = document.getElementById('summon-showcase');
+  if (!show.childElementCount) {
+    show.innerHTML = '<div class="stage">' + SUMMON_SHOWCASE.map((id, i) => `<img class="sc sc${i}" src="${ART[id]||''}" alt="">`).join('') + '</div>';
+  }
+  ov.hidden = false;
+  document.getElementById('phone').classList.add('summon-open');
+  document.getElementById('btn-summon').setAttribute('aria-expanded', 'true');
+  renderSummon();
+  document.getElementById('summon-close').focus({ preventScroll: true });
+}
+function closeSummon() {
+  const res = document.getElementById('gacha-result');
+  if (res.open) { res.close(); return; }   // close the result first, then the screen
+  const odds = document.getElementById('gacha-odds');
+  if (odds.open) odds.close();
+  summonOpen = false;
+  document.getElementById('summon-overlay').hidden = true;
+  document.getElementById('phone').classList.remove('summon-open');
+  const btn = document.getElementById('btn-summon');
+  btn.setAttribute('aria-expanded', 'false');
+  btn.focus({ preventScroll: true });
 }
 function renderGachaPity() {
   const el = document.getElementById('gacha-pity');
@@ -4926,6 +5096,8 @@ function renderGachaPity() {
   const pity = S.gachaPity||0;
   el.textContent = '전설 천장 ' + pity + '/' + PITY_HARD + (pity >= PITY_SOFT ? ' · 전설 확률이 높아지는 구간입니다' : '');
   el.classList.toggle('soft', pity >= PITY_SOFT);
+  const op = document.getElementById('odds-pity');
+  if (op) op.textContent = '현재 ' + el.textContent;
 }
 function fmtRate(v) { return (Math.round(v*10)/10) + '%'; }
 function openGachaOdds() {
@@ -4940,6 +5112,7 @@ function openGachaOdds() {
        <li>10회 뽑기에서 영웅 이상이 한 장도 없으면 마지막 장이 영웅으로 바뀝니다. 이 보정은 전설 천장 횟수를 바꾸지 않습니다.</li>
      </ul>
      <p class="odds-pool">${[1,2,3,4].map(g => '<b>'+RARE_KR[g]+'</b> '+names(g)).join('<br>')}</p>`;
+  renderGachaPity();
   document.getElementById('gacha-odds').showModal();
 }
 
@@ -5092,33 +5265,132 @@ function toast(msg) {
 
 function farmStepForOffline() {
   // already cleared steps only, no boss
-  if (S.farmBoss || S.pendingStage) return { stage:S.stage, step:S.step };
   let stage = S.stage, step = S.step;
-  if (step===1 && stage>1) { stage -= 1; step = 20; }
-  else if (step>1) step -= 1;
-  if (step===10 || step===20) step -= 1;
+  if (!S.farmBoss && !S.pendingStage) {
+    if (step===1 && stage>1) { stage -= 1; step = 20; }
+    else if (step>1) step -= 1;
+  }
+  if (step===10 || step===20) step -= 1;   // never farm a boss step
   return { stage, step };
 }
 
+const OFFLINE_MIN_MS = 2 * 60000;
+const OFFLINE_STEPS_PER_HOUR = 40;
+const OFFLINE_STAR_PER_HOUR = 15;
+const CHEST_FILL_MS = 30 * 60000;
+const CHEST_MAX = 4;
+// Rewards for farming already-cleared normal steps for `hours` (offline popup and idle chest share this).
+function idleReward(hours, stage, step) {
+  const steps = hours * OFFLINE_STEPS_PER_HOUR;
+  return {
+    hours, stage, step,
+    gold: Math.floor(steps * (30*stage + 80*stage)),
+    stone: Math.floor(steps * (1 + Math.floor((stage-1)/10))),
+    exp: Math.floor(steps * (8+stage)),
+    star: Math.floor(hours * OFFLINE_STAR_PER_HOUR),
+    doubled: false,
+  };
+}
+function grantIdle(r) {
+  S.gold += r.gold; S.stone += r.stone; S.star += r.star;
+  addExp(r.exp);
+}
 function grantOffline() {
+  if (S.pendingOffline) { showOfflineModal(); return; }
   const now = Date.now();
-  const ms = now - (S.lastSeen || now);
-  const hours = Math.min(8, ms / 3600000);
-  if (hours < 2/60) return; // ignore under 2 minutes
+  const last = S.lastSeen || now;
+  if (now < last) return;   // clock rolled back: no reward and lastSeen stays put
+  const ms = now - last;
+  if (ms < OFFLINE_MIN_MS) return;
+  const hours = Math.min(S.offlineCapHours || 8, ms / 3600000);
   const { stage, step } = farmStepForOffline();
-  const steps = hours * 40;
-  const gold = Math.floor(steps * (30*stage + 80*stage));
-  const stone = Math.floor(steps * (1 + Math.floor((stage-1)/10)));
-  const exp = Math.floor(steps * (8+stage));
-  S.gold += gold; S.stone += stone; S.exp += exp;
-  while (S.exp >= S.level * 20) { S.exp -= S.level * 20; S.level++; }
-  const h = Math.floor(hours), m = Math.floor((hours-h)*60);
-  document.getElementById('offline-body').innerHTML =
-    `<p>이미 클리어한 ${stage}-${step} 스텝을 약 ${h}시간 ${m}분 동안 반복 사냥한 보상입니다. 보스는 포함되지 않습니다.</p>
-     <ul><li>골드 ${fmt(gold)}</li><li>샘빛돌 ${fmt(stone)}</li><li>경험치 ${fmt(exp)}</li></ul>`;
-  document.getElementById('offline-modal').showModal();
-  S.lastSeen = now;
+  S.pendingOffline = idleReward(hours, stage, step);
   save();
+  showOfflineModal();
+}
+function idleRewardHtml(r) {
+  const row = (art, label, v) => `<li><img src="${ART[art]||''}" alt=""><span>${label}</span><b>${fmt(v)}</b></li>`;
+  return `<ul class="idle-rewards">${row('gold','골드',r.gold)}${row('stone','샘빛돌',r.stone)}${row('star','별 구슬',r.star)}<li><span class="exp-ico" aria-hidden="true">EXP</span><span>경험치</span><b>${fmt(r.exp)}</b></li></ul>`;
+}
+function showOfflineModal() {
+  const r = S.pendingOffline;
+  if (!r) return;
+  const h = Math.floor(r.hours), m = Math.floor((r.hours-h)*60);
+  document.getElementById('offline-body').innerHTML =
+    `<p>이미 클리어한 ${r.stage}-${r.step} 스텝을 약 ${h}시간 ${m}분 동안 반복 사냥한 보상입니다. 보스는 포함되지 않습니다.${r.doubled ? ' <b>2배 적용됨</b>' : ''}</p>` + idleRewardHtml(r);
+  document.getElementById('offline-double').hidden = !!r.doubled;
+  const dlg = document.getElementById('offline-modal');
+  if (!dlg.open) dlg.showModal();
+}
+function claimOffline() {
+  const r = S.pendingOffline;
+  if (!r) return;
+  grantIdle(r);
+  S.pendingOffline = null;
+  S.lastSeen = Date.now();
+  save();
+  document.getElementById('offline-modal').close();
+  toast('자리 비움 보상을 받았습니다');
+  renderUI();
+}
+// Ad slot only: no SDK yet. Succeeds instantly in ?test builds.
+function watchRewardedAd(cb) {
+  if (TEST_MODE) cb();
+  else toast('광고 준비 중입니다');
+}
+function doubleOffline() {
+  const r = S.pendingOffline;
+  if (!r || r.doubled) return;
+  watchRewardedAd(() => {
+    if (!S.pendingOffline || S.pendingOffline.doubled) return;
+    for (const k of ['gold','stone','star','exp']) r[k] *= 2;
+    r.doubled = true;
+    save();
+    showOfflineModal();
+  });
+}
+
+// Idle chest: fills while the page is alive. Each tick adds at most CHEST_TICK_CAP so time spent
+// frozen/closed is paid only by the offline popup, never twice.
+const CHEST_TICK_CAP = 65000;
+let chestLastTick = Date.now();
+function tickChest(now) {
+  now = now == null ? Date.now() : now;
+  const dt = Math.max(0, Math.min(CHEST_TICK_CAP, now - chestLastTick));
+  chestLastTick = now;
+  addChestTime(dt);
+}
+function addChestTime(dt) {
+  if (S.chestStored >= CHEST_MAX) { S.chestAccMs = 0; return; }
+  S.chestAccMs = (S.chestAccMs||0) + dt;
+  while (S.chestAccMs >= CHEST_FILL_MS && S.chestStored < CHEST_MAX) { S.chestAccMs -= CHEST_FILL_MS; S.chestStored++; }
+  if (S.chestStored >= CHEST_MAX) S.chestAccMs = 0;
+  renderChest();
+}
+function renderChest() {
+  const btn = document.getElementById('idle-chest');
+  if (!btn) return;
+  const full = S.chestStored >= CHEST_MAX;
+  const pct = full ? 100 : Math.floor(100 * (S.chestAccMs||0) / CHEST_FILL_MS);
+  btn.style.setProperty('--fill', pct + '%');
+  btn.classList.toggle('ready', S.chestStored > 0);
+  btn.classList.toggle('full', full);
+  document.getElementById('idle-chest-n').textContent = full ? '가득' : S.chestStored + '/' + CHEST_MAX;
+  const left = Math.ceil((CHEST_FILL_MS - (S.chestAccMs||0)) / 60000);
+  btn.setAttribute('aria-label', '방치 상자, ' + S.chestStored + '회분 쌓임' + (full ? ', 가득 참' : ', 다음까지 ' + left + '분'));
+}
+function claimChest() {
+  const n = S.chestStored;
+  if (!n) { toast('상자가 아직 차지 않았습니다 · 30분마다 1회분'); return; }
+  const { stage, step } = farmStepForOffline();
+  const r = idleReward(0.5 * n, stage, step);
+  r.star = n * Math.floor(0.5 * OFFLINE_STAR_PER_HOUR);   // 7 per charge, as the spec rounds per 30 min
+  grantIdle(r);
+  S.chestStored = 0;
+  save();
+  renderChest();
+  toast('방치 상자 ' + n + '회분: 골드 ' + fmt(r.gold) + ' · 샘빛돌 ' + fmt(r.stone) + ' · 별 구슬 ' + r.star);
+  renderUI();
 }
 
 
@@ -5415,10 +5687,17 @@ function bind() {
   document.getElementById('use-protect').checked = !!S.useProtect;
   document.getElementById('btn-pull1').onclick = () => pull(1);
   document.getElementById('btn-pull10').onclick = () => pull(10);
+  document.getElementById('btn-pull-free').onclick = () => pull(1, null, true);
+  document.getElementById('btn-summon').onclick = (e) => { e.stopPropagation(); showSettings(false); summonOpen ? closeSummon() : openSummon(); };
+  document.getElementById('summon-back').onclick = closeSummon;
+  document.getElementById('summon-close').onclick = closeSummon;
+  document.getElementById('summon-overlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeSummon(); } });
   document.getElementById('gacha-ok').onclick = () => document.getElementById('gacha-result').close();
   document.getElementById('btn-gacha-odds').onclick = openGachaOdds;
   document.getElementById('gacha-odds-ok').onclick = () => document.getElementById('gacha-odds').close();
-  document.getElementById('offline-ok').onclick = () => document.getElementById('offline-modal').close();
+  document.getElementById('offline-ok').onclick = claimOffline;
+  document.getElementById('offline-double').onclick = doubleOffline;
+  document.getElementById('idle-chest').onclick = claimChest;
   document.querySelectorAll('.shop-item button').forEach(b => b.onclick = () => {
     if (b.dataset.buy==='restore' && S.gear[S.selSlot].broken && S.restore>0) { useRestore(); return; }
     buy(b.dataset.buy);
@@ -5577,6 +5856,9 @@ window.__gs = {
   arrived() { return battle.mobs.filter(m => m.hp>0 && m.arrived).length; },
   resetCompanions: () => resetCompanions(false),
   pull, pullForced: (arr) => pull(arr.length, arr), gachaOdds, openGachaOdds,
+  openSummon, closeSummon,
+  away(ms) { S.pendingOffline = null; S.lastSeen = Date.now() - ms; grantOffline(); return S.pendingOffline; },
+  addChestTime, claimChest, claimOffline, doubleOffline, tickChest, idleReward, pullFree: () => pull(1, null, true), seoulDay,
   grant(id, star, shards) {
     S.owned[id] = { star: star||1, shards: shards||0 };
     if (S.skins) S.skins[id+'-base']=true;
@@ -5619,6 +5901,10 @@ Promise.resolve(loadImages()).then(() => {
   window.addEventListener('resize', resizeCanvas);
   loop(performance.now());
   setInterval(save, 5000);
+  renderChest();
+  setInterval(() => tickChest(), 1000);
+  // Returning to a tab the browser froze: settle the gap like a fresh boot.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { chestLastTick = Date.now(); grantOffline(); } });
 });
 </script>
 </body>
