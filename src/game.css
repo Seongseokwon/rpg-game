@@ -1385,7 +1385,8 @@ button:focus-visible, input:focus-visible {
 }
 .summon-star { display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: #0b170fcc; border: 1px solid var(--forest-line); font-size: 14px; font-variant-numeric: tabular-nums; }
 .summon-star img { width: 20px; height: 20px; object-fit: contain; }
-#summon-tabs, #mission-tabs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; flex: none; }
+#summon-tabs { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; flex: none; }
+#mission-tabs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; flex: none; }
 #summon-tabs button, #mission-tabs button {
   min-height: 44px; padding: 4px; border-radius: 10px; border: 1px solid var(--forest-line);
   background: #17251e; color: #d9e4cf; font: inherit; font-size: 13px; line-height: 1.2; cursor: pointer;
@@ -1397,13 +1398,13 @@ button:focus-visible, input:focus-visible {
 #summon-showcase { position: relative; flex: 1 1 auto; min-height: 150px; overflow: hidden; }
 #summon-showcase .stage { position: absolute; left: 0; right: 0; top: 50%; height: min(100%, 340px); transform: translateY(-50%); }
 #summon-showcase .stage::before { content: ""; position: absolute; left: 10%; right: 10%; bottom: 4%; height: 22%; border-radius: 50%; background: radial-gradient(ellipse, #f2c14b55, transparent 70%); }
-#summon-showcase .sc { position: absolute; bottom: 6%; height: 62%; max-width: 46%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 6px 8px #0008); }
-#summon-showcase .sc0 { left: 2%;  height: 50%; }
-#summon-showcase .sc5 { right: 2%; height: 50%; }
-#summon-showcase .sc1 { left: 14%; height: 66%; bottom: 10%; }
-#summon-showcase .sc4 { right: 14%; height: 66%; bottom: 10%; }
-#summon-showcase .sc2 { left: 30%; height: 80%; bottom: 8%; z-index: 1; }
-#summon-showcase .sc3 { right: 26%; height: 84%; bottom: 6%; z-index: 2; }
+#summon-showcase .sc { position: absolute; bottom: 6%; height: 68%; max-width: 60%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 6px 8px #0008); }
+#summon-showcase .sc0 { left: 2%;  height: 56%; }
+#summon-showcase .sc5 { right: 2%; height: 56%; }
+#summon-showcase .sc1 { left: 13%; height: 72%; bottom: 10%; z-index: 1; }
+#summon-showcase .sc4 { right: 13%; height: 72%; bottom: 10%; z-index: 1; }
+#summon-showcase .sc2 { left: 28%; height: 88%; bottom: 8%; z-index: 2; }
+#summon-showcase .sc3 { right: 24%; height: 92%; bottom: 6%; z-index: 3; }
 .summon-info { flex: none; background: #f7edd7; color: #4a3318; border: 2px solid #c9a36a; border-radius: 14px; padding: 10px 12px; }
 .summon-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .summon-head h3 { font-size: 17px; color: #5a3a16; margin: 0; }

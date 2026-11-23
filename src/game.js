@@ -3153,7 +3153,7 @@ function showGachaResult(got) {
 const SEOUL_DAY = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' });
 function seoulDay(now) { return SEOUL_DAY.format(now == null ? Date.now() : now); }
 function freeSummonReady() { return S.gachaFreeDay !== seoulDay(); }
-const SUMMON_SHOWCASE = ['miri','saebyeol','noel','haneul','nunhwa','tani'];
+const SUMMON_SHOWCASE = ['miri-showcase','saebyeol-showcase','noel-showcase','haneul-showcase','nunhwa-showcase','tani-showcase'];
 function renderSummonBadge() {
   const badge = document.getElementById('summon-badge');
   const btn = document.getElementById('btn-summon');

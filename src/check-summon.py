@@ -68,7 +68,9 @@ def main() -> int:
 
         # only standard banner is active
         r = js("[...document.querySelectorAll('#summon-tabs button')].map(b => [b.textContent.trim(), b.disabled, b.getAttribute('aria-selected')])")
-        check(r[0][1] is False and r[0][2] == "true" and all(d and "준비 중" in t for t, d, _ in r[1:]), "pickup/equipment tabs are disabled '준비 중'", r)
+        check(len(r) == 2, "summon screen has exactly 2 tabs", {"found": len(r), "tabs": r})
+        check(r[0][0] == "동료 소환" and r[0][1] is False and r[0][2] == "true", "first tab '동료 소환' is active", r[0])
+        check(r[1][0].startswith("픽업 동료 소환") and r[1][1] and "준비 중" in r[1][0], "second tab '픽업 동료 소환 준비 중' is disabled", r[1])
 
         # costs and result dialog
         js("__gs.state().star = 5000")

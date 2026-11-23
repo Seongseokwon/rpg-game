@@ -36,6 +36,12 @@ ART_MAP = {
     "mushroom": "mushroom.png",
     "wolf": "wolf.png",
     "kingslime": "kingslime.png",
+    "miri-showcase": "miri-showcase.png",
+    "saebyeol-showcase": "saebyeol-showcase.png",
+    "noel-showcase": "noel-showcase.png",
+    "haneul-showcase": "haneul-showcase.png",
+    "nunhwa-showcase": "nunhwa-showcase.png",
+    "tani-showcase": "tani-showcase.png",
     "gold": "cur-gold.png",
     "stone": "cur-stone.png",
     "star": "cur-star.png",
@@ -68,7 +74,8 @@ if missing:
 
 parts = []
 for k, fn in ART_MAP.items():
-    parts.append(f'  {k}: "{data_uri(art / fn)}"')
+    key = f'"{k}"' if '-' in k or not k.isidentifier() else k
+    parts.append(f'  {key}: "{data_uri(art / fn)}"')
 art_js = "window.__ART = {\n" + ",\n".join(parts) + "\n};\n"
 
 font = Path("fonts/Jua-Regular.woff2")
