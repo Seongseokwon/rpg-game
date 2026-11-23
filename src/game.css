@@ -1398,7 +1398,7 @@ button:focus-visible, input:focus-visible {
 #summon-showcase { position: relative; flex: 1 1 auto; min-height: 150px; overflow: hidden; }
 #summon-showcase .stage { position: absolute; left: 0; right: 0; top: 50%; height: min(100%, 340px); transform: translateY(-50%); }
 #summon-showcase .stage::before { content: ""; position: absolute; left: 10%; right: 10%; bottom: 4%; height: 22%; border-radius: 50%; background: radial-gradient(ellipse, #f2c14b55, transparent 70%); }
-#summon-showcase .keyvisual { position: absolute; left: 0; right: 0; top: 0; bottom: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; mask-image: radial-gradient(ellipse 85% 90% at 50% 50%, black 50%, transparent 100%); -webkit-mask-image: radial-gradient(ellipse 85% 90% at 50% 50%, black 50%, transparent 100%); }
+#summon-showcase .keyvisual { position: absolute; left: 0; right: 0; top: 0; bottom: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; }
 .summon-info { flex: none; background: #f7edd7; color: #4a3318; border: 2px solid #c9a36a; border-radius: 14px; padding: 10px 12px; }
 .summon-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .summon-head h3 { font-size: 17px; color: #5a3a16; margin: 0; }
