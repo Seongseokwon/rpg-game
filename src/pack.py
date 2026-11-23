@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+import base64
+from pathlib import Path
+
+root = Path(__file__).resolve().parent.parent
+src = root / "src"
+art = root / "art"
+out = root / "index.html"
+
+ART_MAP = {
+    "bg": "bg-forest.jpg",
+    "bgMine": "bg-mine.jpg",
+    "bgSky": "bg-sky.jpg",
+    "roro": "roro.png",
+    "miri": "miri.png",
+    "tani": "tani.png",
+    "haneul": "haneul.png",
+    "danbi": "danbi.png",
+    "toto": "toto.png",
+    "saebyeol": "saebyeol.png",
+    "iseul": "iseul.png",
+    "haram": "haram.png",
+    "noel": "noel.png",
+    "bulssi": "bulssi.png",
+    "hwasan": "hwasan.png",
+    "seori": "seori.png",
+    "bingha": "bingha.png",
+    "nunhwa": "nunhwa.png",
+    "chani": "chani.png",
+    "sujeong": "sujeong.png",
+    "hari": "hari.png",
+    "byeorak": "byeorak.png",
+    "eunbit": "eunbit.png",
+    "gureum": "gureum.png",
+    "slime": "slime.png",
+    "mushroom": "mushroom.png",
+    "wolf": "wolf.png",
+    "kingslime": "kingslime.png",
+    "gold": "cur-gold.png",
+    "stone": "cur-stone.png",
+    "star": "cur-star.png",
+    "helm": "gear-helm.png",
+    "armor": "gear-armor.png",
+    "weapon": "gear-weapon.png",
+    "gloves": "gear-gloves.png",
+    "boots": "gear-boots.png",
+    "cape": "gear-cape.png",
+    "avatar": "avatar-roro.png",
+}
+
+def data_uri(path: Path) -> str:
+    raw = path.read_bytes()
+    mime = "image/jpeg" if path.suffix.lower() in {".jpg", ".jpeg"} else "image/png"
+    return f"data:{mime};base64," + base64.b64encode(raw).decode("ascii")
+
+missing = [k for k, fn in ART_MAP.items() if not (art / fn).exists()]
+if missing:
+    raise SystemExit("missing art: " + ", ".join(missing))
+
+parts = []
+for k, fn in ART_MAP.items():
+    parts.append(f'  {k}: "{data_uri(art / fn)}"')
+art_js = "window.__ART = {\n" + ",\n".join(parts) + "\n};\n"
+
+css = (src / "game.css").read_text()
+js = (src / "game.js").read_text()
+shell = (src / "shell.html").read_text()
+html = shell.replace("/*__CSS__*/", css).replace("/*__ART__*/", art_js).replace("/*__JS__*/", js)
+out.write_text(html)
+print("packed", out, "bytes", out.stat().st_size, "art keys", len(ART_MAP))

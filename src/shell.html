@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>여신의 샘</title>
+<link rel="icon" href="data:,">
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<div id="page">
+  <div id="phone">
+    <header id="hud">
+      <div id="hud-top">
+        <div id="avatar-wrap"><img id="avatar" alt="로로"></div>
+        <div id="nameplate">
+          <h1>여신의 샘</h1>
+          <div class="nm">로로 <span id="lv-text">Lv.1</span></div>
+        </div>
+        <div id="currencies">
+          <div class="cur" id="cur-gold"><img alt=""><div><small>골드</small><span>0</span></div></div>
+          <div class="cur" id="cur-stone"><img alt=""><div><small>샘빛돌</small><span>0</span></div></div>
+          <div class="cur" id="cur-star"><img alt=""><div><small>별 구슬</small><span>0</span></div></div>
+        </div>
+        <div id="hud-actions">
+          <button type="button" id="btn-mail" aria-label="우편함" aria-expanded="false" aria-controls="mail-overlay">
+            <span class="mail-glyph" aria-hidden="true">✉</span>
+            <span id="mail-badge" hidden>0</span>
+          </button>
+          <button type="button" id="btn-settings" aria-label="설정" aria-expanded="false" aria-controls="settings-pop">⚙</button>
+        </div>
+      </div>
+      <div id="settings-pop">
+        <div class="set-title">설정</div>
+        <label><input type="checkbox" id="opt-names"> 이름 표시</label>
+        <button type="button" id="btn-test-wealth">테스트 재화 충전</button>
+        <button type="button" id="btn-reset-party">동료 초기화(테스트)</button>
+        <button type="button" id="btn-reseed-mail">테스트 우편 다시 받기</button>
+      </div>
+
+    </header>
+
+    <section id="field-wrap" aria-label="전투 화면">
+      <div id="stagebar">
+        <div class="stage-heading">
+          <div><div class="stage-region" id="st-region">샘마을 숲</div><h2 class="st-name" id="st-name">1-1</h2></div>
+          <div class="stage-progress">
+            <div class="progress-label"><span>스테이지 진행</span><span id="stage-count">1 / 20 단계</span></div>
+            <progress id="st-fill" max="60" value="0" aria-label="스테이지 진행률"></progress>
+          </div>
+        </div>
+      </div>
+      <div id="battle-scene">
+      <canvas id="field" width="860" height="536" aria-hidden="true"></canvas>
+      <div id="field-ui">
+        <div id="boss-banner"><div>중간 보스</div><div class="t" id="boss-time">00:30</div></div>
+        <div id="boss-hp"><div class="lab" id="boss-name">우두머리</div><div class="bar"><i id="boss-hp-i"></i></div></div>
+        <div id="wave-tag">웨이브 1/3</div>
+      </div>
+      </div>
+    </section>
+
+    <section id="skills" aria-labelledby="skills-title">
+      <h2 id="skills-title">전투 스킬</h2>
+      <div id="skill-row">
+      <button class="sk" data-sk="0"><div class="ring"><div class="ico" id="sk0"></div><div class="cd hide"></div></div><span class="lab">빛의 베기</span></button>
+      <button class="sk" data-sk="1"><div class="ring"><div class="ico" id="sk1"></div><div class="cd hide"></div></div><span class="lab">불꽃 비</span></button>
+      <button class="sk" data-sk="2"><div class="ring"><div class="ico" id="sk2"></div><div class="cd hide"></div></div><span class="lab">불꽃 망치</span></button>
+      <button class="sk" data-sk="3"><div class="ring"><div class="ico" id="sk3"></div><div class="cd hide"></div></div><span class="lab">번개 창</span></button>
+      </div>
+      <div id="auto-col">
+        <button id="btn-auto" aria-pressed="true">자동 스킬 <span class="chk">켜짐</span></button>
+        <div id="speeds" role="group" aria-label="전투 속도">
+          <button data-sp="1" class="on">x1</button>
+          <button data-sp="2">x2</button>
+          <button data-sp="4">x4</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="panel" class="battle-mode">
+      <section id="battle-strip" aria-labelledby="battle-title">
+        <div class="battle-heading"><h2 id="battle-title">전투 현황</h2><span id="battle-status">사냥 중</span></div>
+        <p id="battle-goal">중간 보스까지 9단계</p>
+        <p id="battle-detail">적을 물리치면 다음 웨이브로 이동합니다.</p>
+        <button id="btn-boss">보스 재도전</button>
+        <button id="btn-stage">스테이지 도전</button>
+        <div id="battle-party">
+          <h3>파티 체력</h3>
+          <ul id="battle-party-list"></ul>
+        </div>
+      </section>
+      <div class="pane" id="pane-enhance">
+        <div id="enh-title">장비 강화</div>
+        <div id="enh-grid">
+          <button type="button" class="gslot" data-slot="helm"><img alt=""><span>투구</span><span class="plus">+0</span></button>
+          <button type="button" class="gslot" data-slot="gloves"><img alt=""><span>장갑</span><span class="plus">+0</span></button>
+          <button type="button" class="gslot" data-slot="armor"><img alt=""><span>갑옷</span><span class="plus">+0</span></button>
+          <button type="button" class="gslot" data-slot="weapon"><img alt=""><span>무기</span><span class="plus">+0</span></button>
+          <button type="button" class="gslot" data-slot="boots"><img alt=""><span>신발</span><span class="plus">+0</span></button>
+          <button type="button" class="gslot" data-slot="cape"><img alt=""><span>망토</span><span class="plus">+0</span></button>
+          <div id="enh-char"><img alt="로로"></div>
+        </div>
+        <div id="enh-chance">성공 확률 100%</div>
+        <button id="btn-enh">강화</button>
+        <div id="enh-cost"></div>
+        <div id="enh-opts">
+          <label><input type="checkbox" id="use-protect" checked> 보호 주문서 사용 (<span id="protect-n">0</span>)</label>
+          <button type="button" id="btn-restore">복원석 사용 (<span id="restore-n">0</span>)</button>
+        </div>
+        <div id="enh-flash"></div>
+      </div>
+      <div class="pane" id="pane-party">
+        <div class="sec-title">전투 파티</div>
+        <div class="party-row" id="party-row"></div>
+        <div class="sec-title">보유 동료</div>
+        <div id="roster-list"></div>
+        <div id="skin-bonus"></div>
+        <div class="sec-title">동료 스킨</div>
+        <div id="skin-panel"></div>
+        <div id="gacha-box">
+          <div class="sec-title">샘마을 소원 우물</div>
+          <p>별 구슬로 동료를 뽑습니다. 1회 100개, 10회 1,000개입니다.</p>
+          <div class="gbtns">
+            <button id="btn-pull1">1회 뽑기</button>
+            <button id="btn-pull10">10회 뽑기</button>
+          </div>
+        </div>
+      </div>
+      <div class="pane" id="pane-skill">
+        <div class="sec-title">스킬</div>
+        <div id="skill-bento"></div>
+        <div class="sec-title job-head">로로의 전직</div>
+        <div id="job-list"></div>
+      </div>
+      <div class="pane" id="pane-train">
+        <div class="sec-title">로로 훈련</div>
+        <div id="train-power"></div>
+        <div id="train-track"></div>
+        <div id="train-mult" role="group" aria-label="구매 수량">
+          <button type="button" data-tm="1" class="on">x1</button>
+          <button type="button" data-tm="10">x10</button>
+          <button type="button" data-tm="max">MAX</button>
+        </div>
+        <div id="train-list"></div>
+        <p class="train-note">동료는 로로가 훈련한 공격력과 체력의 30%를 함께 받습니다. 탭하면 1회, 길게 누르면 연속으로 올립니다.</p>
+      </div>
+      <div class="pane" id="pane-shop">
+        <div class="sec-title">상점</div>
+        <div class="shop-item">
+          <div class="ico">📜</div>
+          <div class="info"><b>보호 주문서</b><span>+21 이상에서 하락과 파괴를 막습니다. 샘빛돌 50개와 골드 1,500이 듭니다.</span></div>
+          <button data-buy="protect">구매</button>
+        </div>
+        <div class="shop-item">
+          <div class="ico">💎</div>
+          <div class="info"><b>복원석</b><span>파손된 장비를 고칩니다. 샘빛돌 150개와 골드 5,000이 듭니다.</span></div>
+          <button data-buy="restore">구매</button>
+        </div>
+        <div class="shop-item">
+          <div class="ico">🔨</div>
+          <div class="info"><b>안전선 복구</b><span>파손된 장비를 안전선(+20)으로 되돌립니다. 샘빛돌 40개와 골드 1,000이 듭니다.</span></div>
+          <button data-buy="safeline">복구</button>
+        </div>
+        <div class="sec-title">동료 스킨</div>
+        <div id="shop-skins"></div>
+      </div>
+    </div>
+
+    <nav id="nav" aria-label="게임 메뉴">
+      <button class="navbtn on" data-tab="battle">
+        <span class="navico">⚔️</span>
+        전투
+      </button>
+      <button class="navbtn" data-tab="enhance">
+        <span class="navico">⚒️</span>
+        강화
+      </button>
+      <button class="navbtn" data-tab="train">
+        <span class="navico">⬆</span>
+        훈련
+      </button>
+      <button class="navbtn" data-tab="party">
+        <span class="navico">🌿</span>
+        동료
+      </button>
+      <button class="navbtn" data-tab="skill">
+        <span class="navico">📖</span>
+        전직
+      </button>
+      <button class="navbtn" data-tab="shop">
+        <span class="navico">🏪</span>
+        상점
+      </button>
+    </nav>
+
+    <dialog class="modal" id="offline-modal" aria-labelledby="offline-modal-title"><div class="box">
+      <h3 id="offline-modal-title">자리를 비운 동안</h3>
+      <div id="offline-body"></div>
+      <button class="ok" id="offline-ok">받기</button>
+    </div></dialog>
+    <dialog class="modal" id="gacha-result" aria-labelledby="gacha-result-title"><div class="box">
+      <h3 id="gacha-result-title">소원 우물 결과</h3>
+      <div class="cards" id="gacha-cards"></div>
+      <div id="gacha-summary"></div>
+      <button class="ok" id="gacha-ok">확인</button>
+    </div></dialog>
+    
+    <div id="enh-overlay">
+      <div id="enh-charge">
+        <div id="enh-stage">
+          <div id="enh-zoom"><img alt=""><div class="plus"></div></div>
+          <div id="enh-hammer"><svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="28" y="24" width="10" height="34" rx="3" fill="#6a3a16"/><rect x="12" y="8" width="40" height="20" rx="4" fill="#d8dee6" stroke="#4a5560" stroke-width="2"/><rect x="16" y="12" width="32" height="6" rx="2" fill="#9aa4b0"/></svg></div>
+        </div>
+        <div id="enh-sparks"></div>
+        <div id="enh-gauge"><i id="enh-gauge-i"></i></div>
+        <div id="enh-hint">탭하여 건너뛰기</div>
+      </div>
+      <div id="enh-result">
+        <div id="enh-burst"></div>
+        <div id="enh-outcome"></div>
+        <div id="enh-plus"></div>
+        <div id="enh-card"></div>
+        <div id="enh-actions"></div>
+      </div>
+    </div>
+    <dialog class="modal" id="skill-sheet" aria-labelledby="sheet-name">
+      <div class="box sheet-box">
+        <button type="button" class="sheet-close" id="skill-sheet-close">닫기</button>
+        <div class="sheet-head">
+          <div class="sheet-ico" id="sheet-ico"></div>
+          <div>
+            <h3 id="sheet-name">스킬</h3>
+            <div id="sheet-tag"></div>
+          </div>
+        </div>
+        <canvas id="sheet-preview" width="360" height="120"></canvas>
+        <ul id="sheet-stats"></ul>
+        <p id="sheet-unlock"></p>
+        <button type="button" id="sheet-up">골드로 레벨 올리기</button>
+      </div>
+    </dialog>
+
+    <div id="star-overlay">
+      <div id="star-stage">
+        <img id="star-hero" alt="">
+        <div id="star-name"></div>
+        <div id="star-row-live"></div>
+        <div id="star-flare"></div>
+        <div id="star-hint">탭하여 건너뛰기</div>
+      </div>
+      <div id="star-result">
+        <div id="star-outcome"></div>
+        <div id="star-row-done"></div>
+        <div id="star-card"></div>
+        <button type="button" id="star-ok">확인</button>
+      </div>
+    </div>
+    <div id="mail-overlay" hidden>
+      <div class="box" role="dialog" aria-modal="true" aria-labelledby="mail-title">
+        <h3 id="mail-title">우편함</h3>
+        <div id="mail-list"></div>
+        <div class="mail-foot">
+          <button type="button" class="ok" id="mail-claim-all">모두 받기</button>
+          <button type="button" id="mail-close">닫기</button>
+        </div>
+      </div>
+    </div>
+    <div id="power-pop" aria-hidden="true"></div>
+    <div id="toast" role="status"></div>
+  </div>
+</div>
+<script>/*__ART__*/</script>
+<script>/*__JS__*/</script>
+</body>
+</html>
