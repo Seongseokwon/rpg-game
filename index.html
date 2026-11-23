@@ -1470,7 +1470,7 @@ button:focus-visible, input:focus-visible {
 }
 
 /* ===== summon screen (issue #11): covers the phone incl. HUD and nav ===== */
-#summon-overlay, #mission-overlay {
+#summon-overlay, #mission-overlay, #dungeon-overlay {
   position: absolute; inset: 0; z-index: 30;
   display: flex; flex-direction: column; gap: 8px;
   padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom));
@@ -1478,10 +1478,10 @@ button:focus-visible, input:focus-visible {
   background: radial-gradient(ellipse at 50% 35%, #2e5a3c 0%, #142a1c 60%, #0b170f 100%);
   color: #f4e7c2;
 }
-#summon-overlay[hidden], #mission-overlay[hidden] { display: none; }
+#summon-overlay[hidden], #mission-overlay[hidden], #dungeon-overlay[hidden] { display: none; }
 .summon-top { display: grid; grid-template-columns: 44px minmax(0,1fr) auto 44px; align-items: center; gap: 6px; flex: none; }
 .summon-top h2 { font-size: 20px; text-align: center; margin: 0; }
-#summon-back, #summon-close, #mission-back, #mission-close {
+#summon-back, #summon-close, #mission-back, #mission-close, #dungeon-back, #dungeon-close {
   width: 44px; height: 44px; border: 1px solid var(--forest-line); border-radius: 10px;
   background: var(--forest); color: #f4e7c2; font-size: 22px; line-height: 1; cursor: pointer;
 }
@@ -1591,6 +1591,30 @@ button:focus-visible, input:focus-visible {
 .a-month b { font-size: 14px; }
 .a-month.got { opacity: .6; }
 @media (prefers-reduced-motion: reduce) { .m-chest.ready { animation: none; } }
+
+/* ===== daily dungeons (issue #16) ===== */
+#btn-dungeon { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--amber); background: #2a3a20; color: var(--amber); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.dg-reset { max-width: 92px; font-size: 11px; color: #b9c9bc; text-align: right; line-height: 1.2; word-break: keep-all; }
+#dungeon-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding-bottom: 4px; }
+.dg-busy { background: #321b1af2; color: #fff0e3; border: 1px solid #be7963; border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+.dg-card { background: #f7edd7; color: #4a3318; border: 2px solid #c9a36a; border-radius: 14px; padding: 10px 12px; }
+.dg-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dg-head h3 { font-size: 17px; color: #5a3a16; margin: 0; }
+.dg-ticket { font-size: 13px; font-weight: 800; color: #6a3a10; font-variant-numeric: tabular-nums; }
+.dg-desc { font-size: 12px; color: #6a5335; margin: 2px 0 6px; line-height: 1.4; word-break: keep-all; }
+.dg-diffs { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px; }
+.dg-diff { min-height: 44px; padding: 2px; border-radius: 9px; border: 1px solid #b08a52; background: #fff8e8; color: #5a3a16; font: inherit; font-size: 13px; line-height: 1.15; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; word-break: keep-all; }
+.dg-diff small { font-size: 10px; color: #7a6040; }
+.dg-diff.on { background: var(--amber); border-color: #a56010; color: #37280d; }
+.dg-diff:disabled { opacity: .55; cursor: not-allowed; }
+.dg-info { font-size: 12px; margin: 6px 0; line-height: 1.4; word-break: keep-all; }
+.dg-btns { display: grid; grid-template-columns: 2fr 1fr; gap: 6px; }
+.dg-go, .dg-sweep { min-height: 44px; border: 0; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.dg-go { background: linear-gradient(180deg, #e8735a, #b33a28); color: #fff; box-shadow: 0 3px 0 #7a2216; }
+.dg-sweep { background: linear-gradient(180deg, #ffd56a, #f5a320); color: #3a2a16; }
+.dg-go:disabled, .dg-sweep:disabled { background: #d5c8a8; color: #6a5a40; box-shadow: none; cursor: default; }
+#dungeon-giveup { position: absolute; right: 10px; bottom: 10px; pointer-events: auto; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #be7963; background: #321b1af2; color: #fff0e3; font: inherit; font-size: 13px; cursor: pointer; }
+#dungeon-giveup[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -1657,6 +1681,7 @@ button:focus-visible, input:focus-visible {
             <meter id="boss-hp" min="0" max="100" value="100" aria-label="보스 체력"></meter>
           </div>
           <div id="wave-tag">웨이브 1 / 3</div>
+          <button type="button" id="dungeon-giveup" hidden>던전 포기</button>
           <button type="button" id="idle-chest" aria-label="방치 상자"><span class="chest-ico" aria-hidden="true"></span><span id="idle-chest-n">0/4</span></button>
         </div>
       </div>
@@ -1809,6 +1834,11 @@ button:focus-visible, input:focus-visible {
       <div id="gacha-summary"></div>
       <button class="ok" id="gacha-ok">확인</button>
     </div></dialog>
+    <dialog class="modal" id="dungeon-result" aria-labelledby="dungeon-result-title"><div class="box">
+      <h3 id="dungeon-result-title">던전</h3>
+      <div id="dungeon-result-body"></div>
+      <button class="ok" id="dungeon-result-ok">확인</button>
+    </div></dialog>
     <dialog class="modal" id="gacha-odds" aria-labelledby="gacha-odds-title"><div class="box">
       <h3 id="gacha-odds-title">소원 우물 출현 확률</h3>
       <p id="odds-pity"></p>
@@ -1909,7 +1939,7 @@ button:focus-visible, input:focus-visible {
       <div class="summon-top">
         <button type="button" id="mission-back" aria-label="뒤로 가기">‹</button>
         <h2 id="mission-title">미션</h2>
-        <span></span>
+        <button type="button" id="btn-dungeon">⚔ 일일 던전</button>
         <button type="button" id="mission-close" aria-label="닫기">✕</button>
       </div>
       <div id="mission-tabs" role="tablist" aria-label="미션 분류">
@@ -1918,6 +1948,15 @@ button:focus-visible, input:focus-visible {
         <button type="button" role="tab" data-mtab="attend" aria-selected="false">출석</button>
       </div>
       <div id="mission-body"></div>
+    </div>
+    <div id="dungeon-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="dungeon-title">
+      <div class="summon-top">
+        <button type="button" id="dungeon-back" aria-label="뒤로 가기">‹</button>
+        <h2 id="dungeon-title">일일 던전</h2>
+        <span class="dg-reset">매일 0시(서울) 입장권 2장</span>
+        <button type="button" id="dungeon-close" aria-label="닫기">✕</button>
+      </div>
+      <div id="dungeon-body"></div>
     </div>
     <div id="power-pop" aria-hidden="true"></div>
     <div id="toast" role="status"></div>
@@ -2631,6 +2670,7 @@ function mobAtkValue(elite, boss, kind, stage, step) {
 }
 
 function spawnWave() {
+  if (battle.dungeon) { spawnDungeonBoss(); return; }
   const stage = S.stage, step = S.step, wave = S.wave;
   const mix = mixFor(stage);
   const isBossWave = (step === 10 || step === 20) && wave === 3;
@@ -3374,7 +3414,7 @@ function failBoss() {
 }
 
 function tryBoss() {
-  if (!S.farmBoss) return;
+  if (!S.farmBoss || battle.dungeon) return;
   S.farmBoss = false;
   S.step = 10;
   S.wave = 1;
@@ -3384,7 +3424,7 @@ function tryBoss() {
 }
 
 function tryStage() {
-  if (!S.pendingStage) return;
+  if (!S.pendingStage || battle.dungeon) return;
   S.pendingStage = false;
   S.farmBoss = false;
   S.step = 20;
@@ -3395,6 +3435,7 @@ function tryStage() {
 }
 
 function wipeOrTimer() {
+  if (battle.dungeon) { finishDungeon(false); return; }
   if (battle.bossActive) failBoss();
   else {
     // restart wave 1 of same step
@@ -3493,7 +3534,7 @@ function updateBattle(dt) {
       if (m.atkCd<=0 && aliveP.length) {
         const tgt = aliveP[Math.floor(Math.random()*aliveP.length)];
         const kind = m.boss ? (isRegionBossStage(S.stage) && S.step===20 ? 'king' : (S.step===20 ? 'stage' : 'mini')) : 'normal';
-        const rawD = mobAtkValue(!!m.elite, !!m.boss, kind, S.stage, S.step);
+        const rawD = m.atk != null ? m.atk : mobAtkValue(!!m.elite, !!m.boss, kind, S.stage, S.step);
         const stt = playerStats();
         const dmg = Math.max(1, Math.floor(rawD * (100/(100+stt.def))));
         m.mot = { kind:'atk', t:0, fired:false, tgt, dmg };
@@ -3511,6 +3552,7 @@ function updateBattle(dt) {
 
     // wave clear
     if (battle.mobs.length && battle.mobs.every(m => m.hp<=0 && m.dead>0.25)) {
+      if (battle.dungeon) { finishDungeon(true); return; }
       if (S.wave < 3) {
         S.wave++;
         battle.bossActive = false;
@@ -4143,6 +4185,7 @@ function renderUI() {
   if (S.tab==='party' && !starFx) renderPartyPane();
   renderSummon();
   renderMission();
+  renderDungeon();
   if (S.tab==='shop') renderShopSkins();
   if (S.tab==='skill' && !skillSheetOpen) { renderSkills(); renderJobs(); }
   if (S.tab==='train') renderTraining();
@@ -4168,7 +4211,7 @@ function renderBattleStatus() {
   }
 
   const bossAction = document.getElementById('boss-action');
-  const challengeReady = S.pendingStage || S.farmBoss;
+  const challengeReady = !battle.dungeon && (S.pendingStage || S.farmBoss);
   bossAction.hidden = !challengeReady;
   if (challengeReady) {
     const target = S.pendingStage ? (S.stage === 20 ? '왕슬라임' : '스테이지 보스') : '중간 보스';
@@ -4193,6 +4236,11 @@ function renderBattleStatus() {
     status = '반복 사냥 중';
     goal = '보스 도전 준비';
     detail = '사냥은 도전 버튼을 누를 때까지 계속됩니다.';
+  } else if (battle.dungeon) {
+    mode = 'boss';
+    status = '일일 던전';
+    goal = boss ? boss.name : '던전 입장 중';
+    detail = '제한 ' + diffDef(battle.dungeon.diff).time + '초 안에 보스를 쓰러뜨리세요. 캠페인 진행은 그대로입니다.';
   } else if (boss) {
     mode = 'boss';
     status = battle.bossTicking ? '보스전' : '보스 접근 중';
@@ -5023,7 +5071,8 @@ function rollGachaUnit() {
 function applyPullUnit(unit) {
   const res = { id: unit.id, name: unit.name, rare: unit.rare, isNew: false, shard: 0, star:1, starBefore:0 };
   if (!S.owned[unit.id]) {
-    S.owned[unit.id] = { star:1, shards:0 };
+    S.owned[unit.id] = { star:1, shards:(S.shardBank && S.shardBank[unit.id]) || 0 };
+    if (S.shardBank) delete S.shardBank[unit.id];
     res.isNew = true;
     res.star = 1;
     if (S.owned[unit.id] && skinById(unit.id+'-base')) S.skins[unit.id+'-base'] = true;
@@ -5937,6 +5986,199 @@ function closeMission() {
   btn.focus({ preventScroll: true });
 }
 
+/* ===== daily boss dungeons (issue #16). Tickets refill at 00:00 Asia/Seoul. ===== */
+const DUNGEON_TICKETS = 2;
+const DUNGEONS = [
+  { id:'gold',  name:'골드 던전',     desc:'골드를 많이 얻는 보스 도전입니다.' },
+  { id:'stone', name:'샘빛돌 던전',   desc:'강화 재료 샘빛돌을 얻습니다.' },
+  { id:'shard', name:'동료 조각 던전', desc:'동료 조각을 얻습니다. 아직 없는 동료의 조각은 모아 두었다가 합류할 때 들어갑니다.' },
+];
+const DUNGEON_DIFFS = [
+  { id:'easy',   name:'초급',   need:0,  ref:5,  time:45, gold:8000,  stone:40,  shard:[[1,2]] },
+  { id:'normal', name:'중급',   need:10, ref:15, time:45, gold:20000, stone:80,  shard:[[2,2]] },
+  { id:'hard',   name:'고급',   need:20, ref:25, time:50, gold:40000, stone:140, shard:[[3,1]] },
+  { id:'master', name:'최상급', need:40, ref:45, time:60, gold:80000, stone:240, shard:[[3,2]], legendChance:0.10 },
+];
+let dungeonOpen = false;
+const dungeonSel = { gold:'easy', stone:'easy', shard:'easy' };
+function ensureDungeon() {
+  const today = seoulDay();
+  if (!S.dungeon || typeof S.dungeon !== 'object') S.dungeon = {};
+  const d = S.dungeon;
+  if (!d.cleared || typeof d.cleared !== 'object') d.cleared = {};
+  for (const x of DUNGEONS) if (!Array.isArray(d.cleared[x.id])) d.cleared[x.id] = [];
+  // Refill only when real today passes the stored key (a rolled-back clock never refills).
+  if (!d.dayKey || today > d.dayKey || !d.tickets) {
+    d.dayKey = today;
+    d.tickets = { gold:DUNGEON_TICKETS, stone:DUNGEON_TICKETS, shard:DUNGEON_TICKETS };
+  }
+  if (!S.shardBank || typeof S.shardBank !== 'object') S.shardBank = {};
+  return d;
+}
+function diffDef(id) { return DUNGEON_DIFFS.find(x => x.id === id); }
+function diffUnlocked(diff) { return !diff.need || !!(S.clearedStage && S.clearedStage[diff.need]); }
+function dungeonBossHp(diff) { return mobHp('kingslime', false, 'stage', diff.ref, 20); }
+// Same attack rule as campaign stage bosses so difficulty matches the campaign (see PR note).
+function dungeonBossAtk(diff) { return mobAtkValue(false, true, 'stage', diff.ref, 20); }
+function addShards(id, n) {
+  if (S.owned[id]) S.owned[id].shards = (S.owned[id].shards||0) + n;
+  else S.shardBank[id] = (S.shardBank[id]||0) + n;   // not joined yet: kept until the companion joins
+}
+function rollDungeonReward(kind, diff) {
+  if (kind === 'gold') return { gold: diff.gold };
+  if (kind === 'stone') return { stone: diff.stone };
+  const shards = [];
+  const picks = diff.shard.slice();
+  if (diff.legendChance && Math.random() < diff.legendChance) picks.push([4,1]);
+  for (const [rare, n] of picks) shards.push({ id: pickFromGrade(rare).id, n, rare });
+  return { shards };
+}
+function grantDungeonReward(r) {
+  if (r.gold) S.gold += r.gold;
+  if (r.stone) S.stone += r.stone;
+  for (const s of (r.shards||[])) addShards(s.id, s.n);
+}
+function dungeonRewardText(r) {
+  if (r.gold) return '골드 ' + fmt(r.gold);
+  if (r.stone) return '샘빛돌 ' + fmt(r.stone);
+  return r.shards.map(s => HEROES[s.id].name + '(' + RARE_KR[s.rare] + ') 조각 ' + s.n + '개').join(', ');
+}
+function diffRewardLabel(kind, diff) {
+  if (kind === 'gold') return '골드 ' + fmt(diff.gold);
+  if (kind === 'stone') return '샘빛돌 ' + fmt(diff.stone);
+  return diff.shard.map(([r, n]) => RARE_KR[r] + ' 조각 ' + n).join(', ') + (diff.legendChance ? ', 전설 조각 1 (' + Math.round(diff.legendChance*100) + '%)' : '');
+}
+function canEnterDungeon(kind, diffId, sweep) {
+  const d = ensureDungeon(), diff = diffDef(diffId);
+  if (battle.dungeon) return '던전 전투 중입니다';
+  if (!diff || !diffUnlocked(diff)) return '아직 잠긴 난이도입니다';
+  if ((d.tickets[kind]||0) <= 0) return '오늘 입장권을 모두 썼습니다';
+  if (sweep && !d.cleared[kind].includes(diffId)) return '한 번 클리어한 난이도만 소탕할 수 있습니다';
+  return '';
+}
+function startDungeon(kind, diffId) {
+  const why = canEnterDungeon(kind, diffId, false);
+  if (why) { toast(why); return false; }
+  const diff = diffDef(diffId);
+  S.dungeon.tickets[kind]--;              // spent at start; defeat or giving up does not refund
+  save();
+  battle.dungeon = { kind, diff: diffId, time: diff.time };
+  if (dungeonOpen) closeDungeon(true);
+  resetPartyCombat();
+  battle.bossActive = false;
+  beginAdvance(0.4);
+  renderUI();
+  return true;
+}
+function spawnDungeonBoss() {
+  const dg = battle.dungeon, diff = diffDef(dg.diff), def = DUNGEONS.find(x => x.id === dg.kind);
+  const hp = dungeonBossHp(diff);
+  battle.mobs = [makeMob({ type:'kingslime', elite:false, boss:true, name: def.name + ' ' + diff.name,
+    hp, maxhp: hp, atk: dungeonBossAtk(diff), homeX: 338, y: groundY(0.58), scale: depthScale(0.58), atkCd: 1.2, speed: 110 })];
+  battle.bossTimer = diff.time;
+  battle.bossActive = true;
+  battle.bossTicking = false;
+  battle.phase = 'fight';
+}
+function finishDungeon(won) {
+  const dg = battle.dungeon;
+  if (!dg) return;
+  battle.dungeon = null;
+  battle.bossActive = false;
+  let msg;
+  if (won) {
+    const diff = diffDef(dg.diff), r = rollDungeonReward(dg.kind, diff);
+    grantDungeonReward(r);
+    if (!S.dungeon.cleared[dg.kind].includes(dg.diff)) S.dungeon.cleared[dg.kind].push(dg.diff);
+    msg = { title:'던전 클리어', body:'<p>' + DUNGEONS.find(x => x.id === dg.kind).name + ' ' + diff.name + '을 클리어했습니다.</p><p><b>' + dungeonRewardText(r) + '</b></p><p>이제 이 난이도는 소탕할 수 있습니다.</p>' };
+  } else {
+    msg = { title:'던전 실패', body:'<p>' + (dg.gaveUp ? '도전을 포기했습니다.' : '제한 시간 안에 보스를 쓰러뜨리지 못했습니다.') + ' 입장권은 돌아오지 않습니다.</p>' };
+  }
+  save();
+  resetPartyCombat();
+  beginAdvance(0.6);            // campaign resumes at the same stage/step/wave
+  showDungeonResult(msg);
+  renderUI();
+}
+let giveUpArmed = 0;
+function giveUpDungeon() {
+  if (!battle.dungeon) return;
+  const btn = document.getElementById('dungeon-giveup');
+  if (Date.now() - giveUpArmed > 3000) {  // ask once more instead of a blocking confirm()
+    giveUpArmed = Date.now();
+    btn.textContent = '한 번 더 누르면 포기';
+    return;
+  }
+  giveUpArmed = 0;
+  battle.dungeon.gaveUp = true;
+  finishDungeon(false);
+}
+function sweepDungeon(kind, diffId) {
+  const why = canEnterDungeon(kind, diffId, true);
+  if (why) { toast(why); return null; }
+  S.dungeon.tickets[kind]--;
+  const r = rollDungeonReward(kind, diffDef(diffId));
+  grantDungeonReward(r);
+  save();
+  showDungeonResult({ title:'소탕 완료', body:'<p><b>' + dungeonRewardText(r) + '</b></p>' });
+  renderUI();
+  return r;
+}
+function showDungeonResult(msg) {
+  document.getElementById('dungeon-result-title').textContent = msg.title;
+  document.getElementById('dungeon-result-body').innerHTML = msg.body;
+  const dlg = document.getElementById('dungeon-result');
+  if (!dlg.open) dlg.showModal();
+}
+function dungeonHtml() {
+  const d = ensureDungeon();
+  const busy = !!battle.dungeon;
+  return (busy ? '<p class="dg-busy">던전 전투가 진행 중입니다. 끝난 뒤에 다시 도전할 수 있습니다.</p>' : '') + DUNGEONS.map(x => {
+    const sel = diffDef(dungeonSel[x.id]);
+    const diffs = DUNGEON_DIFFS.map(df => {
+      const open = diffUnlocked(df), on = df.id === sel.id;
+      return `<button type="button" class="dg-diff${on ? ' on' : ''}" data-kind="${x.id}" data-diff="${df.id}" ${open ? '' : 'disabled'} aria-pressed="${on}">${df.name}${open ? (d.cleared[x.id].includes(df.id) ? '<small>클리어</small>' : '') : '<small>스테이지 ' + df.need + ' 클리어</small>'}</button>`;
+    }).join('');
+    const t = d.tickets[x.id], cleared = d.cleared[x.id].includes(sel.id);
+    const canGo = !busy && t > 0 && diffUnlocked(sel);
+    return `<section class="dg-card" data-card="${x.id}">
+      <div class="dg-head"><h3>${x.name}</h3><span class="dg-ticket">입장권 ${t}/${DUNGEON_TICKETS}</span></div>
+      <p class="dg-desc">${x.desc}</p>
+      <div class="dg-diffs">${diffs}</div>
+      <p class="dg-info">보스 체력 ${fmt(dungeonBossHp(sel))} · 제한 ${sel.time}초 · 보상 ${diffRewardLabel(x.id, sel)}</p>
+      <div class="dg-btns">
+        <button type="button" class="dg-go" data-go="${x.id}" ${canGo ? '' : 'disabled'}>도전</button>
+        <button type="button" class="dg-sweep" data-sweep="${x.id}" ${canGo && cleared ? '' : 'disabled'}>소탕</button>
+      </div></section>`;
+  }).join('');
+}
+function renderDungeon() {
+  const gu = document.getElementById('dungeon-giveup');
+  if (gu) { gu.hidden = !battle.dungeon; if (!giveUpArmed || Date.now() - giveUpArmed > 3000) { giveUpArmed = 0; gu.textContent = '던전 포기'; } }
+  if (!dungeonOpen) return;
+  const body = document.getElementById('dungeon-body');
+  if (!updatePaneMarkup(body, dungeonHtml())) return;
+  body.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => { dungeonSel[b.dataset.kind] = b.dataset.diff; renderDungeon(); });
+  body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => startDungeon(b.dataset.go, dungeonSel[b.dataset.go]));
+  body.querySelectorAll('[data-sweep]').forEach(b => b.onclick = () => sweepDungeon(b.dataset.sweep, dungeonSel[b.dataset.sweep]));
+}
+function openDungeon() {
+  if (missionOpen) closeMission();
+  if (summonOpen) closeSummon();
+  dungeonOpen = true;
+  ensureDungeon();
+  document.getElementById('dungeon-overlay').hidden = false;
+  document.getElementById('phone').classList.add('dungeon-open');
+  renderDungeon();
+  document.getElementById('dungeon-close').focus({ preventScroll: true });
+}
+function closeDungeon(silent) {
+  dungeonOpen = false;
+  document.getElementById('dungeon-overlay').hidden = true;
+  document.getElementById('phone').classList.remove('dungeon-open');
+  if (!silent) document.getElementById('btn-mission').focus({ preventScroll: true });
+}
+
 function bind() {
   document.querySelectorAll('.navbtn').forEach(b => b.onclick = e => setTab(b.dataset.tab, e.detail === 0));
   document.getElementById('btn-auto').onclick = () => { S.auto = !S.auto; renderUI(); };
@@ -5958,6 +6200,12 @@ function bind() {
   document.getElementById('summon-back').onclick = closeSummon;
   document.getElementById('btn-mission').onclick = (e) => { e.stopPropagation(); showSettings(false); missionOpen ? closeMission() : openMission(); };
   document.getElementById('mission-back').onclick = closeMission;
+  document.getElementById('btn-dungeon').onclick = openDungeon;
+  document.getElementById('dungeon-back').onclick = () => closeDungeon();
+  document.getElementById('dungeon-close').onclick = () => closeDungeon();
+  document.getElementById('dungeon-overlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeDungeon(); } });
+  document.getElementById('dungeon-giveup').onclick = giveUpDungeon;
+  document.getElementById('dungeon-result-ok').onclick = () => document.getElementById('dungeon-result').close();
   document.getElementById('mission-close').onclick = closeMission;
   document.getElementById('mission-overlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeMission(); } });
   document.querySelectorAll('#mission-tabs button').forEach(b => b.onclick = () => { missionTab = b.dataset.mtab; renderMission(); });
@@ -6127,6 +6375,8 @@ window.__gs = {
   arrived() { return battle.mobs.filter(m => m.hp>0 && m.arrived).length; },
   resetCompanions: () => resetCompanions(false),
   pull, pullForced: (arr) => pull(arr.length, arr), gachaOdds, openGachaOdds,
+  openDungeon, closeDungeon, startDungeon, sweepDungeon, giveUpDungeon,
+  dungeon: () => battle.dungeon, winDungeon() { for (const m of battle.mobs) if (m.boss) { m.hp = 0; m.dead = 1; } },
   openSummon, closeSummon, openMission, closeMission, missionAdd, claimMission, claimMissionChest, attendToday, claimMonthChest,
   away(ms) { S.pendingOffline = null; S.lastSeen = Date.now() - ms; grantOffline(); return S.pendingOffline; },
   addChestTime, claimChest, claimOffline, doubleOffline, tickChest, idleReward, pullFree: () => pull(1, null, true), seoulDay,
