@@ -43,6 +43,7 @@ ART_MAP = {
     "summonBgWide": "summon-bg-wide.webp",
     "summonBgPortrait": "summon-bg-portrait.webp",
     "gold": "cur-gold.png",
+    "exp": "cur-exp.png",
     "stone": "cur-stone.png",
     "star": "cur-star.png",
     "helm": "gear-helm.png",

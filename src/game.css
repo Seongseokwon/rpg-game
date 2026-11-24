@@ -1436,7 +1436,6 @@ button:focus-visible, input:focus-visible {
 .idle-rewards img { width: 24px; height: 24px; object-fit: contain; }
 .idle-rewards span { text-align: left; }
 .idle-rewards b { font-variant-numeric: tabular-nums; }
-.exp-ico { font-size: 10px; font-weight: 800; color: #fff; background: #4a805a; border-radius: 6px; text-align: center; padding: 3px 0; }
 .offline-btns { display: flex; gap: 8px; margin-top: 8px; }
 .offline-btns .ok { flex: 1; width: auto; margin: 0; }
 #offline-double { flex: 1; min-height: 44px; border: 0; border-radius: 9px; background: linear-gradient(180deg, #7b5cff, #4a2ad0); color: #fff; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
@@ -1506,3 +1505,38 @@ button:focus-visible, input:focus-visible {
 .dg-go:disabled, .dg-sweep:disabled { background: #d5c8a8; color: #6a5a40; box-shadow: none; cursor: default; }
 #dungeon-giveup { position: absolute; right: 10px; bottom: 10px; pointer-events: auto; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #be7963; background: #321b1af2; color: #fff0e3; font: inherit; font-size: 13px; cursor: pointer; }
 #dungeon-giveup[hidden] { display: none; }
+
+/* Compact battle controls and on-demand party status. */
+@media (max-width: 859px) {
+  #skills { display: flex; align-items: center; gap: 5px; padding: 4px 6px; }
+  #skills-title, .sk .lab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #skill-row { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(44px, 1fr)); gap: 2px; }
+  .sk { position: relative; min-width: 44px; min-height: 44px; height: 44px; padding: 0; border: 0; background: transparent; }
+  .sk .ring { width: 40px; height: 40px; }
+  .sk .skill-state { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; margin: 0; color: white; font-size: 13px; text-shadow: 0 1px 3px black; pointer-events: none; }
+  #auto-col { margin: 0; }
+  #btn-auto { min-width: 64px; padding: 3px; }
+  #btn-auto .chk { display: block; margin: 0; }
+  #panel.battle-mode { display: none; }
+  #field-wrap { position: relative; flex: 1 1 auto; }
+  #battle-scene { flex: 1 1 auto; }
+}
+#speeds { display: none; }
+#stage-goal { font-size: 11px; color: #c9b882; margin-top: 3px; }
+#shop-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+#shop-tabs button { flex: 1; min-height: 44px; border: 1px solid #526353; border-radius: 10px; background: #17251e; color: #d9e4cf; }
+#shop-tabs button[aria-selected="true"] { background: var(--amber); color: #37280d; }
+#shop-skins[hidden], #shop-general[hidden] { display: none; }
+.shop-skin button:disabled { opacity: .5; cursor: not-allowed; }
+.job-intro { font-size: 13px; line-height: 1.5; margin: 6px 0 12px; }
+.navbtn.job-ready::after { content: ''; position: absolute; top: 2px; right: 15%; width: 9px; height: 9px; border-radius: 50%; background: #e4453a; }
+#summon-showcase { min-height: 0; isolation: isolate; }
+#summon-showcase::before { content: ''; position: absolute; inset: -16px; background: var(--summon-image) center / cover no-repeat; filter: blur(12px) brightness(.45); z-index: -1; }
+@media (max-width: 599px) { .summon-bg { object-fit: contain; mask-image: none; } }
+
+.shop-skin .info span { display: block; }
+
+/* Party status floats over the scene instead of the stage header. */
+#battle-party { position: absolute; z-index: 6; left: 10px; bottom: 72px; top: auto; right: auto; margin: 0; padding: 0; border: 0; color: #f4e8ce; }
+#battle-party summary { cursor: pointer; font-size: 11px; padding: 5px; background: #173323; border-radius: 6px; }
+#battle-party-list { position: absolute; bottom: 100%; left: 0; max-height: 40vh; overflow: auto; background: #f4e8ce; padding: 8px; border-radius: 8px; color: #362816; width: min(290px, 75vw); }
