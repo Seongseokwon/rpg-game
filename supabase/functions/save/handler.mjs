@@ -1,7 +1,7 @@
 // Pure request handler; injected dependencies make authentication and error paths testable.
 export async function handleSave(request, env, fetcher = fetch) {
   const origin = request.headers.get('origin');
-  const cors = { 'Access-Control-Allow-Origin': env.allowedOrigin, 'Access-Control-Allow-Headers': 'authorization, apikey, content-type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Vary': 'Origin' };
+  const cors = { 'Access-Control-Allow-Origin': env.allowedOrigin || '', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Vary': 'Origin' };
   const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
   if (!env.url || !env.anonKey || !env.serviceKey || !env.allowedOrigin) return reply({ error: 'server_not_configured' }, 503);
   if (origin && origin !== env.allowedOrigin) return reply({ error: 'origin_not_allowed' }, 403);

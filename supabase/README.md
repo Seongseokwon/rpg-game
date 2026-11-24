@@ -25,3 +25,12 @@
 `src/cloud-sync.mjs`는 네트워크 장애나 409 충돌 시 로컬에 저장 스냅샷을 보존합니다. 서버로 보내는 동안 새 진행이 생기면 이전 응답이 새 데이터를 지우지 않으며, 대기열과 revision은 프로젝트·계정별로 분리됩니다. 로그인 세션에 묶인 `accountId`와 access token을 함께 전달해야 합니다. 서버 저장 복구·로그아웃·충돌 해결 UI에 아직 연결하지 않았으므로 기존 게임 저장을 자동 업로드하지 않습니다. 이전 테스트 저장을 구분할 신뢰 가능한 이력이 없어 서버 이전 정책 역시 별도로 처리해야 합니다.
 
 대기열 회귀 검사는 `node --test tests/cloud-sync.test.mjs`로 실행합니다. 기존 기기 로그아웃 정책은 서버 세션 제어를 포함해 구현하기 전까지 활성화하지 않습니다.
+
+## 대시보드에서 개발 환경 설정
+
+1. SQL Editor에서 `migrations/20261124000000_cloud_save.sql`을 실행합니다. 기존 테이블이 없는 새 개발 프로젝트에서만 최초 1회 실행하도록 작성돼 있습니다.
+2. Edge Functions의 Secrets에서 `GAME_ALLOWED_ORIGIN`을 `https://pink-island-eight.vercel.app`으로 설정합니다.
+3. Edge Functions 편집기에서 `save` 함수를 생성하고 `dashboard/save.ts` 내용을 붙여 넣어 배포합니다. 이 파일은 `python3 supabase/prepare-dashboard.py`로 원본 함수에서 생성합니다.
+4. Authentication에서 익명 로그인을 활성화합니다. Google 로그인은 OAuth 클라이언트를 별도로 설정해야 합니다.
+
+프로덕션 서비스를 공개하기 전, 요청 제한·인증 남용 방지·게임 상태 검증·백업 보존 정책과 세션 강제 종료를 구현하고 Supabase 실제 환경에서 보안 및 통합 테스트를 완료해야 합니다. 실제 게임은 아직 이 함수에 연결되지 않습니다.
