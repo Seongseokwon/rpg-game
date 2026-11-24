@@ -45,7 +45,12 @@ css = (src / "game.css").read_text(encoding='utf-8').replace(
 )
 font_license = (art / font.with_name("OFL-Jua.txt")).read_text(encoding='utf-8').strip()
 css = f"/*\n{font_license}\n*/\n{css}"
-js = (src / "game.js").read_text(encoding='utf-8')
+rules = (src / "rules.js").read_text(encoding='utf-8')
+# rules.js is an ES module for Vite/Node/Deno; inline it as plain script by dropping its single export block.
+rules_body, sep, tail = rules.rpartition("\nexport {")
+if not sep or tail.count("};") != 1 or tail.strip().split("};", 1)[1].strip():
+    raise SystemExit("rules.js must end with exactly one export { ... }; block")
+js = rules_body + "\n" + (src / "game.js").read_text(encoding='utf-8')
 if args.prod:
     test_flag = "const TEST_MODE = /[?&]test(=|&|$)/.test(location.search);"
     start = "window.__gs = {"

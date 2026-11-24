@@ -1,0 +1,289 @@
+/* Shared game rules (#34): data and pure stat/power formulas.
+ * Every function takes the save state explicitly, so the same file runs in the browser
+ * (game.js wraps these with the live S), in Node tests and on the server.
+ * Loaded as an ES module by Vite/Node/Deno; pack.py inlines it and drops the final export line. */
+
+const SLOTS = ['helm','armor','weapon','gloves','boots','cape'];
+
+const HEROES = {
+  roro:     { name:'로로', role:'공격', el:'빛',  skill:'빛의 베기', cd:3.2, rare:4, motion:'melee',  target:'nearest', period:1.0, range:365, fly:false, concept:'여신의 축복을 받은 검의 아이' },
+  danbi:    { name:'단비', role:'지원', el:'빛',  skill:'샘물 치유', cd:6.8, rare:2, motion:'caster', target:'cluster', period:1.5, range:400, fly:false, concept:'숲 샘물을 다루는 어린 치유사' },
+  toto:     { name:'토토', role:'방어', el:'빛',  skill:'빛의 방패', cd:5.8, rare:3, motion:'melee',  target:'front',   period:1.6, range:350, fly:false, concept:'태양 문장의 작은 숲 수호자' },
+  saebyeol: { name:'새별', role:'공격', el:'빛',  skill:'별빛 검무', cd:7.4, rare:4, motion:'melee',  target:'nearest', period:1.0, range:365, fly:false, concept:'별이 깃든 검의 전설 검사' },
+  iseul:    { name:'이슬', role:'공격', el:'빛',  skill:'빛 화살',   cd:6.2, rare:1, motion:'ranged', target:'lowhp',   period:0.85,range:420, fly:false, concept:'이슬 맺힌 빛의 숲 궁수' },
+  haram:    { name:'하람', role:'지원', el:'빛',  skill:'축복의 종', cd:7.0, rare:2, motion:'caster', target:'cluster', period:1.5, range:400, fly:false, concept:'축복의 종을 울리는 성소의 아이' },
+  miri:     { name:'미리', role:'공격', el:'불',  skill:'불꽃 비',   cd:6.5, rare:2, motion:'caster', target:'cluster', period:1.4, range:400, fly:false, concept:'불꽃 비를 내리는 숲의 마법사' },
+  tani:     { name:'탄이', role:'방어', el:'불',  skill:'불꽃 망치', cd:5.5, rare:3, motion:'melee',  target:'front',   period:1.8, range:350, fly:false, concept:'화덕을 지키는 든든한 대장장이' },
+  noel:     { name:'노을', role:'공격', el:'불',  skill:'석양 폭발', cd:7.6, rare:4, motion:'caster', target:'cluster', period:1.35,range:410, fly:false, concept:'석양을 불꽃으로 부르는 전설 마법사' },
+  bulssi:   { name:'불씨', role:'지원', el:'불',  skill:'화덕 가호', cd:6.9, rare:1, motion:'caster', target:'cluster', period:1.6, range:390, fly:false, concept:'화덕의 불씨를 지키는 광산의 아이' },
+  hwasan:   { name:'화산', role:'공격', el:'불',  skill:'용암 돌진', cd:6.4, rare:2, motion:'melee',  target:'nearest', period:1.1, range:355, fly:false, concept:'용암처럼 밀어붙이는 광산 투사' },
+  seori:    { name:'서리', role:'공격', el:'얼음', skill:'고드름 화살', cd:6.3, rare:2, motion:'ranged', target:'lowhp', period:0.85,range:420, fly:false, concept:'고드름 화살을 쏘는 차가운 숲 궁수' },
+  bingha:   { name:'빙하', role:'방어', el:'얼음', skill:'얼음 방벽', cd:5.9, rare:3, motion:'melee',  target:'front',   period:1.7, range:350, fly:false, concept:'얼음 방패로 앞줄을 막는 수호자' },
+  nunhwa:   { name:'눈꽃', role:'지원', el:'얼음', skill:'눈보라 춤', cd:7.5, rare:4, motion:'caster', target:'cluster', period:1.45,range:410, fly:false, concept:'눈보라를 춤으로 부르는 전설의 무희' },
+  chani:    { name:'찬이', role:'지원', el:'얼음', skill:'냉기 숨결', cd:6.7, rare:1, motion:'caster', target:'cluster', period:1.55,range:400, fly:false, concept:'찬 숨결로 아군을 감싸는 숲의 아이' },
+  sujeong:  { name:'수정', role:'공격', el:'얼음', skill:'수정 창',   cd:6.6, rare:2, motion:'ranged', target:'nearest', period:0.9, range:410, fly:false, concept:'수정 창으로 찌르는 광산의 창수' },
+  haneul:   { name:'하늘', role:'공격', el:'번개', skill:'번개 창',  cd:8.1, rare:4, motion:'ranged', target:'lowhp',   period:0.7, range:430, fly:true,  concept:'날개를 펴고 번개 창을 던지는 숲의 순찰자' },
+  hari:     { name:'하루', role:'공격', el:'번개', skill:'별 화살',   cd:6.4, rare:3, motion:'ranged', target:'lowhp',   period:0.75,range:425, fly:false, concept:'별이 깃든 화살을 쏘는 창공의 궁수' },
+  byeorak:  { name:'벼락', role:'방어', el:'번개', skill:'뇌전 방패', cd:5.8, rare:2, motion:'melee',  target:'front',   period:1.65,range:350, fly:false, concept:'번개가 서린 방패로 막는 수호자' },
+  eunbit:   { name:'은빛', role:'지원', el:'번개', skill:'정전기 치유',cd:6.8, rare:1, motion:'caster', target:'cluster', period:1.5, range:400, fly:false, concept:'은빛 정전기로 상처를 다스리는 숲의 치유사' },
+  gureum:   { name:'구름', role:'지원', el:'번개', skill:'구름 사슬', cd:7.2, rare:2, motion:'caster', target:'cluster', period:1.4, range:405, fly:true,  concept:'구름 사슬로 적을 묶는 하늘 정령' },
+};
+
+const GRADE_STAT = { 1:0.85, 2:1.00, 3:1.15, 4:1.35 };
+
+const STAR_ATK_HP = 0.20;
+const STAR_ULT_ATK_HP = 0.40;
+const STAR_MAX = 10;
+const TRAIN_SHARE = 0.15;
+
+const SKINS = [
+  { id:'miri-base', hero:'miri', tier:'기본', name:'샘빛 로브', atk:1, hp:0, crit:0, star:0, gold:0, tint:null, acc:null },
+  { id:'miri-rare', hero:'miri', tier:'희귀', name:'노을 마녀', atk:0, hp:2.5, crit:0, star:2000, gold:80000, tint:'rgba(255,110,30,0.40)', acc:'hat' },
+  { id:'miri-lim',  hero:'miri', tier:'한정', name:'한여름 불꽃', atk:0, hp:0, crit:1.5, star:5000, gold:250000, tint:'rgba(255,70,20,0.45)', acc:'flame' },
+  { id:'tani-base', hero:'tani', tier:'기본', name:'화덕 앞치마', atk:0, hp:2, crit:0, star:0, gold:0, tint:null, acc:null },
+  { id:'tani-rare', hero:'tani', tier:'희귀', name:'금빛 대장장이', atk:2, hp:0, crit:0, star:2000, gold:80000, tint:'rgba(230,180,40,0.40)', acc:'spark' },
+  { id:'tani-lim',  hero:'tani', tier:'한정', name:'용암 제련사', atk:0, hp:4, crit:0, star:5000, gold:250000, tint:'rgba(255,70,25,0.42)', acc:'ember' },
+  { id:'haneul-base', hero:'haneul', tier:'기본', name:'숲의 순찰', atk:0, hp:0, crit:1, star:0, gold:0, tint:null, acc:null },
+  { id:'haneul-rare', hero:'haneul', tier:'희귀', name:'창공의 사수', atk:2, hp:0, crit:0, star:2000, gold:80000, tint:'rgba(70,170,255,0.38)', acc:'bow' },
+  { id:'haneul-lim',  hero:'haneul', tier:'한정', name:'별빛 날개', atk:0, hp:0, crit:2, star:5000, gold:250000, tint:'rgba(180,120,255,0.42)', acc:'star' },
+  { id:'saebyeol-xmas', hero:'saebyeol', tier:'크리스마스', name:'성야의 기사', atk:2, hp:0, crit:0, star:5000, gold:250000, tint:null, acc:null, image:'saebyeolXmas' },
+  { id:'noel-xmas', hero:'noel', tier:'크리스마스', name:'산타 마법사', atk:0, hp:4, crit:0, star:5000, gold:250000, tint:null, acc:null, image:'noelXmas' },
+  { id:'nunhwa-xmas', hero:'nunhwa', tier:'크리스마스', name:'눈의 공주', atk:0, hp:0, crit:2, star:5000, gold:250000, tint:null, acc:null, image:'nunhwaXmas' },
+  { id:'haneul-xmas', hero:'haneul', tier:'크리스마스', name:'루돌프 순찰자', atk:2, hp:0, crit:0, star:5000, gold:250000, tint:null, acc:null, image:'haneulXmas' },
+];
+
+const SKIN_SET = {
+  miri:   { name:'미리 의상 모음', atk:2, hp:0, crit:0 },
+  tani:   { name:'탄이 의상 모음', atk:0, hp:3, crit:0 },
+  haneul: { name:'하늘 의상 모음', atk:0, hp:0, crit:2 },
+  saebyeol: { name:'새별 의상 모음', atk:2, hp:0, crit:0 },
+  noel:   { name:'노엘 의상 모음', atk:0, hp:4, crit:0 },
+  nunhwa: { name:'눈화 의상 모음', atk:0, hp:0, crit:2 },
+};
+
+const MILE = {
+  helm:   [0,400,900,1550,2450,3850],
+  armor:  [0,50,110,190,300,470],
+  weapon: [0,60,135,235,375,585],
+  gloves: [0,1.5,3.5,6.0,9.5,14.5],
+  boots:  [0,2.0,4.5,7.5,11.5,17.5],
+  cape:   [0,4.0,9.0,15.5,24.5,37.5],
+};
+const MS_LV = [0,5,10,15,20,25];
+
+function slotStat(slot, lv) {
+  const vals = MILE[slot];
+  if (lv <= 0) return 0;
+  if (lv >= 25) return vals[5];
+  for (let i = 0; i < 5; i++) {
+    if (lv <= MS_LV[i+1]) {
+      const t = (lv - MS_LV[i]) / (MS_LV[i+1] - MS_LV[i]);
+      return vals[i] + t * (vals[i+1] - vals[i]);
+    }
+  }
+  return vals[5];
+}
+
+const TRAIN_DEFS = {
+  atk:  { name:'공격력',     base:80,  ratio:1.07, late:1.01, cap:250, kind:'flat', unit:'' },
+  hp:   { name:'체력',       per:18,   base:70,  ratio:1.08, cap:null, kind:'flat', unit:'' },
+  crit: { name:'치명타 확률', per:0.20, base:180, ratio:1.10, cap:40,   kind:'pct',  unit:'%' },
+  cdmg: { name:'치명타 피해', per:1.2,  base:150, ratio:1.09, cap:200,  kind:'pct',  unit:'%' },
+  aspd: { name:'공격 속도',   per:0.30, base:200, ratio:1.11, cap:50,   kind:'pct',  unit:'%' },
+};
+
+const TRAIN_KNEE = 150;
+const TRAIN_KEYS = ['atk','hp','crit','cdmg','aspd'];
+
+function trainCost(key, level) {
+  const d = TRAIN_DEFS[key];
+  // Past TRAIN_KNEE the ratio flattens (d.late) so the cap stays reachable.
+  const late = d.late ? Math.max(0, level - TRAIN_KNEE) : 0;
+  return Math.max(1, Math.floor(d.base * Math.pow(d.ratio, level - late) * Math.pow(d.late || 1, late)));
+}
+
+function trainCapLevel(key) {
+  const d = TRAIN_DEFS[key];
+  if (key==='atk') return 250;
+  if (d.cap == null) return 9999;
+  return Math.floor(d.cap / d.per + 1e-9);
+}
+
+function trainAtkGain(i) {
+  if (i < 50) return 1.2;
+  if (i < 100) return 0.8;
+  if (i < 150) return 0.5;
+  if (i < 200) return 0.3;
+  return 0.15;
+}
+
+function trainAtkValue(lv) {
+  const cap = trainCapLevel('atk');
+  lv = Math.max(0, Math.min(cap, lv||0));
+  let v = 0;
+  for (let i = 0; i < lv; i++) v += trainAtkGain(i);
+  if (lv>=50) v += 2;
+  if (lv>=100) v += 2;
+  if (lv>=150) v += 3;
+  if (lv>=200) v += 3;
+  if (lv>=250) v += 3;
+  return v;
+}
+
+function heroRareOf(id) { return (id !== 'roro' && HEROES[id] && HEROES[id].rare) || 2; }
+function hasSkinSetOf(s, hero) { return SKINS.filter(k => k.hero===hero).every(k => !!(s.skins && s.skins[k.id])); }
+function skinBonusOf(s) {
+  let atk=0, hp=0, crit=0;
+  for (const k of SKINS) {
+    if (!(s.skins && s.skins[k.id])) continue;
+    atk += k.atk; hp += k.hp; crit += k.crit;
+  }
+  for (const hero of Object.keys(SKIN_SET)) {
+    if (!hasSkinSetOf(s, hero)) continue;
+    atk += SKIN_SET[hero].atk; hp += SKIN_SET[hero].hp; crit += SKIN_SET[hero].crit;
+  }
+  return { atk, hp, crit };
+}
+function gearStatOf(s, slot) {
+  const g = s.gear[slot];
+  return g.broken ? 0 : slotStat(slot, g.lv) + (g.extra || 0);
+}
+function trainLv(s, key) { return (s.train && s.train[key]) || 0; }
+function trainRawOf(s, key) {
+  const d = TRAIN_DEFS[key];
+  const lv = trainLv(s, key);
+  if (key==='atk') return trainAtkValue(lv);
+  let v = d.per * lv;
+  if (d.cap != null) v = Math.min(d.cap, v);
+  return v;
+}
+function trainMilestonePctOf(s, key) {
+  // ATK uses small flat milestone bonuses in trainAtkValue, not a percent that stacks with gear.
+  if (key==='atk') return 0;
+  const lv = trainLv(s, key);
+  let pct = 0;
+  if (lv>=50) pct += 1;
+  if (lv>=100) pct += 1;
+  if (lv>=150) pct += 1;
+  if (lv>=200) pct += 2;
+  if (lv>=250) pct += 2;
+  if (lv>=300) pct += 2;
+  return pct;
+}
+function trainTrackPctOf(s) {
+  const tot = TRAIN_KEYS.reduce((a, k) => a + trainLv(s, k), 0);
+  let pct = 0;
+  if (tot>=50) pct += 1;
+  if (tot>=100) pct += 1;
+  if (tot>=200) pct += 2;
+  if (tot>=400) pct += 2;
+  if (tot>=600) pct += 3;
+  return pct;
+}
+function trainBonusOf(s) {
+  const all = trainTrackPctOf(s)/100;
+  const hpM = trainMilestonePctOf(s, 'hp')/100 + all;
+  return {
+    atk: trainAtkValue(trainLv(s, 'atk')),
+    hp: trainRawOf(s, 'hp') * (1+hpM),
+    crit: trainRawOf(s, 'crit')/100,
+    cdmg: trainRawOf(s, 'cdmg')/100,
+    aspd: trainRawOf(s, 'aspd')/100,
+  };
+}
+function playerStatsOf(s) {
+  const atk = 18 + s.level * 2 + gearStatOf(s, 'weapon');
+  const hp  = 180 + s.level * 18 + gearStatOf(s, 'helm');
+  const def = 4 + s.level + gearStatOf(s, 'armor');
+  const crit = 0.08 + gearStatOf(s, 'gloves') / 100;
+  const aspd = gearStatOf(s, 'boots') / 100;
+  const sk   = gearStatOf(s, 'cape') / 100;
+  let n5=0,n10=0,n15=0,n20=0,n25=0;
+  for (const slot of SLOTS) {
+    const lv = s.gear[slot].broken ? 0 : s.gear[slot].lv;
+    if (lv>=5) n5++; if (lv>=10) n10++; if (lv>=15) n15++; if (lv>=20) n20++; if (lv>=25) n25++;
+  }
+  let atkP = 0, skP = sk + (s.job>=1 ? 0.15 : 0);
+  if (n25===6) skP += 0.40;
+  else if (n20>=6) { atkP += 0.15; skP += 0.25; }
+  else if (n20>=3) atkP += 0.15;
+  else if (n15>=6) { atkP += 0.10; skP += 0.18; }
+  else if (n15>=3) atkP += 0.10;
+  else if (n10>=6) { atkP += 0.06; skP += 0.12; }
+  else if (n10>=3) atkP += 0.06;
+  else if (n5>=6) { atkP += 0.03; skP += 0.05; }
+  else if (n5>=3) atkP += 0.03;
+  const sb = skinBonusOf(s);
+  const tb = trainBonusOf(s);
+  const gearAtk = atk * (1 + atkP);
+  const skinAtkMul = 1 + sb.atk/100;
+  const skinHpMul = 1 + sb.hp/100;
+  return {
+    gearAtk,
+    trainAtk: tb.atk,
+    atk: gearAtk * skinAtkMul + tb.atk,
+    hp: (hp + tb.hp) * skinHpMul,
+    def: def * (s.branch==='guard' ? 1.2 : 1), crit: Math.min(0.75, crit + sb.crit/100 + tb.crit),
+    aspd: Math.min(0.7, aspd + tb.aspd),
+    cdmg: 1.8 + tb.cdmg,
+    sk: skP, skin: sb, train: tb,
+    baseAtk: gearAtk * skinAtkMul,
+    baseHp: hp * skinHpMul,
+  };
+}
+function heroStarMulOf(s, id) {
+  if (id==='roro') return 1;
+  const star = Math.max(1, Math.min(STAR_MAX, (s.owned[id] && s.owned[id].star) || 1));
+  const mid = Math.max(0, Math.min(4, star-1));
+  const ult = Math.max(0, star-5);
+  return 1 + STAR_ATK_HP * mid + STAR_ULT_ATK_HP * ult;
+}
+function elCountOf(s, el) { return (s.party||[]).filter(id => HEROES[id] && HEROES[id].el===el).length; }
+function elemBonusOf(s) { return s.branch==='elem' ? 0.10 : 0; }
+function elAtkMulOf(s, id) {
+  const el = HEROES[id] && HEROES[id].el;
+  if (!el) return 1;
+  const n = elCountOf(s, el);
+  return (n>=3 ? 1.20 : n>=2 ? 1.10 : 1) + (n>=2 ? elemBonusOf(s) : 0);
+}
+function heroCombatStatsOf(s, id) {
+  const st = playerStatsOf(s);
+  const el = elAtkMulOf(s, id);
+  const star = heroStarMulOf(s, id);
+  const skinMul = 1 + ((st.skin && st.skin.atk) || 0)/100;
+  const gearPart = (st.gearAtk || st.baseAtk || 0) * skinMul;
+  const trainPart = st.trainAtk || (st.train && st.train.atk) || 0;
+  if (id==='roro') {
+    return { atk: (gearPart + trainPart) * el, hp: st.hp, def: st.def, crit: st.crit, aspd: st.aspd, cdmg: st.cdmg, sk: st.sk };
+  }
+  const grade = GRADE_STAT[heroRareOf(id)] || 1;
+  const atk = (gearPart * star * el + trainPart * TRAIN_SHARE * star) * grade;
+  const tHp = (st.train && st.train.hp) || 0;
+  const hp = (st.baseHp + tHp * TRAIN_SHARE) * star * grade;
+  return { atk, hp, def: st.def, crit: st.crit, aspd: st.aspd, cdmg: st.cdmg, sk: st.sk };
+}
+
+// Combat power v1 (#34 owner decision): floor(10 * sqrt(offense * survival)).
+// Doubling every stat doubles power; offense and survival must grow together.
+const POWER_VER = 1;
+function powerV1(s) {
+  let offense = 0, survival = 0;
+  for (const id of s.party || []) {
+    if (!HEROES[id]) continue;
+    const c = heroCombatStatsOf(s, id);
+    const critMul = 1 + c.crit * (c.cdmg - 1);
+    const aspdMul = 1 / Math.max(0.3, 1 - c.aspd);
+    const skillMul = 1 + 0.2 * (0.35 + c.sk);
+    offense += c.atk / (HEROES[id].period || 1) * critMul * aspdMul * skillMul;
+    survival += c.hp * (1 + c.def / 100);
+  }
+  return Math.floor(10 * Math.sqrt(offense * survival));
+}
+
+export {
+  SLOTS, HEROES, GRADE_STAT, STAR_ATK_HP, STAR_ULT_ATK_HP, STAR_MAX, TRAIN_SHARE, SKINS, SKIN_SET, MILE, MS_LV,
+  TRAIN_DEFS, TRAIN_KNEE, TRAIN_KEYS, POWER_VER,
+  slotStat, trainCost, trainCapLevel, trainAtkGain, trainAtkValue, heroRareOf, hasSkinSetOf, skinBonusOf, gearStatOf,
+  trainRawOf, trainMilestonePctOf, trainTrackPctOf, trainBonusOf, playerStatsOf, heroStarMulOf, elCountOf, elemBonusOf,
+  elAtkMulOf, heroCombatStatsOf, powerV1,
+};
