@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
+import argparse
 import base64
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 src = root / "src"
 art = root / "art"
-out = root / "index.html"
+parser = argparse.ArgumentParser(description="Pack the game into a single HTML file")
+parser.add_argument("--prod", action="store_true", help="disable debug/test entry points")
+parser.add_argument("--output", type=Path, default=root / "index.html")
+args = parser.parse_args()
+out = args.output
 
 ART_MAP = {
     "bg": "bg-forest.jpg",
@@ -92,6 +97,16 @@ css = (src / "game.css").read_text(encoding='utf-8').replace(
 font_license = (art / font.with_name("OFL-Jua.txt")).read_text(encoding='utf-8').strip()
 css = f"/*\n{font_license}\n*/\n{css}"
 js = (src / "game.js").read_text(encoding='utf-8')
+if args.prod:
+    test_flag = "const TEST_MODE = /[?&]test(=|&|$)/.test(location.search);"
+    start = "window.__gs = {"
+    end = "\n\n\nload();"
+    if js.count(test_flag) != 1 or js.count(start) != 1 or js.count(end) != 1:
+        raise SystemExit("production build markers are missing or ambiguous")
+    js = js.replace(test_flag, "const TEST_MODE = false;", 1)
+    before, rest = js.split(start, 1)
+    _, after = rest.split(end, 1)
+    js = before + end + after
 shell = (src / "shell.html").read_text(encoding='utf-8')
 html = shell.replace("/*__CSS__*/", css).replace("/*__ART__*/", art_js).replace("/*__JS__*/", js)
 out.write_text(html, encoding='utf-8')

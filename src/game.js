@@ -268,6 +268,7 @@ function defaultState() {
 
 let S = defaultState();
 let loadFailed = false;
+let saveTooNew = false;
 let enhFx = null;
 let skillSheetOpen = false;
 let skillSheetId = null;
@@ -276,16 +277,38 @@ let rosterFilter = '전체';
 let curAnim = { gold:null, stone:null, star:null };
 
 function save() {
+  if (loadFailed) return;
   const now = Date.now();
   // Frozen while an offline reward is unclaimed; never moves backwards when the clock is rolled back.
   if (!S.pendingOffline && now >= (S.lastSeen || 0)) S.lastSeen = now;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
 }
+// Historical formats need no destructive conversion; preserve existing player data.
+const SAVE_MIGRATIONS = {
+  0: data => data,
+  1: data => data,
+  2: data => data,
+  3: data => data,
+};
+function migrateSave(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('invalid save');
+  let ver = data.ver == null ? 0 : data.ver;
+  if (!Number.isInteger(ver) || ver < 0) throw new Error('invalid save version');
+  if (ver > SAVE_VER) { saveTooNew = true; throw new Error('newer save version'); }
+  let migrated = { ...data };
+  while (ver < SAVE_VER) {
+    const migrate = SAVE_MIGRATIONS[ver];
+    if (!migrate) throw new Error('missing save migration');
+    migrated = migrate(migrated);
+    migrated.ver = ++ver;
+  }
+  return migrated;
+}
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return;
-    const d = JSON.parse(raw);
+    const d = migrateSave(JSON.parse(raw));
     S = Object.assign(defaultState(), d);
     S.gear = Object.assign(defaultState().gear, d.gear || {});
     if (!S.skillLv) S.skillLv = {};
@@ -298,7 +321,6 @@ function load() {
     S.chestStored = Math.max(0, Math.min(CHEST_MAX, S.chestStored|0));
     S.gachaPity = Math.max(0, Math.min(PITY_HARD, S.gachaPity|0));
     ensureTrain();
-    if ((S.ver||0) < SAVE_VER) resetCompanions(true);
     ensureSkins();
     for (const skin of SKINS) if (!S.owned[skin.hero]) {
       delete S.skins[skin.id];
@@ -4477,7 +4499,7 @@ Promise.resolve(loadImages()).then(() => {
   resetPartyCombat();
   beginAdvance(0.45);
   grantOffline();
-  if (loadFailed) toast('저장 데이터를 읽지 못해 새로 시작합니다. 기존 데이터는 따로 보관했습니다.');
+  if (loadFailed) toast(saveTooNew ? '새 버전의 저장입니다. 최신 버전으로 새로고침해 주세요.' : '저장 데이터를 읽지 못했습니다. 기존 데이터는 따로 보관했습니다.');
   renderUI();
   resizeCanvas();
   window.addEventListener('resize', resizeCanvas);
