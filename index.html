@@ -2909,12 +2909,13 @@ function baseSkillDef(id) {
 function punchRecoil(p) { p.recoil = 0.18; }
 
 const TRAIN_DEFS = {
-  atk:  { name:'공격력',     base:80,  ratio:1.07, cap:250, kind:'flat', unit:'' },
+  atk:  { name:'공격력',     base:80,  ratio:1.07, late:1.01, cap:250, kind:'flat', unit:'' },
   hp:   { name:'체력',       per:18,   base:70,  ratio:1.08, cap:null, kind:'flat', unit:'' },
   crit: { name:'치명타 확률', per:0.20, base:180, ratio:1.10, cap:40,   kind:'pct',  unit:'%' },
   cdmg: { name:'치명타 피해', per:1.2,  base:150, ratio:1.09, cap:200,  kind:'pct',  unit:'%' },
   aspd: { name:'공격 속도',   per:0.30, base:200, ratio:1.11, cap:50,   kind:'pct',  unit:'%' },
 };
+const TRAIN_KNEE = 150;
 const TRAIN_KEYS = ['atk','hp','crit','cdmg','aspd'];
 const TRAIN_MILE = [50,100,150,200,250,300];
 const TRAIN_TRACK = [50,100,200,400,600];
@@ -2934,7 +2935,9 @@ function ensureTrain() {
 }
 function trainCost(key, level) {
   const d = TRAIN_DEFS[key];
-  return Math.max(1, Math.floor(d.base * Math.pow(d.ratio, level)));
+  // Past TRAIN_KNEE the ratio flattens (d.late) so the cap stays reachable.
+  const late = d.late ? Math.max(0, level - TRAIN_KNEE) : 0;
+  return Math.max(1, Math.floor(d.base * Math.pow(d.ratio, level - late) * Math.pow(d.late || 1, late)));
 }
 function trainCapLevel(key) {
   const d = TRAIN_DEFS[key];
@@ -3463,6 +3466,8 @@ function markHighest() {
   }
 }
 
+// shortcut: 21-40 reuse region-1 monsters; add region monsters before opening 41+.
+const STAGE_OPEN = 40;
 function advanceStep() {
   stepClearReward();
   const wasBoss = S.step===10 || S.step===20;
@@ -3471,11 +3476,11 @@ function advanceStep() {
     S.pendingStage = false;
     S.farmBoss = false;
     stageFirstClearReward(S.stage);
-    if (S.stage < 20) {
+    if (S.stage < STAGE_OPEN) {
       S.stage++; S.step = 1; S.wave = 1;
     } else {
       S.step = 19; S.wave = 1; S.pendingStage = true;
-      toast('챕터 1을 모두 클리어했습니다!');
+      toast('열린 스테이지를 모두 클리어했습니다!');
     }
   } else if (S.step === 19) {
     S.pendingStage = true;

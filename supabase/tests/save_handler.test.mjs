@@ -82,3 +82,16 @@ test('verified user with missing session claim is rejected', async () => {
   const r = await handleSave(new Request('https://api.test/save?save_ver=4',{headers:{...auth,authorization:'Bearer bad'}}),env,async () => Response.json({id:uid}));
   assert.equal(r.status,401);
 });
+
+test('game data outside known bounds is rejected before database write', async () => {
+  const m = mock();
+  const req = data => new Request('https://api.test/save', { method:'POST', headers:auth, body:JSON.stringify({ base_revision:0, save_ver:4, data:{ ver:4, ...data } }) });
+  const ok = { gold:1234.5, stage:40, step:20, gear:{ weapon:{ lv:25, broken:false } }, owned:{ roro:{ star:1 }, tani:{ star:10 } }, party:['roro','tani'] };
+  assert.equal((await handleSave(req(ok), env, m.fetcher)).status, 200);
+  for (const bad of [{ gold:-1 }, { gold:'9' }, { stage:61 }, { step:0 }, { gear:{ weapon:{ lv:26 } } }, { owned:{ hacker:{ star:1 } } }, { owned:{ tani:{ star:11 } } }, { party:['roro','x'] }, { job:3 }]) {
+    const r = await handleSave(req(bad), env, m.fetcher);
+    assert.equal(r.status, 422, JSON.stringify(bad));
+    assert.equal((await r.json()).error, 'invalid_game_data');
+  }
+  assert.equal(m.calls.filter(([url]) => url.includes('/rpc/')).length, 1);
+});

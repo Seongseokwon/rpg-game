@@ -64,7 +64,7 @@ OLD_SAVE = {
 
 TRAIN_KEYS = ["atk", "hp", "crit", "cdmg", "aspd"]
 DEFS = {
-    "atk": {"base": 80, "ratio": 1.07, "cap": 250},
+    "atk": {"base": 80, "ratio": 1.07, "late": 1.01, "cap": 250},
     "hp": {"base": 70, "ratio": 1.08, "cap": 9999},
     "crit": {"base": 180, "ratio": 1.10, "cap": 40},
     "cdmg": {"base": 150, "ratio": 1.09, "cap": 166},
@@ -74,7 +74,8 @@ DEFS = {
 
 def train_cost(key: str, level: int) -> int:
     d = DEFS[key]
-    return max(1, math.floor(d["base"] * (d["ratio"] ** level)))
+    late = max(0, level - 150) if "late" in d else 0
+    return max(1, math.floor(d["base"] * (d["ratio"] ** (level - late)) * (d.get("late", 1) ** late)))
 
 
 def cost_range(key: str, lv: int, n: int) -> int:
