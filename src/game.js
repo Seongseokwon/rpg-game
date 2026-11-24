@@ -300,6 +300,8 @@ function load() {
     ensureTrain();
     if ((S.ver||0) < SAVE_VER) resetCompanions(true);
     ensureSkins();
+    for (const skin of SKINS) if (!S.owned[skin.hero]) delete S.skins[skin.id];
+    S.speed = 1;
     applyTestWealth(false);
     ensureMail();
   } catch (e) {
@@ -1464,7 +1466,7 @@ function updateBattle(dt) {
     maybeWalkDust(0);
     return;
   }
-  const spd = S.speed;
+  const spd = 1; // Speed controls are reserved for a future entitlement.
   dt *= spd;
   battle.time += dt;
   if (battle.shake > 0) battle.shake -= dt;
@@ -2191,7 +2193,8 @@ function renderUI() {
     else if (ready) label = '사용 가능';
     skill.classList.toggle('ready', ready);
     skill.classList.toggle('queued', !down && !!p.queued);
-    skill.querySelector('.skill-state').textContent = label;
+    skill.querySelector('.skill-state').textContent = remain > 0 ? String(Math.ceil(remain)) : '';
+    skill.setAttribute('aria-label', HEROES[id].name + ' 스킬, ' + label);
     skill.style.setProperty('--cooldown', Math.min(100, 100 * remain / skillDef(id).cd) + '%');
   });
 
@@ -2204,6 +2207,9 @@ function renderUI() {
   if (S.tab==='skill' && !skillSheetOpen) { renderSkills(); renderJobs(); }
   if (S.tab==='train') renderTraining();
   updatePartyBadge();
+  const jobNav = document.querySelector('.navbtn[data-tab=skill]');
+  const jobReady = (S.job === 0 && reachedStageClear(10) && S.gold >= 2000) || (S.job === 1 && reachedStageClear(20) && S.gold >= 8000);
+  jobNav.classList.toggle('job-ready', jobReady);
   document.getElementById('protect-n').textContent = S.protect;
   document.getElementById('restore-n').textContent = S.restore;
 }
@@ -2266,6 +2272,7 @@ function renderBattleStatus() {
   battleStatus.textContent = status;
   battleStatus.dataset.mode = mode;
   document.getElementById('battle-goal').textContent = goal;
+  document.getElementById('stage-goal').textContent = goal;
   document.getElementById('battle-detail').textContent = detail;
 }
 
@@ -2629,13 +2636,14 @@ function renderShopSkins() {
   if (!box) return;
   const cards = SKINS.filter(s => s.tier!=='기본').map(s => {
     const owned = ownsSkin(s.id);
+    const heroOwned = !!S.owned[s.hero];
     const hero = HEROES[s.hero].name;
     return `<div class="shop-skin${owned?' owned':''}">
       <div class="swatch" style="background-image:url('${ART[s.hero]||''}'); ${s.tint?'filter:saturate(1.4) hue-rotate(10deg);':''}"></div>
-      <div class="info"><b>${hero} · ${s.tier} · ${s.name}</b><span>보유 효과 ${skinEffText(s)} · 착용하지 않아도 로로에게 적용됩니다.</span></div>
+      <div class="info"><b>${hero} · ${s.tier} · ${s.name}</b>${heroOwned ? '' : '<span>동료 획득 시 구매 가능</span>'}<span>보유 효과 ${skinEffText(s)} · 착용하지 않아도 로로에게 적용됩니다.</span></div>
       <div class="buys">${owned ? '<div class="owned-lab">보유 중</div>' :
-        '<button class="star" data-buyskin="'+s.id+'" data-pay="star">구슬 '+fmt(s.star)+'</button>'+
-        '<button data-buyskin="'+s.id+'" data-pay="gold">골드 '+fmt(s.gold)+'</button>'}</div>
+        '<button '+(!heroOwned?'disabled ':'')+'class="star" data-buyskin="'+s.id+'" data-pay="star">구슬 '+fmt(s.star)+'</button>'+
+        '<button '+(!heroOwned?'disabled ':'')+'data-buyskin="'+s.id+'" data-pay="gold">골드 '+fmt(s.gold)+'</button>'}</div>
     </div>`;
   }).join('');
   if (updatePaneMarkup(box, cards)) {
@@ -2659,7 +2667,7 @@ function onSkinClick(id) {
 
 function buySkin(id, pay) {
   const s = skinById(id);
-  if (!s || ownsSkin(id) || !s.star) return;
+  if (!s || !S.owned[s.hero] || ownsSkin(id) || !s.star) return;
   if (pay==='star') {
     if (S.star < s.star) { toast('별 구슬이 부족합니다'); return; }
     S.star -= s.star;
@@ -2689,16 +2697,24 @@ function renderJobs() {
     if (j.job===1) can = S.job===0 && reachedStageClear(10);
     if (j.job===2) can = S.job===1 && reachedStageClear(20);
     let extra = '';
-    if (j.job===2 && can) {
+    const affordable = S.gold >= (j.gold || 0);
+    if (j.job === S.job+1 && !j.lock && (!can || !affordable)) {
+      const missing = [];
+      if (!can) missing.push('스테이지 ' + j.stg + ' 클리어');
+      if (!affordable) missing.push('골드 ' + fmt(j.gold - S.gold) + ' 부족');
+      extra = '<p>필요: ' + missing.join(' · ') + '</p>';
+    }
+    if (j.job===2 && can && affordable) {
       extra = `<div class="branches">
         <button data-branch="light">빛의 검사</button>
         <button data-branch="guard">샘의 수호자</button>
         <button data-branch="elem">원소 검사</button>
       </div>`;
-    } else if (can) extra = `<button data-job="${j.job}">전직하기 (${fmt(j.gold)}골드)</button>`;
+    } else if (can && affordable) extra = `<button data-job="${j.job}">전직하기 (${fmt(j.gold)}골드)</button>`;
     const branchTxt = S.branch==='light'?'빛의 검사': S.branch==='guard'?'샘의 수호자': S.branch==='elem'?'원소 검사': '';
     const status = S.job>j.job || (j.job===0 && S.job>=0) ? (j.job===2 && S.branch ? '선택함: '+branchTxt : (j.job===0||S.job>=j.job?'해금됨':'')) : '';
-    return `<div class="job-card ${(!can && j.job>S.job)?'locked':''}"><h4>${j.title}</h4><p>${j.desc}</p>${status?`<p><b>${status}</b></p>`:''}${S.job===j.job-1?extra:''}</div>`;
+    const phase = j.job === S.job ? '현재 단계' : j.job === S.job + 1 ? '다음 단계' : j.job > S.job ? '잠김' : '완료';
+    return `<div class="job-card ${(!can && j.job>S.job)?'locked':''}"><h4>${j.title} · ${phase}</h4><p>${j.desc}</p>${status?`<p><b>${status}</b></p>`:''}${S.job===j.job-1?extra:''}</div>`;
   }).join('');
   if (!updatePaneMarkup(box, cards)) return;
   box.querySelectorAll('[data-job]').forEach(b => b.onclick = () => doJob(+b.dataset.job, null));
@@ -2838,7 +2854,8 @@ function showEnhanceResult() {
   card.innerHTML =
     '<div style="font-weight:800;margin-bottom:6px">'+SLOT_KR[plan.slot]+'</div>' +
     '<div class="pair'+(down?' down':'')+'"><span>강화 단계</span><span>+'+plan.beforeLv+' → <b>'+(plan.broken?'파손':('+'+plan.afterLv))+'</b></span></div>' +
-    '<div class="pair'+(down?' down':'')+'"><span>'+SLOT_STAT_KR[plan.slot]+'</span><span>'+fmtSlotStat(plan.slot, plan.beforeStat)+' → <b>'+fmtSlotStat(plan.slot, plan.afterStat)+'</b></span></div>';
+    '<div class="pair'+(down?' down':'')+'"><span>'+SLOT_STAT_KR[plan.slot]+'</span><span>'+fmtSlotStat(plan.slot, plan.beforeStat)+' → <b>'+fmtSlotStat(plan.slot, plan.afterStat)+'</b></span></div>' +
+    (plan.result === 'great' ? '<p>대성공: ' + (plan.afterLv - plan.beforeLv) + '단계 상승 · ' + SLOT_STAT_KR[plan.slot] + ' +' + fmtSlotStat(plan.slot, plan.afterStat - plan.beforeStat) + (MS_LV.some(lv => lv > plan.beforeLv && lv <= plan.afterLv) ? ' · 강화 마일스톤 달성!' : '') + '</p>' : '');
   const act = document.getElementById('enh-actions');
   act.innerHTML = '';
   if (plan.result==='break') {
@@ -2938,7 +2955,7 @@ function skillList() {
 function renderSkills() {
   const box = document.getElementById('skill-bento');
   if (!box) return;
-  const cards = skillList().map(s => {
+  const cards = skillList().filter(s => s.kind !== 'party').map(s => {
     const cls = 'sk-tile '+s.size+(s.learned?'':' locked')+(s.kind==='ultimate'?' ultimate':'')+(s.kind==='signature'?' signature':'');
     return `<button type="button" class="${cls}" data-skid="${s.id}">
       ${s.learned?'':'<span class="lock">🔒</span>'}
@@ -3205,11 +3222,20 @@ function openSummon() {
     img.alt = '';
     show.appendChild(img);
   }
+  updateSummonBackground();
   ov.hidden = false;
   document.getElementById('phone').classList.add('summon-open');
   document.getElementById('btn-summon').setAttribute('aria-expanded', 'true');
   renderSummon();
   document.getElementById('summon-close').focus({ preventScroll: true });
+}
+function updateSummonBackground() {
+  const show = document.getElementById('summon-showcase');
+  const img = show.querySelector('.summon-bg');
+  if (!img) return;
+  const src = window.innerWidth >= 600 ? ART.summonBgWide : ART.summonBgPortrait;
+  if (img.src !== src) img.src = src;
+  show.style.setProperty('--summon-image', `url("${src}")`);
 }
 function closeSummon() {
   const res = document.getElementById('gacha-result');
@@ -3369,6 +3395,11 @@ function useRestore() {
 function setTab(tab, focusContent = false) {
   if (S.tab === 'train' && tab !== 'train') stopTrainHold();
   S.tab = tab;
+  if (tab === 'skill' && !S.jobIntroSeen) {
+    S.jobIntroSeen = true;
+    toast('전직 화면에서 로로의 다음 목표와 필요한 조건을 확인하세요.');
+    save();
+  }
   document.querySelectorAll('.navbtn').forEach(b => {
     const selected = b.dataset.tab === tab;
     b.classList.toggle('on', selected);
@@ -4199,7 +4230,13 @@ function closeDungeon(silent) {
 }
 
 function bind() {
-  document.querySelectorAll('.navbtn').forEach(b => b.onclick = e => setTab(b.dataset.tab, e.detail === 0));
+  document.querySelectorAll('.navbtn').forEach(b => b.onclick = e => setTab(b.dataset.tab === S.tab && S.tab !== 'battle' ? 'battle' : b.dataset.tab, e.detail === 0));
+  document.querySelectorAll('[data-shop-tab]').forEach(b => b.onclick = () => {
+    const skins = b.dataset.shopTab === 'skins';
+    document.getElementById('shop-general').hidden = skins;
+    document.getElementById('shop-skins').hidden = !skins;
+    document.querySelectorAll('[data-shop-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+  });
   document.getElementById('btn-auto').onclick = () => { S.auto = !S.auto; renderUI(); };
   document.getElementById('btn-boss-challenge').onclick = e => {
     if (S.pendingStage) tryStage();
@@ -4207,7 +4244,7 @@ function bind() {
     else return;
     setTab('battle', e.detail === 0);
   };
-  document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => { S.speed = +b.dataset.sp; renderUI(); });
+  // Speed selection is hidden until the future entitlement is implemented.
   document.querySelectorAll('.gslot').forEach(el => el.onclick = () => { S.selSlot = el.dataset.slot; renderEnhance(); });
   document.getElementById('btn-enh').onclick = () => doEnhance();
   document.getElementById('use-protect').onchange = (e) => { S.useProtect = e.target.checked; };
@@ -4299,6 +4336,7 @@ function bind() {
     if (e.target.id === 'mail-overlay') closeMail();
   });
   window.addEventListener('resize', () => {
+    updateSummonBackground();
     if (document.getElementById('phone').classList.contains('mail-open')) layoutMailOverlay();
   });
   document.addEventListener('keydown', (e) => {
