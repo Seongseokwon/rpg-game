@@ -81,15 +81,30 @@ const SKINS = [
   { id:'haneul-base', hero:'haneul', tier:'기본', name:'숲의 순찰', atk:0, hp:0, crit:1, star:0, gold:0, tint:null, acc:null },
   { id:'haneul-rare', hero:'haneul', tier:'희귀', name:'창공의 사수', atk:2, hp:0, crit:0, star:2000, gold:80000, tint:'rgba(70,170,255,0.38)', acc:'bow' },
   { id:'haneul-lim',  hero:'haneul', tier:'한정', name:'별빛 날개', atk:0, hp:0, crit:2, star:5000, gold:250000, tint:'rgba(180,120,255,0.42)', acc:'star' },
+  { id:'saebyeol-xmas', hero:'saebyeol', tier:'크리스마스', name:'성야의 기사', atk:2, hp:0, crit:0, star:5000, gold:250000, tint:null, acc:null, image:'saebyeolXmas' },
+  { id:'noel-xmas', hero:'noel', tier:'크리스마스', name:'산타 마법사', atk:0, hp:4, crit:0, star:5000, gold:250000, tint:null, acc:null, image:'noelXmas' },
+  { id:'nunhwa-xmas', hero:'nunhwa', tier:'크리스마스', name:'눈의 공주', atk:0, hp:0, crit:2, star:5000, gold:250000, tint:null, acc:null, image:'nunhwaXmas' },
+  { id:'haneul-xmas', hero:'haneul', tier:'크리스마스', name:'루돌프 순찰자', atk:2, hp:0, crit:0, star:5000, gold:250000, tint:null, acc:null, image:'haneulXmas' },
 ];
 const SKIN_SET = {
   miri:   { name:'미리 의상 모음', atk:2, hp:0, crit:0 },
   tani:   { name:'탄이 의상 모음', atk:0, hp:3, crit:0 },
   haneul: { name:'하늘 의상 모음', atk:0, hp:0, crit:2 },
+  saebyeol: { name:'새별 의상 모음', atk:2, hp:0, crit:0 },
+  noel:   { name:'노엘 의상 모음', atk:0, hp:4, crit:0 },
+  nunhwa: { name:'눈화 의상 모음', atk:0, hp:0, crit:2 },
 };
 function skinById(id) { return SKINS.find(s => s.id===id); }
 function ownsSkin(id) { return !!(S.skins && S.skins[id]); }
 function hasSkinSet(hero) { return SKINS.filter(s => s.hero===hero).every(s => ownsSkin(s.id)); }
+function spriteFor(id) {
+  const eq = S.skinEq && S.skinEq[id];
+  if (eq) {
+    const skin = skinById(eq);
+    if (skin && skin.image) return ART[skin.image];
+  }
+  return ART[id];
+}
 function ensureSkins() {
   if (!S.skins) S.skins = {};
   if (!S.skinEq) S.skinEq = {};
@@ -3180,21 +3195,11 @@ function openSummon() {
   const show = document.getElementById('summon-showcase');
   if (!show.childElementCount) {
     const isWide = window.innerWidth >= 600;
-    const companions = ['miri', 'saebyeol', 'noel', 'haneul', 'nunhwa', 'tani'];
-    const container = document.createElement('div');
-    container.className = isWide ? 'showcase-wide' : 'showcase-phone';
-    companions.forEach((name, i) => {
-      const cell = document.createElement('div');
-      cell.className = 'showcase-cell';
-      const img = document.createElement('img');
-      img.src = ART[name];
-      img.alt = name;
-      img.className = 'showcase-sprite';
-      img.dataset.index = i;
-      cell.appendChild(img);
-      container.appendChild(cell);
-    });
-    show.appendChild(container);
+    const img = document.createElement('img');
+    img.className = 'summon-bg';
+    img.src = isWide ? ART.summonBgWide : ART.summonBgPortrait;
+    img.alt = '';
+    show.appendChild(img);
   }
   ov.hidden = false;
   document.getElementById('phone').classList.add('summon-open');
