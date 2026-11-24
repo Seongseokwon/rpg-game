@@ -138,34 +138,52 @@ function equippedSkin(hero) {
   return id ? skinById(id) : skinById(hero+'-base');
 }
 
+// #31: g+s falls faster from +2; great success halved. d/x unchanged; k takes the rest.
 const ENHANCE = [null,
-  {g:15,s:85,k:0,d:0,x:0,stone:3,gold:45},
-  {g:12,s:88,k:0,d:0,x:0,stone:4,gold:130},
-  {g:10,s:90,k:0,d:0,x:0,stone:5,gold:250},
-  {g:10,s:85,k:5,d:0,x:0,stone:6,gold:390},
-  {g:8,s:82,k:10,d:0,x:0,stone:8,gold:540},
-  {g:8,s:77,k:15,d:0,x:0,stone:10,gold:720},
-  {g:6,s:74,k:20,d:0,x:0,stone:12,gold:920},
-  {g:6,s:69,k:25,d:0,x:0,stone:15,gold:1120},
-  {g:5,s:65,k:30,d:0,x:0,stone:18,gold:1360},
-  {g:5,s:60,k:35,d:0,x:0,stone:22,gold:1600},
-  {g:4,s:56,k:40,d:0,x:0,stone:26,gold:1860},
-  {g:4,s:51,k:45,d:0,x:0,stone:31,gold:2100},
-  {g:3,s:47,k:50,d:0,x:0,stone:37,gold:2400},
-  {g:3,s:42,k:55,d:0,x:0,stone:44,gold:2700},
-  {g:3,s:37,k:60,d:0,x:0,stone:52,gold:3000},
-  {g:2,s:33,k:65,d:0,x:0,stone:62,gold:3300},
-  {g:2,s:30,k:68,d:0,x:0,stone:74,gold:3650},
-  {g:2,s:26,k:72,d:0,x:0,stone:88,gold:3950},
-  {g:2,s:23,k:75,d:0,x:0,stone:105,gold:4300},
-  {g:2,s:20,k:78,d:0,x:0,stone:125,gold:4700},
-  {g:2,s:18,k:65,d:12,x:3,stone:150,gold:5000},
-  {g:2,s:15,k:61,d:16,x:6,stone:185,gold:5400},
-  {g:1,s:13,k:58,d:18,x:10,stone:230,gold:5800},
-  {g:1,s:10,k:54,d:22,x:13,stone:290,gold:6200},
-  {g:1,s:8,k:51,d:24,x:16,stone:360,gold:6600},
+  {g:7.5,s:92.5,k:0,d:0,x:0,stone:3,gold:45},
+  {g:6,s:84,k:10,d:0,x:0,stone:4,gold:130},
+  {g:5,s:75,k:20,d:0,x:0,stone:5,gold:250},
+  {g:5,s:67,k:28,d:0,x:0,stone:6,gold:390},
+  {g:4,s:61,k:35,d:0,x:0,stone:8,gold:540},
+  {g:4,s:54,k:42,d:0,x:0,stone:10,gold:720},
+  {g:3,s:50,k:47,d:0,x:0,stone:12,gold:920},
+  {g:3,s:45,k:52,d:0,x:0,stone:15,gold:1120},
+  {g:2.5,s:40.5,k:57,d:0,x:0,stone:18,gold:1360},
+  {g:2.5,s:35.5,k:62,d:0,x:0,stone:22,gold:1600},
+  {g:2,s:32,k:66,d:0,x:0,stone:26,gold:1860},
+  {g:2,s:29,k:69,d:0,x:0,stone:31,gold:2100},
+  {g:1.5,s:26.5,k:72,d:0,x:0,stone:37,gold:2400},
+  {g:1.5,s:23.5,k:75,d:0,x:0,stone:44,gold:2700},
+  {g:1.5,s:20.5,k:78,d:0,x:0,stone:52,gold:3000},
+  {g:1,s:18,k:81,d:0,x:0,stone:62,gold:3300},
+  {g:1,s:16,k:83,d:0,x:0,stone:74,gold:3650},
+  {g:1,s:14,k:85,d:0,x:0,stone:88,gold:3950},
+  {g:1,s:12,k:87,d:0,x:0,stone:105,gold:4300},
+  {g:1,s:11,k:88,d:0,x:0,stone:125,gold:4700},
+  {g:1,s:10,k:74,d:12,x:3,stone:150,gold:5000},
+  {g:1,s:9,k:68,d:16,x:6,stone:185,gold:5400},
+  {g:0.5,s:8.5,k:63,d:18,x:10,stone:230,gold:5800},
+  {g:0.5,s:7.5,k:57,d:22,x:13,stone:290,gold:6200},
+  {g:0.5,s:6.5,k:53,d:24,x:16,stone:360,gold:6600},
 ];
-const PITY_N = {21:8,22:8,23:10,24:10,25:12};
+const PITY_N = {11:5,12:5,13:5,14:5,15:5,16:7,17:7,18:7,19:7,20:7,21:8,22:8,23:10,24:10,25:12};
+// Plus ticket (#31): odds x0.9 (the cut becomes fail-keep); success adds 50% of the step's stat gain, kept until the gear breaks.
+const PLUS_ODDS_MUL = 0.9, PLUS_BONUS = 0.5, PLUS_PRICE = { gold: 5000, stone: 100 };
+let usePlus = false; // per session on purpose: a forgotten toggle would burn tickets
+function enhanceOdds(t, plus) {
+  const r = ENHANCE[t];
+  if (!plus) return { g:r.g, s:r.s, k:r.k, d:r.d, x:r.x };
+  const g = r.g*PLUS_ODDS_MUL, sv = r.s*PLUS_ODDS_MUL;
+  return { g, s:sv, k: r.k + (r.g + r.s - g - sv), d:r.d, x:r.x };
+}
+function rollOutcome(o, r = Math.random()*100) {
+  if (r < o.g) return 'great';
+  if (r < o.g+o.s) return 'success';
+  if (r < o.g+o.s+o.k) return 'fail';
+  if (r < o.g+o.s+o.k+o.d) return 'drop';
+  return 'break';
+}
+function plusGain(slot, from, to) { return PLUS_BONUS * (slotStat(slot, to) - slotStat(slot, from)); }
 const MILE = {
   helm:   [0,400,900,1550,2450,3850],
   armor:  [0,50,110,190,300,470],
@@ -221,7 +239,7 @@ function loadImages() {
 
 // Dev wealth only when the page is opened with ?test (check-train.py does this).
 const TEST_MODE = /[?&]test(=|&|$)/.test(location.search);
-const TEST_WEALTH = { gold: 100000000, stone: 1000000, star: 100000, protect: 999, restore: 999 };
+const TEST_WEALTH = { gold: 100000000, stone: 1000000, star: 100000, protect: 999, restore: 999, plusTicket: 999 };
 
 function applyTestWealth(force) {
   if (!TEST_MODE) return;
@@ -233,9 +251,9 @@ function applyTestWealth(force) {
 
 function defaultState() {
   const gear = {};
-  for (const s of SLOTS) gear[s] = { lv: 0, broken: false, pity: 0 };
+  for (const s of SLOTS) gear[s] = { lv: 0, broken: false, pity: 0, extra: 0 };
   return {
-    gold: 0, stone: 0, star: 0, protect: 0, restore: 0,
+    gold: 0, stone: 0, star: 0, protect: 0, restore: 0, plusTicket: 0,
     level: 5, exp: 0,
     stage: 1, step: 1, wave: 1,
     farmBoss: false,
@@ -331,6 +349,8 @@ function load() {
     S.chestAccMs = Math.max(0, +S.chestAccMs || 0);
     S.chestStored = Math.max(0, Math.min(CHEST_MAX, S.chestStored|0));
     S.gachaPity = Math.max(0, Math.min(PITY_HARD, S.gachaPity|0));
+    S.plusTicket = Math.max(0, S.plusTicket|0);
+    for (const s of SLOTS) S.gear[s].extra = Math.max(0, +S.gear[s].extra || 0); // saves before #31 start at 0
     ensureTrain();
     ensureSkins();
     for (const skin of SKINS) if (!S.owned[skin.hero]) {
@@ -438,7 +458,7 @@ function miniBossType(stage) {
 
 function gearStat(slot) {
   const g = S.gear[slot];
-  return g.broken ? 0 : slotStat(slot, g.lv);
+  return g.broken ? 0 : slotStat(slot, g.lv) + (g.extra || 0);
 }
 function playerStats() {
   const atk = 18 + S.level * 2 + gearStat('weapon');
@@ -2263,6 +2283,10 @@ function renderUI() {
   jobNav.classList.toggle('job-ready', jobReady);
   document.getElementById('protect-n').textContent = S.protect;
   document.getElementById('restore-n').textContent = S.restore;
+  document.getElementById('plus-n').textContent = S.plusTicket;
+  // Restore items only matter for gear broken before #31 (breaking now resets to +1).
+  const anyBroken = SLOTS.some(s => S.gear[s].broken);
+  for (const k of ['restore', 'safeline']) document.querySelector('[data-buy="' + k + '"]').closest('.shop-item').hidden = !anyBroken;
 }
 
 function renderBattleStatus() {
@@ -2338,10 +2362,14 @@ function renderEnhance() {
   const g = S.gear[S.selSlot];
   const lv = g.lv;
   const t = Math.min(25, lv+1);
-  document.getElementById('enh-title').textContent = `${SLOT_KR[S.selSlot]} ${g.broken ? '파손 ' : ''}+${lv}`;
+  document.getElementById('enh-title').textContent = `${SLOT_KR[S.selSlot]} ${g.broken ? '파손 ' : ''}+${lv}` +
+    (g.extra ? ` · 플러스권 추가 ${SLOT_STAT_KR[S.selSlot]} +${fmtSlotStat(S.selSlot, g.extra)}` : '');
+  const plusBox = document.getElementById('use-plus');
+  plusBox.disabled = !S.plusTicket;
+  plusBox.checked = usePlus && S.plusTicket > 0;
   const btn = document.getElementById('btn-enh');
   const restore = document.getElementById('btn-restore');
-  if (restore) restore.disabled = !g.broken || S.restore <= 0;
+  if (restore) { restore.disabled = !g.broken || S.restore <= 0; restore.hidden = !g.broken; } // only saves from before #31 can hold broken gear
   const row = ENHANCE[t];
   if (g.broken) {
     document.getElementById('enh-chance').textContent = '파손된 장비는 강화할 수 없습니다. 복원석으로 +'+lv+' 그대로 고치거나, 상점의 안전선 복구(+20으로 복구)를 쓰세요.';
@@ -2355,10 +2383,14 @@ function renderEnhance() {
     btn.disabled = true;
   } else {
     const pity = PITY_N[t];
-    let msg = '성공 확률 ' + (row.s + row.g) + '%';
-    if (row.g) msg += '  ·  대성공 ' + row.g + '%';
-    if (row.d||row.x) msg += '  ·  하락 ' + row.d + '%  ·  파괴 ' + row.x + '%';
+    const o = enhanceOdds(t, plusBox.checked);
+    const pc = v => (Math.round(v*10)/10) + '%';
+    let msg = '성공 확률 ' + pc(o.s + o.g);
+    if (o.g) msg += '  ·  대성공 ' + pc(o.g);
+    if (o.d||o.x) msg += '  ·  하락 ' + pc(o.d) + '  ·  파괴 ' + pc(o.x);
     if (pity) msg += '  ·  천장 ' + S.gear[S.selSlot].pity + '/' + pity;
+    if (plusBox.checked) msg += '  ·  플러스권: 성공 시 ' + SLOT_STAT_KR[S.selSlot] + ' +' + fmtSlotStat(S.selSlot, plusGain(S.selSlot, lv, t)) + ' 추가';
+    if (o.x) msg += '  ·  파괴되면 +1로 돌아가고 플러스권 추가 능력치도 사라집니다';
     document.getElementById('enh-chance').textContent = msg;
     document.getElementById('enh-cost').innerHTML =
       '<img alt=""> 샘빛돌 ' + fmt(row.stone) + '  +  <img alt=""> 골드 ' + fmt(row.gold);
@@ -2798,30 +2830,27 @@ function rollEnhance(forceResult) {
   if (!forceResult) { S.stone -= row.stone; S.gold -= row.gold; }
   const useP = S.useProtect && t>=21 && S.protect>0;
   if (useP && !forceResult) S.protect--;
+  const plus = usePlus && S.plusTicket > 0;
+  if (plus) { S.plusTicket--; if (!S.plusTicket) usePlus = false; } // spent per attempt, whatever the result
   let result = forceResult || 'fail';
   if (!forceResult) {
     const pityNeed = PITY_N[t];
     if (pityNeed && g.pity+1 >= pityNeed) result = 'success';
-    else {
-      const r = Math.random()*100;
-      if (r < row.g) result = 'great';
-      else if (r < row.g+row.s) result = 'success';
-      else if (r < row.g+row.s+row.k) result = 'fail';
-      else if (r < row.g+row.s+row.k+row.d) result = 'drop';
-      else result = 'break';
-    }
+    else result = rollOutcome(enhanceOdds(t, plus));
     if ((result==='drop' || result==='break') && useP) result = 'fail';
   }
   const beforeLv = g.lv;
+  const extraBefore = g.extra || 0;
   let afterLv = beforeLv;
   if (result==='great') afterLv = Math.min(25, beforeLv+2);
   else if (result==='success') afterLv = beforeLv+1;
   else if (result==='drop') afterLv = Math.max(0, beforeLv-1);
-  else afterLv = beforeLv;
+  else if (result==='break') afterLv = 1; // #31: breaking resets the gear to a fresh +1, plus extra included
+  const extra = plus && (result==='great' || result==='success') ? plusGain(slot, beforeLv, afterLv) : 0;
   return {
-    slot, result, useP, beforeLv, afterLv, broken: result==='break',
-    beforeStat: slotStat(slot, beforeLv),
-    afterStat: result==='break' ? 0 : slotStat(slot, afterLv),
+    slot, result, useP, plus, extra, beforeLv, afterLv, broken: result==='break',
+    beforeStat: slotStat(slot, beforeLv) + extraBefore,
+    afterStat: result==='break' ? slotStat(slot, 1) : slotStat(slot, afterLv) + extraBefore + extra,
   };
 }
 
@@ -2876,10 +2905,9 @@ function tickEnhance() {
 
 function applyEnhancePlan(plan) {
   const g = S.gear[plan.slot];
-  if (plan.result==='great') { g.lv = plan.afterLv; g.pity=0; }
-  else if (plan.result==='success') { g.lv = plan.afterLv; g.pity=0; }
+  if (plan.result==='great' || plan.result==='success') { g.lv = plan.afterLv; g.pity=0; g.extra = (g.extra||0) + plan.extra; }
   else if (plan.result==='drop') { g.lv = plan.afterLv; g.pity++; }
-  else if (plan.result==='break') { g.broken = true; g.pity++; }
+  else if (plan.result==='break') { g.lv = 1; g.pity = 0; g.extra = 0; g.broken = false; }
   else g.pity++;
   save();
 }
@@ -2898,34 +2926,23 @@ function showEnhanceResult() {
   if (plan.result==='success') plus.textContent = '+' + plan.afterLv;
   else if (plan.result==='great') plus.textContent = '+' + plan.afterLv;
   else if (plan.result==='drop') plus.textContent = '▼  -1';
-  else if (plan.result==='break') plus.textContent = '💥';
+  else if (plan.result==='break') plus.textContent = '+1';
   else plus.textContent = '';
   const down = plan.result==='drop' || plan.result==='break';
   const card = document.getElementById('enh-card');
   card.innerHTML =
     '<div style="font-weight:800;margin-bottom:6px">'+SLOT_KR[plan.slot]+'</div>' +
-    '<div class="pair'+(down?' down':'')+'"><span>강화 단계</span><span>+'+plan.beforeLv+' → <b>'+(plan.broken?'파손':('+'+plan.afterLv))+'</b></span></div>' +
+    '<div class="pair'+(down?' down':'')+'"><span>강화 단계</span><span>+'+plan.beforeLv+' → <b>+'+plan.afterLv+'</b></span></div>' +
     '<div class="pair'+(down?' down':'')+'"><span>'+SLOT_STAT_KR[plan.slot]+'</span><span>'+fmtSlotStat(plan.slot, plan.beforeStat)+' → <b>'+fmtSlotStat(plan.slot, plan.afterStat)+'</b></span></div>' +
-    (plan.result === 'great' ? '<p>대성공: ' + (plan.afterLv - plan.beforeLv) + '단계 상승 · ' + SLOT_STAT_KR[plan.slot] + ' +' + fmtSlotStat(plan.slot, plan.afterStat - plan.beforeStat) + (MS_LV.some(lv => lv > plan.beforeLv && lv <= plan.afterLv) ? ' · 강화 마일스톤 달성!' : '') + '</p>' : '');
+    (plan.result === 'great' ? '<p>대성공: ' + (plan.afterLv - plan.beforeLv) + '단계 상승 · ' + SLOT_STAT_KR[plan.slot] + ' +' + fmtSlotStat(plan.slot, plan.afterStat - plan.beforeStat) + (MS_LV.some(lv => lv > plan.beforeLv && lv <= plan.afterLv) ? ' · 강화 마일스톤 달성!' : '') + '</p>' : '') +
+    (plan.extra ? '<p>강화 플러스권 추가 ' + SLOT_STAT_KR[plan.slot] + ' +' + fmtSlotStat(plan.slot, plan.extra) + '</p>' : '') +
+    (plan.result === 'break' ? '<p>장비가 파괴되어 +1로 돌아갔습니다. 플러스권 추가 능력치도 사라졌습니다.</p>' : '');
   const act = document.getElementById('enh-actions');
   act.innerHTML = '';
-  if (plan.result==='break') {
-    const b1 = document.createElement('button');
-    b1.textContent = '복원석으로 복원 ('+S.restore+')';
-    b1.onclick = (e) => { e.stopPropagation(); useRestore(); closeEnhanceFx(); };
-    const b2 = document.createElement('button');
-    b2.textContent = '안전선으로 복구';
-    b2.onclick = (e) => { e.stopPropagation(); buy('safeline'); closeEnhanceFx(); };
-    const b3 = document.createElement('button');
-    b3.textContent = '닫기';
-    b3.onclick = (e) => { e.stopPropagation(); closeEnhanceFx(); };
-    act.append(b1,b2,b3);
-  } else {
-    const b = document.createElement('button');
-    b.textContent = '확인';
-    b.onclick = (e) => { e.stopPropagation(); closeEnhanceFx(); };
-    act.append(b);
-  }
+  const b = document.createElement('button');
+  b.textContent = '확인';
+  b.onclick = (e) => { e.stopPropagation(); closeEnhanceFx(); };
+  act.append(b);
   renderUI();
 }
 
@@ -3415,7 +3432,10 @@ function skipStarUp() {
 }
 
 function buy(what) {
-  if (what==='protect') {
+  if (what==='plus') {
+    if (S.stone<PLUS_PRICE.stone || S.gold<PLUS_PRICE.gold) { toast('재화가 부족합니다'); return; }
+    S.stone-=PLUS_PRICE.stone; S.gold-=PLUS_PRICE.gold; S.plusTicket++; toast('강화 플러스권을 샀습니다');
+  } else if (what==='protect') {
     if (S.stone<50 || S.gold<1500) { toast('재화가 부족합니다'); return; }
     S.stone-=50; S.gold-=1500; S.protect++; toast('보호 주문서를 샀습니다');
   } else if (what==='restore') {
@@ -4300,6 +4320,7 @@ function bind() {
   document.getElementById('btn-enh').onclick = () => doEnhance();
   document.getElementById('use-protect').onchange = (e) => { S.useProtect = e.target.checked; };
   document.getElementById('use-protect').checked = !!S.useProtect;
+  document.getElementById('use-plus').onchange = (e) => { usePlus = e.target.checked; renderEnhance(); };
   document.getElementById('btn-pull1').onclick = () => pull(1);
   document.getElementById('btn-pull10').onclick = () => pull(10);
   document.getElementById('btn-pull-free').onclick = () => pull(1, null, true);
@@ -4472,6 +4493,7 @@ window.__gs = {
   wealth(g,s,st) { if(g!=null)S.gold=g; if(s!=null)S.stone=s; if(st!=null)S.star=st; renderUI(); },
   gear(lv) { for (const k of SLOTS) S.gear[k].lv = lv; renderUI(); },
   playEnhance(result) { closeEnhanceFx(); doEnhance(result); },
+  enhanceOdds, rollOutcome, setPlus(on) { usePlus = !!on; renderEnhance(); }, usingPlus: () => usePlus,
   skipEnhance, closeEnhanceFx,
   enhPhase: () => enhFx ? enhFx.phase : null,
   openSkill: openSkillSheet,
