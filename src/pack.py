@@ -85,13 +85,13 @@ for k, fn in ART_MAP.items():
 art_js = "window.__ART = {\n" + ",\n".join(parts) + "\n};\n"
 
 font = Path("fonts/Jua-Regular.woff2")
-css = (src / "game.css").read_text().replace(
+css = (src / "game.css").read_text(encoding='utf-8').replace(
     f"../art/{font.as_posix()}", data_uri(art / font, "font/woff2")
 )
-font_license = (art / font.with_name("OFL-Jua.txt")).read_text().strip()
+font_license = (art / font.with_name("OFL-Jua.txt")).read_text(encoding='utf-8').strip()
 css = f"/*\n{font_license}\n*/\n{css}"
-js = (src / "game.js").read_text()
-shell = (src / "shell.html").read_text()
+js = (src / "game.js").read_text(encoding='utf-8')
+shell = (src / "shell.html").read_text(encoding='utf-8')
 html = shell.replace("/*__CSS__*/", css).replace("/*__ART__*/", art_js).replace("/*__JS__*/", js)
-out.write_text(html)
+out.write_text(html, encoding='utf-8')
 print("packed", out, "bytes", out.stat().st_size, "art keys", len(ART_MAP))
