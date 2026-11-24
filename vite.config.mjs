@@ -27,7 +27,7 @@ export default defineConfig(({ command, mode }) => {
         return read('./src/shell.html')
           .replace('<style>/*__CSS__*/</style>', '')
           .replace('<div id="balance-debug"></div>', '<div id="balance-debug"></div><div id="cloud-account"><p id="cloud-account-label"></p><button type="button" id="cloud-connect">Google 계정 연결</button><button type="button" id="cloud-logout">로그아웃</button><p id="cloud-account-status" role="status"></p></div>')
-          .replace('<div id="hud-actions">', '<button type="button" id="cloud-state" aria-label="클라우드 저장 상태">클라우드 연결 중</button><div id="hud-actions">')
+          .replace('<span id="lv-text">Lv.1</span></div>', '<span id="lv-text">Lv.1</span></div><button type="button" id="cloud-state" aria-label="클라우드 저장 상태">클라우드 연결 중</button>')
           .replace('<script>/*__ART__*/</script>', start + conflict + '<script type="module" src="/src/vite-main.js"></script>')
           .replace('<script>/*__JS__*/</script>', '');
       }},

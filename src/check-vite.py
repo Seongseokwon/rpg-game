@@ -39,6 +39,11 @@ with sync_playwright() as p:
  assert page.evaluate('window.__gs === undefined')
  assert not errors, errors
  assert page.locator('#cloud-state').inner_text() == '클라우드 연결됨'
+ # The cloud badge must not sit on top of any HUD button (it once covered settings).
+ assert page.evaluate("""() => [...document.querySelectorAll('#hud-actions button')].every(b => {
+   const r = b.getBoundingClientRect();
+   return [[.5,.15],[.5,.5],[.15,.5],[.85,.5]].every(([x,y]) => b.contains(document.elementFromPoint(r.left + r.width*x, r.top + r.height*y)));
+ })"""), 'a HUD button is covered'
  # Ordinary five-second local saves must not upload every five seconds.
  page.wait_for_timeout(6500)
  assert not writes, 'periodic local save triggered a cloud write'
