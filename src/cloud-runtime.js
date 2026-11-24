@@ -144,11 +144,11 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     if (error.message === 'session_replaced') throw error;
     report('오프라인 · 기기에 저장 중');
   }
-  async function flush() {
+  async function flush(options = {}) {
     if (blocked) return false;
     try {
       if (!activated && !await activate(false)) return false;
-      const result = await sync.flush();
+      const result = await sync.flush(options);
       if (result.status === 'session_replaced') { await revokeLocalSession(); return false; }
       if (result.status === 'conflict') { showConflict(); return false; }
       report('클라우드 저장됨');
@@ -157,8 +157,8 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     } catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); else report('오프라인 · 기기에 저장 중'); return false; }
   }
   function schedule() { clearTimeout(timer); timer = setTimeout(flush, 3000); }
-  window.__cloudStage = state => {
-    try { sync.stage(state); if (!blocked) schedule(); }
+  window.__cloudStage = (state, urgent = true) => {
+    try { sync.stage(state); if (urgent && !blocked) schedule(); }
     catch { report('저장 공간을 확인해 주세요'); }
   };
   const accountLabel = document.getElementById('cloud-account-label');
@@ -190,13 +190,23 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     if (error) { accountStatus.textContent = '로그아웃하지 못했습니다.'; logout.disabled = false; return; }
     location.reload();
   };
-  window.addEventListener('online', () => { if (!blocked) schedule(); });
+  window.addEventListener('online', () => { if (!blocked) flush(); });
   async function checkActive() {
     if (revoked || !activated) return;
     try { await sync.readServer(4); }
     catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); }
   }
   setInterval(checkActive, 15000);
-  document.addEventListener('visibilitychange', () => { if (document.hidden && !blocked) flush(); else if (!document.hidden) checkActive(); });
+  setInterval(() => { if (!document.hidden && !blocked && sync.pending()) flush(); }, 60000);
+  function saveBeforeLeaving() {
+    if (blocked) return;
+    if (window.__persistGame) window.__persistGame();
+    flush({ keepalive:true });
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveBeforeLeaving();
+    else { checkActive(); if (!blocked && sync.pending()) flush(); }
+  });
+  window.addEventListener('pagehide', saveBeforeLeaving);
   if (sync.pending() && !blocked) schedule();
 };

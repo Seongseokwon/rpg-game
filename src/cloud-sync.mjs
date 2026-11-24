@@ -48,7 +48,7 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     }
     return await r.json();
   }
-  async function flush() {
+  async function flush({ keepalive = false } = {}) {
     if (inFlight) return inFlight;
     const raw = storage.getItem(key);
     if (!raw) return { status: 'clean', revision: meta.revision };
@@ -56,7 +56,7 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     const payload = JSON.stringify({ base_revision: meta.revision, save_ver: entry.data.ver, data: entry.data, device_id: entry.deviceId });
     if (new TextEncoder().encode(payload).byteLength > 65536) throw new Error('save_too_large');
     inFlight = (async () => {
-      const r = await fetcher(endpoint, { method: 'POST', headers: await headers(), body: payload });
+      const r = await fetcher(endpoint, { method: 'POST', headers: await headers(), body: payload, keepalive });
       if (r.status === 409) { const result = await r.json(); return { ...result, status: result.error === 'session_replaced' ? 'session_replaced' : 'conflict' }; }
       if (!r.ok) throw new Error(`cloud_write_${r.status}`);
       const result = await r.json();

@@ -277,12 +277,12 @@ let skillPreviewTimer = 0;
 let rosterFilter = '전체';
 let curAnim = { gold:null, stone:null, star:null };
 
-function save() {
+function save(urgent = true) {
   if (loadFailed) return;
   const now = Date.now();
   // Frozen while an offline reward is unclaimed; never moves backwards when the clock is rolled back.
   if (!S.pendingOffline && now >= (S.lastSeen || 0)) S.lastSeen = now;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); if (window.__cloudStage) window.__cloudStage(S); } catch (e) {}
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); if (window.__cloudStage) window.__cloudStage(S, urgent); } catch (e) {}
 }
 // Historical formats need no destructive conversion; preserve existing player data.
 const SAVE_MIGRATIONS = {
@@ -1431,7 +1431,7 @@ function advanceStep() {
     S.farmBoss = false;
     S.wave = 1;
     markHighest();
-    save();
+    save(false);
     beginAdvance(0.75);
     battle.bossActive = false;
     return;
@@ -1439,7 +1439,7 @@ function advanceStep() {
     S.step++; S.wave = 1; S.farmBoss = false; S.pendingStage = false;
   }
   markHighest();
-  save();
+  save(wasBoss);
   beginAdvance(0.75);
   battle.bossActive = false;
 }
@@ -4529,7 +4529,7 @@ Promise.all([loadImages(), window.__startGate || Promise.resolve()]).then(() => 
   resizeCanvas();
   window.addEventListener('resize', resizeCanvas);
   loop(performance.now());
-  setInterval(save, 5000);
+  setInterval(() => save(false), 5000);
   renderChest();
   setInterval(() => tickChest(), 1000);
   // Returning to a tab the browser froze: settle the gap like a fresh boot.

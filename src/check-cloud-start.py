@@ -78,6 +78,8 @@ with tempfile.TemporaryDirectory() as temp:
             page.evaluate("""() => {
               localStorage.setItem('goddess-spring-account-v1:test-account', JSON.stringify({ver:4,gold:42}));
               sessionStorage.setItem('mock-conflict','1');
+              // The injected snapshot represents a previous run, not the current in-memory game.
+              window.__persistGame = null;
             }""")
             page.reload(); page.wait_for_function("document.getElementById('cloud-conflict').open")
             assert page.evaluate("JSON.parse(localStorage.getItem('goddess-spring-account-v1:test-account')).gold") == 42

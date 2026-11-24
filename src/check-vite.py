@@ -39,9 +39,17 @@ with sync_playwright() as p:
  assert page.evaluate('window.__gs === undefined')
  assert not errors, errors
  assert page.locator('#cloud-state').inner_text() == '클라우드 연결됨'
- page.wait_for_timeout(9000)
+ # Ordinary five-second local saves must not upload every five seconds.
+ page.wait_for_timeout(6500)
+ assert not writes, 'periodic local save triggered a cloud write'
+ page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+ page.wait_for_function('document.getElementById("cloud-state").textContent === "클라우드 저장됨"',timeout=5000)
  assert writes and writes[0]['data']['ver'] == 4
  assert writes[0]['base_revision'] == 0
+ previous_writes = len(writes)
+ page.evaluate('window.__persistGame()')
+ page.wait_for_timeout(3500)
+ assert len(writes) > previous_writes, 'important change was not uploaded'
  print('PASS Vite build: splash, guest login, assets and game')
  b.close()
 srv.shutdown();tmp.cleanup()

@@ -15,6 +15,14 @@ test('network failure preserves pending state and retry uploads it', async () =>
   assert.equal((await sync.flush()).status, 'synced');
   assert.equal(sync.pending(), null);
 });
+test('page exit save uses keepalive without discarding the snapshot on failure', async () => {
+  let options;
+  const { sync } = setup(async (_url, opts) => { options = opts; throw Error('offline'); });
+  sync.stage({ver:4, gold:20});
+  await assert.rejects(sync.flush({keepalive:true}), /offline/);
+  assert.equal(options.keepalive, true);
+  assert.equal(sync.pending().data.gold, 20);
+});
 test('a new local snapshot while a request is in flight is never discarded', async () => {
   let resolve;
   const { sync } = setup(() => new Promise(r => { resolve = r; }));
