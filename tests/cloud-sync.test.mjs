@@ -78,3 +78,16 @@ test('explicit local conflict choice rebases pending without deleting it', async
   assert.equal((await sync.flush()).revision,6);
   assert.equal(sent.base_revision,5);
 });
+test('replaced session is distinguished from a save conflict', async () => {
+  const { sync } = setup(async () => Response.json({error:'session_replaced'}, {status:409}));
+  sync.stage({ver:4, gold:42});
+  const result = await sync.flush();
+  assert.equal(result.status,'session_replaced');
+  assert.equal(sync.pending().data.gold,42);
+  await assert.rejects(sync.readServer(4), /session_replaced/);
+  await assert.rejects(sync.activate(false), /session_replaced/);
+});
+test('successful activation requires an explicit active result', async () => {
+  const { sync } = setup(async () => Response.json({}));
+  await assert.rejects(sync.activate(true), /invalid_activation_response/);
+});

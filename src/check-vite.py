@@ -17,8 +17,10 @@ with sync_playwright() as p:
   u=r.request.url
   if '/auth/v1/signup' in u:r.fulfill(status=200,json={'access_token':token,'refresh_token':'test-refresh','expires_in':3600,'expires_at':int(time.time())+3600,'token_type':'bearer','user':{'id':uid,'is_anonymous':True,'app_metadata':{},'user_metadata':{},'aud':'authenticated'}})
   elif '/functions/v1/save' in u:
-   if r.request.method=='POST': writes.append(r.request.post_data_json)
-   r.fulfill(status=200,json={'save':None} if r.request.method=='GET' else {'revision':len(writes),'server_time':'now'})
+   if 'operation=activate' in u: r.fulfill(status=200,json={'active':True})
+   else:
+    if r.request.method=='POST': writes.append(r.request.post_data_json)
+    r.fulfill(status=200,json={'save':None} if r.request.method=='GET' else {'revision':len(writes),'server_time':'now'})
   else:r.fulfill(status=404,json={})
  page.route('https://example.invalid/**',route)
  page.goto(f'http://127.0.0.1:{srv.server_port}/');page.wait_for_function("document.getElementById('cloud-start') && !document.getElementById('cloud-guest').disabled",timeout=15000)

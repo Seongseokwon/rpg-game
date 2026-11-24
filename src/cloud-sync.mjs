@@ -30,10 +30,22 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     const raw = JSON.stringify({ data, deviceId });
     storage.setItem(key, raw);
   }
+  async function activate(replace) {
+    if (typeof replace !== 'boolean') throw new TypeError('invalid_session_claim');
+    const r = await fetcher(`${endpoint}?operation=activate`, { method:'POST', headers:await headers(), body:JSON.stringify({replace}) });
+    if (r.status === 409) throw new Error('session_replaced');
+    if (!r.ok) throw new Error(`cloud_activate_${r.status}`);
+    const result = await r.json();
+    if (result.active !== true) throw new Error('invalid_activation_response');
+    return result;
+  }
   async function readServer(saveVer) {
     if (!Number.isSafeInteger(saveVer) || saveVer < 0) throw new TypeError('invalid_save_version');
     const r = await fetcher(`${endpoint}?save_ver=${saveVer}`, { headers: await headers() });
-    if (!r.ok) throw new Error(r.status === 409 ? 'newer_save_version' : `cloud_read_${r.status}`);
+    if (!r.ok) {
+      if (r.status === 409) { const result = await r.json(); throw new Error(result.error === 'session_replaced' ? 'session_replaced' : 'newer_save_version'); }
+      throw new Error(`cloud_read_${r.status}`);
+    }
     return await r.json();
   }
   async function flush() {
@@ -45,7 +57,7 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     if (new TextEncoder().encode(payload).byteLength > 65536) throw new Error('save_too_large');
     inFlight = (async () => {
       const r = await fetcher(endpoint, { method: 'POST', headers: await headers(), body: payload });
-      if (r.status === 409) return { status: 'conflict', ...(await r.json()) };
+      if (r.status === 409) { const result = await r.json(); return { ...result, status: result.error === 'session_replaced' ? 'session_replaced' : 'conflict' }; }
       if (!r.ok) throw new Error(`cloud_write_${r.status}`);
       const result = await r.json();
       if (!Number.isSafeInteger(result.revision) || result.revision <= meta.revision) throw new Error('invalid_server_revision');
@@ -70,5 +82,5 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     saveMeta();
   }
   function discardPending() { storage.removeItem(key); }
-  return { stage, pending, readServer, flush, adoptRevision, rebasePending, discardPending, revision: () => meta.revision };
+  return { stage, pending, activate, readServer, flush, adoptRevision, rebasePending, discardPending, revision: () => meta.revision };
 }

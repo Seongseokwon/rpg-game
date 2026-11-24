@@ -1,5 +1,5 @@
 /* Cloud preview: local state always remains available if the network fails. */
-window.__prepareCloud = async function (client, session) {
+window.__prepareCloud = async function (client, session, {newLogin = false} = {}) {
   const id = session.user.id;
   const localKey = 'goddess-spring-account-v1:' + id;
   window.__CLOUD_SAVE_KEY = localKey;
@@ -21,11 +21,33 @@ window.__prepareCloud = async function (client, session) {
     }
   });
   let blocked = false;
+  let activated = false;
+  let revoked = false;
   let timer;
   const indicator = document.getElementById('cloud-state');
   const dialog = document.getElementById('cloud-conflict');
   const conflictStatus = document.getElementById('cloud-conflict-status');
   function report(text) { if (indicator) indicator.textContent = text; }
+  async function revokeLocalSession() {
+    if (revoked) return;
+    revoked = true; blocked = true;
+    // Persist and queue current local progress before logging the device out.
+    if (window.__persistGame) window.__persistGame();
+    report('다른 기기에서 로그인됨 · 기기 기록 보존');
+    const panel = document.getElementById('cloud-start');
+    const status = document.getElementById('cloud-start-status');
+    if (panel) panel.hidden = false;
+    if (status) status.textContent = '다른 기기에서 로그인했습니다. 이 기기의 진행은 보존됩니다.';
+    try {
+      sessionStorage.setItem('cloud-session-replaced','1');
+      const {error} = await client.auth.signOut({scope:'local'});
+      if (!error) location.reload();
+    } catch { /* Leave the screen blocked; never discard local progress. */ }
+  }
+  async function activate(replace = false) {
+    try { await sync.activate(replace); activated = true; return true; }
+    catch (error) { if (error.message === 'session_replaced') throw error; report('오프라인 · 기기에 저장 중'); return false; }
+  }
   function showConflict() {
     blocked = true; report('저장 충돌 · 기기 기록 보존 중');
     if (dialog && !dialog.open) dialog.showModal();
@@ -56,6 +78,7 @@ window.__prepareCloud = async function (client, session) {
         sync.rebasePending(remote.save?.revision || 0);
         blocked = false;
         const result = await sync.flush();
+        if (result.status === 'session_replaced') { await revokeLocalSession(); return; }
         if (result.status === 'conflict') { showConflict(); throw new Error('conflict'); }
         dialog.close(); report('클라우드 저장됨');
         if (result.status === 'pending') schedule();
@@ -76,7 +99,13 @@ window.__prepareCloud = async function (client, session) {
       } catch { conflictStatus.textContent = '기록을 불러오지 못했습니다. 다시 시도해 주세요.'; }
     };
   }
+  if (!await activate(newLogin)) report('오프라인 · 기기에 저장 중');
+  else if (newLogin && !session.user.is_anonymous && client.auth.signOut) {
+    // Refresh tokens on other devices are revoked; the server session gate blocks their still-valid JWTs.
+    try { await client.auth.signOut({scope:'others'}); } catch { /* The server gate remains authoritative. */ }
+  }
   try {
+    if (!activated) throw new Error('offline');
     const remote = await sync.readServer(4);
     if (remote.save && !sync.pending()) {
       const current = localStorage.getItem(localKey);
@@ -92,16 +121,21 @@ window.__prepareCloud = async function (client, session) {
     }
     if (sync.pending() && remote.save && remote.save.revision !== sync.revision()) blocked = true;
     if (blocked) showConflict(); else report('클라우드 연결됨');
-  } catch { report('오프라인 · 기기에 저장 중'); }
+  } catch (error) {
+    if (error.message === 'session_replaced') throw error;
+    report('오프라인 · 기기에 저장 중');
+  }
   async function flush() {
     if (blocked) return false;
     try {
+      if (!activated && !await activate(false)) return false;
       const result = await sync.flush();
+      if (result.status === 'session_replaced') { await revokeLocalSession(); return false; }
       if (result.status === 'conflict') { showConflict(); return false; }
       report('클라우드 저장됨');
       if (result.status === 'pending') { schedule(); return false; }
       return true;
-    } catch { report('오프라인 · 기기에 저장 중'); return false; }
+    } catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); else report('오프라인 · 기기에 저장 중'); return false; }
   }
   function schedule() { clearTimeout(timer); timer = setTimeout(flush, 3000); }
   window.__cloudStage = state => {
@@ -138,6 +172,12 @@ window.__prepareCloud = async function (client, session) {
     location.reload();
   };
   window.addEventListener('online', () => { if (!blocked) schedule(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && !blocked) flush(); });
+  async function checkActive() {
+    if (blocked || !activated) return;
+    try { await sync.readServer(4); }
+    catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); }
+  }
+  setInterval(checkActive, 15000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !blocked) flush(); else if (!document.hidden) checkActive(); });
   if (sync.pending() && !blocked) schedule();
 };

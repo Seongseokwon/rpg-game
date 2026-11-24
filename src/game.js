@@ -4515,6 +4515,7 @@ function initializeStoredGame() {
 if (!window.__startGate) initializeStoredGame();
 Promise.all([loadImages(), window.__startGate || Promise.resolve()]).then(() => {
   if (window.__startGate) initializeStoredGame();
+  if (window.__startGate) window.__persistGame = save;
   applyArt();
   bind();
   setTab('battle');
