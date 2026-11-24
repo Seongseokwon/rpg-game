@@ -1,0 +1,36 @@
+import json,os,threading,time,base64,subprocess,tempfile
+from functools import partial
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+repo=Path(__file__).resolve().parent.parent
+tmp=tempfile.TemporaryDirectory()
+root=Path(tmp.name) / 'dist'
+env={**os.environ,'SUPABASE_URL':'https://example.invalid','SUPABASE_PUBLISHABLE_KEY':'public-test-key'}
+subprocess.run(['npm','run','build','--','--outDir',str(root)],cwd=repo,env=env,check=True,stdout=subprocess.DEVNULL)
+srv=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(root)));threading.Thread(target=srv.serve_forever,daemon=True).start()
+def b64(o):return base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip('=')
+uid='00000000-0000-0000-0000-000000000014';token=b64({'alg':'none'})+'.'+b64({'sub':uid,'exp':int(time.time())+3600,'session_id':'00000000-0000-0000-0000-000000000015'})+'.test'
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome-stable'));page=b.new_page(viewport={'width':390,'height':844});errors=[];page.on('pageerror',lambda x:errors.append(str(x)))
+ def route(r):
+  u=r.request.url
+  if '/auth/v1/signup' in u:r.fulfill(status=200,json={'access_token':token,'refresh_token':'test-refresh','expires_in':3600,'expires_at':int(time.time())+3600,'token_type':'bearer','user':{'id':uid,'is_anonymous':True,'app_metadata':{},'user_metadata':{},'aud':'authenticated'}})
+  elif '/functions/v1/save' in u:r.fulfill(status=200,json={'save':None} if r.request.method=='GET' else {'revision':1,'server_time':'now'})
+  else:r.fulfill(status=404,json={})
+ page.route('https://example.invalid/**',route)
+ page.goto(f'http://127.0.0.1:{srv.server_port}/');page.wait_for_function("document.getElementById('cloud-start') && !document.getElementById('cloud-guest').disabled",timeout=15000)
+ assert page.locator('#cloud-start').is_visible()
+ assert page.locator('#cloud-google').is_visible()
+ page.locator('#cloud-guest').click();page.wait_for_function("document.getElementById('cloud-start').hidden",timeout=15000);page.wait_for_timeout(1500)
+ assert page.locator('#field').is_visible()
+ assert page.evaluate('window.__CLOUD_SAVE_KEY') == 'goddess-spring-account-v1:' + uid
+ assert page.locator('#avatar').evaluate('(e) => e.complete && e.naturalWidth > 0')
+ page.locator('[data-tab=shop]').click()
+ assert page.locator('#pane-shop').is_visible()
+ assert page.evaluate('window.__gs === undefined')
+ assert not errors, errors
+ assert page.locator('#cloud-state').inner_text() == '클라우드 연결됨'
+ print('PASS Vite build: splash, guest login, assets and game')
+ b.close()
+srv.shutdown();tmp.cleanup()

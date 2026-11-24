@@ -4,7 +4,7 @@
 
 - `migrations/20261124000000_cloud_save.sql`: 사용자별 읽기 RLS, 서비스 역할 전용 원자적 저장 함수와 이전 버전 백업.
 - `functions/save/`: 검증된 Supabase 인증 사용자의 GET/POST 저장 API. `GET`에는 클라이언트 `save_ver` 쿼리가 필요하고 POST에는 `base_revision`, `save_ver`, `data`, 선택적 `device_id`가 필요합니다. 버전 충돌 시 409를 반환합니다.
-- `GAME_ALLOWED_ORIGIN`은 배포 환경에서 명시합니다. `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`는 서버 런타임 환경에서 제공해야 합니다. 서비스 역할 키는 브라우저나 저장소에 넣지 않습니다.
+- `GAME_ALLOWED_ORIGIN`은 배포 환경에서 명시합니다. 정확한 Origin을 쉼표로 구분해 여러 개 설정할 수 있으며 와일드카드는 허용하지 않습니다. `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`는 서버 런타임 환경에서 제공해야 합니다. 서비스 역할 키는 브라우저나 저장소에 넣지 않습니다.
 
 ## 검증
 

@@ -2,10 +2,12 @@
 // Pure request handler; injected dependencies make authentication and error paths testable.
 async function handleSave(request: Request, env: {url?: string; anonKey?: string; serviceKey?: string; allowedOrigin?: string}, fetcher: typeof fetch = fetch) {
   const origin = request.headers.get('origin');
-  const cors = { 'Access-Control-Allow-Origin': env.allowedOrigin || '', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Vary': 'Origin' };
+  const origins = (env.allowedOrigin || '').split(',').map(value => value.trim()).filter(Boolean);
+  const allowedOrigin = origin && origins.includes(origin) ? origin : (origin ? '' : (origins[0] || ''));
+  const cors = { 'Access-Control-Allow-Origin': allowedOrigin, 'Access-Control-Allow-Headers': 'authorization, apikey, content-type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Vary': 'Origin' };
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
   if (!env.url || !env.anonKey || !env.serviceKey || !env.allowedOrigin) return reply({ error: 'server_not_configured' }, 503);
-  if (origin && origin !== env.allowedOrigin) return reply({ error: 'origin_not_allowed' }, 403);
+  if (origin && !allowedOrigin) return reply({ error: 'origin_not_allowed' }, 403);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (request.method !== 'GET' && request.method !== 'POST') return reply({ error: 'method_not_allowed' }, 405);
   const auth = request.headers.get('authorization');

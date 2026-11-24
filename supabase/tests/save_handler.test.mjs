@@ -43,3 +43,14 @@ test('newer saves are withheld from old clients', async () => {
   assert.equal(r.status, 409);
   assert.equal((await r.json()).error, 'newer_save_version');
 });
+
+test('explicitly allowlisted preview origin receives its own CORS header', async () => {
+  const preview = 'https://preview.example.test';
+  const m = mock();
+  const configured = {...env, allowedOrigin: env.allowedOrigin + ',' + preview};
+  const r = await handleSave(new Request('https://api.test/save', {method:'OPTIONS', headers:{origin:preview}}), configured, m.fetcher);
+  assert.equal(r.status,204);
+  assert.equal(r.headers.get('access-control-allow-origin'),preview);
+  const denied = await handleSave(new Request('https://api.test/save', {method:'OPTIONS', headers:{origin:'https://other.example.test'}}), configured, m.fetcher);
+  assert.equal(denied.status,403);
+});
