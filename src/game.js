@@ -1834,7 +1834,9 @@ function draw() {
   for (const item of drawUnits) {
     if (item.kind==='hero') {
       const p = item.u, pose = item.pose;
-      const img = imgs[p.id];
+      const imgSrc = spriteFor(p.id);
+      const srcKey = Object.keys(ART).find(k => ART[k] === imgSrc);
+      const img = imgs[srcKey || p.id] || imgs[p.id];
       ctx.globalAlpha = p.down>0 ? 0.4 : 1;
       const sk = (p.id==='roro') ? null : equippedSkin(p.id);
       const sprH = (p.id==='tani' || (HEROES[p.id]&&HEROES[p.id].role==='방어')) ? 118 : 112;
@@ -2316,7 +2318,7 @@ function partySlotHtml(id, locked) {
     return `<div class="party-slot empty"><div class="ph">동료 뽑기로 채우세요</div></div>`;
   }
   const h = HEROES[id]; const o = S.owned[id]||{star:1,shards:0};
-  const src = ART[id]||'';
+  const src = spriteFor(id)||'';
   const cs = heroCombatStats(id);
   return `<div class="party-slot${locked?' locked':''}" data-pid="${id}">
     <img src="${src}" alt="${h.name}">
@@ -2412,7 +2414,7 @@ function renderPartyPane() {
       const sk = equippedSkin(id);
       const inP = S.party.includes(id);
       return `<div class="roster-card${inP?' in':''}" data-rid="${id}">
-        <img src="${ART[id]||''}" alt="${h.name}">
+        <img src="${spriteFor(id)||''}" alt="${h.name}">
         <div class="cn">${h.name}</div>
         <div class="meta">${h.el} · ${h.role}${sk?' · '+sk.name:''}</div>
         ${starRowHtml(o.star||1)}
@@ -3143,7 +3145,7 @@ function showGachaResult(got) {
     return `<div class="${cls}"><div class="flip" style="animation-delay:${delay}s">
       <div class="back"></div>
       <div class="face">
-        <div class="art"><img src="${ART[u.id]||''}" alt="${u.name}"></div>
+        <div class="art"><img src="${spriteFor(u.id)||''}" alt="${u.name}"></div>
         <div class="cn">${u.name}</div>
         <div class="elr"><span class="el">${elMark} ${el}</span><span class="rb">${RARE_KR[u.rare]}</span></div>
         ${starRowHtml(u.star)}
@@ -3268,7 +3270,8 @@ function startStarUp(id) {
   const ov = document.getElementById('star-overlay');
   ov.className = 'show charge'+(starFx.ult?' ult':'');
   const img = document.getElementById('star-hero');
-  if (ART[id] && img) img.src = ART[id];
+  const src = spriteFor(id);
+  if (src && img) img.src = src;
   document.getElementById('star-name').textContent = HEROES[id].name + (starFx.ult?' 궁극 강화':' 성급 강화');
   document.getElementById('star-row-live').innerHTML = starRowHtml(from);
   document.getElementById('star-flare').className = '';
@@ -4325,7 +4328,7 @@ function applyArt() {
   document.getElementById('battle-party-list').innerHTML = S.party.map(id => {
     const name = HEROES[id].name;
     return `<li>
-      <img src="${ART[id]}" alt="">
+      <img src="${spriteFor(id)}" alt="">
       <div class="health-name"><span>${name}</span><span class="health-value">100%</span></div>
       <meter min="0" max="100" value="100" aria-label="${name} 체력"></meter>
     </li>`;
