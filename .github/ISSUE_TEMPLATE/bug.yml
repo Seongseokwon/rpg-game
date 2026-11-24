@@ -1,0 +1,149 @@
+name: 버그 수정
+description: 게임이 잘못 동작하거나 화면이 깨질 때 사용합니다.
+title: "[버그] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        이 양식은 휴대폰에서도 바로 작성할 수 있습니다. 아는 내용만 적어도 되지만, 완료 기준과 담당 AI는 꼭 채워 주세요.
+
+        이슈가 열린 다음에는 댓글로 담당 AI를 호출해 주세요. 본문에만 이름을 적어도 작업이 시작되지 않을 수 있습니다.
+
+        - Codex: `@codex 이 이슈를 구현해 주세요.`
+        - Claude: `@claude 이 이슈를 구현해 주세요.`
+
+        자세한 방법과 준비 사항은 저장소의 `.github/ISSUE_GUIDE.md`를 참고하세요.
+  - type: textarea
+    id: symptom
+    attributes:
+      label: 현상
+      description: 지금 어떤 일이 일어나는지 적어 주세요.
+      placeholder: 강화에 성공했는데 장비 레벨이 오르지 않습니다.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 재현 방법
+      description: 다른 사람이 그대로 따라 할 수 있게, 순서대로 적어 주세요.
+      placeholder: |
+        1. 장비 탭을 엽니다.
+        2. 무기를 선택하고 강화를 누릅니다.
+        3. 성공 연출이 끝난 뒤 레벨을 확인합니다.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대 동작
+      description: 원래 어떻게 동작해야 하는지 적어 주세요.
+      placeholder: 강화에 성공하면 무기 레벨이 1 올라가야 합니다.
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: 심각도
+      description: 플레이에 얼마나 치명적인지 고릅니다.
+      options:
+        - 치명 (진행이 막히거나 저장이 손상됨)
+        - 높음 (자주 발생하거나 핵심 기능이 깨짐)
+        - 보통 (우회할 수 있음)
+        - 낮음 (작은 표시 문제)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 기기와 브라우저
+      description: 기종과 브라우저를 적어 주세요. 웹 버전을 알고 있으면 함께 적습니다.
+      placeholder: 아이폰 15, Safari
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: 스크린샷 또는 영상
+      description: 가능하면 이 칸에 사진을 붙여 넣거나 파일을 올려 주세요. 없어도 제출할 수 있습니다.
+    validations:
+      required: false
+
+  - type: textarea
+    id: background
+    attributes:
+      label: 배경
+      description: 왜 이 작업이 필요한지, 언제부터 또는 어떤 상황에서 필요한지 적어 주세요.
+      placeholder: 강화 화면을 자주 쓰는데, 성공 여부를 한눈에 알기 어렵습니다.
+    validations:
+      required: false
+  - type: textarea
+    id: scope
+    attributes:
+      label: 작업 범위
+      description: 이번에 해도 되는 일과, 이번이 아니면 안 되는 일을 구분해 주세요.
+      placeholder: |
+        포함: 강화 결과 문구와 색만 바꿉니다.
+        제외: 강화 확률 자체는 바꾸지 않습니다.
+    validations:
+      required: false
+  - type: textarea
+    id: files
+    attributes:
+      label: 관련 파일이나 화면
+      description: 알고 있는 파일, 탭, 화면 이름을 적어 주세요. 모르면 비워 두어도 됩니다.
+      placeholder: 장비 탭의 강화 화면, src/game.js, src/game.css
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 완료 기준
+      description: 에이전트가 다 끝났다고 판단할 수 있게, 확인 항목을 적어 주세요.
+      value: |
+        - [ ]
+        - [ ]
+        - [ ] 관련 검사 스크립트를 통과한다
+        - [ ] 변경은 PR로만 올리고 main에는 직접 푸시하지 않는다
+    validations:
+      required: true
+  - type: textarea
+    id: test
+    attributes:
+      label: 테스트 방법
+      description: 어떻게 확인하면 되는지 적어 주세요. 쓸 검사 스크립트가 있으면 함께 적습니다.
+      placeholder: |
+        1. python3 src/pack.py 로 빌드합니다.
+        2. 휴대폰 크기의 화면에서 장비 탭을 엽니다.
+        3. 강화를 성공, 실패, 파괴 각각 한 번씩 해 봅니다.
+        4. 관련 있으면 python3 src/check-fixes.py 를 실행합니다.
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: 하지 말아야 할 것
+      description: 건드리면 안 되는 저장 데이터, 화면, 수치, 범위가 있으면 적어 주세요.
+      placeholder: 기존 저장 데이터를 지우거나, 강화 확률 숫자를 바꾸지 마세요.
+    validations:
+      required: false
+  - type: input
+    id: related
+    attributes:
+      label: 관련 이슈나 PR
+      description: 있으면 번호만 적어도 됩니다. 없으면 비워 두세요.
+      placeholder: "#33, #35"
+    validations:
+      required: false
+  - type: dropdown
+    id: assignee-ai
+    attributes:
+      label: 담당 AI
+      description: 작업을 맡길 대상을 고릅니다. 지정만으로는 자동 시작되지 않으니, 이슈를 만든 뒤 댓글로 호출해 주세요. 둘 다를 고르더라도 한꺼번에 두 에이전트를 부르면 서로 다른 PR이 겹칠 수 있으니, 먼저 하나만 호출해 주세요.
+      options:
+        - Codex
+        - Claude
+        - 둘 다
+    validations:
+      required: true
+
