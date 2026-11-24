@@ -1,3 +1,4 @@
+// Pure request handler; injected dependencies make authentication and error paths testable.
 // Keep in sync with HEROES / SLOTS / STAR_MAX in src/game.js; the server cannot import the game bundle.
 const HERO_IDS = new Set(['roro','danbi','toto','saebyeol','iseul','haram','miri','tani','noel','bulssi','hwasan','seori','bingha','nunhwa','chani','sujeong','haneul','hari','byeorak','eunbit','gureum']);
 const SLOTS = ['helm','armor','weapon','gloves','boots','cape'];
@@ -23,7 +24,6 @@ export function validGameData(d) {
   return true;
 }
 
-// Pure request handler; injected dependencies make authentication and error paths testable.
 export async function handleSave(request, env, fetcher = fetch) {
   const origin = request.headers.get('origin');
   const origins = (env.allowedOrigin || '').split(',').map(value => value.trim()).filter(Boolean);
