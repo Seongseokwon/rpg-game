@@ -130,6 +130,12 @@ def main() -> int:
           s.job = j0; s.branch = b0; return { sk0, sk1, def0, defG }; }""")
         check(abs(r["sk1"] - r["sk0"] - 0.15) < 1e-9 and abs(r["defG"] / r["def0"] - 1.2) < 1e-9, "job 1 +15% skill, guard +20% def", r)
         check(not errs, "no page errors (phase-1)", errs)
+
+        # phase-2: stages 21-40 open, 40 is the wall; atk training flattens past 150
+        r = pg.evaluate("""() => { const s = __gs.state(); const at = (st) => { __gs.go(st, 20); advanceStep(); return [s.stage, s.step]; };
+          return { from20: at(20), from40: at(40), c150: trainCost('atk', 150), c200: trainCost('atk', 200) }; }""")
+        check(r["from20"] == [21, 1] and r["from40"] == [40, 19], "stage 20 advances to 21, stage 40 holds", r)
+        check(r["c150"] == 2044827 and r["c200"] == 3362988, "atk training cost flattens after 150", r)
         browser.close()
 
     print("---")

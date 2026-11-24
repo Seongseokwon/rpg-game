@@ -1,3 +1,28 @@
+// Keep in sync with HEROES / SLOTS / STAR_MAX in src/game.js; the server cannot import the game bundle.
+const HERO_IDS = new Set(['roro','danbi','toto','saebyeol','iseul','haram','miri','tani','noel','bulssi','hwasan','seori','bingha','nunhwa','chani','sujeong','haneul','hari','byeorak','eunbit','gureum']);
+const SLOTS = ['helm','armor','weapon','gloves','boots','cape'];
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const isAmount = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+// Bounds check only the fields a save carries: catches edited localStorage, not every cheat.
+export function validGameData(d) {
+  for (const k of ['gold', 'stone', 'star', 'exp', 'protect', 'restore']) if (k in d && !isAmount(d[k])) return false;
+  if ('stage' in d && !isInt(d.stage, 1, 60)) return false;
+  if ('step' in d && !isInt(d.step, 1, 20)) return false;
+  if ('level' in d && !isInt(d.level, 1, 10000)) return false;
+  if ('job' in d && !isInt(d.job, 0, 2)) return false;
+  if ('gear' in d) {
+    if (!isObj(d.gear)) return false;
+    for (const s of SLOTS) if (s in d.gear && !(isObj(d.gear[s]) && isInt(d.gear[s].lv, 0, 25))) return false;
+  }
+  if ('owned' in d) {
+    if (!isObj(d.owned)) return false;
+    for (const [id, o] of Object.entries(d.owned)) if (!HERO_IDS.has(id) || !isObj(o) || !isInt(o.star, 1, 10)) return false;
+  }
+  if ('party' in d && !(Array.isArray(d.party) && d.party.length <= 4 && d.party.every(id => HERO_IDS.has(id)))) return false;
+  return true;
+}
+
 // Pure request handler; injected dependencies make authentication and error paths testable.
 export async function handleSave(request, env, fetcher = fetch) {
   const origin = request.headers.get('origin');
@@ -61,6 +86,7 @@ export async function handleSave(request, env, fetcher = fetch) {
     let body;
     try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return reply({ error: 'invalid_json' }, 400); }
     if (!body || !Number.isSafeInteger(body.base_revision) || body.base_revision < 0 || !Number.isSafeInteger(body.save_ver) || body.save_ver < 0 || !body.data || typeof body.data !== 'object' || Array.isArray(body.data) || body.data.ver !== body.save_ver || (body.device_id != null && (typeof body.device_id !== 'string' || body.device_id.length > 128))) return reply({ error: 'invalid_save' }, 400);
+    if (!validGameData(body.data)) return reply({ error: 'invalid_game_data' }, 422);
     const result = await rpc('write_game_save', { p_user_id: user.id, p_session_id: sessionId, p_base_revision: body.base_revision, p_save_ver: body.save_ver, p_data: body.data, p_device_id: body.device_id ?? null });
     if (!result.ok) return reply({ error: 'storage_error' }, 502);
     const outcome = await result.json();
