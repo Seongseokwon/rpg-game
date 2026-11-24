@@ -12,16 +12,22 @@ srv=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directo
 def b64(o):return base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip('=')
 uid='00000000-0000-0000-0000-000000000014';token=b64({'alg':'none'})+'.'+b64({'sub':uid,'exp':int(time.time())+3600,'session_id':'00000000-0000-0000-0000-000000000015'})+'.test'
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome-stable'));page=b.new_page(viewport={'width':390,'height':844});errors=[];page.on('pageerror',lambda x:errors.append(str(x)))
+ b=p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome-stable'));page=b.new_page(viewport={'width':390,'height':844});errors=[];writes=[];page.on('pageerror',lambda x:errors.append(str(x)))
  def route(r):
   u=r.request.url
   if '/auth/v1/signup' in u:r.fulfill(status=200,json={'access_token':token,'refresh_token':'test-refresh','expires_in':3600,'expires_at':int(time.time())+3600,'token_type':'bearer','user':{'id':uid,'is_anonymous':True,'app_metadata':{},'user_metadata':{},'aud':'authenticated'}})
-  elif '/functions/v1/save' in u:r.fulfill(status=200,json={'save':None} if r.request.method=='GET' else {'revision':1,'server_time':'now'})
+  elif '/functions/v1/save' in u:
+   if r.request.method=='POST': writes.append(r.request.post_data_json)
+   r.fulfill(status=200,json={'save':None} if r.request.method=='GET' else {'revision':len(writes),'server_time':'now'})
   else:r.fulfill(status=404,json={})
  page.route('https://example.invalid/**',route)
  page.goto(f'http://127.0.0.1:{srv.server_port}/');page.wait_for_function("document.getElementById('cloud-start') && !document.getElementById('cloud-guest').disabled",timeout=15000)
  assert page.locator('#cloud-start').is_visible()
  assert page.locator('#cloud-google').is_visible()
+ page.set_viewport_size({'width':375,'height':667})
+ assert page.locator('#cloud-guest').is_visible()
+ assert page.locator('#cloud-guest').bounding_box()['y'] + page.locator('#cloud-guest').bounding_box()['height'] <= 667
+ page.set_viewport_size({'width':390,'height':844})
  page.locator('#cloud-guest').click();page.wait_for_function("document.getElementById('cloud-start').hidden",timeout=15000);page.wait_for_timeout(1500)
  assert page.locator('#field').is_visible()
  assert page.evaluate('window.__CLOUD_SAVE_KEY') == 'goddess-spring-account-v1:' + uid
@@ -31,6 +37,9 @@ with sync_playwright() as p:
  assert page.evaluate('window.__gs === undefined')
  assert not errors, errors
  assert page.locator('#cloud-state').inner_text() == '클라우드 연결됨'
+ page.wait_for_timeout(9000)
+ assert writes and writes[0]['data']['ver'] == 4
+ assert writes[0]['base_revision'] == 0
  print('PASS Vite build: splash, guest login, assets and game')
  b.close()
 srv.shutdown();tmp.cleanup()
