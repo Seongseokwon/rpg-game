@@ -178,6 +178,19 @@ python3 src/pack.py
 # 브라우저에서 index.html 열어서 확인
 ```
 
+## 이슈 작성
+
+버그 리포트, 개선 제안, 새 기능 요청 등은 [GitHub 이슈](https://github.com/Seongseokwon/rpg-game/issues/new/choose)에서 양식을 선택하여 작성하세요.
+
+**이슈 양식:**
+- 🐛 버그 리포트
+- 🔧 개선 제안
+- ✨ 새 기능 요청
+- 🎮 기획 / 밸런스
+- 🎨 아트 / UI
+
+**AI 에이전트 활용:** 이슈를 작성한 후 Codex 또는 Claude에게 작업을 위임할 수 있습니다. 자세한 내용은 [AI 에이전트 작성 가이드](.github/ISSUE_GUIDE.md)를 참고하세요.
+
 ---
 
 **라이선스**: 게임 로직과 아트는 프로젝트 소유자의 자산입니다. 폰트(Jua)는 OFL 라이선스를 따릅니다.

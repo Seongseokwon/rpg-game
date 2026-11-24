@@ -1,0 +1,93 @@
+name: 🎮 기획 / 밸런스
+description: 게임 기획이나 밸런스 조정을 제안합니다
+title: "[기획] "
+labels: ["design", "balance"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 기획 / 밸런스 제안
+        게임 디자인, 난이도, 보상 밸런스 등을 조정하는 제안을 해주세요.
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: 카테고리
+      description: 어떤 영역의 기획/밸런스인가요?
+      options:
+        - 전투 밸런스
+        - 보상 / 경제
+        - 캐릭터 능력치
+        - 진행 속도
+        - 난이도 조정
+        - 기타
+    validations:
+      required: true
+
+  - type: textarea
+    id: current
+    attributes:
+      label: 현재 문제
+      description: 현재 밸런스에 어떤 문제가 있나요?
+      placeholder: |
+        예: 하늘 캐릭터가 너무 약해서 아무도 사용하지 않습니다.
+        DPS가 다른 캐릭터의 절반 수준이고, 생존력도 낮습니다.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 조정 제안
+      description: 구체적인 수치나 변경 사항을 제안해주세요
+      placeholder: |
+        하늘의 기본 공격력을 100 → 150으로 증가
+        치명타 확률을 10% → 20%로 증가
+        또는: 고유 스킬 "폭풍의 분노" 추가 (3턴마다 광역 공격)
+    validations:
+      required: true
+
+  - type: textarea
+    id: impact
+    attributes:
+      label: 영향 분석
+      description: 이 변경이 게임에 미칠 영향을 분석해주세요
+      placeholder: |
+        긍정적 영향:
+        - 하늘 캐릭터 사용률 증가
+        - 덱 다양성 증가
+        
+        주의사항:
+        - 너무 강해지지 않도록 테스트 필요
+        - 다른 캐릭터와의 밸런스 확인
+    validations:
+      required: false
+
+  - type: textarea
+    id: data
+    attributes:
+      label: 데이터 / 근거
+      description: 플레이 데이터나 계산 결과가 있다면 공유해주세요
+      placeholder: |
+        현재 DPS 비교:
+        - 하늘: 150 DPS
+        - 에이단: 300 DPS
+        - 아리아: 280 DPS
+        
+        제안 후 예상 DPS:
+        - 하늘: 270 DPS (다른 캐릭터와 균형)
+    validations:
+      required: false
+
+  - type: dropdown
+    id: agent
+    attributes:
+      label: 담당 AI 에이전트
+      description: 이 이슈를 처리할 AI 에이전트를 선택하세요 (선택사항)
+      options:
+        - 선택 안함
+        - Codex
+        - Claude
+        - 둘 다
+    validations:
+      required: false

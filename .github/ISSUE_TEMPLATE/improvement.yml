@@ -1,0 +1,68 @@
+name: 🔧 개선 제안
+description: 기존 기능의 개선 사항을 제안합니다
+title: "[개선] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 개선 제안
+        기존 기능을 더 좋게 만들 아이디어를 공유해주세요.
+
+  - type: input
+    id: target
+    attributes:
+      label: 개선 대상
+      description: 어떤 기능을 개선하고 싶으신가요?
+      placeholder: "예: 전투 시스템, UI/UX, 성능, 밸런스"
+    validations:
+      required: true
+
+  - type: textarea
+    id: current
+    attributes:
+      label: 현재 상황
+      description: 현재 어떻게 작동하나요?
+      placeholder: "현재는 전투가 너무 빨리 끝나서 긴장감이 없습니다"
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 개선 제안
+      description: 어떻게 개선하면 좋을까요?
+      placeholder: "몬스터 HP를 2배 늘리고, 전투 애니메이션 속도를 조정하면 좋겠습니다"
+    validations:
+      required: true
+
+  - type: textarea
+    id: benefit
+    attributes:
+      label: 기대 효과
+      description: 이 개선으로 무엇이 좋아지나요?
+      placeholder: "플레이어가 전투를 더 재미있게 즐길 수 있고, 긴장감이 높아집니다"
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 대안
+      description: 다른 방법도 고려해보셨나요?
+      placeholder: "또는 보스 몬스터만 HP를 늘리는 방법도 있습니다"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: agent
+    attributes:
+      label: 담당 AI 에이전트
+      description: 이 이슈를 처리할 AI 에이전트를 선택하세요 (선택사항)
+      options:
+        - 선택 안함
+        - Codex
+        - Claude
+        - 둘 다
+    validations:
+      required: false
