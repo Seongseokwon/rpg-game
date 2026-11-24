@@ -81,15 +81,30 @@ const SKINS = [
   { id:'haneul-base', hero:'haneul', tier:'기본', name:'숲의 순찰', atk:0, hp:0, crit:1, star:0, gold:0, tint:null, acc:null },
   { id:'haneul-rare', hero:'haneul', tier:'희귀', name:'창공의 사수', atk:2, hp:0, crit:0, star:2000, gold:80000, tint:'rgba(70,170,255,0.38)', acc:'bow' },
   { id:'haneul-lim',  hero:'haneul', tier:'한정', name:'별빛 날개', atk:0, hp:0, crit:2, star:5000, gold:250000, tint:'rgba(180,120,255,0.42)', acc:'star' },
+  { id:'saebyeol-xmas', hero:'saebyeol', tier:'크리스마스', name:'성야의 기사', atk:2, hp:0, crit:0, star:5000, gold:250000, tint:null, acc:null, image:'saebyeolXmas' },
+  { id:'noel-xmas', hero:'noel', tier:'크리스마스', name:'산타 마법사', atk:0, hp:4, crit:0, star:5000, gold:250000, tint:null, acc:null, image:'noelXmas' },
+  { id:'nunhwa-xmas', hero:'nunhwa', tier:'크리스마스', name:'눈의 공주', atk:0, hp:0, crit:2, star:5000, gold:250000, tint:null, acc:null, image:'nunhwaXmas' },
+  { id:'haneul-xmas', hero:'haneul', tier:'크리스마스', name:'루돌프 순찰자', atk:2, hp:0, crit:0, star:5000, gold:250000, tint:null, acc:null, image:'haneulXmas' },
 ];
 const SKIN_SET = {
   miri:   { name:'미리 의상 모음', atk:2, hp:0, crit:0 },
   tani:   { name:'탄이 의상 모음', atk:0, hp:3, crit:0 },
   haneul: { name:'하늘 의상 모음', atk:0, hp:0, crit:2 },
+  saebyeol: { name:'새별 의상 모음', atk:2, hp:0, crit:0 },
+  noel:   { name:'노엘 의상 모음', atk:0, hp:4, crit:0 },
+  nunhwa: { name:'눈화 의상 모음', atk:0, hp:0, crit:2 },
 };
 function skinById(id) { return SKINS.find(s => s.id===id); }
 function ownsSkin(id) { return !!(S.skins && S.skins[id]); }
 function hasSkinSet(hero) { return SKINS.filter(s => s.hero===hero).every(s => ownsSkin(s.id)); }
+function spriteFor(id) {
+  const eq = S.skinEq && S.skinEq[id];
+  if (eq) {
+    const skin = skinById(eq);
+    if (skin && skin.image) return ART[skin.image];
+  }
+  return ART[id];
+}
 function ensureSkins() {
   if (!S.skins) S.skins = {};
   if (!S.skinEq) S.skinEq = {};
@@ -3153,7 +3168,6 @@ function showGachaResult(got) {
 const SEOUL_DAY = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' });
 function seoulDay(now) { return SEOUL_DAY.format(now == null ? Date.now() : now); }
 function freeSummonReady() { return S.gachaFreeDay !== seoulDay(); }
-const SUMMON_SHOWCASE = ['miri-showcase','saebyeol-showcase','noel-showcase','haneul-showcase','nunhwa-showcase','tani-showcase'];
 function renderSummonBadge() {
   const badge = document.getElementById('summon-badge');
   const btn = document.getElementById('btn-summon');
@@ -3180,7 +3194,12 @@ function openSummon() {
   const ov = document.getElementById('summon-overlay');
   const show = document.getElementById('summon-showcase');
   if (!show.childElementCount) {
-    show.innerHTML = '<div class="stage">' + SUMMON_SHOWCASE.map((id, i) => `<img class="sc sc${i}" src="${ART[id]||''}" alt="">`).join('') + '</div>';
+    const isWide = window.innerWidth >= 600;
+    const img = document.createElement('img');
+    img.className = 'summon-bg';
+    img.src = isWide ? ART.summonBgWide : ART.summonBgPortrait;
+    img.alt = '';
+    show.appendChild(img);
   }
   ov.hidden = false;
   document.getElementById('phone').classList.add('summon-open');

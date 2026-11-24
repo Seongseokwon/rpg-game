@@ -1396,26 +1396,7 @@ button:focus-visible, input:focus-visible {
 #summon-tabs button:disabled { opacity: .55; cursor: not-allowed; }
 #summon-tabs small { font-size: 11px; color: #b9c9bc; }
 #summon-showcase { position: relative; flex: 1 1 auto; min-height: 150px; overflow: hidden; }
-#summon-showcase .stage { position: absolute; left: 0; right: 0; top: 50%; height: min(100%, 340px); transform: translateY(-50%); }
-#summon-showcase .stage::before { content: ""; position: absolute; left: 10%; right: 10%; bottom: 4%; height: 22%; border-radius: 50%; background: radial-gradient(ellipse, #f2c14b55, transparent 70%); }
-#summon-showcase .sc { position: absolute; bottom: 8%; height: 50%; max-width: 42%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 3px 5px #0008); }
-@media (max-width: 859px) {
-  #summon-showcase .sc0 { left: 4%;  height: 36%; bottom: 56%; }
-  #summon-showcase .sc1 { left: 34%; height: 38%; bottom: 56%; z-index: 1; }
-  #summon-showcase .sc2 { right: 4%; height: 36%; bottom: 56%; }
-  #summon-showcase .sc3 { left: 8%;  height: 48%; bottom: 10%; z-index: 2; }
-  #summon-showcase .sc4 { left: 38%; height: 50%; bottom: 10%; z-index: 3; }
-  #summon-showcase .sc5 { right: 8%; height: 48%; bottom: 10%; z-index: 2; }
-}
-@media (min-width: 860px) {
-  #summon-showcase .sc { bottom: 10%; }
-  #summon-showcase .sc0 { left: 2%;  height: 54%; }
-  #summon-showcase .sc1 { left: 16%; height: 58%; z-index: 1; }
-  #summon-showcase .sc2 { left: 31%; height: 62%; z-index: 2; }
-  #summon-showcase .sc3 { right: 31%; height: 66%; z-index: 3; }
-  #summon-showcase .sc4 { right: 16%; height: 62%; z-index: 2; }
-  #summon-showcase .sc5 { right: 2%; height: 58%; z-index: 1; }
-}
+.summon-bg { position: absolute; left: 0; right: 0; top: 0; bottom: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; mask-image: linear-gradient(to bottom, black 85%, transparent 100%); }
 .summon-info { flex: none; background: #f7edd7; color: #4a3318; border: 2px solid #c9a36a; border-radius: 14px; padding: 10px 12px; }
 .summon-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .summon-head h3 { font-size: 17px; color: #5a3a16; margin: 0; }
