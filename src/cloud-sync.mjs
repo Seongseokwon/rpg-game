@@ -1,0 +1,61 @@
+/** Conflict-safe storage transport. The caller owns authentication and conflict UI. */
+export function createCloudSync({ endpoint, apiKey, accountId, accessToken, storage, fetcher = fetch, prefix = 'goddess-spring-cloud-v1' }) {
+  if (!endpoint || !apiKey || !accountId || !accessToken || !storage) throw new TypeError('missing cloud configuration');
+  // Never share pending state or revision between accounts or projects.
+  const namespace = `${prefix}:${encodeURIComponent(endpoint)}:${encodeURIComponent(accountId)}`;
+  const key = `${namespace}:pending`;
+  const metaKey = `${namespace}:meta`;
+  let inFlight = null;
+  let meta;
+  try { meta = JSON.parse(storage.getItem(metaKey) || '{}'); } catch { meta = {}; }
+  if (!Number.isSafeInteger(meta.revision) || meta.revision < 0) meta.revision = 0;
+  function saveMeta() { storage.setItem(metaKey, JSON.stringify(meta)); }
+  async function headers() {
+    const token = await accessToken();
+    if (!token) throw new Error('auth_required');
+    return { apikey: apiKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+  }
+  function pending() {
+    const raw = storage.getItem(key);
+    if (!raw) return null;
+    try {
+      const value = JSON.parse(raw);
+      if (!value || !value.data || typeof value.data !== 'object' || Array.isArray(value.data) || !Number.isSafeInteger(value.data.ver)) throw new Error();
+      return value;
+    } catch { throw new Error('invalid_pending_save'); }
+  }
+  function stage(data, deviceId = null) {
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !Number.isSafeInteger(data.ver) || data.ver < 0) throw new TypeError('invalid_save');
+    // Serialize before storing so later mutation cannot alter an in-flight snapshot.
+    const raw = JSON.stringify({ data, deviceId });
+    storage.setItem(key, raw);
+  }
+  async function readServer(saveVer) {
+    if (!Number.isSafeInteger(saveVer) || saveVer < 0) throw new TypeError('invalid_save_version');
+    const r = await fetcher(`${endpoint}?save_ver=${saveVer}`, { headers: await headers() });
+    if (!r.ok) throw new Error(r.status === 409 ? 'newer_save_version' : `cloud_read_${r.status}`);
+    return await r.json();
+  }
+  async function flush() {
+    if (inFlight) return inFlight;
+    const raw = storage.getItem(key);
+    if (!raw) return { status: 'clean', revision: meta.revision };
+    const entry = pending();
+    const payload = JSON.stringify({ base_revision: meta.revision, save_ver: entry.data.ver, data: entry.data, device_id: entry.deviceId });
+    if (new TextEncoder().encode(payload).byteLength > 65536) throw new Error('save_too_large');
+    inFlight = (async () => {
+      const r = await fetcher(endpoint, { method: 'POST', headers: await headers(), body: payload });
+      if (r.status === 409) return { status: 'conflict', ...(await r.json()) };
+      if (!r.ok) throw new Error(`cloud_write_${r.status}`);
+      const result = await r.json();
+      if (!Number.isSafeInteger(result.revision) || result.revision <= meta.revision) throw new Error('invalid_server_revision');
+      meta.revision = result.revision;
+      // Persist revision first: if storage fails, the pending data remains for recovery.
+      saveMeta();
+      if (storage.getItem(key) === raw) storage.removeItem(key);
+      return { status: storage.getItem(key) ? 'pending' : 'synced', revision: meta.revision, serverTime: result.server_time };
+    })();
+    try { return await inFlight; } finally { inFlight = null; }
+  }
+  return { stage, pending, readServer, flush, revision: () => meta.revision };
+}
