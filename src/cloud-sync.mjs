@@ -57,5 +57,18 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     })();
     try { return await inFlight; } finally { inFlight = null; }
   }
-  return { stage, pending, readServer, flush, revision: () => meta.revision };
+  function adoptRevision(revision) {
+    if (!Number.isSafeInteger(revision) || revision < 0) throw new TypeError('invalid_server_revision');
+    if (pending()) throw new Error('pending_save_exists');
+    meta.revision = revision;
+    saveMeta();
+  }
+  function rebasePending(revision) {
+    if (!pending()) throw new Error('no_pending_save');
+    if (!Number.isSafeInteger(revision) || revision < 0) throw new TypeError('invalid_server_revision');
+    meta.revision = revision;
+    saveMeta();
+  }
+  function discardPending() { storage.removeItem(key); }
+  return { stage, pending, readServer, flush, adoptRevision, rebasePending, discardPending, revision: () => meta.revision };
 }

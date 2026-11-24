@@ -62,3 +62,19 @@ test('older client cannot receive a newer save', async () => {
   const { sync } = setup(async () => Response.json({error:'newer_save_version'}, {status:409}));
   await assert.rejects(sync.readServer(4), /newer_save_version/);
 });
+test('remote revision is never adopted over an unacknowledged local save', () => {
+  const { sync } = setup(async () => Response.json({}));
+  sync.stage({ver:4, gold:42});
+  assert.throws(() => sync.adoptRevision(2), /pending_save_exists/);
+  assert.equal(sync.pending().data.gold,42);
+  assert.equal(sync.revision(),0);
+});
+test('explicit local conflict choice rebases pending without deleting it', async () => {
+  let sent;
+  const { sync } = setup(async (_url, opts) => { sent = JSON.parse(opts.body); return Response.json({revision:6}); });
+  sync.stage({ver:4, gold:42});
+  sync.rebasePending(5);
+  assert.equal(sync.pending().data.gold,42);
+  assert.equal((await sync.flush()).revision,6);
+  assert.equal(sent.base_revision,5);
+});

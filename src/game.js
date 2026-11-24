@@ -1,6 +1,6 @@
 'use strict';
 
-const SAVE_KEY = 'goddess-spring-v03';
+let SAVE_KEY = 'goddess-spring-v03';
 const GAME_FONT = 'Jua, "Noto Sans CJK KR", sans-serif';
 const SLOTS = ['helm','armor','weapon','gloves','boots','cape'];
 const SLOT_KR = {helm:'투구', armor:'갑옷', weapon:'무기', gloves:'장갑', boots:'신발', cape:'망토'};
@@ -282,7 +282,7 @@ function save() {
   const now = Date.now();
   // Frozen while an offline reward is unclaimed; never moves backwards when the clock is rolled back.
   if (!S.pendingOffline && now >= (S.lastSeen || 0)) S.lastSeen = now;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); if (window.__cloudStage) window.__cloudStage(S); } catch (e) {}
 }
 // Historical formats need no destructive conversion; preserve existing player data.
 const SAVE_MIGRATIONS = {
@@ -4505,11 +4505,16 @@ window.__gs = {
 };
 
 
-load();
-ensureSkins();
-ensureMail();
-applyTestWealth(false);
-Promise.resolve(loadImages()).then(() => {
+function initializeStoredGame() {
+  SAVE_KEY = window.__CLOUD_SAVE_KEY || SAVE_KEY;
+  load();
+  ensureSkins();
+  ensureMail();
+  applyTestWealth(false);
+}
+if (!window.__startGate) initializeStoredGame();
+Promise.all([loadImages(), window.__startGate || Promise.resolve()]).then(() => {
+  if (window.__startGate) initializeStoredGame();
   applyArt();
   bind();
   setTab('battle');

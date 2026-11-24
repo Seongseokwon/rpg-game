@@ -1,0 +1,143 @@
+/* Cloud preview: local state always remains available if the network fails. */
+window.__prepareCloud = async function (client, session) {
+  const id = session.user.id;
+  const localKey = 'goddess-spring-account-v1:' + id;
+  window.__CLOUD_SAVE_KEY = localKey;
+  const sync = createCloudSync({
+    endpoint: window.__CLOUD_CONFIG.url + '/functions/v1/save',
+    apiKey: window.__CLOUD_CONFIG.key,
+    accountId: id,
+    storage: localStorage,
+    fetcher: async (url, options = {}) => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try { return await fetch(url, { ...options, signal: controller.signal }); }
+      finally { clearTimeout(timeout); }
+    },
+    accessToken: async () => {
+      const { data, error } = await client.auth.getSession();
+      if (error || !data.session || data.session.user.id !== id) throw new Error('account_changed');
+      return data.session.access_token;
+    }
+  });
+  let blocked = false;
+  let timer;
+  const indicator = document.getElementById('cloud-state');
+  const dialog = document.getElementById('cloud-conflict');
+  const conflictStatus = document.getElementById('cloud-conflict-status');
+  function report(text) { if (indicator) indicator.textContent = text; }
+  function showConflict() {
+    blocked = true; report('저장 충돌 · 기기 기록 보존 중');
+    if (dialog && !dialog.open) dialog.showModal();
+    const comparison = document.getElementById('cloud-conflict-comparison');
+    if (comparison) {
+      const summarize = (label, data) => {
+        const line = document.createElement('p');
+        line.textContent = data ? `${label}: ${data.stage || 1}스테이지 · Lv.${data.level || 1} · 골드 ${data.gold || 0}` : `${label}: 기록 없음`;
+        return line;
+      };
+      comparison.replaceChildren();
+      try { comparison.appendChild(summarize('이 기기', JSON.parse(localStorage.getItem(localKey)))); }
+      catch { comparison.appendChild(summarize('이 기기', null)); }
+      sync.readServer(4).then(remote => comparison.appendChild(summarize('서버', remote.save?.data)))
+        .catch(() => { conflictStatus.textContent = '서버 기록을 확인하지 못했습니다.'; });
+    }
+  }
+  if (indicator) indicator.addEventListener('click', () => { if (blocked) showConflict(); });
+  if (dialog) {
+    document.getElementById('cloud-conflict-later').onclick = () => dialog.close();
+    document.getElementById('cloud-use-device').onclick = async () => {
+      try {
+        conflictStatus.textContent = '저장 중…';
+        const remote = await sync.readServer(4);
+        const raw = localStorage.getItem(localKey);
+        if (!raw) throw new Error('missing_local');
+        sync.stage(JSON.parse(raw));
+        sync.rebasePending(remote.save?.revision || 0);
+        blocked = false;
+        const result = await sync.flush();
+        if (result.status === 'conflict') { showConflict(); throw new Error('conflict'); }
+        dialog.close(); report('클라우드 저장됨');
+        if (result.status === 'pending') schedule();
+      } catch { blocked = true; conflictStatus.textContent = '저장하지 못했습니다. 기록은 보존되어 있습니다. 다시 시도해 주세요.'; }
+    };
+    document.getElementById('cloud-use-server').onclick = async () => {
+      try {
+        conflictStatus.textContent = '서버 기록을 불러오는 중…';
+        const remote = await sync.readServer(4);
+        if (!remote.save) throw new Error('missing_server');
+        const raw = localStorage.getItem(localKey);
+        if (raw) localStorage.setItem(localKey + '-conflict-backup', raw);
+        const staged = sync.pending();
+        if (staged) localStorage.setItem(localKey + '-pending-backup', JSON.stringify(staged));
+        localStorage.setItem(localKey, JSON.stringify(remote.save.data));
+        sync.discardPending(); sync.adoptRevision(remote.save.revision);
+        location.reload();
+      } catch { conflictStatus.textContent = '기록을 불러오지 못했습니다. 다시 시도해 주세요.'; }
+    };
+  }
+  try {
+    const remote = await sync.readServer(4);
+    if (remote.save && !sync.pending()) {
+      const current = localStorage.getItem(localKey);
+      // A different local snapshot can contain unsynced progress even when queue metadata was lost.
+      if (current && current !== JSON.stringify(remote.save.data) && remote.save.revision !== sync.revision()) {
+        blocked = true;
+      } else if (!current) {
+        localStorage.setItem(localKey, JSON.stringify(remote.save.data));
+        sync.adoptRevision(remote.save.revision);
+      } else if (remote.save.revision === sync.revision()) {
+        // Keep the local snapshot: it may be newer than the acknowledged server state.
+      } else blocked = true;
+    }
+    if (sync.pending() && remote.save && remote.save.revision !== sync.revision()) blocked = true;
+    if (blocked) showConflict(); else report('클라우드 연결됨');
+  } catch { report('오프라인 · 기기에 저장 중'); }
+  async function flush() {
+    if (blocked) return false;
+    try {
+      const result = await sync.flush();
+      if (result.status === 'conflict') { showConflict(); return false; }
+      report('클라우드 저장됨');
+      if (result.status === 'pending') { schedule(); return false; }
+      return true;
+    } catch { report('오프라인 · 기기에 저장 중'); return false; }
+  }
+  function schedule() { clearTimeout(timer); timer = setTimeout(flush, 3000); }
+  window.__cloudStage = state => {
+    try { sync.stage(state); if (!blocked) schedule(); }
+    catch { report('저장 공간을 확인해 주세요'); }
+  };
+  const accountLabel = document.getElementById('cloud-account-label');
+  const connect = document.getElementById('cloud-connect');
+  const logout = document.getElementById('cloud-logout');
+  const accountStatus = document.getElementById('cloud-account-status');
+  if (accountLabel) accountLabel.textContent = session.user.is_anonymous ? '게스트 계정' : 'Google 계정';
+  if (connect) {
+    connect.hidden = !session.user.is_anonymous;
+    connect.onclick = async () => {
+      connect.disabled = true;
+      try {
+        accountStatus.textContent = '진행을 저장하는 중…';
+        if (!await flush()) throw new Error('unsynced');
+        const { error } = await client.auth.linkIdentity({ provider:'google', options:{ redirectTo: location.origin + location.pathname } });
+        if (error) throw error;
+      } catch {
+        accountStatus.textContent = '연결하지 못했습니다. 진행은 기기에 보존됩니다.';
+        connect.disabled = false;
+      }
+    };
+  }
+  if (logout) logout.onclick = async () => {
+    const message = session.user.is_anonymous ? '게스트 계정은 로그아웃 후 복구하지 못할 수 있습니다. 계속할까요?' : '로그아웃할까요?';
+    if (!confirm(message)) return;
+    logout.disabled = true;
+    if (!await flush()) { accountStatus.textContent = '저장을 마친 뒤 다시 시도해 주세요.'; logout.disabled = false; return; }
+    const { error } = await client.auth.signOut({ scope:'local' });
+    if (error) { accountStatus.textContent = '로그아웃하지 못했습니다.'; logout.disabled = false; return; }
+    location.reload();
+  };
+  window.addEventListener('online', () => { if (!blocked) schedule(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !blocked) flush(); });
+  if (sync.pending() && !blocked) schedule();
+};
