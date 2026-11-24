@@ -15,61 +15,7 @@ parser.add_argument("--output", type=Path, default=root / "index.html")
 args = parser.parse_args()
 out = args.output
 
-ART_MAP = {
-    "bg": "bg-forest.jpg",
-    "bgMine": "bg-mine.jpg",
-    "bgSky": "bg-sky.jpg",
-    "roro": "roro.png",
-    "miri": "miri.png",
-    "tani": "tani.png",
-    "haneul": "haneul.png",
-    "danbi": "danbi.png",
-    "toto": "toto.png",
-    "saebyeol": "saebyeol.png",
-    "iseul": "iseul.png",
-    "haram": "haram.png",
-    "noel": "noel.png",
-    "bulssi": "bulssi.png",
-    "hwasan": "hwasan.png",
-    "seori": "seori.png",
-    "bingha": "bingha.png",
-    "nunhwa": "nunhwa.png",
-    "saebyeolXmas": "saebyeol-xmas.png",
-    "noelXmas": "noel-xmas.png",
-    "nunhwaXmas": "nunhwa-xmas.png",
-    "haneulXmas": "haneul-xmas.png",
-    "chani": "chani.png",
-    "sujeong": "sujeong.png",
-    "hari": "hari.png",
-    "byeorak": "byeorak.png",
-    "eunbit": "eunbit.png",
-    "gureum": "gureum.png",
-    "slime": "slime.png",
-    "mushroom": "mushroom.png",
-    "wolf": "wolf.png",
-    "kingslime": "kingslime.png",
-    "summonBgWide": "summon-bg-wide.webp",
-    "summonBgPortrait": "summon-bg-portrait.webp",
-    "gold": "cur-gold.png",
-    "exp": "cur-exp.png",
-    "stone": "cur-stone.png",
-    "star": "cur-star.png",
-    "helm": "gear-helm.png",
-    "armor": "gear-armor.png",
-    "weapon": "gear-weapon.png",
-    "gloves": "gear-gloves.png",
-    "boots": "gear-boots.png",
-    "cape": "gear-cape.png",
-    "avatar": "avatar-roro.png",
-    "navBattle": "nav-battle.png",
-    "navEnhance": "nav-enhance.png",
-    "navTrain": "nav-train.png",
-    "navParty": "nav-party.png",
-    "navSkill": "nav-skill.png",
-    "navShop": "nav-shop.png",
-    "hudMail": "hud-mail.png",
-    "hudSettings": "hud-settings.png",
-}
+ART_MAP = json.loads((src / "art-map.json").read_text(encoding="utf-8"))
 
 def data_uri(path: Path, mime: str = "") -> str:
     raw = path.read_bytes()
@@ -124,8 +70,8 @@ if args.cloud:
     start_js = (src / "cloud-start.js").read_text(encoding="utf-8")
     cloud_sync = (src / "cloud-sync.mjs").read_text(encoding="utf-8").replace('export function createCloudSync', 'function createCloudSync', 1)
     cloud_runtime = (src / "cloud-runtime.js").read_text(encoding="utf-8")
-    cloud_html = """<section id="cloud-start" role="region" aria-labelledby="cloud-title" style="--cloud-splash:url('SPLASH')"><div class="cloud-title"><small>THE GODDESS SPRING</small><h1 id="cloud-title">여신의 샘</h1></div><div class="cloud-actions"><p>샘의 빛과 함께 모험을 시작하세요.<br>소중한 모험을 이어 갑니다.</p><button type="button" id="cloud-google"><svg class="google-g" aria-hidden="true" viewBox="0 0 48 48"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-2 4.6-4.1 6v5.1h6.7c3.9-3.6 6-8.9 6-14.8z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.7-5.1c-1.8 1.2-4.1 2-6.8 2-5.3 0-9.8-3.6-11.4-8.5H5.7v5.3C9.1 39.4 16 44 24 44z"/><path fill="#FBBC05" d="M12.6 27.5a12 12 0 0 1 0-7v-5.3H5.7a20 20 0 0 0 0 17.6z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3.1l5.9-5.9A20 20 0 0 0 5.7 15.2l6.9 5.3C14.2 15.6 18.7 12 24 12z"/></svg>Google로 계속</button><button type="button" id="cloud-guest">게스트로 시작</button><p id="cloud-start-status" role="status" aria-live="polite">로그인 상태 확인 중…</p><button type="button" id="cloud-offline">기기에서 계속</button></div></section>""".replace('SPLASH', splash)
-    conflict_html = '<dialog id="cloud-conflict"><div class="cloud-conflict-card"><h2>저장 기록 선택</h2><p>이 기기와 서버의 진행이 다릅니다. 선택하지 않은 기록은 백업으로 보존합니다.</p><div id="cloud-conflict-comparison"></div><p id="cloud-conflict-status" role="status"></p><button type="button" id="cloud-use-device">이 기기 진행으로 계속</button><button type="button" id="cloud-use-server">서버 진행으로 계속</button><button type="button" id="cloud-conflict-later">나중에 선택</button></div></dialog>'
+    cloud_html = (src / "cloud-start.html").read_text(encoding="utf-8").replace("SPLASH", splash)
+    conflict_html = (src / "cloud-conflict.html").read_text(encoding="utf-8")
     payload = '<style>' + start_css + '</style>' + cloud_html + conflict_html + '<script>' + vendor + '\nwindow.__CLOUD_CONFIG=' + config + ';\n' + cloud_sync + '\n' + cloud_runtime + '\n' + start_js + '</script>'
     html = html.replace('<div id="balance-debug"></div>', '<div id="balance-debug"></div><div id="cloud-account"><p id="cloud-account-label"></p><button type="button" id="cloud-connect">Google 계정 연결</button><button type="button" id="cloud-logout">로그아웃</button><p id="cloud-account-status" role="status"></p></div>', 1)
     html = html.replace('<div id="hud-actions">', '<button type="button" id="cloud-state" aria-label="클라우드 저장 상태">클라우드 연결 중</button><div id="hud-actions">', 1)

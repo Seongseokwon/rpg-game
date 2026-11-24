@@ -1,0 +1,18 @@
+{
+  "name": "goddess-spring",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:cloud": "node --test tests/cloud-auth.test.mjs tests/cloud-sync.test.mjs supabase/tests/save_handler.test.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.49.8"
+  },
+  "devDependencies": {
+    "vite": "6.4.1"
+  }
+}

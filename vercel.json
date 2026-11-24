@@ -1,4 +1,4 @@
 {
-  "buildCommand": "python3 src/pack.py --prod --cloud --output dist/index.html",
+  "buildCommand": "npm run build",
   "outputDirectory": "dist"
 }

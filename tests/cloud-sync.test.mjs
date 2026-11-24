@@ -15,6 +15,14 @@ test('network failure preserves pending state and retry uploads it', async () =>
   assert.equal((await sync.flush()).status, 'synced');
   assert.equal(sync.pending(), null);
 });
+test('page exit save uses keepalive without discarding the snapshot on failure', async () => {
+  let options;
+  const { sync } = setup(async (_url, opts) => { options = opts; throw Error('offline'); });
+  sync.stage({ver:4, gold:20});
+  await assert.rejects(sync.flush({keepalive:true}), /offline/);
+  assert.equal(options.keepalive, true);
+  assert.equal(sync.pending().data.gold, 20);
+});
 test('a new local snapshot while a request is in flight is never discarded', async () => {
   let resolve;
   const { sync } = setup(() => new Promise(r => { resolve = r; }));
@@ -77,4 +85,17 @@ test('explicit local conflict choice rebases pending without deleting it', async
   assert.equal(sync.pending().data.gold,42);
   assert.equal((await sync.flush()).revision,6);
   assert.equal(sent.base_revision,5);
+});
+test('replaced session is distinguished from a save conflict', async () => {
+  const { sync } = setup(async () => Response.json({error:'session_replaced'}, {status:409}));
+  sync.stage({ver:4, gold:42});
+  const result = await sync.flush();
+  assert.equal(result.status,'session_replaced');
+  assert.equal(sync.pending().data.gold,42);
+  await assert.rejects(sync.readServer(4), /session_replaced/);
+  await assert.rejects(sync.activate(false), /session_replaced/);
+});
+test('successful activation requires an explicit active result', async () => {
+  const { sync } = setup(async () => Response.json({}));
+  await assert.rejects(sync.activate(true), /invalid_activation_response/);
 });
