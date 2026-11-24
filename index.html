@@ -2108,13 +2108,16 @@ const SKIN_SET = {
 function skinById(id) { return SKINS.find(s => s.id===id); }
 function ownsSkin(id) { return !!(S.skins && S.skins[id]); }
 function hasSkinSet(hero) { return SKINS.filter(s => s.hero===hero).every(s => ownsSkin(s.id)); }
-function spriteFor(id) {
+function spriteKeyFor(id) {
   const eq = S.skinEq && S.skinEq[id];
   if (eq) {
     const skin = skinById(eq);
-    if (skin && skin.image) return ART[skin.image];
+    if (skin && skin.image) return skin.image;
   }
-  return ART[id];
+  return id;
+}
+function spriteFor(id) {
+  return ART[spriteKeyFor(id)];
 }
 function ensureSkins() {
   if (!S.skins) S.skins = {};
@@ -3845,9 +3848,8 @@ function draw() {
   for (const item of drawUnits) {
     if (item.kind==='hero') {
       const p = item.u, pose = item.pose;
-      const imgSrc = spriteFor(p.id);
-      const srcKey = Object.keys(ART).find(k => ART[k] === imgSrc);
-      const img = imgs[srcKey || p.id] || imgs[p.id];
+      const sprKey = spriteKeyFor(p.id);
+      const img = imgs[sprKey];
       ctx.globalAlpha = p.down>0 ? 0.4 : 1;
       const sk = (p.id==='roro') ? null : equippedSkin(p.id);
       const sprH = (p.id==='tani' || (HEROES[p.id]&&HEROES[p.id].role==='방어')) ? 118 : 112;
@@ -6408,6 +6410,7 @@ window.__gs = {
   openSummon, closeSummon, openMission, closeMission, missionAdd, claimMission, claimMissionChest, attendToday, claimMonthChest,
   away(ms) { S.pendingOffline = null; S.lastSeen = Date.now() - ms; grantOffline(); return S.pendingOffline; },
   addChestTime, claimChest, claimOffline, doubleOffline, tickChest, idleReward, pullFree: () => pull(1, null, true), seoulDay,
+  spriteKeyFor,
   grant(id, star, shards) {
     S.owned[id] = { star: star||1, shards: shards||0 };
     if (S.skins) S.skins[id+'-base']=true;

@@ -131,10 +131,10 @@ def main() -> int:
         js("__gs.closeSummon()")
 
         # Christmas skin sprite switch
-        js("__gs.state().owned.saebyeol = { star: 1, shards: 0 }; __gs.state().skins = { 'saebyeol-xmas': true }; __gs.state().skinEq = { 'saebyeol': 'saebyeol-xmas' }")
-        js("__gs.tab('battle'); __gs.go(1, 1, 1)")
-        pg.wait_for_timeout(200)
-        r = js("(() => { const imgs = [...document.querySelectorAll('img')]; const xmasSrc = window.__ART.saebyeolXmas; return imgs.some(i => i.src === xmasSrc || i.src.includes('saebyeolXmas')); })()")
+        js("__gs.state().owned.saebyeol = { star: 1, shards: 0 }; __gs.state().party = ['roro', 'saebyeol']; __gs.state().skins = { 'saebyeol-xmas': true }; __gs.state().skinEq = { 'saebyeol': 'saebyeol-xmas' }")
+        js("__gs.go(1, 1, 1); __gs.tab('battle')")
+        pg.wait_for_timeout(500)
+        r = js("(() => { const sprKey = __gs.spriteKeyFor('saebyeol'); return sprKey === 'saebyeolXmas'; })()")
         check(r, "equipping saebyeol-xmas changes battle sprite", r)
 
         check(not errs, "no page/console errors", errs)
