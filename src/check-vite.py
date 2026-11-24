@@ -17,8 +17,10 @@ with sync_playwright() as p:
   u=r.request.url
   if '/auth/v1/signup' in u:r.fulfill(status=200,json={'access_token':token,'refresh_token':'test-refresh','expires_in':3600,'expires_at':int(time.time())+3600,'token_type':'bearer','user':{'id':uid,'is_anonymous':True,'app_metadata':{},'user_metadata':{},'aud':'authenticated'}})
   elif '/functions/v1/save' in u:
-   if r.request.method=='POST': writes.append(r.request.post_data_json)
-   r.fulfill(status=200,json={'save':None} if r.request.method=='GET' else {'revision':len(writes),'server_time':'now'})
+   if 'operation=activate' in u: r.fulfill(status=200,json={'active':True})
+   else:
+    if r.request.method=='POST': writes.append(r.request.post_data_json)
+    r.fulfill(status=200,json={'save':None} if r.request.method=='GET' else {'revision':len(writes),'server_time':'now'})
   else:r.fulfill(status=404,json={})
  page.route('https://example.invalid/**',route)
  page.goto(f'http://127.0.0.1:{srv.server_port}/');page.wait_for_function("document.getElementById('cloud-start') && !document.getElementById('cloud-guest').disabled",timeout=15000)
@@ -37,9 +39,17 @@ with sync_playwright() as p:
  assert page.evaluate('window.__gs === undefined')
  assert not errors, errors
  assert page.locator('#cloud-state').inner_text() == '클라우드 연결됨'
- page.wait_for_timeout(9000)
+ # Ordinary five-second local saves must not upload every five seconds.
+ page.wait_for_timeout(6500)
+ assert not writes, 'periodic local save triggered a cloud write'
+ page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+ page.wait_for_function('document.getElementById("cloud-state").textContent === "클라우드 저장됨"',timeout=5000)
  assert writes and writes[0]['data']['ver'] == 4
  assert writes[0]['base_revision'] == 0
+ previous_writes = len(writes)
+ page.evaluate('window.__persistGame()')
+ page.wait_for_timeout(3500)
+ assert len(writes) > previous_writes, 'important change was not uploaded'
  print('PASS Vite build: splash, guest login, assets and game')
  b.close()
 srv.shutdown();tmp.cleanup()

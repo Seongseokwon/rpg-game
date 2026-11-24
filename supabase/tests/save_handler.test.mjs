@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { handleSave } from '../functions/save/handler.mjs';
 const env = { url:'https://example.test', anonKey:'public-key', serviceKey:'private-key', allowedOrigin:'https://pink-island-eight.vercel.app' };
 const uid = '00000000-0000-0000-0000-000000000001';
-const auth = { origin: env.allowedOrigin, authorization: 'Bearer token' };
+const sessionId = '00000000-0000-0000-0000-000000000002';
+const token = 'x.' + Buffer.from(JSON.stringify({session_id:sessionId})).toString('base64url') + '.x';
+const auth = { origin: env.allowedOrigin, authorization: `Bearer ${token}` };
 function mock(outcome = { conflict:false, revision:1 }) {
   const calls = [];
   const fetcher = async (url, opts = {}) => {
@@ -53,4 +55,30 @@ test('explicitly allowlisted preview origin receives its own CORS header', async
   assert.equal(r.headers.get('access-control-allow-origin'),preview);
   const denied = await handleSave(new Request('https://api.test/save', {method:'OPTIONS', headers:{origin:'https://other.example.test'}}), configured, m.fetcher);
   assert.equal(denied.status,403);
+});
+
+test('existing session cannot be silently replaced on restore', async () => {
+  let claim;
+  const fetcher = async (url, options) => {
+    if (url.endsWith('/auth/v1/user')) return Response.json({id:uid});
+    claim = JSON.parse(options.body);
+    return Response.json(false);
+  };
+  const r = await handleSave(new Request('https://api.test/save?operation=activate', {method:'POST',headers:auth,body:JSON.stringify({replace:false})}), env, fetcher);
+  assert.equal(r.status,409);
+  assert.equal((await r.json()).error,'session_replaced');
+  assert.equal(claim.p_session_id,sessionId);
+  assert.equal(claim.p_replace,false);
+});
+test('replaced session is blocked before cloud read', async () => {
+  const calls=[];
+  const fetcher = async url => {calls.push(url); return url.endsWith('/auth/v1/user') ? Response.json({id:uid}) : Response.json(false);};
+  const r = await handleSave(new Request('https://api.test/save?save_ver=4',{headers:auth}),env,fetcher);
+  assert.equal(r.status,409);
+  assert.equal((await r.json()).error,'session_replaced');
+  assert.equal(calls.length,2);
+});
+test('verified user with missing session claim is rejected', async () => {
+  const r = await handleSave(new Request('https://api.test/save?save_ver=4',{headers:{...auth,authorization:'Bearer bad'}}),env,async () => Response.json({id:uid}));
+  assert.equal(r.status,401);
 });
