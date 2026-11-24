@@ -11,14 +11,28 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     fetcher: async (url, options = {}) => {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 10000);
-      try { return await fetch(url, { ...options, signal: controller.signal }); }
+      try {
+        let response = await fetch(url, { ...options, signal: controller.signal });
+        if (response.status === 401) {
+          // A revoked refresh token may leave a locally cached access token until it expires.
+          // Refresh once to distinguish that case from a transient network failure.
+          const { data, error } = await client.auth.refreshSession();
+          if (error) {
+            if (['refresh_token_not_found', 'refresh_token_already_used', 'session_not_found'].includes(error.code) || error.name === 'AuthSessionMissingError') throw new Error('session_replaced');
+            throw new Error('session_unavailable');
+          }
+          if (!data.session || data.session.user.id !== id) throw new Error('session_replaced');
+          response = await fetch(url, { ...options, headers: { ...options.headers, Authorization: `Bearer ${data.session.access_token}` }, signal: controller.signal });
+        }
+        return response;
+      }
       finally { clearTimeout(timeout); }
     },
     accessToken: async () => {
       const { data, error } = await client.auth.getSession();
       if (error) {
         // Auth can remove a revoked session while refreshing its token; network failures remain offline.
-        if (['refresh_token_not_found', 'refresh_token_already_used', 'session_not_found'].includes(error.code)) throw new Error('session_replaced');
+        if (['refresh_token_not_found', 'refresh_token_already_used', 'session_not_found'].includes(error.code) || error.name === 'AuthSessionMissingError') throw new Error('session_replaced');
         throw new Error('session_unavailable');
       }
       if (!data.session || data.session.user.id !== id) throw new Error('session_replaced');
