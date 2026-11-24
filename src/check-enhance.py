@@ -94,6 +94,12 @@ def main() -> int:
         r = pg.evaluate("""() => { const s = __gs.state(); delete s.gear.helm.extra; s.gear.helm.lv = 5; s.gear.helm.broken = false;
           return gearStat('helm') === slotStat('helm', 5); }""")
         check(r, "gear without extra field = plain stat")
+        # restore items only show when old broken gear exists (hidden must actually hide)
+        r = pg.evaluate("""() => { const s = __gs.state(); for (const k of SLOTS) s.gear[k].broken = false; __gs.tab('shop'); renderUI();
+          const shown = () => ['restore', 'safeline'].map(k => document.querySelector('[data-buy="' + k + '"]').closest('.shop-item').offsetParent !== null);
+          const none = shown(); s.gear.boots.broken = true; renderUI(); const legacy = shown(); s.gear.boots.broken = false; renderUI();
+          return { none, legacy, plus: document.querySelector('[data-buy="plus"]').offsetParent !== null }; }""")
+        check(r == {"none": [False, False], "legacy": [True, True], "plus": True}, "restore/safe-line visible only with legacy broken gear", r)
         check(not errs, "no page errors", errs)
         browser.close()
 

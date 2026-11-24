@@ -483,14 +483,14 @@ button:focus-visible, input:focus-visible {
 .cur small { color: #b9c9bc; font-size: 11px; }
 .cur span { font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 #hud-actions { grid-column: 3; grid-row: 1; display: flex; align-items: center; gap: 6px; }
-#btn-summon, #btn-mission, #btn-mail, #btn-settings {
+#btn-summon, #btn-mission, #btn-mail, #btn-rank, #btn-settings {
   position: relative;
   width: 44px; height: 44px; margin: 0; padding: 0;
   border: 1px solid var(--forest-line); border-radius: 10px;
   background: var(--forest); box-shadow: none;
   color: #f4e7c2; font-size: 20px; line-height: 1; cursor: pointer; flex: none;
 }
-#btn-mail .mail-glyph, #btn-settings .hud-ico, #btn-summon .hud-ico, #btn-mission .hud-ico { display: block; width: 28px; height: 28px; margin: auto; object-fit: contain; }
+#btn-mail .mail-glyph, #btn-rank .hud-ico, #btn-settings .hud-ico, #btn-summon .hud-ico, #btn-mission .hud-ico { display: block; width: 28px; height: 28px; margin: auto; object-fit: contain; }
 #mail-badge {
   position: absolute; top: -5px; right: -5px;
   min-width: 18px; height: 18px; padding: 0 5px;
@@ -1245,7 +1245,7 @@ button:focus-visible, input:focus-visible {
 }
 
 /* ===== mailbox ===== */
-#mail-overlay {
+#mail-overlay, #rank-overlay {
   display: none;
   position: absolute;
   left: 0; right: 0; bottom: 0;
@@ -1257,9 +1257,9 @@ button:focus-visible, input:focus-visible {
   background: #07110cbf;
   overflow: auto;
 }
-#phone.mail-open #mail-overlay { display: flex; }
-#phone.mail-open #hud { z-index: 22; }
-#mail-overlay .box {
+#phone.mail-open #mail-overlay, #phone.rank-open #rank-overlay { display: flex; }
+#phone.mail-open #hud, #phone.rank-open #hud { z-index: 22; }
+#mail-overlay .box, #rank-overlay .box {
   width: min(100%, 390px);
   max-height: 100%;
   display: flex;
@@ -1271,7 +1271,7 @@ button:focus-visible, input:focus-visible {
   box-shadow: 0 12px 32px #00000066;
   overflow: hidden;
 }
-#mail-overlay h3 {
+#mail-overlay h3, #rank-overlay h3 {
   font-family: Jua, "Do Hyeon", sans-serif;
   font-size: 22px; color: #5a3a16;
   text-align: center; margin: 0 0 8px;
@@ -1331,6 +1331,9 @@ button:focus-visible, input:focus-visible {
   background: var(--amber); color: #37280d; font-size: 15px; font-weight: 800; cursor: pointer;
 }
 #mail-overlay #mail-claim-all:disabled { background: #d5c8a8; color: #6a5a40; cursor: default; }
+#mail-close, #rank-close {
+  flex: 1 1 auto; min-height: 44px; border-radius: 9px; font-size: 14px; font-weight: 800; cursor: pointer;
+}
 #mail-close {
   flex: 0 0 auto; min-width: 88px;
   border: 1px solid var(--forest-line); background: var(--forest); color: #f4e7c2;
@@ -1540,3 +1543,37 @@ button:focus-visible, input:focus-visible {
 #battle-party { position: absolute; z-index: 6; left: 10px; bottom: 72px; top: auto; right: auto; margin: 0; padding: 0; border: 0; color: #f4e8ce; }
 #battle-party summary { cursor: pointer; font-size: 11px; padding: 5px; background: #173323; border-radius: 6px; }
 #battle-party-list { position: absolute; bottom: 100%; left: 0; max-height: 40vh; overflow: auto; background: #f4e8ce; padding: 8px; border-radius: 8px; color: #362816; width: min(290px, 75vw); }
+
+/* Leaderboard (#34): shares the mail overlay frame. */
+#rank-close { border: 1px solid var(--forest-line); background: var(--forest); color: #f4e7c2; }
+#rank-title img { width: 28px; height: 28px; object-fit: contain; vertical-align: -6px; }
+#rank-tabs { display: flex; gap: 6px; margin-bottom: 8px; flex: none; }
+#rank-tabs button { flex: 1; min-height: 40px; border: 1px solid #c9a36a; border-radius: 9px; background: #efe3c6; color: #5a3a16; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+#rank-tabs button[aria-selected="true"] { background: var(--amber); color: #37280d; }
+#rank-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.rank-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 10px; background: #fffaf0; border: 1px solid #e0cfa6; border-radius: 10px; color: #4a3318; font-size: 14px; }
+.rank-row.mine { border-color: var(--amber); background: #fff3cf; }
+.rank-no { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #efe3c6; color: #6a5335; font-size: 13px; font-weight: 900; }
+.rank-row.r1 .rank-no { background: #f6c945; color: #5a3a00; box-shadow: 0 0 0 2px #fff4c2 inset; }
+.rank-row.r2 .rank-no { background: #d9dde3; color: #3d4652; }
+.rank-row.r3 .rank-no { background: #e2a46a; color: #5a2e0a; }
+.rank-row.r1 .rank-no img { width: 22px; height: 22px; object-fit: contain; }
+.rank-name { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-score { font-weight: 900; font-variant-numeric: tabular-nums; color: #5a3a16; }
+.rank-empty { text-align: center; color: #6a5335; font-size: 13px; font-weight: 700; padding: 18px 8px; }
+#rank-me { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #173323; color: #f4e7c2; font-size: 13px; line-height: 1.45; flex: none; word-break: keep-all; }
+#rank-me b { color: var(--amber); }
+#rank-me form { display: flex; gap: 6px; margin-top: 6px; }
+#rank-me input { flex: 1; min-width: 0; min-height: 40px; border: 1px solid #c9a36a; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 15px; }
+#rank-me form button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--amber); color: #37280d; font: inherit; font-weight: 800; cursor: pointer; }
+#rank-me .err { color: #ffc2b0; margin-top: 4px; font-size: 12px; }
+
+/* Five HUD buttons on phones: 40px (WCAG 2.5.8 minimum is 24px) keeps the title on one line at 390px. */
+@media (max-width: 420px) {
+  #hud-actions { gap: 4px; }
+  #btn-summon, #btn-mission, #btn-mail, #btn-rank, #btn-settings { width: 40px; height: 40px; }
+  #btn-mail .mail-glyph, #btn-rank .hud-ico, #btn-settings .hud-ico, #btn-summon .hud-ico, #btn-mission .hud-ico { width: 26px; height: 26px; }
+}
+
+/* Author display rules beat the [hidden] attribute; these are toggled with .hidden in game.js (#31). */
+.shop-item[hidden], #btn-restore[hidden], #btn-rank[hidden] { display: none; }

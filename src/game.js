@@ -1194,8 +1194,6 @@ function markHighest() {
   }
 }
 
-// shortcut: 21-40 reuse region-1 monsters; add region monsters before opening 41+.
-const STAGE_OPEN = 40;
 function advanceStep() {
   stepClearReward();
   const wasBoss = S.step===10 || S.step===20;
@@ -3529,6 +3527,85 @@ function closeMail() {
   if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 
+// Leaderboard (#34): cloud builds only (window.__cloudRank comes from cloud-runtime.js).
+let rankBoard = 'stage';
+let rankSeq = 0;
+function openRank() {
+  if (!window.__cloudRank) return;
+  if (document.getElementById('phone').classList.contains('mail-open')) closeMail();
+  layoutMailOverlay();
+  document.getElementById('rank-overlay').hidden = false;
+  document.getElementById('phone').classList.add('rank-open');
+  document.getElementById('btn-rank').setAttribute('aria-expanded', 'true');
+  renderRank();
+}
+function closeRank() {
+  document.getElementById('phone').classList.remove('rank-open');
+  document.getElementById('rank-overlay').hidden = true;
+  document.getElementById('btn-rank').setAttribute('aria-expanded', 'false');
+}
+function rankScoreText(row) {
+  if (rankBoard === 'stage') return row.detail ? `${row.detail.stage}-${row.detail.step}` : '';
+  return fmt(Number(row.score));
+}
+function rankRow(row, mine) {
+  const li = document.createElement('li');
+  li.className = 'rank-row' + (row.rank <= 3 ? ' r' + row.rank : '') + (mine ? ' mine' : '');
+  const no = document.createElement('span'); no.className = 'rank-no';
+  if (row.rank === 1 && ART.hudRank) { const img = document.createElement('img'); img.src = ART.hudRank; img.alt = '1위'; no.append(img); }
+  else no.textContent = row.rank;
+  const name = document.createElement('span'); name.className = 'rank-name'; name.textContent = row.nickname;
+  const score = document.createElement('span'); score.className = 'rank-score'; score.textContent = rankScoreText(row);
+  li.append(no, name, score);
+  return li;
+}
+async function renderRank() {
+  const seq = ++rankSeq;
+  const list = document.getElementById('rank-list');
+  const meBox = document.getElementById('rank-me');
+  document.querySelectorAll('#rank-tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.board === rankBoard)));
+  list.innerHTML = '<li class="rank-empty">불러오는 중…</li>';
+  meBox.textContent = '';
+  let data;
+  try { data = await window.__cloudRank.leaderboard(rankBoard); }
+  catch { if (seq === rankSeq) list.innerHTML = '<li class="rank-empty">랭킹을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</li>'; return; }
+  if (seq !== rankSeq) return; // a newer tab request won
+  const me = data.me || {};
+  list.replaceChildren(...(data.top || []).map(row => rankRow(row, me.nickname && row.nickname === me.nickname)));
+  if (!list.children.length) list.innerHTML = '<li class="rank-empty">아직 순위에 오른 모험가가 없습니다.</li>';
+  if (data.guest) {
+    meBox.textContent = '게스트 계정은 랭킹에 오르지 않습니다. 설정에서 Google 계정을 연결하면 참여할 수 있습니다.';
+  } else if (!me.nickname) {
+    meBox.innerHTML = '랭킹에 표시할 닉네임을 정해 주세요. 한글은 2~10자, 영문·숫자는 4~16자입니다.' +
+      '<form id="rank-nick-form"><input id="rank-nick" maxlength="16" autocomplete="off" aria-label="닉네임"><button type="submit">등록</button></form><p class="err" id="rank-nick-err" role="alert"></p>';
+    document.getElementById('rank-nick-form').onsubmit = submitNickname;
+  } else if (me.rank == null) {
+    meBox.innerHTML = '<b></b> · 아직 기록이 없습니다. 다음 클라우드 저장 때 반영됩니다.';
+    meBox.querySelector('b').textContent = me.nickname;
+  } else {
+    meBox.innerHTML = '내 순위 <b></b>위 · <span></span> · ';
+    meBox.querySelector('b').textContent = me.rank;
+    meBox.querySelector('span').textContent = rankScoreText(me);
+    meBox.append(me.nickname);
+  }
+}
+async function submitNickname(e) {
+  e.preventDefault();
+  const input = document.getElementById('rank-nick');
+  const err = document.getElementById('rank-nick-err');
+  const name = input.value.trim();
+  const problem = nicknameError(name);
+  if (problem) { err.textContent = problem; return; }
+  const btn = e.target.querySelector('button'); btn.disabled = true; err.textContent = '';
+  let result;
+  try { result = await window.__cloudRank.setNickname(name); } catch { result = { error: 'network' }; }
+  btn.disabled = false;
+  const messages = { nickname_taken: '이미 쓰는 닉네임입니다.', guest_not_allowed: '게스트 계정은 닉네임을 정할 수 없습니다.', invalid_nickname: result.message };
+  if (result.error) { err.textContent = messages[result.error] || '등록하지 못했습니다. 잠시 후 다시 시도해 주세요.'; return; }
+  toast('닉네임을 등록했습니다');
+  renderRank();
+}
+
 function renderMailList() {
   ensureMail();
   const now = gameNow();
@@ -4149,10 +4226,17 @@ function bind() {
   document.getElementById('btn-mail').onclick = (e) => {
     e.stopPropagation();
     showSettings(false);
+    if (document.getElementById('phone').classList.contains('rank-open')) closeRank();
     if (document.getElementById('phone').classList.contains('mail-open')) closeMail();
     else openMail();
   };
   document.getElementById('mail-close').onclick = (e) => { e.stopPropagation(); closeMail(); };
+  const rankBtn = document.getElementById('btn-rank');
+  rankBtn.hidden = !window.__cloudRank;
+  rankBtn.onclick = (e) => { e.stopPropagation(); showSettings(false); document.getElementById('phone').classList.contains('rank-open') ? closeRank() : openRank(); };
+  document.getElementById('rank-close').onclick = (e) => { e.stopPropagation(); closeRank(); };
+  document.getElementById('rank-tabs').onclick = (e) => { const b = e.target.closest('[data-board]'); if (b && b.dataset.board !== rankBoard) { rankBoard = b.dataset.board; renderRank(); } };
+  document.getElementById('rank-overlay').addEventListener('click', (e) => { if (e.target.id === 'rank-overlay') closeRank(); });
   document.getElementById('mail-claim-all').onclick = (e) => { e.stopPropagation(); claimAllMail(); };
   document.getElementById('mail-list').onclick = (e) => {
     const btn = e.target.closest('.mail-claim');
@@ -4165,10 +4249,11 @@ function bind() {
   });
   window.addEventListener('resize', () => {
     updateSummonBackground();
-    if (document.getElementById('phone').classList.contains('mail-open')) layoutMailOverlay();
+    if (document.getElementById('phone').classList.contains('mail-open') || document.getElementById('phone').classList.contains('rank-open')) layoutMailOverlay();
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && document.getElementById('phone').classList.contains('mail-open')) closeMail();
+    if (e.key === 'Escape' && document.getElementById('phone').classList.contains('rank-open')) closeRank();
   });
   document.querySelectorAll('#train-mult button').forEach(b => b.onclick = () => {
     trainMult = b.dataset.tm==='max' ? 'max' : +b.dataset.tm;

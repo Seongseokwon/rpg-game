@@ -1,11 +1,25 @@
 // Pure request handler; injected dependencies make authentication and error paths testable.
-// Keep in sync with HEROES / SLOTS / STAR_MAX in src/game.js; the server cannot import the game bundle.
-const HERO_IDS = new Set(['roro','danbi','toto','saebyeol','iseul','haram','miri','tani','noel','bulssi','hwasan','seori','bingha','nunhwa','chani','sujeong','haneul','hari','byeorak','eunbit','gureum']);
-const SLOTS = ['helm','armor','weapon','gloves','boots','cape'];
+import { HEROES, SLOTS, STAR_MAX, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError } from '../../../src/rules.js';
+const HERO_IDS = new Set(Object.keys(HEROES));
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const isAmount = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 // Bounds check only the fields a save carries: catches edited localStorage, not every cheat.
+let ceiling; // computed on first ranked save (~150ms), then cached for the instance
+// Scores for the leaderboard plus the first cheat rule the save breaks (null when clean). Never throws.
+export function scoreSave(d) {
+  try {
+    const power = powerV1(d);
+    if (!Number.isFinite(power)) return null;
+    ceiling ??= powerCeiling();
+    const h = d.highest || {};
+    let flag = null;
+    if (power > ceiling) flag = ['power_ceiling', { power, ceiling }];
+    else if ((h.stage || 0) > STAGE_OPEN || (d.stage || 0) > STAGE_OPEN) flag = ['stage_beyond_open', { highest: h, stage: d.stage }];
+    else if ((d.party || []).some(id => !(d.owned && d.owned[id]))) flag = ['party_not_owned', { party: d.party }];
+    return { stage: stageScoreOf(d), power, detail: { stage: h.stage || 0, step: h.step || 0, power_ver: POWER_VER }, flag };
+  } catch { return null; }
+}
 export function validGameData(d) {
   for (const k of ['gold', 'stone', 'star', 'exp', 'protect', 'restore']) if (k in d && !isAmount(d[k])) return false;
   if ('stage' in d && !isInt(d.stage, 1, 60)) return false;
@@ -18,7 +32,7 @@ export function validGameData(d) {
   }
   if ('owned' in d) {
     if (!isObj(d.owned)) return false;
-    for (const [id, o] of Object.entries(d.owned)) if (!HERO_IDS.has(id) || !isObj(o) || !isInt(o.star, 1, 10)) return false;
+    for (const [id, o] of Object.entries(d.owned)) if (!HERO_IDS.has(id) || !isObj(o) || !isInt(o.star, 1, STAR_MAX)) return false;
   }
   if ('party' in d && !(Array.isArray(d.party) && d.party.length <= 4 && d.party.every(id => HERO_IDS.has(id)))) return false;
   return true;
@@ -67,6 +81,29 @@ export async function handleSave(request, env, fetcher = fetch) {
       if (!result.ok) return reply({ error: 'storage_error' }, 502);
       return await result.json() ? reply({ active: true }) : reply({ error: 'session_replaced' }, 409);
     }
+    if (operation === 'leaderboard') {
+      if (request.method !== 'GET') return reply({ error: 'method_not_allowed' }, 405);
+      const board = new URL(request.url).searchParams.get('board');
+      if (board !== 'stage' && board !== 'power') return reply({ error: 'invalid_request' }, 400);
+      const result = await rpc('get_leaderboard', { p_board: board, p_user_id: user.id });
+      if (!result.ok) return reply({ error: 'storage_error' }, 502);
+      return reply({ ...(await result.json()), guest: user.is_anonymous === true });
+    }
+    if (operation === 'nickname') {
+      if (request.method !== 'POST') return reply({ error: 'method_not_allowed' }, 405);
+      // Guests are excluded from the leaderboard (owner decision), so they cannot claim names.
+      if (user.is_anonymous === true) return reply({ error: 'guest_not_allowed' }, 403);
+      const data = await request.arrayBuffer();
+      if (data.byteLength > 1024) return reply({ error: 'invalid_request' }, 400);
+      let body;
+      try { body = JSON.parse(new TextDecoder().decode(data)); } catch { return reply({ error: 'invalid_json' }, 400); }
+      const nickname = typeof body?.nickname === 'string' ? body.nickname.trim() : '';
+      const problem = nicknameError(nickname);
+      if (problem) return reply({ error: 'invalid_nickname', message: problem }, 400);
+      const result = await rpc('set_nickname', { p_user_id: user.id, p_nickname: nickname });
+      if (!result.ok) return reply({ error: 'storage_error' }, 502);
+      return await result.json() === 'taken' ? reply({ error: 'nickname_taken' }, 409) : reply({ nickname });
+    }
     if (operation !== null) return reply({ error: 'invalid_request' }, 400);
     if (request.method === 'GET') {
       const active = await rpc('is_game_session_active', {p_user_id:user.id, p_session_id:sessionId});
@@ -90,6 +127,12 @@ export async function handleSave(request, env, fetcher = fetch) {
     const result = await rpc('write_game_save', { p_user_id: user.id, p_session_id: sessionId, p_base_revision: body.base_revision, p_save_ver: body.save_ver, p_data: body.data, p_device_id: body.device_id ?? null });
     if (!result.ok) return reply({ error: 'storage_error' }, 502);
     const outcome = await result.json();
+    if (!outcome.conflict && !outcome.error && user.is_anonymous !== true) {
+      const score = scoreSave(body.data);
+      // Ranking is best effort: a failure here must never fail the save that already landed.
+      if (score) await rpc('record_scores', { p_user_id: user.id, p_stage: score.stage, p_power: score.power, p_detail: score.detail,
+        p_flag: score.flag ? score.flag[0] : null, p_flag_detail: score.flag ? score.flag[1] : null }).catch(() => {});
+    }
     return reply(outcome, outcome.conflict || outcome.error === 'session_replaced' ? 409 : 200);
   } catch {
     return reply({ error: 'service_unavailable' }, 503);

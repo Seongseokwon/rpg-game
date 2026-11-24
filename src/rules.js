@@ -263,6 +263,25 @@ function heroCombatStatsOf(s, id) {
   return { atk, hp, def: st.def, crit: st.crit, aspd: st.aspd, cdmg: st.cdmg, sk: st.sk };
 }
 
+// shortcut: 21-40 reuse region-1 monsters; add region monsters before opening 41+.
+const STAGE_OPEN = 40;
+// Leaderboard "highest stage" score: stage * 100 + step (20 steps per stage).
+function stageScoreOf(s) { const h = s.highest || {}; return (h.stage || 0) * 100 + (h.step || 0); }
+
+// Nickname (owner decision): Korean 2-10 chars, otherwise English/digits 4-16; must contain a letter.
+const NICK_RESERVED = /(운영|관리자|어드민|admin|official|staff|^gm|gm$)/i;
+const NICK_BLOCKED = /(시발|씨발|ㅅㅂ|병신|좆|개새|fuck|shit|bitch)/i; // shortcut: minimal list, extend with reports
+function nicknameError(raw) {
+  const name = String(raw ?? '').trim();
+  if (!/^[가-힣A-Za-z0-9]+$/.test(name)) return '한글, 영문, 숫자만 쓸 수 있습니다.';
+  if (!/[가-힣A-Za-z]/.test(name)) return '글자를 하나 이상 넣어 주세요.';
+  if (/[가-힣]/.test(name) ? (name.length < 2 || name.length > 10) : (name.length < 4 || name.length > 16))
+    return /[가-힣]/.test(name) ? '한글이 들어가면 2~10자입니다.' : '영문·숫자는 4~16자입니다.';
+  if (NICK_RESERVED.test(name)) return '운영진으로 오해될 수 있는 이름은 쓸 수 없습니다.';
+  if (NICK_BLOCKED.test(name.replace(/[0-9]/g, ''))) return '쓸 수 없는 단어가 들어 있습니다.';
+  return null;
+}
+
 // Combat power v1 (#34 owner decision): floor(10 * sqrt(offense * survival)).
 // Doubling every stat doubles power; offense and survival must grow together.
 const POWER_VER = 1;
@@ -279,11 +298,25 @@ function powerV1(s) {
   }
   return Math.floor(10 * Math.sqrt(offense * survival));
 }
+// Cheat ceiling: best party of maxed content (level 1000, all +25 with full plus extra, training caps,
+// every skin, 10-star companions, any job branch) x1.5 margin. Brute force over parties; run once.
+function powerCeiling() {
+  const ids = Object.keys(HEROES).filter(id => id !== 'roro');
+  const gear = Object.fromEntries(SLOTS.map(k => [k, { lv: 25, broken: false, extra: 0.5 * slotStat(k, 25) }]));
+  const train = Object.fromEntries(TRAIN_KEYS.map(k => [k, Math.min(trainCapLevel(k), 300)]));
+  const owned = Object.fromEntries(['roro', ...ids].map(id => [id, { star: STAR_MAX }]));
+  const skins = Object.fromEntries(SKINS.map(k => [k.id, true]));
+  let best = 0;
+  for (const branch of ['light', 'guard', 'elem'])
+    for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) for (let c = b + 1; c < ids.length; c++)
+      best = Math.max(best, powerV1({ level: 1000, job: 2, branch, gear, train, owned, skins, party: ['roro', ids[a], ids[b], ids[c]] }));
+  return Math.ceil(best * 1.5);
+}
 
 export {
   SLOTS, HEROES, GRADE_STAT, STAR_ATK_HP, STAR_ULT_ATK_HP, STAR_MAX, TRAIN_SHARE, SKINS, SKIN_SET, MILE, MS_LV,
-  TRAIN_DEFS, TRAIN_KNEE, TRAIN_KEYS, POWER_VER,
+  TRAIN_DEFS, TRAIN_KNEE, TRAIN_KEYS, POWER_VER, STAGE_OPEN,
   slotStat, trainCost, trainCapLevel, trainAtkGain, trainAtkValue, heroRareOf, hasSkinSetOf, skinBonusOf, gearStatOf,
   trainRawOf, trainMilestonePctOf, trainTrackPctOf, trainBonusOf, playerStatsOf, heroStarMulOf, elCountOf, elemBonusOf,
-  elAtkMulOf, heroCombatStatsOf, powerV1,
+  elAtkMulOf, heroCombatStatsOf, powerV1, powerCeiling, stageScoreOf, nicknameError,
 };
