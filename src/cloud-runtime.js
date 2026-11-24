@@ -47,6 +47,13 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   const dialog = document.getElementById('cloud-conflict');
   const conflictStatus = document.getElementById('cloud-conflict-status');
   function report(text) { if (indicator) indicator.textContent = text; }
+  // Server time drives offline rewards and Seoul-day resets in game.js (#34); RTT error (~0.1s) is irrelevant at that scale.
+  function syncClock(serverTime, savedAt) {
+    const t = Date.parse(serverTime);
+    if (Number.isFinite(t)) window.__clockOffset = t - Date.now();
+    const s = Date.parse(savedAt);
+    if (Number.isFinite(s)) window.__serverSavedAt = s;
+  }
   async function revokeLocalSession() {
     if (revoked) return;
     revoked = true; blocked = true;
@@ -126,6 +133,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   try {
     if (!activated) throw new Error('offline');
     const remote = await sync.readServer(4);
+    syncClock(remote.server_time, remote.save && remote.save.server_saved_at);
     if (remote.save && !sync.pending()) {
       const current = localStorage.getItem(localKey);
       // A different local snapshot can contain unsynced progress even when queue metadata was lost.
@@ -149,6 +157,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     try {
       if (!activated && !await activate(false)) return false;
       const result = await sync.flush(options);
+      if (result.serverTime) syncClock(result.serverTime, result.serverTime);
       if (result.status === 'session_replaced') { await revokeLocalSession(); return false; }
       if (result.status === 'conflict') { showConflict(); return false; }
       report('클라우드 저장됨');
@@ -193,7 +202,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   window.addEventListener('online', () => { if (!blocked) flush(); });
   async function checkActive() {
     if (revoked || !activated) return;
-    try { await sync.readServer(4); }
+    try { const remote = await sync.readServer(4); syncClock(remote.server_time); }
     catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); }
   }
   setInterval(checkActive, 15000);

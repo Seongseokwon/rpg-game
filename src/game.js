@@ -249,6 +249,9 @@ function applyTestWealth(force) {
   }
 }
 
+// Server-corrected clock (#34): cloud responses set __clockOffset; without a server (offline/local) it is the device clock.
+function gameNow() { return Date.now() + (window.__clockOffset || 0); }
+
 function defaultState() {
   const gear = {};
   for (const s of SLOTS) gear[s] = { lv: 0, broken: false, pity: 0, extra: 0 };
@@ -274,7 +277,7 @@ function defaultState() {
     highest: { stage: 1, step: 0 },
     clearedBoss: {},
     clearedStage: {},
-    lastSeen: Date.now(),
+    lastSeen: gameNow(),
     showNames: false,
     mail: { items: [], seeded: false },
     offlineCapHours: 8,
@@ -297,7 +300,7 @@ let curAnim = { gold:null, stone:null, star:null };
 
 function save(urgent = true) {
   if (loadFailed) return;
-  const now = Date.now();
+  const now = gameNow();
   // Frozen while an offline reward is unclaimed; never moves backwards when the clock is rolled back.
   if (!S.pendingOffline && now >= (S.lastSeen || 0)) S.lastSeen = now;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); if (window.__cloudStage) window.__cloudStage(S, urgent); } catch (e) {}
@@ -3255,7 +3258,7 @@ function showGachaResult(got) {
 }
 // Daily free summon resets at midnight Asia/Seoul.
 const SEOUL_DAY = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' });
-function seoulDay(now) { return SEOUL_DAY.format(now == null ? Date.now() : now); }
+function seoulDay(now) { return SEOUL_DAY.format(now == null ? gameNow() : now); }
 function freeSummonReady() { return S.gachaFreeDay !== seoulDay(); }
 function renderSummonBadge() {
   const badge = document.getElementById('summon-badge');
@@ -3534,10 +3537,11 @@ function grantIdle(r) {
 }
 function grantOffline() {
   if (S.pendingOffline) { showOfflineModal(); return; }
-  const now = Date.now();
+  const now = gameNow();
   const last = S.lastSeen || now;
   if (now < last) return;   // clock rolled back: no reward and lastSeen stays put
-  const ms = now - last;
+  // Never pay more than the server saw pass since its last save (a forwarded device clock or edited lastSeen).
+  const ms = Math.min(now - last, window.__serverSavedAt ? Math.max(0, now - window.__serverSavedAt) : Infinity);
   if (ms < OFFLINE_MIN_MS) return;
   const hours = Math.min(S.offlineCapHours || 8, ms / 3600000);
   const { stage, step } = farmStepForOffline();
@@ -3564,7 +3568,7 @@ function claimOffline() {
   if (!r) return;
   grantIdle(r);
   S.pendingOffline = null;
-  S.lastSeen = Date.now();
+  S.lastSeen = gameNow();
   save();
   document.getElementById('offline-modal').close();
   toast('자리 비움 보상을 받았습니다');
@@ -3635,7 +3639,7 @@ const MAIL_REWARD_KR = { gold:'골드', stone:'샘빛돌', star:'별 구슬' };
 const MAIL_DAY = 86400000;
 
 function makeSeedMails(now) {
-  now = now || Date.now();
+  now = now || gameNow();
   return [
     {
       id: 'open-gold', title: '오픈 기념 선물', sender: '운영팀',
@@ -3691,7 +3695,7 @@ function reseedMail() {
 
 function mailUnclaimedCount(now) {
   ensureMail();
-  now = now || Date.now();
+  now = now || gameNow();
   return S.mail.items.filter(m => !m.claimed && (m.expireAt||0) > now).length;
 }
 
@@ -3775,7 +3779,7 @@ function closeMail() {
 
 function renderMailList() {
   ensureMail();
-  const now = Date.now();
+  const now = gameNow();
   const list = document.getElementById('mail-list');
   const allBtn = document.getElementById('mail-claim-all');
   const items = S.mail.items.slice().sort((a,b) => {
@@ -3865,7 +3869,7 @@ function flyIcons(typ, fromRect, count) {
 
 function claimMails(ids) {
   ensureMail();
-  const now = Date.now();
+  const now = gameNow();
   const got = { gold:0, stone:0, star:0 };
   const claimed = [];
   for (const id of ids) {
@@ -3905,7 +3909,7 @@ function claimMail(id) { return claimMails([id]); }
 
 function claimAllMail() {
   ensureMail();
-  const now = Date.now();
+  const now = gameNow();
   return claimMails(S.mail.items.filter(m => !m.claimed && (m.expireAt||0) > now).map(m => m.id));
 }
 
@@ -4509,7 +4513,7 @@ window.__gs = {
   openDungeon, closeDungeon, startDungeon, sweepDungeon, giveUpDungeon,
   dungeon: () => battle.dungeon, winDungeon() { for (const m of battle.mobs) if (m.boss) { m.hp = 0; m.dead = 1; } },
   openSummon, closeSummon, openMission, closeMission, missionAdd, claimMission, claimMissionChest, attendToday, claimMonthChest,
-  away(ms) { S.pendingOffline = null; S.lastSeen = Date.now() - ms; grantOffline(); return S.pendingOffline; },
+  away(ms) { S.pendingOffline = null; S.lastSeen = gameNow() - ms; grantOffline(); return S.pendingOffline; },
   addChestTime, claimChest, claimOffline, doubleOffline, tickChest, idleReward, pullFree: () => pull(1, null, true), seoulDay,
   spriteKeyFor,
   grant(id, star, shards) {

@@ -56,5 +56,28 @@ with sync_playwright() as p:
  page.wait_for_timeout(3500)
  assert len(writes) > previous_writes, 'important change was not uploaded'
  print('PASS Vite build: splash, guest login, assets and game')
+ # #34: a device clock pushed 8h ahead must not pay offline rewards; server time wins.
+ real=time.time();ahead=8*3600
+ tok2=b64({'alg':'none'})+'.'+b64({'sub':uid,'exp':int(real+ahead+7200),'session_id':'00000000-0000-0000-0000-000000000015'})+'.test'
+ iso=lambda t:time.strftime('%Y-%m-%dT%H:%M:%S',time.gmtime(t))+'.000Z'
+ saved={'ver':4,'stage':3,'step':5,'highest':{'stage':3,'step':4},'gold':777,'lastSeen':int((real-60)*1000),'party':['roro'],'owned':{'roro':{'star':1,'shards':0}}}
+ ctx=b.new_context(viewport={'width':390,'height':844});ctx.add_init_script(f'(() => {{ const real = Date.now; Date.now = () => real() + {ahead*1000}; }})()')
+ pg=ctx.new_page();errs=[];pg.on('pageerror',lambda x:errs.append(str(x)))
+ def route2(r):
+  u=r.request.url
+  if '/auth/v1/signup' in u:r.fulfill(status=200,json={'access_token':tok2,'refresh_token':'test-refresh','expires_in':3600*12,'expires_at':int(real+ahead+7200),'token_type':'bearer','user':{'id':uid,'is_anonymous':True,'app_metadata':{},'user_metadata':{},'aud':'authenticated'}})
+  elif 'operation=activate' in u:r.fulfill(status=200,json={'active':True})
+  elif '/functions/v1/save' in u and r.request.method=='GET':r.fulfill(status=200,json={'save':{'revision':3,'save_ver':4,'data':saved,'device_id':None,'server_saved_at':iso(real-60)},'server_time':iso(time.time())})
+  elif '/functions/v1/save' in u:r.fulfill(status=200,json={'revision':4,'server_time':iso(time.time())})
+  else:r.fulfill(status=404,json={})
+ pg.route('https://example.invalid/**',route2)
+ pg.goto(f'http://127.0.0.1:{srv.server_port}/');pg.wait_for_function("!document.getElementById('cloud-guest').disabled",timeout=15000)
+ pg.locator('#cloud-guest').click();pg.wait_for_function("document.getElementById('cloud-start').hidden",timeout=15000);pg.wait_for_timeout(1500)
+ assert not pg.evaluate("document.getElementById('offline-modal').open"), 'forwarded device clock paid an offline reward'
+ offset=pg.evaluate('window.__clockOffset')
+ assert offset is not None and abs(offset + ahead*1000) < 60000, offset
+ assert not errs, errs
+ print('PASS forwarded device clock: server time used, no offline reward')
+ ctx.close()
  b.close()
 srv.shutdown();tmp.cleanup()
