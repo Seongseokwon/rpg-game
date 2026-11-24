@@ -62,7 +62,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
       try { comparison.appendChild(summarize('이 기기', JSON.parse(localStorage.getItem(localKey)))); }
       catch { comparison.appendChild(summarize('이 기기', null)); }
       sync.readServer(4).then(remote => comparison.appendChild(summarize('서버', remote.save?.data)))
-        .catch(() => { conflictStatus.textContent = '서버 기록을 확인하지 못했습니다.'; });
+        .catch(error => { if (error.message === 'session_replaced') revokeLocalSession(); else conflictStatus.textContent = '서버 기록을 확인하지 못했습니다.'; });
     }
   }
   if (indicator) indicator.addEventListener('click', () => { if (blocked) showConflict(); });
@@ -82,7 +82,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
         if (result.status === 'conflict') { showConflict(); throw new Error('conflict'); }
         dialog.close(); report('클라우드 저장됨');
         if (result.status === 'pending') schedule();
-      } catch { blocked = true; conflictStatus.textContent = '저장하지 못했습니다. 기록은 보존되어 있습니다. 다시 시도해 주세요.'; }
+      } catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); else { blocked = true; conflictStatus.textContent = '저장하지 못했습니다. 기록은 보존되어 있습니다. 다시 시도해 주세요.'; } }
     };
     document.getElementById('cloud-use-server').onclick = async () => {
       try {
@@ -96,7 +96,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
         localStorage.setItem(localKey, JSON.stringify(remote.save.data));
         sync.discardPending(); sync.adoptRevision(remote.save.revision);
         location.reload();
-      } catch { conflictStatus.textContent = '기록을 불러오지 못했습니다. 다시 시도해 주세요.'; }
+      } catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); else conflictStatus.textContent = '기록을 불러오지 못했습니다. 다시 시도해 주세요.'; }
     };
   }
   if (!await activate(newLogin)) report('오프라인 · 기기에 저장 중');
@@ -173,7 +173,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   };
   window.addEventListener('online', () => { if (!blocked) schedule(); });
   async function checkActive() {
-    if (blocked || !activated) return;
+    if (revoked || !activated) return;
     try { await sync.readServer(4); }
     catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); }
   }
