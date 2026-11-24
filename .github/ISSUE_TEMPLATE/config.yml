@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
-  - name: 🤖 에이전트 작성 가이드
+  - name: 이슈 작성 가이드
     url: https://github.com/Seongseokwon/rpg-game/blob/main/.github/ISSUE_GUIDE.md
-    about: AI 에이전트(Codex/Claude)에게 작업을 위임하는 방법
+    about: 양식을 고르는 방법과 Codex, Claude 호출 방법을 안내합니다. 가능하면 아래 양식을 사용해 주세요.

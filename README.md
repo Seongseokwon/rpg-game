@@ -1,6 +1,22 @@
 # 여신의 샘
 
-세로 모드 방치형 RPG 게임. 단일 HTML 파일로 패키징되어 브라우저에서 실행됩니다.
+세로 모드 방치형 RPG 게임. Vite로 빌드하고 이미지·스크립트는 별도 파일로 제공됩니다. 기존 단일 HTML 빌드는 회귀 검사와 오프라인 확인용으로 유지합니다.
+
+## Vite 개발 및 배포
+
+Node.js 20.19 이상 또는 22.12 이상을 사용합니다. `npm ci`로 의존성을 설치한 뒤, `.env.example`을 `.env`로 복사하고 Supabase 프로젝트 URL과 공개 키를 설정합니다. 서비스 역할 키는 넣지 마세요.
+
+```bash
+npm ci
+cp .env.example .env
+npm run dev
+npm run build
+npm run preview
+```
+
+Vercel에는 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`를 Production과 Preview 환경에 설정합니다. `vercel.json`이 `npm run build`를 실행하며 결과는 `dist/`에 생성됩니다. Preview URL에서 OAuth와 저장을 시험하려면 Supabase의 허용 리디렉션 URL과 Edge Function의 Origin 허용 설정이 필요합니다. Google OAuth 실기기 검증, 기존 기기 강제 로그아웃과 서버 측 게임 상태 검증은 아직 미완료입니다.
+
+`python3 src/pack.py`는 기존 자동 검사 및 단일 HTML을 위한 별도 경로이며 Vercel 빌드에는 사용하지 않습니다.
 
 ## 폴더 구조
 
@@ -180,16 +196,7 @@ python3 src/pack.py
 
 ## 이슈 작성
 
-버그 리포트, 개선 제안, 새 기능 요청 등은 [GitHub 이슈](https://github.com/Seongseokwon/rpg-game/issues/new/choose)에서 양식을 선택하여 작성하세요.
-
-**이슈 양식:**
-- 🐛 버그 리포트
-- 🔧 개선 제안
-- ✨ 새 기능 요청
-- 🎮 기획 / 밸런스
-- 🎨 아트 / UI
-
-**AI 에이전트 활용:** 이슈를 작성한 후 Codex 또는 Claude에게 작업을 위임할 수 있습니다. 자세한 내용은 [AI 에이전트 작성 가이드](.github/ISSUE_GUIDE.md)를 참고하세요.
+버그, 기능 개선, 새 기능, 기획과 밸런스, 아트와 UI는 GitHub 이슈 양식으로 작성하면 됩니다. 작성 방법과 Codex, Claude 호출 방법은 [이슈 작성 가이드](.github/ISSUE_GUIDE.md)를 참고하세요.
 
 ---
 
