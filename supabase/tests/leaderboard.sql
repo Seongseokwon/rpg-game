@@ -1,0 +1,25 @@
+\set ON_ERROR_STOP on
+begin;
+insert into auth.users(id) values ('00000000-0000-0000-0000-0000000000a1'), ('00000000-0000-0000-0000-0000000000a2'), ('00000000-0000-0000-0000-0000000000a3');
+do $$ declare r jsonb; begin
+ -- nicknames: unique ignoring case
+ if public.set_nickname('00000000-0000-0000-0000-0000000000a1', 'Roro2026') <> 'ok' then raise exception 'nickname a1'; end if;
+ if public.set_nickname('00000000-0000-0000-0000-0000000000a2', 'roro2026') <> 'taken' then raise exception 'case-insensitive duplicate allowed'; end if;
+ if public.set_nickname('00000000-0000-0000-0000-0000000000a2', '샘빛') <> 'ok' then raise exception 'nickname a2'; end if;
+ if public.set_nickname('00000000-0000-0000-0000-0000000000a3', '숨은이') <> 'ok' then raise exception 'nickname a3'; end if;
+ -- best score kept; a3 flagged and hidden from others
+ perform public.record_scores('00000000-0000-0000-0000-0000000000a1', 1202, 5000, '{}', null, null);
+ perform public.record_scores('00000000-0000-0000-0000-0000000000a1', 1101, 4000, '{}', null, null);
+ perform public.record_scores('00000000-0000-0000-0000-0000000000a2', 1505, 3000, '{}', null, null);
+ perform public.record_scores('00000000-0000-0000-0000-0000000000a3', 3901, 90000000, '{}', 'power_ceiling', '{"power":90000000}');
+ perform public.record_scores('00000000-0000-0000-0000-0000000000a3', 100, 10, '{}', null, null);
+ if (select score from public.leaderboard_entries where board='stage' and user_id='00000000-0000-0000-0000-0000000000a1') <> 1202 then raise exception 'best score lost'; end if;
+ if not (select hidden from public.leaderboard_entries where board='power' and user_id='00000000-0000-0000-0000-0000000000a3') then raise exception 'hidden not sticky'; end if;
+ if (select count(*) from public.cheat_flags) <> 1 then raise exception 'flag not logged once'; end if;
+ r := public.get_leaderboard('stage', '00000000-0000-0000-0000-0000000000a1');
+ if jsonb_array_length(r->'top') <> 2 or r->'top'->0->>'nickname' <> '샘빛' or (r->'me'->>'rank')::int <> 2 then raise exception 'stage board wrong: %', r; end if;
+ r := public.get_leaderboard('power', '00000000-0000-0000-0000-0000000000a3');
+ if r->'top' @> '[{"nickname":"숨은이"}]' or (r->'me'->>'rank')::int <> 1 then raise exception 'shadow hide wrong: %', r; end if;
+ if r->'top'->0->>'score' <> '5000' then raise exception 'score not text: %', r; end if;
+end $$;
+rollback;

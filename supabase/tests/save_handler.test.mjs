@@ -95,3 +95,77 @@ test('game data outside known bounds is rejected before database write', async (
   }
   assert.equal(m.calls.filter(([url]) => url.includes('/rpc/')).length, 1);
 });
+
+// --- leaderboard (#34) ---
+const save = (extra = {}) => ({ ver:4, level:40, job:0, branch:null, skins:{}, stage:12, step:3, highest:{ stage:12, step:2 },
+  party:['roro','tani'], owned:{ roro:{ star:1 }, tani:{ star:3 } }, train:{ atk:20, hp:0, crit:0, cdmg:0, aspd:0 },
+  gear:Object.fromEntries(['helm','armor','weapon','gloves','boots','cape'].map(k => [k, { lv:6, broken:false, pity:0, extra:0 }])), ...extra });
+function rankMock({ anonymous = false, rpc = {} } = {}) {
+  const calls = [];
+  const fetcher = async (url, opts = {}) => {
+    calls.push([url, opts]);
+    if (url.endsWith('/auth/v1/user')) return Response.json({ id:uid, is_anonymous:anonymous });
+    const name = url.split('/rpc/')[1];
+    if (name in rpc) return typeof rpc[name] === 'function' ? rpc[name](JSON.parse(opts.body)) : Response.json(rpc[name]);
+    return Response.json({ conflict:false, revision:1, server_time:'2026-11-24T00:00:00Z' });
+  };
+  const rpcCall = name => calls.find(([url]) => url.endsWith('/rpc/' + name));
+  return { calls, fetcher, rpcCall };
+}
+const post = (body, op = '') => new Request('https://api.test/save' + op, { method:'POST', headers:auth, body:JSON.stringify(body) });
+
+test('a signed-in save records stage score and server-computed power', async () => {
+  const m = rankMock();
+  const r = await handleSave(post({ base_revision:0, save_ver:4, data:save({ power:999999999 }) }), env, m.fetcher);
+  assert.equal(r.status, 200);
+  const args = JSON.parse(m.rpcCall('record_scores')[1].body);
+  assert.equal(args.p_user_id, uid);
+  assert.equal(args.p_stage, 1202);
+  assert.ok(args.p_power > 0 && args.p_power < 999999999, 'client-sent power is ignored');
+  assert.equal(args.p_flag, null);
+  assert.deepEqual(args.p_detail, { stage:12, step:2, power_ver:1 });
+});
+
+test('guest saves and conflicts are never ranked', async () => {
+  const g = rankMock({ anonymous:true });
+  assert.equal((await handleSave(post({ base_revision:0, save_ver:4, data:save() }), env, g.fetcher)).status, 200);
+  assert.equal(g.rpcCall('record_scores'), undefined);
+  const c = rankMock({ rpc:{ write_game_save:{ conflict:true, revision:5 } } });
+  assert.equal((await handleSave(post({ base_revision:0, save_ver:4, data:save() }), env, c.fetcher)).status, 409);
+  assert.equal(c.rpcCall('record_scores'), undefined);
+});
+
+test('impossible saves are ranked hidden with a cheat rule, not rejected', async () => {
+  for (const [data, rule] of [[save({ highest:{ stage:55, step:1 } }), 'stage_beyond_open'], [save({ party:['roro','miri'] }), 'party_not_owned']]) {
+    const m = rankMock();
+    assert.equal((await handleSave(post({ base_revision:0, save_ver:4, data }), env, m.fetcher)).status, 200);
+    assert.equal(JSON.parse(m.rpcCall('record_scores')[1].body).p_flag, rule);
+  }
+});
+
+test('a failing score write does not fail the save', async () => {
+  const m = rankMock({ rpc:{ record_scores:() => { throw new Error('db down'); } } });
+  assert.equal((await handleSave(post({ base_revision:0, save_ver:4, data:save() }), env, m.fetcher)).status, 200);
+});
+
+test('nickname: format, guests and duplicates', async () => {
+  const bad = await handleSave(post({ nickname:'가' }, '?operation=nickname'), env, rankMock().fetcher);
+  assert.equal(bad.status, 400);
+  assert.equal((await bad.json()).error, 'invalid_nickname');
+  assert.equal((await handleSave(post({ nickname:'샘빛로로' }, '?operation=nickname'), env, rankMock({ anonymous:true }).fetcher)).status, 403);
+  assert.equal((await handleSave(post({ nickname:'샘빛로로' }, '?operation=nickname'), env, rankMock({ rpc:{ set_nickname:'taken' } }).fetcher)).status, 409);
+  const ok = rankMock({ rpc:{ set_nickname:'ok' } });
+  const r = await handleSave(post({ nickname:'  Roro2026 ' }, '?operation=nickname'), env, ok.fetcher);
+  assert.equal(r.status, 200);
+  assert.equal(JSON.parse(ok.rpcCall('set_nickname')[1].body).p_nickname, 'Roro2026');
+});
+
+test('leaderboard read validates the board and passes the guest flag', async () => {
+  const get = board => new Request('https://api.test/save?operation=leaderboard&board=' + board, { headers:auth });
+  assert.equal((await handleSave(get('gold'), env, rankMock().fetcher)).status, 400);
+  const m = rankMock({ anonymous:true, rpc:{ get_leaderboard:{ top:[{ rank:1, nickname:'샘빛', score:'1202' }], me:null } } });
+  const r = await handleSave(get('stage'), env, m.fetcher);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { top:[{ rank:1, nickname:'샘빛', score:'1202' }], me:null, guest:true });
+  assert.deepEqual(JSON.parse(m.rpcCall('get_leaderboard')[1].body), { p_board:'stage', p_user_id:uid });
+});

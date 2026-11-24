@@ -82,5 +82,16 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     saveMeta();
   }
   function discardPending() { storage.removeItem(key); }
-  return { stage, pending, activate, readServer, flush, adoptRevision, rebasePending, discardPending, revision: () => meta.revision };
+  async function leaderboard(board) {
+    const r = await fetcher(`${endpoint}?operation=leaderboard&board=${encodeURIComponent(board)}`, { headers: await headers() });
+    if (!r.ok) throw new Error(`cloud_leaderboard_${r.status}`);
+    return await r.json();
+  }
+  // Resolves { nickname } or { error, message? }; the server owns the naming rules.
+  async function setNickname(nickname) {
+    const r = await fetcher(`${endpoint}?operation=nickname`, { method: 'POST', headers: await headers(), body: JSON.stringify({ nickname }) });
+    const result = await r.json().catch(() => ({}));
+    return r.ok ? result : { error: result.error || `http_${r.status}`, message: result.message };
+  }
+  return { stage, pending, activate, readServer, flush, adoptRevision, rebasePending, discardPending, leaderboard, setNickname, revision: () => meta.revision };
 }

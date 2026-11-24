@@ -51,5 +51,6 @@
   "navSkill": "nav-skill.png",
   "navShop": "nav-shop.png",
   "hudMail": "hud-mail.png",
-  "hudSettings": "hud-settings.png"
+  "hudSettings": "hud-settings.png",
+  "hudRank": "hud-rank.png"
 }

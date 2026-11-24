@@ -41,3 +41,15 @@ test('broken gear and plus extra feed stats', () => {
   s.gear.weapon.extra = 7.5; assert.equal(R.gearStatOf(s, 'weapon'), base + 7.5);
   s.gear.weapon.broken = true; assert.equal(R.gearStatOf(s, 'weapon'), 0);
 });
+
+test('nickname rule: Korean 2-10, English/digits 4-16, letters required, reserved and blocked words', () => {
+  for (const ok of ['샘빛', '샘빛로로', 'Roro', 'Roro2026', 'abcdefghijklmnop', '로로7', 'Sigma9']) assert.equal(R.nicknameError(ok), null, ok);
+  for (const bad of ['가', '가나다라마바사아자차카', 'abc', 'abcdefghijklmnopq', '1234', 'ab cd', '로로!', '운영자', 'admin1', 'GMroro', '시발로']) assert.ok(R.nicknameError(bad), bad);
+});
+
+test('stage score and power ceiling', () => {
+  assert.equal(R.stageScoreOf({ highest: { stage: 12, step: 7 } }), 1207);
+  assert.equal(R.stageScoreOf({}), 0);
+  const s = fresh(300); for (const k of R.SLOTS) s.gear[k].lv = 25;
+  assert.ok(R.powerV1(s) < R.powerCeiling(), 'strong legit roro stays under the cheat ceiling');
+});

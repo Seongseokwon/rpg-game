@@ -43,6 +43,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   let activated = false;
   let revoked = false;
   let timer;
+  window.__cloudRank = { leaderboard: board => sync.leaderboard(board), setNickname: name => sync.setNickname(name) };
   const indicator = document.getElementById('cloud-state');
   const dialog = document.getElementById('cloud-conflict');
   const conflictStatus = document.getElementById('cloud-conflict-status');
