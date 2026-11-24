@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory() as temp:
               if (!localStorage.getItem('goddess-spring-v03')) localStorage.setItem('goddess-spring-v03', JSON.stringify({ver:4,gold:999999}));
               const session = () => ({access_token:'fake', user:{id,is_anonymous:true}});
               window.__fakeSDK = {createClient: () => ({auth:{
-                getSession: async () => ({data:{session:localStorage.getItem('mock-login') ? session() : null}}),
+                getSession: async () => ({data:{session:localStorage.getItem('mock-login') && !sessionStorage.getItem('mock-session-removed') ? session() : null}}),
                 signInAnonymously: async () => {localStorage.setItem('mock-login','1'); return {data:{session:session()}}},
                 signInWithOAuth: async () => {window.__oauthCalled = true; return {error:null}},
                 signOut: async () => {localStorage.removeItem('mock-login'); return {error:null}}
@@ -55,6 +55,12 @@ with tempfile.TemporaryDirectory() as temp:
             assert page.locator('#cur-gold span').text_content() == '0'
             assert page.evaluate("JSON.parse(localStorage.getItem('goddess-spring-v03')).gold") == 999999
             assert page.evaluate("window.__CLOUD_SAVE_KEY") == 'goddess-spring-account-v1:test-account'
+            page.reload(); page.wait_for_function("document.getElementById('cloud-start').hidden && !!window.__persistGame")
+            page.evaluate("sessionStorage.setItem('mock-session-removed','1'); document.dispatchEvent(new Event('visibilitychange'))")
+            page.wait_for_function("document.getElementById('cloud-start-status').textContent.includes('다른 기기')")
+            assert page.evaluate("localStorage.getItem('mock-login')") is None
+            assert page.evaluate("Object.keys(localStorage).some(k => k.endsWith(':pending'))")
+            page.evaluate("sessionStorage.removeItem('mock-session-removed'); localStorage.setItem('mock-login','1')")
             page.reload(); page.wait_for_function("document.getElementById('cloud-start').hidden")
             page.evaluate("""() => {
               localStorage.setItem('goddess-spring-account-v1:test-account', JSON.stringify({ver:4,gold:42}));

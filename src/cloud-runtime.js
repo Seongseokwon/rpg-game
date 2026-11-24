@@ -16,7 +16,12 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     },
     accessToken: async () => {
       const { data, error } = await client.auth.getSession();
-      if (error || !data.session || data.session.user.id !== id) throw new Error('account_changed');
+      if (error) {
+        // Auth can remove a revoked session while refreshing its token; network failures remain offline.
+        if (['refresh_token_not_found', 'refresh_token_already_used', 'session_not_found'].includes(error.code)) throw new Error('session_replaced');
+        throw new Error('session_unavailable');
+      }
+      if (!data.session || data.session.user.id !== id) throw new Error('session_replaced');
       return data.session.access_token;
     }
   });
