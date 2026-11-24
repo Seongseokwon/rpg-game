@@ -300,7 +300,10 @@ function load() {
     ensureTrain();
     if ((S.ver||0) < SAVE_VER) resetCompanions(true);
     ensureSkins();
-    for (const skin of SKINS) if (!S.owned[skin.hero]) delete S.skins[skin.id];
+    for (const skin of SKINS) if (!S.owned[skin.hero]) {
+      delete S.skins[skin.id];
+      if (S.skinEq[skin.hero] === skin.id) delete S.skinEq[skin.hero];
+    }
     S.speed = 1;
     applyTestWealth(false);
     ensureMail();
@@ -3476,7 +3479,7 @@ function grantOffline() {
 }
 function idleRewardHtml(r) {
   const row = (art, label, v) => `<li><img src="${ART[art]||''}" alt=""><span>${label}</span><b>${fmt(v)}</b></li>`;
-  return `<ul class="idle-rewards">${row('gold','골드',r.gold)}${row('stone','샘빛돌',r.stone)}${row('star','별 구슬',r.star)}<li><span class="exp-ico" aria-hidden="true">EXP</span><span>경험치</span><b>${fmt(r.exp)}</b></li></ul>`;
+  return `<ul class="idle-rewards">${row('gold','골드',r.gold)}${row('stone','샘빛돌',r.stone)}${row('star','별 구슬',r.star)}${row('exp','경험치',r.exp)}</ul>`;
 }
 function showOfflineModal() {
   const r = S.pendingOffline;

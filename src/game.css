@@ -1436,7 +1436,6 @@ button:focus-visible, input:focus-visible {
 .idle-rewards img { width: 24px; height: 24px; object-fit: contain; }
 .idle-rewards span { text-align: left; }
 .idle-rewards b { font-variant-numeric: tabular-nums; }
-.exp-ico { font-size: 10px; font-weight: 800; color: #fff; background: #4a805a; border-radius: 6px; text-align: center; padding: 3px 0; }
 .offline-btns { display: flex; gap: 8px; margin-top: 8px; }
 .offline-btns .ok { flex: 1; width: auto; margin: 0; }
 #offline-double { flex: 1; min-height: 44px; border: 0; border-radius: 9px; background: linear-gradient(180deg, #7b5cff, #4a2ad0); color: #fff; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
@@ -1521,9 +1520,6 @@ button:focus-visible, input:focus-visible {
   #panel.battle-mode { display: none; }
   #field-wrap { position: relative; flex: 1 1 auto; }
   #battle-scene { flex: 1 1 auto; }
-  #battle-party { position: absolute; z-index: 6; right: 8px; top: 8px; margin: 0; padding: 0; border: 0; color: #f4e8ce; }
-  #battle-party summary { cursor: pointer; font-size: 11px; padding: 5px; background: #173323; border-radius: 6px; }
-  #battle-party-list { background: #f4e8ce; padding: 8px; border-radius: 8px; color: #362816; width: min(290px, 75vw); }
 }
 #speeds { display: none; }
 #stage-goal { font-size: 11px; color: #c9b882; margin-top: 3px; }
@@ -1537,3 +1533,10 @@ button:focus-visible, input:focus-visible {
 #summon-showcase { min-height: 0; isolation: isolate; }
 #summon-showcase::before { content: ''; position: absolute; inset: -16px; background: var(--summon-image) center / cover no-repeat; filter: blur(12px) brightness(.45); z-index: -1; }
 @media (max-width: 599px) { .summon-bg { object-fit: contain; mask-image: none; } }
+
+.shop-skin .info span { display: block; }
+
+/* Party status floats over the scene instead of the stage header. */
+#battle-party { position: absolute; z-index: 6; left: 10px; bottom: 72px; top: auto; right: auto; margin: 0; padding: 0; border: 0; color: #f4e8ce; }
+#battle-party summary { cursor: pointer; font-size: 11px; padding: 5px; background: #173323; border-radius: 6px; }
+#battle-party-list { position: absolute; bottom: 100%; left: 0; max-height: 40vh; overflow: auto; background: #f4e8ce; padding: 8px; border-radius: 8px; color: #362816; width: min(290px, 75vw); }
