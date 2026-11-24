@@ -2316,6 +2316,7 @@ function defaultState() {
 let S = defaultState();
 let loadFailed = false;
 let saveTooNew = false;
+let corruptRecovered = false;
 let enhFx = null;
 let skillSheetOpen = false;
 let skillSheetId = null;
@@ -2358,6 +2359,16 @@ function load() {
     const d = migrateSave(JSON.parse(raw));
     S = Object.assign(defaultState(), d);
     S.gear = Object.assign(defaultState().gear, d.gear || {});
+    if (!S.owned || typeof S.owned !== 'object' || Array.isArray(S.owned) || !Array.isArray(S.party)) throw new Error('invalid companion data');
+    const invalidIds = Object.keys(S.owned).some(id => !Object.hasOwn(HEROES, id)) || S.party.some(id => !Object.hasOwn(HEROES, id));
+    if (invalidIds) {
+      // Preserve the unmodified save before dropping IDs this build cannot use.
+      const backup = SAVE_KEY + '-unknown-heroes';
+      if (!localStorage.getItem(backup)) localStorage.setItem(backup, raw);
+      S.owned = Object.fromEntries(Object.entries(S.owned).filter(([id]) => Object.hasOwn(HEROES, id)));
+    }
+    if (!S.owned.roro) S.owned.roro = {star:1, shards:0};
+    S.party = ['roro', ...new Set(S.party.filter(id => id !== 'roro' && Object.hasOwn(HEROES, id) && S.owned[id]))].slice(0, 4);
     if (!S.skillLv) S.skillLv = {};
     if (!S.skins) S.skins = {};
     if (!S.skinEq) S.skinEq = {};
@@ -2377,15 +2388,21 @@ function load() {
     applyTestWealth(false);
     ensureMail();
   } catch (e) {
-    // Never let the 5 s autosave silently replace a save we failed to read.
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (raw) localStorage.setItem(SAVE_KEY + '-corrupt-' + Date.now(), raw);
-    } catch (e2) {}
+    // Future saves are preserved untouched; corrupt saves are replaced only after backup succeeds.
+    loadFailed = true;
+    let raw = null;
+    try { raw = localStorage.getItem(SAVE_KEY); } catch (storageError) {}
     S = defaultState();
     applyTestWealth(false);
     ensureMail();
-    loadFailed = true;
+    if (!saveTooNew && raw) {
+      try {
+        localStorage.setItem(SAVE_KEY + '-corrupt-' + Date.now(), raw);
+        localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+        corruptRecovered = true;
+        loadFailed = false;
+      } catch (backupError) { /* Do not overwrite the original if backup failed. */ }
+    }
   }
 }
 function resetCompanions(fromMigrate) {
@@ -6546,7 +6563,9 @@ Promise.resolve(loadImages()).then(() => {
   resetPartyCombat();
   beginAdvance(0.45);
   grantOffline();
-  if (loadFailed) toast(saveTooNew ? '새 버전의 저장입니다. 최신 버전으로 새로고침해 주세요.' : '저장 데이터를 읽지 못했습니다. 기존 데이터는 따로 보관했습니다.');
+  if (saveTooNew) toast('새 버전의 저장입니다. 최신 버전으로 새로고침해 주세요.');
+  else if (corruptRecovered) toast('저장 데이터를 읽지 못해 새로 시작합니다. 기존 데이터는 따로 보관했습니다.');
+  else if (loadFailed) toast('저장 데이터를 백업하지 못해 저장이 중지되었습니다.');
   renderUI();
   resizeCanvas();
   window.addEventListener('resize', resizeCanvas);

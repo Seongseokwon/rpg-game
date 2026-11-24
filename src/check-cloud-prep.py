@@ -31,6 +31,23 @@ with tempfile.TemporaryDirectory() as temp:
                 state = page.evaluate('__gs.state()')
                 assert state['ver'] == 4 and state['party'] == old['party'] and state['owned']['hwasan'] == old['owned']['hwasan']
                 assert state['gold'] == 1234 and state['gear']['weapon']['lv'] == 8
+            # Legacy IDs are not playable, but the original remains recoverable.
+            legacy = {'ver':2, 'gold':1234, 'party':['roro','removed','miri'],
+                      'owned':{'roro':{'star':1,'shards':0}, 'removed':{'star':2,'shards':4}, 'miri':{'star':2,'shards':3}}}
+            raw_legacy = json.dumps(legacy)
+            page.evaluate("([key, val]) => localStorage.setItem(key, val)", ['goddess-spring-v03', raw_legacy])
+            page.reload(); page.wait_for_function('window.__gs'); page.wait_for_timeout(300)
+            assert page.evaluate("__gs.state().party") == ['roro', 'miri']
+            assert page.evaluate("!('removed' in __gs.state().owned)")
+            assert page.evaluate("localStorage.getItem('goddess-spring-v03-unknown-heroes')") == raw_legacy
+            bad = '{broken JSON'
+            page.evaluate("([key, val]) => localStorage.setItem(key, val)", ['goddess-spring-v03', bad])
+            page.reload(); page.wait_for_function('window.__gs')
+            assert page.evaluate("Object.keys(localStorage).filter(k => k.startsWith('goddess-spring-v03-corrupt-')).length") == 1
+            page.evaluate('__gs.state().gold = 777; __gs.save()')
+            page.reload(); page.wait_for_function('window.__gs')
+            assert page.evaluate('__gs.state().gold') == 777
+            assert page.evaluate("Object.keys(localStorage).filter(k => k.startsWith('goddess-spring-v03-corrupt-')).length") == 1
             future = json.dumps({'ver':999, 'party':['roro'], 'gold':8765})
             page.evaluate("([key, val]) => localStorage.setItem(key, val)", ['goddess-spring-v03', future])
             page.reload(); page.wait_for_function('window.__gs')

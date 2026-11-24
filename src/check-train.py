@@ -142,7 +142,7 @@ def main() -> int:
         check(isinstance(boot.get("train"), dict) and boot.get("hasTrainKeys"),
               "old-save train migration", str(boot.get("train")))
         check(boot.get("ver") == 4, "save version migrated to 4", str(boot.get("ver")))
-        check(boot.get("party") == ["roro"], "ver 3 party reset to 로로", str(boot.get("party")))
+        check(boot.get("party") == ["roro", "miri"], "ver 3 party preserved", str(boot.get("party")))
         check(boot.get("gold") >= 100_000_000, "TEST_WEALTH gold applied", str(boot.get("gold")))
 
         page.evaluate("() => window.__gs.tab('train')")
