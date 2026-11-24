@@ -1,67 +1,21 @@
 #!/usr/bin/env python3
+import argparse
 import base64
+import json
+import os
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 src = root / "src"
 art = root / "art"
-out = root / "index.html"
+parser = argparse.ArgumentParser(description="Pack the game into a single HTML file")
+parser.add_argument("--prod", action="store_true", help="disable debug/test entry points")
+parser.add_argument("--cloud", action="store_true", help="enable experimental cloud sign-in screen")
+parser.add_argument("--output", type=Path, default=root / "index.html")
+args = parser.parse_args()
+out = args.output
 
-ART_MAP = {
-    "bg": "bg-forest.jpg",
-    "bgMine": "bg-mine.jpg",
-    "bgSky": "bg-sky.jpg",
-    "roro": "roro.png",
-    "miri": "miri.png",
-    "tani": "tani.png",
-    "haneul": "haneul.png",
-    "danbi": "danbi.png",
-    "toto": "toto.png",
-    "saebyeol": "saebyeol.png",
-    "iseul": "iseul.png",
-    "haram": "haram.png",
-    "noel": "noel.png",
-    "bulssi": "bulssi.png",
-    "hwasan": "hwasan.png",
-    "seori": "seori.png",
-    "bingha": "bingha.png",
-    "nunhwa": "nunhwa.png",
-    "saebyeolXmas": "saebyeol-xmas.png",
-    "noelXmas": "noel-xmas.png",
-    "nunhwaXmas": "nunhwa-xmas.png",
-    "haneulXmas": "haneul-xmas.png",
-    "chani": "chani.png",
-    "sujeong": "sujeong.png",
-    "hari": "hari.png",
-    "byeorak": "byeorak.png",
-    "eunbit": "eunbit.png",
-    "gureum": "gureum.png",
-    "slime": "slime.png",
-    "mushroom": "mushroom.png",
-    "wolf": "wolf.png",
-    "kingslime": "kingslime.png",
-    "summonBgWide": "summon-bg-wide.webp",
-    "summonBgPortrait": "summon-bg-portrait.webp",
-    "gold": "cur-gold.png",
-    "exp": "cur-exp.png",
-    "stone": "cur-stone.png",
-    "star": "cur-star.png",
-    "helm": "gear-helm.png",
-    "armor": "gear-armor.png",
-    "weapon": "gear-weapon.png",
-    "gloves": "gear-gloves.png",
-    "boots": "gear-boots.png",
-    "cape": "gear-cape.png",
-    "avatar": "avatar-roro.png",
-    "navBattle": "nav-battle.png",
-    "navEnhance": "nav-enhance.png",
-    "navTrain": "nav-train.png",
-    "navParty": "nav-party.png",
-    "navSkill": "nav-skill.png",
-    "navShop": "nav-shop.png",
-    "hudMail": "hud-mail.png",
-    "hudSettings": "hud-settings.png",
-}
+ART_MAP = json.loads((src / "art-map.json").read_text(encoding="utf-8"))
 
 def data_uri(path: Path, mime: str = "") -> str:
     raw = path.read_bytes()
@@ -92,7 +46,36 @@ css = (src / "game.css").read_text(encoding='utf-8').replace(
 font_license = (art / font.with_name("OFL-Jua.txt")).read_text(encoding='utf-8').strip()
 css = f"/*\n{font_license}\n*/\n{css}"
 js = (src / "game.js").read_text(encoding='utf-8')
+if args.prod:
+    test_flag = "const TEST_MODE = /[?&]test(=|&|$)/.test(location.search);"
+    start = "window.__gs = {"
+    end = "\n\n\nfunction initializeStoredGame()"
+    if js.count(test_flag) != 1 or js.count(start) != 1 or js.count(end) != 1:
+        raise SystemExit("production build markers are missing or ambiguous")
+    js = js.replace(test_flag, "const TEST_MODE = false;", 1)
+    before, rest = js.split(start, 1)
+    _, after = rest.split(end, 1)
+    js = before + end + after
 shell = (src / "shell.html").read_text(encoding='utf-8')
 html = shell.replace("/*__CSS__*/", css).replace("/*__ART__*/", art_js).replace("/*__JS__*/", js)
+if args.cloud:
+    url = os.environ.get("SUPABASE_URL", "")
+    key = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "")
+    if not url.startswith("https://") or not key:
+        raise SystemExit("--cloud requires SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY")
+    config = json.dumps({"url": url.rstrip("/"), "key": key}, ensure_ascii=True).replace("<", "\\u003c")
+    splash = data_uri(art / "splash-well.webp")
+    start_css = (src / "cloud-start.css").read_text(encoding="utf-8")
+    vendor = (src / "vendor/supabase-2.49.8.js").read_text(encoding="utf-8")
+    start_js = (src / "cloud-start.js").read_text(encoding="utf-8")
+    cloud_sync = (src / "cloud-sync.mjs").read_text(encoding="utf-8").replace('export function createCloudSync', 'function createCloudSync', 1)
+    cloud_runtime = (src / "cloud-runtime.js").read_text(encoding="utf-8")
+    cloud_html = (src / "cloud-start.html").read_text(encoding="utf-8").replace("SPLASH", splash)
+    conflict_html = (src / "cloud-conflict.html").read_text(encoding="utf-8")
+    payload = '<style>' + start_css + '</style>' + cloud_html + conflict_html + '<script>' + vendor + '\nwindow.__CLOUD_CONFIG=' + config + ';\n' + cloud_sync + '\n' + cloud_runtime + '\n' + start_js + '</script>'
+    html = html.replace('<div id="balance-debug"></div>', '<div id="balance-debug"></div><div id="cloud-account"><p id="cloud-account-label"></p><button type="button" id="cloud-connect">Google 계정 연결</button><button type="button" id="cloud-logout">로그아웃</button><p id="cloud-account-status" role="status"></p></div>', 1)
+    html = html.replace('<div id="hud-actions">', '<button type="button" id="cloud-state" aria-label="클라우드 저장 상태">클라우드 연결 중</button><div id="hud-actions">', 1)
+    html = html.replace('<script>window.__ART = {', payload + '<script>window.__ART = {', 1)
+out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(html, encoding='utf-8')
 print("packed", out, "bytes", out.stat().st_size, "art keys", len(ART_MAP))

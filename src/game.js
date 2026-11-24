@@ -1,6 +1,6 @@
 'use strict';
 
-const SAVE_KEY = 'goddess-spring-v03';
+let SAVE_KEY = 'goddess-spring-v03';
 const GAME_FONT = 'Jua, "Noto Sans CJK KR", sans-serif';
 const SLOTS = ['helm','armor','weapon','gloves','boots','cape'];
 const SLOT_KR = {helm:'투구', armor:'갑옷', weapon:'무기', gloves:'장갑', boots:'신발', cape:'망토'};
@@ -268,6 +268,8 @@ function defaultState() {
 
 let S = defaultState();
 let loadFailed = false;
+let saveTooNew = false;
+let corruptRecovered = false;
 let enhFx = null;
 let skillSheetOpen = false;
 let skillSheetId = null;
@@ -275,19 +277,51 @@ let skillPreviewTimer = 0;
 let rosterFilter = '전체';
 let curAnim = { gold:null, stone:null, star:null };
 
-function save() {
+function save(urgent = true) {
+  if (loadFailed) return;
   const now = Date.now();
   // Frozen while an offline reward is unclaimed; never moves backwards when the clock is rolled back.
   if (!S.pendingOffline && now >= (S.lastSeen || 0)) S.lastSeen = now;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); if (window.__cloudStage) window.__cloudStage(S, urgent); } catch (e) {}
+}
+// Historical formats need no destructive conversion; preserve existing player data.
+const SAVE_MIGRATIONS = {
+  0: data => data,
+  1: data => data,
+  2: data => data,
+  3: data => data,
+};
+function migrateSave(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('invalid save');
+  let ver = data.ver == null ? 0 : data.ver;
+  if (!Number.isInteger(ver) || ver < 0) throw new Error('invalid save version');
+  if (ver > SAVE_VER) { saveTooNew = true; throw new Error('newer save version'); }
+  let migrated = { ...data };
+  while (ver < SAVE_VER) {
+    const migrate = SAVE_MIGRATIONS[ver];
+    if (!migrate) throw new Error('missing save migration');
+    migrated = migrate(migrated);
+    migrated.ver = ++ver;
+  }
+  return migrated;
 }
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return;
-    const d = JSON.parse(raw);
+    const d = migrateSave(JSON.parse(raw));
     S = Object.assign(defaultState(), d);
     S.gear = Object.assign(defaultState().gear, d.gear || {});
+    if (!S.owned || typeof S.owned !== 'object' || Array.isArray(S.owned) || !Array.isArray(S.party)) throw new Error('invalid companion data');
+    const invalidIds = Object.keys(S.owned).some(id => !Object.hasOwn(HEROES, id)) || S.party.some(id => !Object.hasOwn(HEROES, id));
+    if (invalidIds) {
+      // Preserve the unmodified save before dropping IDs this build cannot use.
+      const backup = SAVE_KEY + '-unknown-heroes';
+      if (!localStorage.getItem(backup)) localStorage.setItem(backup, raw);
+      S.owned = Object.fromEntries(Object.entries(S.owned).filter(([id]) => Object.hasOwn(HEROES, id)));
+    }
+    if (!S.owned.roro) S.owned.roro = {star:1, shards:0};
+    S.party = ['roro', ...new Set(S.party.filter(id => id !== 'roro' && Object.hasOwn(HEROES, id) && S.owned[id]))].slice(0, 4);
     if (!S.skillLv) S.skillLv = {};
     if (!S.skins) S.skins = {};
     if (!S.skinEq) S.skinEq = {};
@@ -298,7 +332,6 @@ function load() {
     S.chestStored = Math.max(0, Math.min(CHEST_MAX, S.chestStored|0));
     S.gachaPity = Math.max(0, Math.min(PITY_HARD, S.gachaPity|0));
     ensureTrain();
-    if ((S.ver||0) < SAVE_VER) resetCompanions(true);
     ensureSkins();
     for (const skin of SKINS) if (!S.owned[skin.hero]) {
       delete S.skins[skin.id];
@@ -308,15 +341,21 @@ function load() {
     applyTestWealth(false);
     ensureMail();
   } catch (e) {
-    // Never let the 5 s autosave silently replace a save we failed to read.
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (raw) localStorage.setItem(SAVE_KEY + '-corrupt-' + Date.now(), raw);
-    } catch (e2) {}
+    // Future saves are preserved untouched; corrupt saves are replaced only after backup succeeds.
+    loadFailed = true;
+    let raw = null;
+    try { raw = localStorage.getItem(SAVE_KEY); } catch (storageError) {}
     S = defaultState();
     applyTestWealth(false);
     ensureMail();
-    loadFailed = true;
+    if (!saveTooNew && raw) {
+      try {
+        localStorage.setItem(SAVE_KEY + '-corrupt-' + Date.now(), raw);
+        localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+        corruptRecovered = true;
+        loadFailed = false;
+      } catch (backupError) { /* Do not overwrite the original if backup failed. */ }
+    }
   }
 }
 function resetCompanions(fromMigrate) {
@@ -1392,7 +1431,7 @@ function advanceStep() {
     S.farmBoss = false;
     S.wave = 1;
     markHighest();
-    save();
+    save(false);
     beginAdvance(0.75);
     battle.bossActive = false;
     return;
@@ -1400,7 +1439,7 @@ function advanceStep() {
     S.step++; S.wave = 1; S.farmBoss = false; S.pendingStage = false;
   }
   markHighest();
-  save();
+  save(wasBoss);
   beginAdvance(0.75);
   battle.bossActive = false;
 }
@@ -4466,23 +4505,31 @@ window.__gs = {
 };
 
 
-load();
-ensureSkins();
-ensureMail();
-applyTestWealth(false);
-Promise.resolve(loadImages()).then(() => {
+function initializeStoredGame() {
+  SAVE_KEY = window.__CLOUD_SAVE_KEY || SAVE_KEY;
+  load();
+  ensureSkins();
+  ensureMail();
+  applyTestWealth(false);
+}
+if (!window.__startGate) initializeStoredGame();
+Promise.all([loadImages(), window.__startGate || Promise.resolve()]).then(() => {
+  if (window.__startGate) initializeStoredGame();
+  if (window.__startGate) window.__persistGame = save;
   applyArt();
   bind();
   setTab('battle');
   resetPartyCombat();
   beginAdvance(0.45);
   grantOffline();
-  if (loadFailed) toast('저장 데이터를 읽지 못해 새로 시작합니다. 기존 데이터는 따로 보관했습니다.');
+  if (saveTooNew) toast('새 버전의 저장입니다. 최신 버전으로 새로고침해 주세요.');
+  else if (corruptRecovered) toast('저장 데이터를 읽지 못해 새로 시작합니다. 기존 데이터는 따로 보관했습니다.');
+  else if (loadFailed) toast('저장 데이터를 백업하지 못해 저장이 중지되었습니다.');
   renderUI();
   resizeCanvas();
   window.addEventListener('resize', resizeCanvas);
   loop(performance.now());
-  setInterval(save, 5000);
+  setInterval(() => save(false), 5000);
   renderChest();
   setInterval(() => tickChest(), 1000);
   // Returning to a tab the browser froze: settle the gap like a fresh boot.

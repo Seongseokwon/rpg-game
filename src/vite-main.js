@@ -1,0 +1,17 @@
+import './game.css';
+import './cloud-start.css';
+import { createClient } from '@supabase/supabase-js';
+import { createCloudSync } from './cloud-sync.mjs';
+import { art } from 'virtual:game-art';
+import splashUrl from '../art/splash-well.webp';
+
+window.__ART = art;
+window.__CLOUD_CONFIG = { url: __SUPABASE_URL__, key: __SUPABASE_PUBLISHABLE_KEY__ };
+window.SupabaseSDK = { createClient };
+window.createCloudSync = createCloudSync;
+document.getElementById('cloud-start').style.setProperty('--cloud-splash', `url("${splashUrl}")`);
+(async () => {
+  await import('./cloud-runtime.js');
+  await import('./cloud-start.js');
+  await import('./game.js');
+})().catch(() => { document.getElementById('cloud-start-status').textContent = '게임을 불러오지 못했습니다. 새로고침해 주세요.'; });
