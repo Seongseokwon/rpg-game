@@ -2,10 +2,12 @@ import './game.css';
 import './cloud-start.css';
 import { createClient } from '@supabase/supabase-js';
 import { createCloudSync } from './cloud-sync.mjs';
+import * as rules from './rules.js';
 import { art } from 'virtual:game-art';
 import splashUrl from '../art/splash-well.webp';
 
 window.__ART = art;
+Object.assign(window, rules); // game.js reads the shared rules as globals, same as the packed build
 window.__CLOUD_CONFIG = { url: __SUPABASE_URL__, key: __SUPABASE_PUBLISHABLE_KEY__ };
 window.SupabaseSDK = { createClient };
 window.createCloudSync = createCloudSync;
