@@ -60,11 +60,11 @@ def main() -> int:
         r = js(f"__gs.away(3*{H})")
         check(abs(r["hours"] - 3) < 0.01 and (r["stage"], r["step"]) == (10, 4), "3h away farms 10-4 for 3h", r)
         exp = js("__gs.idleReward(3, 10, 4)")
-        check(r["gold"] == 132000 and exp["gold"] == 132000 and r["stone"] == 120 and r["star"] == 45 and r["exp"] == 2160,
-              "3h formula: gold 132,000 (44k/h), stone 120, star 45, exp 2,160", r)
+        check(r["gold"] == 330000 and exp["gold"] == 330000 and r["stone"] == 300 and r["star"] == 45 and r["exp"] == 5400,
+              "3h formula: gold 330,000 (110k/h), stone 300, star 45, exp 5,400", r)
         check(js("document.getElementById('offline-modal').open") and js(wealth) == w0, "popup shown, nothing paid before claim")
         body = js("document.getElementById('offline-body').innerText")
-        check("10-4" in body and "132,000" in body.replace("13.2만", "132,000") or "13.2만" in body, "popup shows step and totals", body[:80])
+        check("10-4" in body and "330,000" in body.replace("33만", "330,000") or "33만" in body, "popup shows step and totals", body[:80])
 
         # reload: same pending, still unpaid, no extra time added
         pg.reload(); pg.wait_for_function("window.__gs"); pg.wait_for_timeout(300)
@@ -78,18 +78,18 @@ def main() -> int:
         # double once in ?test, paid on claim
         js("__gs.doubleOffline(); __gs.doubleOffline()")
         r3 = js("__gs.state().pendingOffline")
-        check(r3["doubled"] and r3["gold"] == 264000 and r3["star"] == 90 and js("document.getElementById('offline-double').hidden"), "2x applies once and hides the button", r3)
+        check(r3["doubled"] and r3["gold"] == 660000 and r3["star"] == 90 and js("document.getElementById('offline-double').hidden"), "2x applies once and hides the button", r3)
         before = js(wealth)
         js("__gs.claimOffline()")
         after = js(wealth)
-        check(after["gold"] - before["gold"] == 264000 and after["star"] - before["star"] == 90 and after["stone"] - before["stone"] == 240,
+        check(after["gold"] - before["gold"] == 660000 and after["star"] - before["star"] == 90 and after["stone"] - before["stone"] == 600,
               "claim pays doubled reward", {k: after[k] - before[k] for k in ("gold", "stone", "star")})
         r = js("(() => { const s=__gs.state(); return { pending: s.pendingOffline, ago: Date.now() - s.lastSeen }; })()")
         check(r["pending"] is None and 0 <= r["ago"] < 2000, "claim clears pending and sets lastSeen to now", r)
 
         # cap at 8h
         r = js(f"__gs.away(9*{H})")
-        check(abs(r["hours"] - 8) < 1e-9 and r["gold"] == 352000 and r["star"] == 120, "9h away pays the 8h cap", r)
+        check(abs(r["hours"] - 8) < 1e-9 and r["gold"] == 880000 and r["star"] == 120, "9h away pays the 8h cap", r)
         js("__gs.claimOffline()")
 
         # clock rolled back

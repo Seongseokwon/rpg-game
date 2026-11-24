@@ -110,6 +110,26 @@ def main() -> int:
                    mainBottom: m.getBoundingClientRect().bottom, navTop: document.getElementById('nav').getBoundingClientRect().top }; }""")
         check(r["rows"] == 4 and r["listBottom"] <= min(r["mainBottom"], r["navTop"]), "#8 4-member party health visible above nav", r)
         check(not errs, "no page errors", errs)
+        pg.context.close()
+
+        # phase-1: back-row melee wave reaches the front enemy column (ENGAGE_X = 318)
+        pg, errs = page("?test")
+        pg.evaluate("__gs.state().party = ['roro']; __gs.grant('tani',1,0)")
+        back_x = pg.evaluate("__gs.layout().find(u => u.id === 'tani').x")
+        ends = []
+        for _ in range(60):
+            ends += [w["end"] for w in pg.evaluate("__gs.waves()") if abs(w["from"] - (back_x + 22)) < 1]
+            pg.wait_for_timeout(250)
+        check(back_x == 88 and ends and min(ends) >= 318, "back-row tani wave reaches enemies", {"x": back_x, "ends": sorted(set(round(e) for e in ends))[:5]})
+
+        # phase-1: job and branch effects reach combat stats
+        r = pg.evaluate("""() => { const s = __gs.state(); const j0 = s.job, b0 = s.branch;
+          s.job = 0; s.branch = null; const sk0 = __gs.heroStats('roro').sk, def0 = __gs.heroStats('roro').def;
+          s.job = 1; const sk1 = __gs.heroStats('roro').sk;
+          s.job = 2; s.branch = 'guard'; const defG = __gs.heroStats('roro').def;
+          s.job = j0; s.branch = b0; return { sk0, sk1, def0, defG }; }""")
+        check(abs(r["sk1"] - r["sk0"] - 0.15) < 1e-9 and abs(r["defG"] / r["def0"] - 1.2) < 1e-9, "job 1 +15% skill, guard +20% def", r)
+        check(not errs, "no page errors (phase-1)", errs)
         browser.close()
 
     print("---")

@@ -2324,12 +2324,12 @@ let skillPreviewTimer = 0;
 let rosterFilter = '전체';
 let curAnim = { gold:null, stone:null, star:null };
 
-function save() {
+function save(urgent = true) {
   if (loadFailed) return;
   const now = Date.now();
   // Frozen while an offline reward is unclaimed; never moves backwards when the clock is rolled back.
   if (!S.pendingOffline && now >= (S.lastSeen || 0)) S.lastSeen = now;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); if (window.__cloudStage) window.__cloudStage(S); } catch (e) {}
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); if (window.__cloudStage) window.__cloudStage(S, urgent); } catch (e) {}
 }
 // Historical formats need no destructive conversion; preserve existing player data.
 const SAVE_MIGRATIONS = {
@@ -2499,7 +2499,7 @@ function playerStats() {
     const lv = S.gear[s].broken ? 0 : S.gear[s].lv;
     if (lv>=5) n5++; if (lv>=10) n10++; if (lv>=15) n15++; if (lv>=20) n20++; if (lv>=25) n25++;
   }
-  let atkP = 0, skP = sk;
+  let atkP = 0, skP = sk + (S.job>=1 ? 0.15 : 0);
   if (n25===6) skP += 0.40;
   else if (n20>=6) { atkP += 0.15; skP += 0.25; }
   else if (n20>=3) atkP += 0.15;
@@ -2519,7 +2519,7 @@ function playerStats() {
     trainAtk: tb.atk,
     atk: gearAtk * skinAtkMul + tb.atk,
     hp: (hp + tb.hp) * skinHpMul,
-    def, crit: Math.min(0.75, crit + sb.crit/100 + tb.crit),
+    def: def * (S.branch==='guard' ? 1.2 : 1), crit: Math.min(0.75, crit + sb.crit/100 + tb.crit),
     aspd: Math.min(0.7, aspd + tb.aspd),
     cdmg: 1.8 + tb.cdmg,
     sk: skP, skin: sb, train: tb,
@@ -2599,14 +2599,15 @@ function elAtkMul(id) {
   const el = HEROES[id] && HEROES[id].el;
   if (!el) return 1;
   const n = elCount(el);
-  return n>=3 ? 1.20 : n>=2 ? 1.10 : 1;
+  return (n>=3 ? 1.20 : n>=2 ? 1.10 : 1) + (n>=2 ? elemBonus() : 0);
 }
+function elemBonus() { return S.branch==='elem' ? 0.10 : 0; }
 function synergyInfo() {
   const lines = [];
   for (const el of EL_ORDER) {
     const n = elCount(el);
-    if (n>=3) lines.push({ el, n, pct:20 });
-    else if (n>=2) lines.push({ el, n, pct:10 });
+    if (n>=3) lines.push({ el, n, pct:20 + elemBonus()*100 });
+    else if (n>=2) lines.push({ el, n, pct:10 + elemBonus()*100 });
   }
   return lines;
 }
@@ -2886,6 +2887,7 @@ function skillIdOf(hid) {
 function skillDef(id) {
   const d = baseSkillDef(id);
   d.mul *= 1 + SKILL_LV_BONUS * ((S.skillLv[skillIdOf(id)] || 1) - 1);
+  if (S.branch==='light') d.cd *= 0.85;
   return d;
 }
 function baseSkillDef(id) {
@@ -3305,6 +3307,8 @@ function launchAimed(typ, from, to, dmg, crit, life, extra) {
 }
 
 function launchWave(typ, from, y, vx, life, shots) {
+  // mobsInRange() targets up to atkRangeOf(); the wave must fly at least that far or back-row attacks whiff.
+  life = Math.max(life, (atkRangeOf(from.id) - from.x - 22) / vx);
   addPart({
     typ, x: from.x + 22, y, vx, t: 0, life, shots: shots || [],
     hitIds: {}, lastX: from.x + 22,
@@ -3478,7 +3482,7 @@ function advanceStep() {
     S.farmBoss = false;
     S.wave = 1;
     markHighest();
-    save();
+    save(false);
     beginAdvance(0.75);
     battle.bossActive = false;
     return;
@@ -3486,7 +3490,7 @@ function advanceStep() {
     S.step++; S.wave = 1; S.farmBoss = false; S.pendingStage = false;
   }
   markHighest();
-  save();
+  save(wasBoss);
   beginAdvance(0.75);
   battle.bossActive = false;
 }
@@ -3550,6 +3554,7 @@ function beginAdvance(sec) {
 
 function updateBattle(dt) {
   const raw = dt;
+  if (battle.shake > 0) battle.shake -= raw;
   if (battle.hitstop > 0) {
     battle.hitstop -= raw;
     maybeWalkDust(0);
@@ -3558,7 +3563,6 @@ function updateBattle(dt) {
   const spd = 1; // Speed controls are reserved for a future entitlement.
   dt *= spd;
   battle.time += dt;
-  if (battle.shake > 0) battle.shake -= dt;
   maybeWalkDust(dt);
 
   if (battle.phase === 'advance') {
@@ -4776,8 +4780,8 @@ function renderJobs() {
   renderJobs.highest = S.highest;
   const need = [
     { job:0, title:'시작 · 샘의 견습', desc:'기본 스킬은 빛의 베기입니다. 검이 길게 빛나며 전방을 가로로 벱니다.', need:null },
-    { job:1, title:'1차 전직 · 샘의 수호 검사', desc:'스테이지 10을 클리어하고 골드 2,000이 필요합니다. 빛의 베기가 더 길고 밝아집니다.', gold:2000, stg:10 },
-    { job:2, title:'2차 전직 · 가지 선택', desc:'스테이지 20을 클리어하고 골드 8,000이 필요합니다. 빛의 검사, 샘의 수호자, 원소 검사 가운데 하나를 고릅니다.', gold:8000, stg:20 },
+    { job:1, title:'1차 전직 · 샘의 수호 검사', desc:'스테이지 10을 클리어하고 골드 2,000이 필요합니다. 파티 전체의 스킬 피해가 15% 오릅니다.', gold:2000, stg:10 },
+    { job:2, title:'2차 전직 · 가지 선택', desc:'스테이지 20을 클리어하고 골드 8,000이 필요합니다. 빛의 검사(스킬 재사용 대기 -15%), 샘의 수호자(방어 +20%), 원소 검사(원소 시너지 +10%p) 가운데 하나를 고릅니다. 가지 전용 스킬과 궁극기는 다음 업데이트에서 전투에 들어갑니다.', gold:8000, stg:20 },
     { job:3, title:'3차 전직', desc:'광산 챕터(스테이지 40)에서 해금됩니다. 이 프로토타입에는 들어 있지 않습니다.', lock:true },
   ];
   const box = document.getElementById('job-list');
@@ -4999,7 +5003,7 @@ function skillList() {
   const lv = (id) => S.skillLv[id] || 1;
   return [
     { id:'roro-ult', name:'여신의 일격', size:'large', kind:'ultimate', kindKr:'궁극기',
-      learned: S.job>=2, unlock:'2차 전직을 마치면 배웁니다.',
+      learned: S.job>=2, unlock:'2차 전직을 마치면 배웁니다 전투 사용은 다음 업데이트에서 열립니다.',
       dmg:'공격력 420%', cd:18, target:'전방 전체', desc:'여신의 빛을 모아 전방을 가르는 큰 일격입니다.' },
     { id:'roro-sig', name:'빛의 베기', size:'large', kind:'signature', kindKr:'전직 대표',
       learned: true, unlock:'기본으로 배웁니다.',
@@ -5025,13 +5029,13 @@ function skillList() {
       };
     }),
     { id:'job-light', name:'빛의 검무', size:'small', kind:'job', kindKr:'전직 가지',
-      learned: S.branch==='light', unlock:'2차 전직에서 빛의 검사를 고르면 배웁니다.',
+      learned: S.branch==='light', unlock:'2차 전직에서 빛의 검사를 고르면 배웁니다 전투 사용은 다음 업데이트에서 열립니다.',
       dmg:'공격력 260%', cd:7, target:'전방 연속', desc:'빛이 감긴 검무로 앞줄을 여러 번 벤다.' },
     { id:'job-guard', name:'샘의 가호', size:'small', kind:'job', kindKr:'전직 가지',
-      learned: S.branch==='guard', unlock:'2차 전직에서 샘의 수호자를 고르면 배웁니다.',
+      learned: S.branch==='guard', unlock:'2차 전직에서 샘의 수호자를 고르면 배웁니다 전투 사용은 다음 업데이트에서 열립니다.',
       dmg:'방어 강화', cd:12, target:'아군 전체', desc:'샘의 빛으로 파티의 방어를 잠시 올립니다.' },
     { id:'job-elem', name:'원소 연쇄', size:'small', kind:'job', kindKr:'전직 가지',
-      learned: S.branch==='elem', unlock:'2차 전직에서 원소 검사를 고르면 배웁니다.',
+      learned: S.branch==='elem', unlock:'2차 전직에서 원소 검사를 고르면 배웁니다 전투 사용은 다음 업데이트에서 열립니다.',
       dmg:'공격력 240%', cd:8, target:'범위', desc:'불, 번개, 빛이 차례로 퍼집니다.' },
   ].map(s => {
     const hid = heroOfSkill(s.id);
@@ -5088,7 +5092,7 @@ function openSkillSheet(id) {
   const def = hid ? skillDef(hid) : null;
   if (def && s.learned && hid && hid!=='roro') {
     document.getElementById('sheet-stats').innerHTML =
-      `<li>피해량 공격력 ${Math.round(def.mul*100)}%</li><li>재사용 대기 ${def.cd}초</li>`+
+      `<li>피해량 공격력 ${Math.round(def.mul*100)}%</li><li>재사용 대기 ${Math.round(def.cd*10)/10}초</li>`+
       `<li>대상 ${s.target}</li><li>타격 ${def.hits}회</li>`;
   }
   const up = document.getElementById('sheet-up');
@@ -5183,7 +5187,7 @@ function pickFromGrade(rare) {
 }
 function rollGachaUnit() {
   const odds = gachaOdds(S.gachaPity);
-  let r = Math.random()*100, rare = 4;
+  let r = Math.random()*100, rare = 1; // float leftover falls to the commonest grade
   for (const g of [4,3,2,1]) { if (r < odds[g]) { rare = g; break; } r -= odds[g]; }
   S.gachaPity = rare===4 ? 0 : (S.gachaPity||0) + 1;
   return pickFromGrade(rare);
@@ -5530,7 +5534,7 @@ function farmStepForOffline() {
 }
 
 const OFFLINE_MIN_MS = 2 * 60000;
-const OFFLINE_STEPS_PER_HOUR = 40;
+const OFFLINE_STEPS_PER_HOUR = 100;
 const OFFLINE_STAR_PER_HOUR = 15;
 const CHEST_FILL_MS = 30 * 60000;
 const CHEST_MAX = 4;
@@ -6516,6 +6520,7 @@ window.__gs = {
   buySkin, equipSkin: (hero, id) => { if (S.owned[hero]) { S.skinEq[hero]=id; save(); renderUI(); } },
   save, toast,
   setNames(on) { S.showNames = !!on; const el=document.getElementById('opt-names'); if (el) el.checked=S.showNames; save(); },
+  waves() { return battle.parts.filter(p => p.typ==='slashwave' || p.typ==='shock').map(p => ({ from: p.x, end: p.x + p.vx * p.life })); },
   flying() { return battle.parts.filter(p => ['slashwave','shock','mbolt','arrow'].includes(p.typ)).length; },
   approaching() { return battle.mobs.filter(m => m.hp>0 && !m.arrived).length; },
   arrived() { return battle.mobs.filter(m => m.hp>0 && m.arrived).length; },
@@ -6576,7 +6581,7 @@ Promise.all([loadImages(), window.__startGate || Promise.resolve()]).then(() => 
   resizeCanvas();
   window.addEventListener('resize', resizeCanvas);
   loop(performance.now());
-  setInterval(save, 5000);
+  setInterval(() => save(false), 5000);
   renderChest();
   setInterval(() => tickChest(), 1000);
   // Returning to a tab the browser froze: settle the gap like a fresh boot.
