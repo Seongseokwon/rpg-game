@@ -1,7 +1,7 @@
 /* Shared game rules (#34): data and pure stat/power formulas.
  * Every function takes the save state explicitly, so the same file runs in the browser
  * (game.js wraps these with the live S), in Node tests and on the server.
- * Loaded as an ES module by Vite/Node/Deno; pack.py inlines it and drops the final export line. */
+ * Loaded as an ES module by Vite/Node/Deno (the Edge Function bundles it too). */
 
 const SLOTS = ['helm','armor','weapon','gloves','boots','cape'];
 

@@ -1,0 +1,14 @@
+// Device-only build (`vite build --mode device`, per-PR previews and the Playwright checks): no login, no cloud save.
+import './game.css';
+import * as rules from './rules.js';
+import { art } from 'virtual:game-art';
+import gameUrl from './game.js?url';
+
+window.__ART = art;
+Object.assign(window, rules); // game.js reads the shared rules as globals
+window.__APP_VERSION = __APP_VERSION__; // #37: from package.json
+// game.js runs as a classic script here (as the old single-file build did), so its top-level names such as S
+// are page globals the Playwright checks can read. The cloud build imports it as a module instead.
+const script = document.createElement('script');
+script.src = gameUrl;
+document.head.append(script);

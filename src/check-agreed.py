@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
 """Regression checks for agreed mobile controls and skin ownership rules."""
 import os
-import threading
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from playwright.sync_api import sync_playwright
 from check_env import chrome_path
+from check_build import dist, serve
 
-root = Path(__file__).resolve().parent.parent
-server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=str(root)))
-threading.Thread(target=server.serve_forever, daemon=True).start()
+server = serve(dist('device'))
 try:
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=chrome_path())

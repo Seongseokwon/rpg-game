@@ -1,0 +1,26 @@
+name: preview
+# Put a branch on the fixed preview address (the "preview" branch on Vercel), where login and cloud save work.
+# Per-PR preview URLs build without login (device saves only). Steps: DEPLOY.md.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to show on the fixed preview address
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: preview
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+          fetch-depth: 0
+      - name: Move the preview branch
+        run: |
+          git push --force origin "HEAD:refs/heads/preview"
+          echo "### preview now shows \`${{ inputs.branch }}\` ($(git rev-parse --short HEAD))" >> "$GITHUB_STEP_SUMMARY"

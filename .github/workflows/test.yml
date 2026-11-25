@@ -13,10 +13,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run test:cloud
-      - run: npm run test:rules
-      - run: npm run test:balance
-      - run: node --check src/game.js
+      - run: npm run check -- --node
 
   playwright:
     # Playwright 1.55 installs Chromium only on OS images it knows; ubuntu-latest (26.04) is not one.
@@ -36,19 +33,23 @@ jobs:
         run: |
           pip install playwright==1.55.0
           python -m playwright install --with-deps chromium
-      - name: index.html matches src (python3 src/pack.py)
-        run: |
-          python3 src/pack.py
-          git diff --exit-code --stat index.html version.json || { echo "::error::index.html or version.json is stale; run python3 src/pack.py and commit them"; exit 1; }
-      - name: Gameplay checks
+      - name: Builds and checks (npm run check, same as local)
         env:
           # Use Playwright's own Chromium, not whatever Chrome the runner image ships.
           CHROME: playwright
+        run: npm run check
+
+  server-notice:
+    # Merging deploys the server automatically (release workflow); say so on PRs that change it.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Server changes in this PR
         run: |
-          failed=""
-          for c in agreed cloud-email dungeon enhance fixes gacha idle missions relayout summon train update vite; do
-            echo "::group::check-$c"
-            python3 "src/check-$c.py" || failed="$failed $c"
-            echo "::endgroup::"
-          done
-          if [ -n "$failed" ]; then echo "::error::failed checks:$failed"; exit 1; fi
+          changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- src/rules.js supabase/migrations supabase/functions)
+          if [ -n "$changed" ]; then
+            echo "::notice title=Server deploy on merge::This PR changes server code. The release workflow deploys migrations and the save function before the client. Changed: $(echo $changed | tr '\n' ' ')"
+          fi

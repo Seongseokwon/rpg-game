@@ -2,19 +2,21 @@
 """Regression: ally feet stay on groundY after the field resizes.
 
 Shows or hides the boss-challenge bar and switches tabs at 390x844 and
-1100x800. Packed index.html is copied and a temporary __unitPos probe is
+1100x800. The device Vite build is copied and a temporary __unitPos probe is
 injected for the check only; it is not part of the game source.
 """
 from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from check_env import chrome_path
+from check_build import dist, game_url
 
 ROOT = Path(__file__).resolve().parent.parent
 CHROME = chrome_path()
@@ -41,11 +43,13 @@ PROBE = """
 
 
 def inject_probe(src: Path, dest: Path) -> None:
-    html = src.read_text()
+    """Copy the device build to dest and add the probe to the (unminified) game chunk."""
+    shutil.copytree(src, dest)
     needle = "layout: partyLayout,"
-    if needle not in html:
-        raise SystemExit("could not inject unitPos probe: layout: partyLayout, not found")
-    dest.write_text(html.replace(needle, PROBE, 1))
+    hits = [f for f in (dest / "assets").glob("*.js") if needle in f.read_text(encoding="utf-8")]
+    if len(hits) != 1:
+        raise SystemExit("could not inject unitPos probe: layout: partyLayout, not found once in the device build")
+    hits[0].write_text(hits[0].read_text(encoding="utf-8").replace(needle, PROBE, 1), encoding="utf-8")
 
 
 def worst_dy(snap: dict) -> float:
@@ -57,12 +61,9 @@ def worst_dy(snap: dict) -> float:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--index", type=Path, default=ROOT / "index.html")
+    ap.add_argument("--dist", type=Path, help="device Vite build folder (default: build it)")
     args = ap.parse_args()
-    index = args.index.resolve()
-    if not index.is_file():
-        print("FAIL missing packed index at", index)
-        return 1
+    source = (args.dist or dist("device")).resolve()
 
     fails: list[str] = []
 
@@ -72,9 +73,9 @@ def main() -> int:
             fails.append(name)
 
     with tempfile.TemporaryDirectory() as td:
-        probed = Path(td) / "index.html"
-        inject_probe(index, probed)
-        url = probed.as_uri()
+        probed = Path(td) / "dist"
+        inject_probe(source, probed)
+        url = game_url(directory=probed)
 
         with sync_playwright() as p:
             browser = p.chromium.launch(executable_path=CHROME, headless=True)

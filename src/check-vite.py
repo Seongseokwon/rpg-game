@@ -1,15 +1,8 @@
-import json,os,threading,time,base64,subprocess,tempfile
-from functools import partial
-from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
-from pathlib import Path
+import json,os,time,base64
 from playwright.sync_api import sync_playwright
 from check_env import chrome_path
-repo=Path(__file__).resolve().parent.parent
-tmp=tempfile.TemporaryDirectory()
-root=Path(tmp.name) / 'dist'
-env={**os.environ,'SUPABASE_URL':'https://example.invalid','SUPABASE_PUBLISHABLE_KEY':'public-test-key'}
-subprocess.run(['npm','run','build','--','--outDir',str(root)],cwd=repo,env=env,check=True,stdout=subprocess.DEVNULL)
-srv=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(root)));threading.Thread(target=srv.serve_forever,daemon=True).start()
+from check_build import dist,serve
+srv=serve(dist('cloud'))
 def b64(o):return base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip('=')
 uid='00000000-0000-0000-0000-000000000014';token=b64({'alg':'none'})+'.'+b64({'sub':uid,'exp':int(time.time())+3600,'session_id':'00000000-0000-0000-0000-000000000015'})+'.test'
 with sync_playwright() as p:
@@ -140,4 +133,4 @@ with sync_playwright() as p:
  print('PASS account deletion: two-step confirm, server delete, account data cleared, device-only progress kept')
  ctx.close()
  b.close()
-srv.shutdown();tmp.cleanup()
+srv.shutdown()

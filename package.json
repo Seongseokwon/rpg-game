@@ -6,16 +6,22 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:device": "vite build --mode device",
     "preview": "vite preview",
     "test:cloud": "node --test tests/cloud-auth.test.mjs tests/cloud-sync.test.mjs supabase/tests/save_handler.test.mjs",
     "test:rules": "node --test tests/rules.test.mjs",
     "test:balance": "node --test tests/balance.test.mjs",
-    "balance": "node src/balance.mjs"
+    "test:deploy": "node --test tests/deploy.test.mjs",
+    "balance": "node src/balance.mjs",
+    "check": "node scripts/check.mjs",
+    "deploy:server": "node scripts/deploy-server.mjs",
+    "release": "node scripts/release.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.49.8"
   },
   "devDependencies": {
+    "supabase": "3.4.0",
     "vite": "6.4.1"
   }
 }

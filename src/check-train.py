@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Regression checks for training upgrades on a packed file:// build.
+"""Regression checks for training upgrades on the device Vite build.
 
-Opens index.html the same way a player does (file://), seeds an older save
+Opens the game over HTTP the same way a player does, seeds an older save
 that has no S.train field, then taps x1 / x10 / MAX and long-presses each
 stat. Checks gold, level text, power pop, combat stats, caps, disabled
 buttons, no double-buy, no sticky-nav intercept, train migration, and
@@ -18,9 +18,9 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from check_env import chrome_path
+from check_build import game_url
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_INDEX = ROOT / "index.html"
 SAVE_KEY = "goddess-spring-v03"
 CHROME = chrome_path()
 
@@ -85,13 +85,9 @@ def cost_range(key: str, lv: int, n: int) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--index", type=Path, default=DEFAULT_INDEX)
+    ap.add_argument("--url", help="game index.html URL (default: build and serve the device build)")
     args = ap.parse_args()
-    index = args.index.resolve()
-    if not index.is_file():
-        print("FAIL missing packed index:", index)
-        return 2
-    url = index.as_uri() + "?test"
+    url = (args.url or game_url("device")) + "?test"
     fails: list[str] = []
     logs: list[str] = []
 

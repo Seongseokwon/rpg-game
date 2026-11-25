@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Acceptance checks for the wishing-well rework (issue #10) on a packed file:// build:
+"""Acceptance checks for the wishing-well rework (issue #10) on the device Vite build:
 grades per element, odds and soft/hard pity, 10-pull guarantee, duplicate shards,
 grade stat multipliers, common shard table, pity/odds UI and old-save migration.
 """
@@ -13,6 +13,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from check_env import chrome_path
+from check_build import game_url
 
 ROOT = Path(__file__).resolve().parent.parent
 SAVE_KEY = "goddess-spring-v03"
@@ -27,8 +28,8 @@ GRADES = {
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--index", type=Path, default=ROOT / "index.html")
-    url = ap.parse_args().index.resolve().as_uri()
+    ap.add_argument("--url", help="game index.html URL (default: build and serve the device build)")
+    url = ap.parse_args().url or game_url("device")
     fails: list[str] = []
 
     def check(ok: bool, name: str, info: object = "") -> None:
