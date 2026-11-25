@@ -25,6 +25,7 @@
 | `GET ?save_ver=N` | 서버 저장과 `server_time` 반환. 클라이언트보다 새 버전 저장은 내려주지 않음 (409) |
 | `POST` (본문 `base_revision`, `save_ver`, `data`, `client_version`) | 앱 버전이 `MIN_CLIENT_VERSION`(`src/rules.js`)보다 낮으면 `426 {error:'CLIENT_VERSION_UNSUPPORTED', minClientVersion}`로 거절(#37, `client_version`이 없는 옛 클라이언트는 1.0.0으로 봄). 크기(64KB)·형식·게임 값 범위(`validGameData`, 벗어나면 422) 확인 후 revision 기반 저장. 게스트가 아니면 `src/rules.js`로 전투력을 다시 계산해 랭킹 기록 |
 | `GET ?operation=leaderboard&board=stage\|power` | 상위 100명과 내 순위 |
+| `POST ?operation=delete_account` (본문 `{"confirm":"delete"}`) | 활성 세션에서만 인증 사용자를 서비스 키로 삭제. 모든 게임 테이블이 `auth.users`를 `on delete cascade`로 참조하므로 저장·백업·세션·활동·랭킹·의심 기록이 함께 지워짐 (#34) |
 | `POST ?operation=nickname` | 닉네임 등록 (한글 2~10자, 영문·숫자 4~16자, 중복 409, 게스트 403) |
 
 - 클라이언트는 5초마다 기기에 저장하고, 서버에는 중요한 행동 직후(3초 디바운스), 바뀐 내용이 있을 때 60초마다, 화면을 떠날 때(`keepalive`)만 보냅니다.
@@ -110,6 +111,6 @@ console.log(r.status, await r.json());   // 422 invalid_game_data
 
 - 치팅 기준 추가: 계정 나이별 전투력 상한, 저장 간 급등 (새 밸런스로 시뮬레이션 후), 서버 검증 2단계(재화 증가량 상한)
 - 요청 제한, 익명 가입 CAPTCHA
-- 계정 삭제, 개인정보 처리방침 (Google OAuth 정식 전환 전 필요)
+- 개인정보 처리방침 (Google OAuth 정식 전환 전 필요). 계정 삭제는 설정 → 계정 삭제로 동작합니다.
 - 저장 기록 복구 화면, 이전 기기의 미동기화 진행을 서버에 보류 저장하는 흐름
 - Apple 로그인, 유료 재화의 서버 권위 처리(결제 도입 시)

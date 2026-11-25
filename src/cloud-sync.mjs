@@ -126,7 +126,17 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     const result = await r.json().catch(() => ({}));
     return r.ok ? result : { error: result.error || `http_${r.status}`, message: result.message };
   }
-  return { stage, pending, activate, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, setNickname, revision: () => meta.revision };
+  // #34: permanent deletion on the server, then this device forgets the account's queue and revision.
+  async function deleteAccount() {
+    const r = await fetcher(`${endpoint}?operation=delete_account`, { method: 'POST', headers: await headers(), body: JSON.stringify({ confirm: 'delete' }) });
+    if (r.status === 409) throw new Error('session_replaced');
+    if (!r.ok) throw new Error(`cloud_delete_${r.status}`);
+    const result = await r.json();
+    if (result.deleted !== true) throw new Error('invalid_delete_response');
+    for (const k of [key, metaKey, sentKey]) storage.removeItem(k);
+    return true;
+  }
+  return { stage, pending, activate, deleteAccount, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, setNickname, revision: () => meta.revision };
 }
 
 function sameJson(a, b) {

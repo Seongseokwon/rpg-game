@@ -211,8 +211,9 @@ let skillPreviewTimer = 0;
 let rosterFilter = '전체';
 let curAnim = { gold:null, stone:null, star:null };
 
+let savesHalted = false;   // the account was deleted; nothing may write its save back before the reload
 function save(urgent = true) {
-  if (loadFailed) return;
+  if (loadFailed || savesHalted) return;
   const now = gameNow();
   // Frozen while an offline reward is unclaimed; never moves backwards when the clock is rolled back.
   if (!S.pendingOffline && now >= (S.lastSeen || 0)) S.lastSeen = now;
@@ -4495,6 +4496,7 @@ if (!window.__startGate) initializeStoredGame();
 Promise.all([loadImages(), window.__startGate || Promise.resolve()]).then(() => {
   if (window.__startGate) initializeStoredGame();
   if (window.__startGate) window.__persistGame = save;
+  window.__haltGameSaves = () => { savesHalted = true; };
   applyArt();
   bind();
   setTab('battle');

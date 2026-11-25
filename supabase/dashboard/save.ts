@@ -525,6 +525,23 @@ async function handleSave(request: Request, env: {url?: string; anonKey?: string
       if (!result.ok) return reply({ error: 'storage_error' }, 502);
       return await result.json() === 'taken' ? reply({ error: 'nickname_taken' }, 409) : reply({ nickname });
     }
+    if (operation === 'delete_account') {
+      // #34: permanent deletion. Every game table references auth.users on delete cascade, so removing
+      // the auth user also removes the save, backups, sessions, activity, ranking and cheat records.
+      if (request.method !== 'POST') return reply({ error: 'method_not_allowed' }, 405);
+      const data = await request.arrayBuffer();
+      if (data.byteLength > 1024) return reply({ error: 'invalid_request' }, 400);
+      let body;
+      try { body = JSON.parse(new TextDecoder().decode(data)); } catch { return reply({ error: 'invalid_json' }, 400); }
+      if (body?.confirm !== 'delete') return reply({ error: 'invalid_request' }, 400);
+      // A device that was logged out by a newer login cannot delete the account with its stale token.
+      const active = await rpc('is_game_session_active', { p_user_id: user.id, p_session_id: sessionId });
+      if (!active.ok) return reply({ error: 'storage_error' }, 502);
+      if (!await active.json()) return reply({ error: 'session_replaced' }, 409);
+      const removed = await fetcher(`${env.url}/auth/v1/admin/users/${user.id}`, { method: 'DELETE', headers: { apikey: env.serviceKey, Authorization: `Bearer ${env.serviceKey}` } });
+      if (!removed.ok && removed.status !== 404) return reply({ error: 'storage_error' }, 502);
+      return reply({ deleted: true });
+    }
     if (operation !== null) return reply({ error: 'invalid_request' }, 400);
     if (request.method === 'GET') {
       const active = await rpc('is_game_session_active', {p_user_id:user.id, p_session_id:sessionId});

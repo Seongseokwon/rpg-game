@@ -271,6 +271,34 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
       }
     };
   }
+  const del = document.getElementById('cloud-delete');
+  const delBox = document.getElementById('cloud-delete-confirm');
+  if (del && delBox) {
+    const showDelete = open => { delBox.hidden = !open; del.setAttribute('aria-expanded', String(open)); };
+    del.onclick = () => showDelete(delBox.hidden);
+    document.getElementById('cloud-delete-no').onclick = () => { showDelete(false); del.focus(); };
+    // #34: confirmed twice (button, then 영구 삭제). Server data goes by cascade; this account's copy on the
+    // device goes too. Device-only progress (play without an account) is never touched.
+    document.getElementById('cloud-delete-yes').onclick = async event => {
+      const yes = event.currentTarget;
+      yes.disabled = true; del.disabled = true;
+      accountStatus.textContent = '계정을 삭제하는 중…';
+      try {
+        await sync.deleteAccount();
+      } catch (error) {
+        yes.disabled = false; del.disabled = false;
+        if (error.message === 'session_replaced') { await revokeLocalSession(); return; }
+        accountStatus.textContent = '삭제하지 못했습니다. 연결을 확인하고 다시 시도해 주세요. 진행은 그대로 있습니다.';
+        return;
+      }
+      blocked = true; revoked = true; clearTimeout(timer);
+      if (window.__haltGameSaves) window.__haltGameSaves();
+      for (const k of [localKey, localKey + '-conflict-backup', localKey + '-pending-backup']) localStorage.removeItem(k);
+      try { sessionStorage.setItem('cloud-account-deleted', '1'); } catch { /* the message is optional */ }
+      try { await client.auth.signOut({ scope: 'local' }); } catch { /* the auth user no longer exists */ }
+      location.reload();
+    };
+  }
   if (logout) logout.onclick = async () => {
     const message = user.is_anonymous ? '게스트 계정은 로그아웃 후 복구하지 못할 수 있습니다. 계속할까요?' : '로그아웃할까요?';
     if (!confirm(message)) return;

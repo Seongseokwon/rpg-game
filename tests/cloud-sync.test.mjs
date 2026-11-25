@@ -164,3 +164,17 @@ test('#37: the app version rides with each save and a refused old build keeps it
   assert.equal(sync.pending().data.gold, 20, 'the updated build uploads the same snapshot');
   assert.equal(sync.revision(), 0);
 });
+test('#34: account deletion forgets this account queue only after the server confirms', async () => {
+  let status = 503;
+  const { storage, sync } = setup(async () => status === 200 ? Response.json({ deleted:true }) : Response.json({ error:'x' }, { status }));
+  sync.stage({ ver:4, gold:20 });
+  await assert.rejects(sync.deleteAccount(), /cloud_delete_503/);
+  assert.equal(sync.pending().data.gold, 20, 'a failed deletion keeps progress');
+  status = 409;
+  await assert.rejects(sync.deleteAccount(), /session_replaced/);
+  status = 200;
+  assert.equal(await sync.deleteAccount(), true);
+  assert.equal(sync.pending(), null);
+  assert.equal(sync.revision(), 0);
+  assert.equal(storage.getItem('goddess-spring-cloud-v1:' + encodeURIComponent('https://example.test/save') + ':user-a:meta'), null);
+});

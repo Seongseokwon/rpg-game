@@ -183,3 +183,30 @@ test('#37: saves from app builds below the minimum client version are refused wi
   assert.equal((await handleSave(req({ client_version:R.MIN_CLIENT_VERSION }), env, m.fetcher)).status, 200);
   assert.equal((await handleSave(req({}), env, m.fetcher)).status, R.compareVersions(R.LEGACY_CLIENT_VERSION, R.MIN_CLIENT_VERSION) >= 0 ? 200 : 426);
 });
+
+test('#34: account deletion removes the auth user with the service key after an explicit confirm', async () => {
+  const calls = [];
+  let active = true;
+  const fetcher = async (url, opts = {}) => {
+    calls.push([url, opts]);
+    if (url.endsWith('/auth/v1/user')) return Response.json({ id:uid });
+    if (url.includes('/rpc/is_game_session_active')) return Response.json(active);
+    if (url.includes('/auth/v1/admin/users/')) return Response.json({});
+    return Response.json({});
+  };
+  const req = (body, method = 'POST') => new Request('https://api.test/save?operation=delete_account', { method, headers:auth, ...(method === 'POST' ? { body:JSON.stringify(body) } : {}) });
+  assert.equal((await handleSave(req({}), env, fetcher)).status, 400, 'confirm is required');
+  assert.equal((await handleSave(req(null, 'GET'), env, fetcher)).status, 405);
+  assert.equal(calls.filter(([u]) => u.includes('/admin/')).length, 0);
+  active = false;
+  assert.equal((await handleSave(req({ confirm:'delete' }), env, fetcher)).status, 409, 'a replaced session cannot delete');
+  assert.equal(calls.filter(([u]) => u.includes('/admin/')).length, 0);
+  active = true;
+  const r = await handleSave(req({ confirm:'delete' }), env, fetcher);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { deleted:true });
+  const [url, opts] = calls.find(([u]) => u.includes('/admin/'));
+  assert.equal(url, `${env.url}/auth/v1/admin/users/${uid}`, 'only the verified user is deleted');
+  assert.equal(opts.method, 'DELETE');
+  assert.equal(opts.headers.Authorization, 'Bearer private-key');
+});
