@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite';
 import { readFileSync } from 'node:fs';
+import { versionManifest, parseVersion } from './src/rules.js';
 
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -9,10 +10,18 @@ export default defineConfig(({ command, mode }) => {
     throw new Error('SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are required for cloud login');
   }
   const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+  // #37: package.json "version" is the single source of the app version (client constant and version.json).
+  const appVersion = JSON.parse(read('./package.json')).version;
+  if (!parseVersion(appVersion)) throw new Error('package.json version must be major.minor.patch');
+  const manifest = JSON.stringify(versionManifest(appVersion), null, 2) + '\n';
   return {
-    define: { __SUPABASE_URL__: JSON.stringify(url.replace(/\/$/, '')), __SUPABASE_PUBLISHABLE_KEY__: JSON.stringify(key) },
+    define: { __SUPABASE_URL__: JSON.stringify(url.replace(/\/$/, '')), __SUPABASE_PUBLISHABLE_KEY__: JSON.stringify(key), __APP_VERSION__: JSON.stringify(appVersion) },
     plugins: [{
       name: 'goddess-game-shell',
+      generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: manifest }); },
+      configureServer(server) {
+        server.middlewares.use('/version.json', (_req, res) => { res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); res.end(manifest); });
+      },
       resolveId(id) { if (id === 'virtual:game-art') return '\0game-art'; },
       load(id) {
         if (id !== '\0game-art') return null;

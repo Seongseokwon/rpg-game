@@ -169,3 +169,44 @@ test('leaderboard read validates the board and passes the guest flag', async () 
   assert.deepEqual(await r.json(), { top:[{ rank:1, nickname:'샘빛', score:'1202' }], me:null, guest:true });
   assert.deepEqual(JSON.parse(m.rpcCall('get_leaderboard')[1].body), { p_board:'stage', p_user_id:uid });
 });
+
+test('#37: saves from app builds below the minimum client version are refused with a fixed code', async () => {
+  const R = await import('../../src/rules.js');
+  const m = mock();
+  const req = extra => new Request('https://api.test/save', { method:'POST', headers:auth, body:JSON.stringify({ base_revision:0, save_ver:4, data:{ ver:4 }, ...extra }) });
+  const old = await handleSave(req({ client_version:'0.9.9' }), env, m.fetcher);
+  assert.equal(old.status, 426);
+  assert.deepEqual(await old.json(), { error:'CLIENT_VERSION_UNSUPPORTED', minClientVersion:R.MIN_CLIENT_VERSION });
+  assert.equal((await handleSave(req({ client_version:'garbage' }), env, m.fetcher)).status, 426);
+  assert.equal(m.calls.filter(([url]) => url.includes('/rpc/write_game_save')).length, 0, 'refused saves never reach the database');
+  // Current builds and builds from before the version field (all 1.0.0) are accepted at the 1.0.0 floor.
+  assert.equal((await handleSave(req({ client_version:R.MIN_CLIENT_VERSION }), env, m.fetcher)).status, 200);
+  assert.equal((await handleSave(req({}), env, m.fetcher)).status, R.compareVersions(R.LEGACY_CLIENT_VERSION, R.MIN_CLIENT_VERSION) >= 0 ? 200 : 426);
+});
+
+test('#34: account deletion removes the auth user with the service key after an explicit confirm', async () => {
+  const calls = [];
+  let active = true;
+  const fetcher = async (url, opts = {}) => {
+    calls.push([url, opts]);
+    if (url.endsWith('/auth/v1/user')) return Response.json({ id:uid });
+    if (url.includes('/rpc/is_game_session_active')) return Response.json(active);
+    if (url.includes('/auth/v1/admin/users/')) return Response.json({});
+    return Response.json({});
+  };
+  const req = (body, method = 'POST') => new Request('https://api.test/save?operation=delete_account', { method, headers:auth, ...(method === 'POST' ? { body:JSON.stringify(body) } : {}) });
+  assert.equal((await handleSave(req({}), env, fetcher)).status, 400, 'confirm is required');
+  assert.equal((await handleSave(req(null, 'GET'), env, fetcher)).status, 405);
+  assert.equal(calls.filter(([u]) => u.includes('/admin/')).length, 0);
+  active = false;
+  assert.equal((await handleSave(req({ confirm:'delete' }), env, fetcher)).status, 409, 'a replaced session cannot delete');
+  assert.equal(calls.filter(([u]) => u.includes('/admin/')).length, 0);
+  active = true;
+  const r = await handleSave(req({ confirm:'delete' }), env, fetcher);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { deleted:true });
+  const [url, opts] = calls.find(([u]) => u.includes('/admin/'));
+  assert.equal(url, `${env.url}/auth/v1/admin/users/${uid}`, 'only the verified user is deleted');
+  assert.equal(opts.method, 'DELETE');
+  assert.equal(opts.headers.Authorization, 'Bearer private-key');
+});

@@ -106,5 +106,38 @@ with sync_playwright() as p:
  assert not errs, errs
  print('PASS forwarded device clock: server time used, no offline reward')
  ctx.close()
+ # #34: account deletion asks twice, deletes on the server, clears this account on the device, returns to the start screen.
+ ctx=b.new_context(viewport={'width':390,'height':844});pg=ctx.new_page();errs=[];pg.on('pageerror',lambda x:errs.append(str(x)))
+ deleted={'n':0}
+ def route3(r):
+  u=r.request.url
+  if '/auth/v1/signup' in u:r.fulfill(status=200,json={'access_token':token,'refresh_token':'test-refresh','expires_in':3600,'expires_at':int(time.time())+3600,'token_type':'bearer','user':{'id':uid,'is_anonymous':True,'app_metadata':{},'user_metadata':{},'aud':'authenticated'}})
+  elif '/auth/v1/logout' in u:r.fulfill(status=204,body='')
+  elif 'operation=activate' in u:r.fulfill(status=200,json={'active':True})
+  elif 'operation=delete_account' in u:
+   assert r.request.method=='POST' and r.request.post_data_json=={'confirm':'delete'}
+   deleted['n']+=1;r.fulfill(status=200,json={'deleted':True})
+  elif '/functions/v1/save' in u and r.request.method=='GET':r.fulfill(status=200,json={'save':None,'server_time':time.strftime('%Y-%m-%dT%H:%M:%S.000Z',time.gmtime())})
+  elif '/functions/v1/save' in u:r.fulfill(status=200,json={'revision':1,'server_time':'now'})
+  else:r.fulfill(status=404,json={})
+ pg.route('https://example.invalid/**',route3)
+ pg.goto(f'http://127.0.0.1:{srv.server_port}/');pg.wait_for_function("!document.getElementById('cloud-guest').disabled",timeout=15000)
+ pg.evaluate("localStorage.setItem('goddess-spring-v03', JSON.stringify({ver:4,gold:31337}))")  # device-only progress must survive
+ pg.locator('#cloud-guest').click();pg.wait_for_function("document.getElementById('cloud-start').hidden",timeout=15000);pg.wait_for_timeout(1200)
+ key='goddess-spring-account-v1:'+uid
+ pg.evaluate('window.__persistGame()');assert pg.evaluate(f"localStorage.getItem('{key}') !== null")
+ pg.locator('#btn-settings').click();assert pg.locator('#cloud-delete').is_visible()
+ pg.locator('#cloud-delete').click();assert pg.locator('#cloud-delete-yes').is_visible() and deleted['n']==0, 'deleted without a second confirmation'
+ pg.locator('#cloud-delete-no').click();assert pg.locator('#cloud-delete-confirm').is_hidden()
+ pg.locator('#cloud-delete').click();pg.locator('#cloud-delete-yes').click()
+ pg.wait_for_function("document.getElementById('cloud-start') && !document.getElementById('cloud-start').hidden && document.getElementById('cloud-start-status').textContent.includes('삭제')",timeout=15000)
+ assert deleted['n']==1
+ pg.wait_for_timeout(1500)
+ assert pg.evaluate(f"localStorage.getItem('{key}')") is None, 'deleted account save came back on this device'
+ assert pg.evaluate("Object.keys(localStorage).filter(k => k.startsWith('goddess-spring-cloud-v1:') && k.includes('{0}')).length".format(uid))==0
+ assert pg.evaluate("JSON.parse(localStorage.getItem('goddess-spring-v03')).gold")==31337, 'device-only progress was touched'
+ assert not errs, errs
+ print('PASS account deletion: two-step confirm, server delete, account data cleared, device-only progress kept')
+ ctx.close()
  b.close()
 srv.shutdown();tmp.cleanup()

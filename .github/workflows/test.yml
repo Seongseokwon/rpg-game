@@ -39,14 +39,14 @@ jobs:
       - name: index.html matches src (python3 src/pack.py)
         run: |
           python3 src/pack.py
-          git diff --exit-code --stat index.html || { echo "::error::index.html is stale; run python3 src/pack.py and commit it"; exit 1; }
+          git diff --exit-code --stat index.html version.json || { echo "::error::index.html or version.json is stale; run python3 src/pack.py and commit them"; exit 1; }
       - name: Gameplay checks
         env:
           # Use Playwright's own Chromium, not whatever Chrome the runner image ships.
           CHROME: playwright
         run: |
           failed=""
-          for c in agreed cloud-email dungeon enhance fixes gacha idle missions relayout summon train vite; do
+          for c in agreed cloud-email dungeon enhance fixes gacha idle missions relayout summon train update vite; do
             echo "::group::check-$c"
             python3 "src/check-$c.py" || failed="$failed $c"
             echo "::endgroup::"

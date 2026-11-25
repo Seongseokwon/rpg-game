@@ -41,4 +41,9 @@
 #cloud-account button[hidden] { display: none; }
 #cloud-account input { display: block; width: 100%; min-height: 42px; margin-top: 5px; padding: 0 10px; border: 1px solid #b08a52; border-radius: 8px; background: #fffdf6; color: #3f2a12; font: inherit; font-size: 16px; }
 #cloud-link-form[hidden] { display: none; }
+#cloud-account #cloud-delete { background: transparent; border-color: #c9a6a0; color: #8a3a2a; }
+#cloud-delete-confirm { margin-top: 6px; padding: 8px; border: 1px solid #d79a8a; border-radius: 9px; background: #fff1ea; }
+#cloud-delete-confirm[hidden] { display: none; }
+#cloud-delete-confirm p { color: #6d2a1c; line-height: 1.45; }
+#cloud-account #cloud-delete-yes { background: #c4533a; border-color: #8f3522; color: #fff; }
 #cloud-link-form p { margin: 6px 0 0; color: #6a4a22; }

@@ -1679,6 +1679,24 @@ button:focus-visible, input:focus-visible {
 
 /* Author display rules beat the [hidden] attribute; these are toggled with .hidden in game.js (#31). */
 .shop-item[hidden], #btn-restore[hidden], #btn-rank[hidden] { display: none; }
+
+/* ===== app update notice (#37) ===== */
+#settings-pop .set-version { margin-top: 8px; padding-top: 6px; border-top: 1px solid #d9c49a; font-size: 11px; color: #7a5a30; text-align: right; }
+#update-modal .box { position: relative; padding-top: 58px; margin-top: 46px; overflow: visible; background: linear-gradient(180deg, #fff6df, #f3e2bd); }
+#update-modal { overflow: visible; }
+#update-modal .update-crest {
+  position: absolute; left: 50%; top: -46px; width: 92px; height: 92px; transform: translateX(-50%);
+  border-radius: 50%; border: 3px solid #c9a36a; background: radial-gradient(circle at 50% 40%, #fff9e6 0%, #bfe6ff 55%, #6fb1d8 100%);
+  box-shadow: 0 6px 18px rgba(0,0,0,.35), 0 0 0 5px #f7edd7 inset;
+  display: flex; align-items: flex-end; justify-content: center; overflow: hidden;
+}
+#update-modal .update-crest img:not(.update-gem) { width: 84px; height: 84px; object-fit: contain; object-position: 50% 15%; }
+#update-modal .update-gem { position: absolute; right: 6px; bottom: 6px; width: 26px; height: 26px; filter: drop-shadow(0 0 6px #fff8); animation: update-gem 1.6s ease-in-out infinite; }
+@keyframes update-gem { 50% { transform: translateY(-3px) scale(1.08); } }
+#update-modal .update-version { font-family: Jua, "Do Hyeon", sans-serif; font-size: 16px; color: #8a5a14; }
+#update-modal .update-status { min-height: 40px; margin-top: 6px; }
+#update-modal .ok:disabled { filter: grayscale(.4); opacity: .75; cursor: default; }
+@media (prefers-reduced-motion: reduce) { #update-modal .update-gem { animation: none; } }
 </style>
 </head>
 <body>
@@ -1720,6 +1738,7 @@ button:focus-visible, input:focus-visible {
         <button type="button" id="btn-reset-party">동료 초기화(테스트)</button>
         <button type="button" id="btn-reseed-mail">테스트 우편 다시 받기</button>
         <div id="balance-debug"></div>
+        <div class="set-version" id="app-version" hidden></div>
       </div>
 
     </header>
@@ -1899,6 +1918,13 @@ button:focus-visible, input:focus-visible {
         <button type="button" id="offline-double">광고 보고 2배</button>
         <button class="ok" id="offline-ok">받기</button>
       </div>
+    </div></dialog>
+    <dialog class="modal" id="update-modal" aria-labelledby="update-title" aria-describedby="update-status"><div class="box">
+      <div class="update-crest" aria-hidden="true"><img data-art="avatar" alt=""><img class="update-gem" data-art="stone" alt=""></div>
+      <h3 id="update-title">새 버전이 나왔어요</h3>
+      <p class="update-version" id="update-version"></p>
+      <p class="update-status" id="update-status" role="status"></p>
+      <button class="ok" id="update-now">지금 다시 시작</button>
     </div></dialog>
     <dialog class="modal" id="gacha-result" aria-labelledby="gacha-result-title"><div class="box">
       <h3 id="gacha-result-title">소원 우물 결과</h3>
@@ -2102,7 +2128,8 @@ button:focus-visible, input:focus-visible {
   hudRank: "data:image/png;base64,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"
 };
 </script>
-<script>/* Shared game rules (#34): data and pure stat/power formulas.
+<script>window.__APP_VERSION = "1.0.0";
+/* Shared game rules (#34): data and pure stat/power formulas.
  * Every function takes the save state explicitly, so the same file runs in the browser
  * (game.js wraps these with the live S), in Node tests and on the server.
  * Loaded as an ES module by Vite/Node/Deno; pack.py inlines it and drops the final export line. */
@@ -2486,6 +2513,42 @@ function powerCeiling() {
   return Math.ceil(best * 1.5);
 }
 
+// App version and update policy (#37). The app version itself is package.json "version" (injected at build).
+// SAVE_VER is a separate integer for the save format; never compare the two.
+// Release edits: raise MIN_CLIENT_VERSION only for a save-format major or to retire old clients;
+// FORCE_UPDATE marks a critical patch (a major is always forced). The server reads the same values.
+const MIN_CLIENT_VERSION = '1.0.0';
+const FORCE_UPDATE = false;
+// Clients that predate the version field were all built as 1.0.0.
+const LEGACY_CLIENT_VERSION = '1.0.0';
+function parseVersion(v) {
+  const m = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.exec(String(v ?? ''));
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+// -1, 0 or 1; null when either side is not a plain major.minor.patch.
+function compareVersions(a, b) {
+  const x = parseVersion(a), y = parseVersion(b);
+  if (!x || !y) return null;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+  return 0;
+}
+function versionManifest(version) {
+  return { version, forceUpdate: FORCE_UPDATE, minClientVersion: MIN_CLIENT_VERSION };
+}
+// 'none' (same, older or unreadable), 'soft' (apply quietly at a safe moment) or 'force'.
+// A higher remote major forces even if the release forgot forceUpdate.
+function updateKind(current, manifest) {
+  const remote = manifest && manifest.version;
+  if (compareVersions(current, remote) !== -1) return 'none';
+  const min = manifest.minClientVersion;
+  if (manifest.forceUpdate === true || parseVersion(remote)[0] > parseVersion(current)[0] || compareVersions(current, min) === -1) return 'force';
+  return 'soft';
+}
+function clientVersionSupported(version) {
+  const c = compareVersions(version == null ? LEGACY_CLIENT_VERSION : version, MIN_CLIENT_VERSION);
+  return c !== null && c >= 0;
+}
+
 'use strict';
 
 let SAVE_KEY = 'goddess-spring-v03';
@@ -2699,8 +2762,9 @@ let skillPreviewTimer = 0;
 let rosterFilter = '전체';
 let curAnim = { gold:null, stone:null, star:null };
 
+let savesHalted = false;   // the account was deleted; nothing may write its save back before the reload
 function save(urgent = true) {
-  if (loadFailed) return;
+  if (loadFailed || savesHalted) return;
   const now = gameNow();
   // Frozen while an offline reward is unclaimed; never moves backwards when the clock is rolled back.
   if (!S.pendingOffline && now >= (S.lastSeen || 0)) S.lastSeen = now;
@@ -6731,7 +6795,7 @@ function bind() {
   skillSheet.addEventListener('close', () => { skillSheetOpen = false; skillSheetId = null; });
   const mailBtn = document.getElementById('btn-mail');
   document.getElementById('phone').addEventListener('click', (e) => {
-    if (!setPop.contains(e.target) && e.target !== setBtn && e.target !== mailBtn && !mailBtn.contains(e.target)) showSettings(false);
+    if (!setPop.contains(e.target) && !setBtn.contains(e.target) && e.target !== mailBtn && !mailBtn.contains(e.target)) showSettings(false);
   });
 }
 
@@ -6772,6 +6836,140 @@ function loop(prev) {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+}
+
+// ===== App updates (#37) =====
+// The build injects window.__APP_VERSION from package.json; version.json on the site root says what is deployed.
+// Forced updates show a notice and reload once the current bout or reveal ends and saves succeed.
+// Other updates wait for a return from the background (or the next visit) and never interrupt play.
+const APP_VERSION = typeof window.__APP_VERSION === 'string' && parseVersion(window.__APP_VERSION) ? window.__APP_VERSION : null;
+const UPDATE_CHECK_MS = 5 * 60 * 1000;
+const UPDATE_RELOAD_KEY = 'goddess-spring-update-reload';
+const appUpdate = { kind: 'none', target: null, minClient: null, checking: false, failed: false, applying: false, toasted: false };
+// A reveal or result the player is looking at; the notice waits so it never covers them.
+function updateUiBusy() {
+  return !!(enhFx || starFx || document.getElementById('gacha-result').open);
+}
+// A bout whose result would be cut off by a reload: boss or dungeon fight, or a wave still on the field.
+function updateBattleBusy() {
+  return !!(battle.bossActive || battle.dungeon || battle.hitstop > 0 || (battle.phase === 'fight' && battle.mobs.some(m => m.hp > 0)));
+}
+function updateLabel() {
+  return appUpdate.target ? '새 버전 ' + appUpdate.target : '새 버전';
+}
+function updateStatus(text, buttonText, enabled) {
+  document.getElementById('update-status').textContent = text;
+  const btn = document.getElementById('update-now');
+  btn.textContent = buttonText;
+  btn.disabled = !enabled;
+}
+function showUpdateNotice() {
+  const dlg = document.getElementById('update-modal');
+  document.getElementById('update-version').textContent = (APP_VERSION ? '지금 ' + APP_VERSION + ' → ' : '') + updateLabel();
+  if (dlg.open) return;
+  if (updateUiBusy()) {
+    if (!appUpdate.toasted) { appUpdate.toasted = true; toast('새 버전이 나왔어요. 연출이 끝나면 다시 시작합니다.'); }
+    return;
+  }
+  dlg.showModal();
+}
+function recentlyReloadedFor(target) {
+  try {
+    const r = JSON.parse(sessionStorage.getItem(UPDATE_RELOAD_KEY) || 'null');
+    return !!r && r.target === target && Date.now() - r.at < 120000;
+  } catch { return false; }
+}
+// Local save first, then the cloud save when signed in; true only when both are confirmed.
+async function saveBeforeUpdate() {
+  if (loadFailed) return false;
+  save(true);
+  try { if (localStorage.getItem(SAVE_KEY) !== JSON.stringify(S)) return false; } catch { return false; }
+  if (!window.__cloudFlushForUpdate) return true;
+  try { return await window.__cloudFlushForUpdate(); } catch { return false; }
+}
+const updateSleep = ms => new Promise(r => setTimeout(r, ms));
+async function applyUpdate() {
+  if (appUpdate.applying) return;
+  appUpdate.applying = true;
+  const forced = () => appUpdate.kind === 'force';
+  const target = appUpdate.target || 'min:' + appUpdate.minClient;
+  try {
+    // The reload already happened for this version but the old build came back (stale cache or CDN lag):
+    // stop reloading on our own and leave a manual retry.
+    if (recentlyReloadedFor(target)) {
+      if (forced()) updateStatus('새 버전을 아직 받지 못했습니다. 잠시 뒤 다시 시작을 눌러 주세요.', '다시 시작', true);
+      return;
+    }
+    for (let round = 0; round < 20; round++) {
+      while (updateBattleBusy() || updateUiBusy()) {
+        if (!forced() && document.hidden) return;   // quiet updates retry on the next return
+        if (forced()) { showUpdateNotice(); updateStatus('지금 하던 전투나 연출이 끝나면 진행을 저장하고 다시 시작합니다.', '잠시만요', false); }
+        await updateSleep(200);
+      }
+      if (forced()) { showUpdateNotice(); updateStatus('진행을 저장하는 중입니다…', '저장 중', false); }
+      if (!await saveBeforeUpdate()) {
+        if (forced()) updateStatus('저장하지 못해서 다시 시작하지 않았습니다. 진행은 이 기기에 그대로 있습니다. 연결을 확인하고 다시 시도해 주세요.', '다시 시도', true);
+        return;
+      }
+      // Saving can take seconds; if a new bout started meanwhile, let it finish and save again.
+      if (updateBattleBusy() || updateUiBusy()) continue;
+      if (forced()) updateStatus('저장했습니다. 새 버전으로 다시 시작합니다.', '다시 시작 중', false);
+      try { sessionStorage.setItem(UPDATE_RELOAD_KEY, JSON.stringify({ target, at: Date.now() })); } catch { /* the guard is best effort */ }
+      location.reload();
+      return;
+    }
+    if (forced()) updateStatus('전투가 계속 이어져 다시 시작하지 못했습니다. 다시 시작을 눌러 주세요.', '다시 시작', true);
+  } finally { appUpdate.applying = false; }
+}
+function requireUpdate() {
+  appUpdate.kind = 'force';
+  showUpdateNotice();
+  applyUpdate();
+}
+async function checkForUpdate(reason) {
+  if (!APP_VERSION || !/^https?:$/.test(location.protocol) || appUpdate.checking) return;
+  appUpdate.checking = true;
+  try {
+    const r = await fetch(new URL('version.json', location.href), { cache: 'no-store' });
+    if (!r.ok) throw new Error('version ' + r.status);
+    const manifest = await r.json();
+    appUpdate.failed = false;
+    const kind = updateKind(APP_VERSION, manifest);
+    if (kind === 'none') return;
+    appUpdate.target = manifest.version;
+    if (kind === 'force') requireUpdate();
+    else if (appUpdate.kind !== 'force') {
+      appUpdate.kind = 'soft';
+      if (reason === 'resume') applyUpdate();
+    }
+  } catch {
+    // Offline or a bad response: stay quiet and check again once the connection returns.
+    appUpdate.failed = true;
+  } finally { appUpdate.checking = false; }
+}
+function startUpdateWatch() {
+  const label = document.getElementById('app-version');
+  if (label && APP_VERSION) { label.textContent = '버전 ' + APP_VERSION; label.hidden = false; }
+  const dlg = document.getElementById('update-modal');
+  dlg.addEventListener('cancel', e => e.preventDefault());   // a forced update cannot be dismissed
+  document.getElementById('update-now').onclick = () => {
+    try { sessionStorage.removeItem(UPDATE_RELOAD_KEY); } catch { /* ignore */ }
+    applyUpdate();
+  };
+  // The server refused this build's save (cloud-runtime.js): same notice as a forced update.
+  window.__appUpdate = {
+    serverRejected(minClientVersion) {
+      appUpdate.minClient = minClientVersion || null;
+      requireUpdate();
+      checkForUpdate('server');
+    },
+  };
+  // A reveal held back the notice: show it as soon as the player closes the result.
+  document.getElementById('gacha-result').addEventListener('close', () => { if (appUpdate.kind === 'force') showUpdateNotice(); });
+  checkForUpdate('start');
+  setInterval(() => { if (!document.hidden) checkForUpdate('timer'); }, UPDATE_CHECK_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate('resume'); });
+  window.addEventListener('online', () => { if (appUpdate.failed) checkForUpdate('online'); });
 }
 
 window.__gs = {
@@ -6834,6 +7032,7 @@ window.__gs = {
   openMail, closeMail, reseedMail, claimMail, claimAllMail,
   mobHp, mobAtkValue, mobScale, mobGrowth, trainAtkValue, trainBonus,
   balanceDebug: () => balanceDebugInfo(),
+  updateBusy: () => updateBattleBusy() || updateUiBusy(),
 };
 
 
@@ -6848,6 +7047,7 @@ if (!window.__startGate) initializeStoredGame();
 Promise.all([loadImages(), window.__startGate || Promise.resolve()]).then(() => {
   if (window.__startGate) initializeStoredGame();
   if (window.__startGate) window.__persistGame = save;
+  window.__haltGameSaves = () => { savesHalted = true; };
   applyArt();
   bind();
   setTab('battle');
@@ -6866,6 +7066,7 @@ Promise.all([loadImages(), window.__startGate || Promise.resolve()]).then(() => 
   setInterval(() => tickChest(), 1000);
   // Returning to a tab the browser froze: settle the gap like a fresh boot.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { chestLastTick = Date.now(); grantOffline(); } });
+  startUpdateWatch();
 });
 </script>
 </body>

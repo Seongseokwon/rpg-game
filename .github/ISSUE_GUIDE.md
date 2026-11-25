@@ -85,6 +85,7 @@ Copilot Pro+ 또는 Enterprise를 쓰고, 설정에서 Claude나 Codex 파트너
   - `src/check-relayout.py`
   - `src/check-summon.py`
   - `src/check-train.py`
+  - `src/check-update.py`
 - 요청하지 않은 기능은 넣지 않습니다.
 - 저장 데이터 형식을 함부로 바꾸거나, 기존 진행 상황을 지워서는 안 됩니다.
 - UI 문구는 자연스러운 한국어로 작성합니다.

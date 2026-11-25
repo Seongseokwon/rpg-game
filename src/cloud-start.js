@@ -163,7 +163,9 @@
       if (recovery) { recovery = false; cleanUrl(); }
       const revoked = sessionStorage.getItem('cloud-session-replaced');
       if (revoked) sessionStorage.removeItem('cloud-session-replaced');
-      showError(revoked ? '다른 기기에서 로그인해 로그아웃되었습니다. 기기의 미동기화 기록은 보존됩니다.'
+      const deleted = sessionStorage.getItem('cloud-account-deleted');
+      if (deleted) sessionStorage.removeItem('cloud-account-deleted');
+      showError(deleted ? '계정과 서버 기록을 삭제했습니다. 새로 시작하려면 아래에서 골라 주세요.' : revoked ? '다른 기기에서 로그인해 로그아웃되었습니다. 기기의 미동기화 기록은 보존됩니다.'
         : params.get('auth') === 'recovery' ? '재설정 링크가 만료되었거나 다른 브라우저에서 열렸습니다. 메일을 다시 받아 주세요.' : '');
     } catch { showError('로그인 상태를 확인하지 못했습니다. 다시 시도하거나 기기에서 시작해 주세요.'); }
   })();

@@ -1,5 +1,5 @@
 // Pure request handler; injected dependencies make authentication and error paths testable.
-import { HEROES, SLOTS, STAR_MAX, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError } from '../../../src/rules.js';
+import { HEROES, SLOTS, STAR_MAX, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError, MIN_CLIENT_VERSION, clientVersionSupported } from '../../../src/rules.js';
 const HERO_IDS = new Set(Object.keys(HEROES));
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
@@ -104,6 +104,23 @@ export async function handleSave(request, env, fetcher = fetch) {
       if (!result.ok) return reply({ error: 'storage_error' }, 502);
       return await result.json() === 'taken' ? reply({ error: 'nickname_taken' }, 409) : reply({ nickname });
     }
+    if (operation === 'delete_account') {
+      // #34: permanent deletion. Every game table references auth.users on delete cascade, so removing
+      // the auth user also removes the save, backups, sessions, activity, ranking and cheat records.
+      if (request.method !== 'POST') return reply({ error: 'method_not_allowed' }, 405);
+      const data = await request.arrayBuffer();
+      if (data.byteLength > 1024) return reply({ error: 'invalid_request' }, 400);
+      let body;
+      try { body = JSON.parse(new TextDecoder().decode(data)); } catch { return reply({ error: 'invalid_json' }, 400); }
+      if (body?.confirm !== 'delete') return reply({ error: 'invalid_request' }, 400);
+      // A device that was logged out by a newer login cannot delete the account with its stale token.
+      const active = await rpc('is_game_session_active', { p_user_id: user.id, p_session_id: sessionId });
+      if (!active.ok) return reply({ error: 'storage_error' }, 502);
+      if (!await active.json()) return reply({ error: 'session_replaced' }, 409);
+      const removed = await fetcher(`${env.url}/auth/v1/admin/users/${user.id}`, { method: 'DELETE', headers: { apikey: env.serviceKey, Authorization: `Bearer ${env.serviceKey}` } });
+      if (!removed.ok && removed.status !== 404) return reply({ error: 'storage_error' }, 502);
+      return reply({ deleted: true });
+    }
     if (operation !== null) return reply({ error: 'invalid_request' }, 400);
     if (request.method === 'GET') {
       const active = await rpc('is_game_session_active', {p_user_id:user.id, p_session_id:sessionId});
@@ -123,6 +140,8 @@ export async function handleSave(request, env, fetcher = fetch) {
     let body;
     try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return reply({ error: 'invalid_json' }, 400); }
     if (!body || !Number.isSafeInteger(body.base_revision) || body.base_revision < 0 || !Number.isSafeInteger(body.save_ver) || body.save_ver < 0 || !body.data || typeof body.data !== 'object' || Array.isArray(body.data) || body.data.ver !== body.save_ver || (body.device_id != null && (typeof body.device_id !== 'string' || body.device_id.length > 128))) return reply({ error: 'invalid_save' }, 400);
+    // #37: old app builds must not overwrite saves written by a newer format; they are told to update.
+    if (!clientVersionSupported(body.client_version)) return reply({ error: 'CLIENT_VERSION_UNSUPPORTED', minClientVersion: MIN_CLIENT_VERSION }, 426);
     if (!validGameData(body.data)) return reply({ error: 'invalid_game_data' }, 422);
     const result = await rpc('write_game_save', { p_user_id: user.id, p_session_id: sessionId, p_base_revision: body.base_revision, p_save_ver: body.save_ver, p_data: body.data, p_device_id: body.device_id ?? null });
     if (!result.ok) return reply({ error: 'storage_error' }, 502);

@@ -9,6 +9,7 @@ import splashUrl from '../art/splash-well.webp';
 
 window.__ART = art;
 Object.assign(window, rules); // game.js reads the shared rules as globals, same as the packed build
+window.__APP_VERSION = __APP_VERSION__; // #37: from package.json
 window.__CLOUD_CONFIG = { url: __SUPABASE_URL__, key: __SUPABASE_PUBLISHABLE_KEY__ };
 window.SupabaseSDK = { createClient };
 window.createCloudSync = createCloudSync;
