@@ -57,7 +57,9 @@ try:
         page.locator('#btn-summon').click()
         assert page.locator('.summon-bg').evaluate("e => getComputedStyle(e).objectFit") == 'contain'
         page.set_viewport_size({'width': 1100, 'height': 800})
-        assert page.locator('.summon-bg').evaluate('e => e.naturalWidth') != 720
+        # The resize swaps in the wide image; Chrome keeps the old naturalWidth until it loads, so wait for it
+        # (reading it at once raced on CI, #60). A missing swap still fails, as a timeout.
+        page.wait_for_function("(() => { const e = document.querySelector('.summon-bg'); return e.complete && e.naturalWidth > 0 && e.naturalWidth !== 720; })()", timeout=5000)
         assert not errors, errors
         browser.close()
     print('PASS agreed mobile and shop behavior')
