@@ -5,7 +5,7 @@
 ## 한눈에 보기
 
 ```
-PR 열기 ─▶ CI: npm run check (Node 테스트 + 빌드 2종 + Playwright 15개)
+PR 열기 ─▶ CI: npm run check (Node 테스트 + 빌드 2종 + Playwright 16개)
         └▶ Vercel: PR마다 임시 미리보기 (device 빌드, 로그인 없음)
 
 main 병합 ─▶ release 워크플로 (.github/workflows/release.yml)

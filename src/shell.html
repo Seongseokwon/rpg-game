@@ -70,6 +70,7 @@
           <ul id="battle-party-list"></ul>
         </details>
         <div id="field-ui">
+          <div id="gear-notes" aria-live="polite"></div>
           <div id="boss-banner" hidden>
             <div class="boss-heading">
               <strong id="boss-name">중간 보스</strong>
@@ -114,6 +115,10 @@
           <button type="button" class="gslot" data-slot="boots"><img alt=""><span>신발</span><span class="plus">+0</span></button>
           <button type="button" class="gslot" data-slot="cape"><img alt=""><span>망토</span><span class="plus">+0</span></button>
           <div id="enh-char"><img alt="로로"></div>
+        </div>
+        <div id="enh-item">
+          <div class="enh-item-text"><b id="enh-item-name"></b><small id="enh-item-stat"></small></div>
+          <button type="button" id="btn-gear-bag" aria-haspopup="dialog" aria-controls="gear-bag"><img data-art="weapon" alt=""><span>장비 가방 0/60</span></button>
         </div>
         <div id="enh-chance">성공 확률 100%</div>
         <button id="btn-enh">강화</button>
@@ -192,7 +197,7 @@
         <img class="navico" data-art="navBattle" alt="">
         전투
       </button>
-      <button type="button" class="navbtn" data-tab="enhance" aria-controls="pane-enhance">
+      <button type="button" class="navbtn" id="nav-enhance-btn" data-tab="enhance" aria-controls="pane-enhance">
         <img class="navico" data-art="navEnhance" alt="">
         강화
       </button>
@@ -239,6 +244,25 @@
       <h3 id="dungeon-result-title">던전</h3>
       <div id="dungeon-result-body"></div>
       <button class="ok" id="dungeon-result-ok">확인</button>
+    </div></dialog>
+    <dialog class="modal" id="gear-bag" aria-labelledby="gear-bag-title"><div class="box gear-box">
+      <div class="gear-head"><h3 id="gear-bag-title">장비 가방</h3><span id="gear-bag-count">0 / 60</span><button type="button" class="sheet-close" id="gear-bag-close">닫기</button></div>
+      <div id="gear-bag-tabs" role="tablist" aria-label="부위">
+        <button type="button" role="tab" data-gslot="helm"><img data-art="helm" alt="">투구</button>
+        <button type="button" role="tab" data-gslot="armor"><img data-art="armor" alt="">갑옷</button>
+        <button type="button" role="tab" data-gslot="weapon"><img data-art="weapon" alt="">무기</button>
+        <button type="button" role="tab" data-gslot="gloves"><img data-art="gloves" alt="">장갑</button>
+        <button type="button" role="tab" data-gslot="boots"><img data-art="boots" alt="">신발</button>
+        <button type="button" role="tab" data-gslot="cape"><img data-art="cape" alt="">망토</button>
+      </div>
+      <ul id="gear-bag-list" aria-live="polite"></ul>
+      <div class="gear-tools">
+        <label><input type="checkbox" id="gear-auto-equip"> 더 좋은 장비 자동 장착</label>
+        <label>자동 분해 <select id="gear-auto-salvage"><option value="0">끔</option><option value="1">일반</option><option value="2">희귀 이하</option></select></label>
+        <div class="gear-bulk"><span>일괄 분해</span><button type="button" data-bulk="1">일반</button><button type="button" data-bulk="2">희귀 이하</button><button type="button" data-bulk="3">영웅 이하</button></div>
+        <p class="gear-hint">잠근 장비는 분해되지 않습니다. 강화 단계는 부위에 남아 장비를 바꿔도 그대로입니다.</p>
+      </div>
+      <details id="gear-odds"><summary>드롭 확률 <span>·</span> <span id="gear-pity"></span></summary><div id="gear-odds-body"></div></details>
     </div></dialog>
     <dialog class="modal" id="gacha-odds" aria-labelledby="gacha-odds-title"><div class="box">
       <h3 id="gacha-odds-title">소원 우물 출현 확률</h3>
