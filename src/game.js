@@ -965,14 +965,8 @@ function maybeWalkDust(dt) {
 
 const ATK_PERIOD = { roro: 1.0, haneul: 0.7, miri: 1.4, tani: 1.8 };
 const ATK_RANGE  = { roro: 365, haneul: 430, miri: 400, tani: 350 };
-const MARK_COL   = { roro: '#ffe37a', haneul: '#8ad8ff', miri: '#d09cff', tani: '#ffb050' };
 function atkPeriodOf(id) { return (HEROES[id] && HEROES[id].period) || ATK_PERIOD[id] || 1; }
 function atkRangeOf(id) { return (HEROES[id] && HEROES[id].range) || ATK_RANGE[id] || 360; }
-function markCol(id) {
-  if (MARK_COL[id]) return MARK_COL[id];
-  const el = HEROES[id] && HEROES[id].el;
-  return { '빛':'#ffe37a', '불':'#ffb050', '얼음':'#a8e4ff', '번개':'#8ad8ff' }[el] || '#ffe37a';
-}
 
 function atkPeriod(p) {
   const st = playerStats();
@@ -1694,33 +1688,6 @@ function draw() {
       }
     }
   }
-  const marked = new Set();
-  for (const p of battle.party) {
-    const m = p.target;
-    if (!m || m.hp <= 0 || marked.has(m._id)) continue;
-    marked.add(m._id);
-    const mh = mobH(m) * sx / 2 * (m.scale||1);
-    const mx = X(m.x), my = Y(m.y);
-    ctx.save();
-    ctx.strokeStyle = markCol(p.id);
-    ctx.fillStyle = markCol(p.id);
-    ctx.globalAlpha = 0.85;
-    const u = sx;
-    ctx.lineWidth = 2 * u;
-    const ty = my - mh - 12*u;
-    ctx.beginPath();
-    ctx.moveTo(mx, ty + 10*u);
-    ctx.lineTo(mx - 9*u, ty);
-    ctx.lineTo(mx + 9*u, ty);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(mx, my, 18*u, 0, 7);
-    ctx.globalAlpha = 0.35;
-    ctx.stroke();
-    ctx.restore();
-  }
-
   // particles
   for (const p of battle.parts) {
     const k = p.t / p.life;
