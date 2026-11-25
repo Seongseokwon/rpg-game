@@ -135,6 +135,8 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     if (!activated) throw new Error('offline');
     const remote = await sync.readServer(4);
     syncClock(remote.server_time, remote.save && remote.save.server_saved_at);
+    // Recognize our own page-exit upload whose response never arrived; real conflicts still block.
+    if (remote.save) sync.acknowledgeLanded(remote.save);
     if (remote.save && !sync.pending()) {
       const current = localStorage.getItem(localKey);
       // A different local snapshot can contain unsynced progress even when queue metadata was lost.

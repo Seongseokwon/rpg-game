@@ -99,3 +99,54 @@ test('successful activation requires an explicit active result', async () => {
   const { sync } = setup(async () => Response.json({}));
   await assert.rejects(sync.activate(true), /invalid_activation_response/);
 });
+test('a page-exit upload that landed without a response is recognized on the next start', async () => {
+  const { sync } = setup(async () => { throw Error('unreachable'); });
+  sync.stage({ ver:4, gold:20, gear:{ weapon:{ lv:3, pity:1 } } });
+  // jsonb may return keys in a different order.
+  assert.equal(sync.acknowledgeLanded({ revision:1, data:{ gear:{ weapon:{ pity:1, lv:3 } }, gold:20, ver:4 }, device_id:null }), true);
+  assert.equal(sync.pending(), null);
+  assert.equal(sync.revision(), 1);
+});
+test('a different or older server save is never mistaken for a landed upload', async () => {
+  const { sync } = setup(async () => Response.json({ revision:3 }));
+  assert.equal(sync.acknowledgeLanded({ revision:1, data:{ ver:4 } }), false);
+  sync.stage({ ver:4, gold:20 });
+  assert.equal(sync.acknowledgeLanded({ revision:1, data:{ ver:4, gold:21 } }), false);
+  assert.equal(sync.acknowledgeLanded({ revision:1, data:{ ver:4, gold:20, stone:0 } }), false);
+  assert.equal(sync.acknowledgeLanded({ revision:1, data:{ ver:4, gold:20 }, device_id:'other' }), false);
+  assert.equal((await sync.flush()).status, 'synced');
+  sync.stage({ ver:4, gold:20 });
+  assert.equal(sync.acknowledgeLanded({ revision:3, data:{ ver:4, gold:20 } }), false);
+  assert.equal(sync.pending().data.gold, 20);
+  assert.equal(sync.revision(), 3);
+});
+test('a newer local snapshot staged after a landed page-exit upload stays queued on the new revision', async () => {
+  const { sync, storage } = setup(() => new Promise(() => {}));
+  sync.stage({ ver:4, gold:20, lastSeen:1 });
+  sync.flush({ keepalive:true }); // the page unloads before the response arrives
+  await new Promise(r => setTimeout(r, 0));
+  sync.stage({ ver:4, gold:20, lastSeen:2 });
+  const restarted = createCloudSync({ endpoint:'https://example.test/save', apiKey:'public', accountId:'user-a', accessToken:async () => 'token', storage, fetcher:async () => Response.json({ revision:2 }) });
+  assert.equal(restarted.acknowledgeLanded({ revision:1, data:{ lastSeen:1, gold:20, ver:4 }, device_id:null }), true);
+  assert.equal(restarted.revision(), 1);
+  assert.equal(restarted.pending().data.lastSeen, 2);
+  assert.equal((await restarted.flush()).status, 'synced');
+});
+test('a recorded upload is not claimed when another write landed in between', async () => {
+  const { sync, storage } = setup(() => new Promise(() => {}));
+  sync.stage({ ver:4, gold:20, lastSeen:1 });
+  sync.flush({ keepalive:true });
+  await new Promise(r => setTimeout(r, 0));
+  sync.stage({ ver:4, gold:20, lastSeen:2 });
+  const restarted = createCloudSync({ endpoint:'https://example.test/save', apiKey:'public', accountId:'user-a', accessToken:async () => 'token', storage, fetcher:fetch });
+  assert.equal(restarted.acknowledgeLanded({ revision:2, data:{ ver:4, gold:20, lastSeen:1 } }), false);
+  assert.equal(restarted.acknowledgeLanded({ revision:1, data:{ ver:4, gold:99, lastSeen:1 } }), false);
+  assert.equal(restarted.revision(), 0);
+  assert.equal(restarted.pending().data.lastSeen, 2);
+});
+test('a handled upload response clears the in-flight record', async () => {
+  const { sync, storage } = setup(async () => Response.json({ conflict:true, revision:5 }, { status:409 }));
+  sync.stage({ ver:4, gold:20 });
+  await sync.flush();
+  assert.equal(storage.getItem('goddess-spring-cloud-v1:https%3A%2F%2Fexample.test%2Fsave:user-a:sent'), null);
+});

@@ -94,8 +94,61 @@ with tempfile.TemporaryDirectory() as temp:
             assert page.locator('#cloud-start').is_visible()
             assert page.evaluate("localStorage.getItem('mock-login')") is None
             assert page.evaluate("Object.keys(localStorage).some(k => k.endsWith(':pending'))")
-            assert not errors, errors
             page.screenshot(path='/tmp/rpg-cloud-guest.png')
+            # A page-exit keepalive upload that lands after unload must not look like a conflict.
+            context = browser.new_context(viewport={'width':390,'height':844})
+            landed = context.new_page()
+            landed.on('pageerror', lambda e: errors.append(str(e)))
+            landed.add_init_script('''(() => {
+              const id = 'test-account';
+              localStorage.setItem('mock-login','1');
+              const session = () => ({access_token:'fake', user:{id,is_anonymous:true}});
+              window.__fakeSDK = {createClient: () => ({auth:{
+                getSession: async () => ({data:{session:session()}}),
+                refreshSession: async () => ({data:{session:session()}}),
+                signOut: async () => ({error:null})
+              }})};
+              const reply = (body, status = 200) => Promise.resolve(new Response(JSON.stringify(body), {status}));
+              // jsonb does not keep key order; return stored objects with their keys reversed.
+              const reorder = v => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, reorder(x)])) : v;
+              const oldFetch = window.fetch;
+              window.fetch = (url, options = {}) => {
+                if (!String(url).startsWith('https://example.invalid/functions/v1/save')) return oldFetch(url, options);
+                if (String(url).includes('operation=activate')) return reply({active:true});
+                const stored = JSON.parse(localStorage.getItem('mock-server') || 'null');
+                if (options.method !== 'POST') return reply({save: stored && {...stored, data: reorder(stored.data)}, server_time: new Date().toISOString()});
+                const body = JSON.parse(options.body);
+                if (body.base_revision !== (stored ? stored.revision : 0)) return reply({conflict:true, revision: stored ? stored.revision : 0}, 409);
+                const revision = body.base_revision + 1;
+                localStorage.setItem('mock-server', JSON.stringify({revision, save_ver: body.save_ver, data: body.data, device_id: body.device_id, server_saved_at: new Date().toISOString()}));
+                localStorage.setItem('mock-server-writes', String(Number(localStorage.getItem('mock-server-writes') || 0) + 1));
+                // The write is persisted, but the unloading page never sees the response.
+                return options.keepalive ? new Promise(() => {}) : reply({revision, server_time: new Date().toISOString()});
+              };
+            })()''')
+            landed.goto(f'http://127.0.0.1:{server.server_port}/')
+            landed.wait_for_function("document.getElementById('cloud-start').hidden && !!window.__persistGame")
+            landed.evaluate('window.__persistGame()')  # urgent save: uploads after 3 seconds
+            landed.wait_for_function("localStorage.getItem('mock-server') && !Object.keys(localStorage).some(k => k.endsWith(':pending'))", timeout=10000)
+            landed.wait_for_timeout(5600)  # a non-urgent 5-second save leaves a pending snapshot behind
+            assert landed.evaluate("Object.keys(localStorage).some(k => k.endsWith(':pending'))")
+            writes = int(landed.evaluate("localStorage.getItem('mock-server-writes')"))
+            landed.reload(); landed.wait_for_function("document.getElementById('cloud-start').hidden && !!window.__persistGame")
+            landed.wait_for_function("document.getElementById('cloud-state').textContent !== ''")
+            landed.wait_for_timeout(500)
+            assert int(landed.evaluate("localStorage.getItem('mock-server-writes')")) == writes + 1, 'page exit should upload once'
+            assert not landed.evaluate("document.getElementById('cloud-conflict').open"), 'landed keepalive upload shown as conflict'
+            server_revision = landed.evaluate("JSON.parse(localStorage.getItem('mock-server')).revision")
+            local_revision = landed.evaluate("JSON.parse(localStorage[Object.keys(localStorage).find(k => k.endsWith(':meta'))]).revision")
+            assert local_revision == server_revision, (local_revision, server_revision)
+            # A genuine change from another device still opens the conflict dialog.
+            landed.evaluate("""() => {
+              const stored = JSON.parse(localStorage.getItem('mock-server'));
+              localStorage.setItem('mock-server', JSON.stringify({...stored, revision: stored.revision + 5, data: {...stored.data, gold: 123456789}}));
+            }""")
+            landed.reload(); landed.wait_for_function("document.getElementById('cloud-conflict').open")
+            context.close()
+            assert not errors, errors
             browser.close()
         print('PASS cloud start: first launch, guest session and restored session')
     finally: server.shutdown()
