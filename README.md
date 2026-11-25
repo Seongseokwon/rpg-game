@@ -79,7 +79,7 @@ Chrome 경로가 다르면 `CHROME` 환경 변수로 지정합니다(`CHROME=pla
 
 ## 버전과 업데이트 (#37, #55)
 
-앱 버전은 `package.json`의 `version`(SemVer) 하나입니다. **main에 병합될 때마다 release 워크플로가 자동으로 올리므로 PR에서 직접 바꾸지 않습니다.** 빌드가 이 값을 게임(설정 화면에 표시)과 사이트 루트의 `version.json`에 넣습니다. 저장 형식 버전 `SAVE_VER`(`src/game.js`)는 별개입니다.
+앱 버전은 `package.json`의 `version`(SemVer) 하나입니다. **main에 병합될 때마다 release 워크플로가 자동으로 올리므로 PR에서 직접 바꾸지 않습니다.** 빌드가 이 값을 게임(설정 화면에 표시)과 사이트 루트의 `version.json`에 넣습니다. 저장 형식 버전 `SAVE_VER`(`src/rules.js`)는 별개입니다.
 
 **정식 런칭 전이라 `0.x`입니다**(0.0.1부터 시작). `1.0.0`은 정식 런칭 때 한 번 붙입니다.
 
@@ -104,7 +104,10 @@ rpg-game/
 ├── src/
 │   ├── rules.js         # 데이터와 능력치·전투력·몬스터·닉네임 규칙 (게임과 서버가 함께 씀)
 │   ├── balance.mjs      # 기획서 §13 밸런스 표 계산 (Node 전용, npm run balance)
-│   ├── game.js          # 게임 로직과 화면
+│   ├── game/            # 게임 로직과 화면. NN-이름.js 파일을 이름순으로 이어 붙여 스크립트 하나로 씁니다
+│   │                    #   (규칙은 src/game-source.mjs 머리 주석). 00 상태·저장, 10 전투, 20 캔버스, 30 화면,
+│   │                    #   40 장비, 50 전직·소환, 55 상점·탭, 60 자리비움·우편·랭킹, 70 미션, 75 던전, 80 입력·루프, 90 업데이트·시작
+│   ├── game-source.mjs  # src/game/ 이어 붙이기 (빌드와 검사가 함께 씀)
 │   ├── game.css         # 스타일
 │   ├── shell.html       # HTML 템플릿 (빌드가 index.html 대신 씀)
 │   ├── art-map.json     # 아트 키 → art/ 파일 이름
@@ -157,7 +160,7 @@ newHero: { name:'새 영웅', role:'공격', el:'빛', skill:'스킬 이름', cd
 { id:'newHero-xmas', hero:'newHero', tier:'크리스마스', name:'크리스마스 스킨', atk:2, hp:0, crit:0, star:5000, gold:250000, tint:null, acc:null, image:'newHeroXmas' },
 ```
 
-**스프라이트 좌우 반전**: 필요하면 `src/game.js`의 `SPRITE_FLIP` 객체에 추가
+**스프라이트 좌우 반전**: 필요하면 `src/game/00-core.js`의 `SPRITE_FLIP` 객체에 추가
 
 ```javascript
 const SPRITE_FLIP = {

@@ -20,5 +20,5 @@ document.getElementById('cloud-start').style.setProperty('--cloud-splash', `url(
 (async () => {
   await import('./cloud-runtime.js');
   await import('./cloud-start.js');
-  await import('./game.js');
+  await import('virtual:game-script');
 })().catch(() => { document.getElementById('cloud-start-status').textContent = '게임을 불러오지 못했습니다. 새로고침해 주세요.'; });
