@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:cloud": "node --test tests/cloud-auth.test.mjs tests/cloud-sync.test.mjs supabase/tests/save_handler.test.mjs",
-    "test:rules": "node --test tests/rules.test.mjs"
+    "test:rules": "node --test tests/rules.test.mjs",
+    "test:balance": "node --test tests/balance.test.mjs",
+    "balance": "node src/balance.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.49.8"

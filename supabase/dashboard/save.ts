@@ -266,6 +266,75 @@ function heroCombatStatsOf(s, id) {
   return { atk, hp, def: st.def, crit: st.crit, aspd: st.aspd, cdmg: st.cdmg, sk: st.sk };
 }
 
+// ---- Monster scaling (design §13) and player EXP. Pure; game.js, Node tests and src/balance.mjs share these. ----
+const MOB_HP_BASE = 120;
+const MOB_ATK_BASE = 9;
+const MOB_STEP_K = 0.05;
+const MOB_WALL_21 = 1.6;
+const MOB_WALL_41 = 1.6;
+const MOB_MINI_MUL = 7.5;
+const MOB_STAGE_MUL = 11;
+const MOB_REGION_MUL = 16;
+
+function isRegionBossStage(stage) {
+  return stage === 20 || stage === 40 || stage === 60;
+}
+function mobGrowth(stage) {
+  stage = Math.max(1, stage||1);
+  const g1 = 1.13, g2 = 1.06, g3 = 1.045;
+  if (stage <= 20) return Math.pow(g1, stage-1);
+  if (stage <= 40) return Math.pow(g1, 19) * MOB_WALL_21 * Math.pow(g2, stage-21);
+  return Math.pow(g1, 19) * MOB_WALL_21 * Math.pow(g2, 19) * MOB_WALL_41 * Math.pow(g3, stage-41);
+}
+function mobStepMul(step) {
+  return 1 + (Math.max(1, step||1)-1) * MOB_STEP_K;
+}
+function mobScale(stage, step) {
+  return mobGrowth(stage) * mobStepMul(step);
+}
+function mobKindMul(kind) {
+  if (kind === 'mini') return MOB_MINI_MUL;
+  if (kind === 'stage') return MOB_STAGE_MUL;
+  if (kind === 'king' || kind === 'region') return MOB_REGION_MUL;
+  return 1;
+}
+function mobHp(type, elite, kind, stage, step) {
+  let hp = MOB_HP_BASE * mobScale(stage, step) * mobKindMul(kind);
+  if (type === 'mushroom') hp *= 0.9;
+  if (type === 'wolf') hp *= 1.25;
+  if (elite) hp *= 2.3;
+  return Math.max(1, Math.floor(hp));
+}
+function mobAtkValue(elite, boss, kind, stage, step) {
+  let atk = MOB_ATK_BASE * mobScale(stage, step);
+  if (elite) atk *= 1.6;
+  if (boss) atk *= (kind === 'king' || kind === 'region' || isRegionBossStage(stage)) ? 2.6 : 2.2;
+  return atk;
+}
+// Campaign boss wave (step 10 = mini, step 20 = stage boss, or region boss on stages 20/40/60).
+function miniBossType(stage) {
+  if (stage <= 7) return 'slime';
+  if (stage <= 14) return 'mushroom';
+  return 'wolf';
+}
+function bossKindAt(stage, step) {
+  return (step === 20 && isRegionBossStage(stage)) ? 'king' : (step === 20 ? 'stage' : 'mini');
+}
+function bossTypeAt(stage, step) {
+  const kind = bossKindAt(stage, step);
+  return kind === 'king' ? 'kingslime' : (kind === 'mini' ? miniBossType(stage) : (stage >= 15 ? 'wolf' : 'slime'));
+}
+// Region bosses currently spawn with the stage-boss HP multiplier (x11), not MOB_REGION_MUL (x16) from design §13.
+// Kept as-is (behaviour-neutral refactor); tests/balance.test.mjs carries it as a todo for the owner to decide.
+function bossHpAt(stage, step) {
+  const kind = bossKindAt(stage, step), type = bossTypeAt(stage, step);
+  return mobHp(type === 'kingslime' ? 'slime' : type, false, kind === 'king' ? 'stage' : kind, stage, step);
+}
+const BOSS_TIME_LIMIT = 30; // campaign boss timer, seconds
+// EXP: each campaign step clear gives 8 + stage; level L needs 20 x L to reach L + 1.
+function stepClearExp(stage) { return 8 + stage; }
+function expToNext(level) { return level * 20; }
+
 // shortcut: 21-40 reuse region-1 monsters; add region monsters before opening 41+.
 const STAGE_OPEN = 40;
 // Leaderboard "highest stage" score: stage * 100 + step (20 steps per stage).

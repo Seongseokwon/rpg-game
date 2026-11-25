@@ -366,11 +366,6 @@ function pickType(mix) {
   }
   return 'slime';
 }
-function miniBossType(stage) {
-  if (stage <= 7) return 'slime';
-  if (stage <= 14) return 'mushroom';
-  return 'wolf';
-}
 
 function gearStat(slot) { return gearStatOf(S, slot); }
 function playerStats() { ensureTrain(); return playerStatsOf(S); }
@@ -541,51 +536,6 @@ function syncPartyCombat(joinId) {
   });
 }
 
-const MOB_HP_BASE = 120;
-const MOB_ATK_BASE = 9;
-const MOB_STEP_K = 0.05;
-const MOB_WALL_21 = 1.6;
-const MOB_WALL_41 = 1.6;
-const MOB_MINI_MUL = 7.5;
-const MOB_STAGE_MUL = 11;
-const MOB_REGION_MUL = 16;
-
-function isRegionBossStage(stage) {
-  return stage === 20 || stage === 40 || stage === 60;
-}
-function mobGrowth(stage) {
-  stage = Math.max(1, stage||1);
-  const g1 = 1.13, g2 = 1.06, g3 = 1.045;
-  if (stage <= 20) return Math.pow(g1, stage-1);
-  if (stage <= 40) return Math.pow(g1, 19) * MOB_WALL_21 * Math.pow(g2, stage-21);
-  return Math.pow(g1, 19) * MOB_WALL_21 * Math.pow(g2, 19) * MOB_WALL_41 * Math.pow(g3, stage-41);
-}
-function mobStepMul(step) {
-  return 1 + (Math.max(1, step||1)-1) * MOB_STEP_K;
-}
-function mobScale(stage, step) {
-  return mobGrowth(stage) * mobStepMul(step);
-}
-function mobKindMul(kind) {
-  if (kind === 'mini') return MOB_MINI_MUL;
-  if (kind === 'stage') return MOB_STAGE_MUL;
-  if (kind === 'king' || kind === 'region') return MOB_REGION_MUL;
-  return 1;
-}
-function mobHp(type, elite, kind, stage, step) {
-  let hp = MOB_HP_BASE * mobScale(stage, step) * mobKindMul(kind);
-  if (type === 'mushroom') hp *= 0.9;
-  if (type === 'wolf') hp *= 1.25;
-  if (elite) hp *= 2.3;
-  return Math.max(1, Math.floor(hp));
-}
-function mobAtkValue(elite, boss, kind, stage, step) {
-  let atk = MOB_ATK_BASE * mobScale(stage, step);
-  if (elite) atk *= 1.6;
-  if (boss) atk *= (kind === 'king' || kind === 'region' || isRegionBossStage(stage)) ? 2.6 : 2.2;
-  return atk;
-}
-
 function spawnWave() {
   if (battle.dungeon) { spawnDungeonBoss(); return; }
   const stage = S.stage, step = S.step, wave = S.wave;
@@ -593,10 +543,10 @@ function spawnWave() {
   const isBossWave = (step === 10 || step === 20) && wave === 3;
   const mobs = [];
   if (isBossWave) {
-    const kind = (step === 20 && isRegionBossStage(stage)) ? 'king' : (step === 20 ? 'stage' : 'mini');
-    const type = kind === 'king' ? 'kingslime' : (kind === 'mini' ? miniBossType(stage) : (stage >= 15 ? 'wolf' : 'slime'));
+    const kind = bossKindAt(stage, step);
+    const type = bossTypeAt(stage, step);
     const name = kind === 'king' ? '왕슬라임' : (kind === 'mini' ? '중간 보스' : '스테이지 보스');
-    const hp = mobHp(type === 'kingslime' ? 'slime' : type, false, kind === 'king' ? 'stage' : kind, stage, step);
+    const hp = bossHpAt(stage, step);
     mobs.push(makeMob({
       type: type === 'kingslime' ? 'kingslime' : type, elite: false, boss: true, name,
       hp, maxhp: hp, homeX: 338, y: groundY(0.58), scale: depthScale(0.58), groundT: 0.58, atkCd: 1.2, speed: 110,
@@ -609,7 +559,7 @@ function spawnWave() {
       mobs.push(makeMob({ type:typ, elite:false, boss:false, name:'', hp:eh, maxhp:eh,
         homeX: ENGAGE_X + 8 + i*30, y: groundY(t), scale: depthScale(t), groundT: t, atkCd: 1+Math.random(), speed: 150 }));
     }
-    battle.bossTimer = 30;
+    battle.bossTimer = BOSS_TIME_LIMIT;
     battle.bossActive = true;
     battle.bossTicking = false;
   } else {
@@ -1174,11 +1124,11 @@ function stepClearReward() {
   S.gold += 30 * S.stage;
   const baseStone = 1 + Math.floor((S.stage-1)/10);
   S.stone += baseStone;
-  addExp(8 + S.stage);
+  addExp(stepClearExp(S.stage));
 }
 function addExp(n) {
   S.exp += n;
-  while (S.exp >= S.level * 20) { S.exp -= S.level * 20; S.level++; }
+  while (S.exp >= expToNext(S.level)) { S.exp -= expToNext(S.level); S.level++; }
 }
 
 function bossClearReward() {
