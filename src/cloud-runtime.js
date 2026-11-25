@@ -96,7 +96,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
       comparison.replaceChildren();
       try { comparison.appendChild(summarize('이 기기', JSON.parse(localStorage.getItem(localKey)))); }
       catch { comparison.appendChild(summarize('이 기기', null)); }
-      sync.readServer(4).then(remote => comparison.appendChild(summarize('서버', remote.save?.data)))
+      sync.readServer(SAVE_VER).then(remote => comparison.appendChild(summarize('서버', remote.save?.data)))
         .catch(error => { if (error.message === 'session_replaced') revokeLocalSession(); else conflictStatus.textContent = '서버 기록을 확인하지 못했습니다.'; });
     }
   }
@@ -106,7 +106,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     document.getElementById('cloud-use-device').onclick = async () => {
       try {
         conflictStatus.textContent = '저장 중…';
-        const remote = await sync.readServer(4);
+        const remote = await sync.readServer(SAVE_VER);
         const raw = localStorage.getItem(localKey);
         if (!raw) throw new Error('missing_local');
         sync.stage(JSON.parse(raw));
@@ -123,7 +123,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     document.getElementById('cloud-use-server').onclick = async () => {
       try {
         conflictStatus.textContent = '서버 기록을 불러오는 중…';
-        const remote = await sync.readServer(4);
+        const remote = await sync.readServer(SAVE_VER);
         if (!remote.save) throw new Error('missing_server');
         const raw = localStorage.getItem(localKey);
         if (raw) localStorage.setItem(localKey + '-conflict-backup', raw);
@@ -142,7 +142,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   }
   try {
     if (!activated) throw new Error('offline');
-    const remote = await sync.readServer(4);
+    const remote = await sync.readServer(SAVE_VER);
     syncClock(remote.server_time, remote.save && remote.save.server_saved_at);
     // Recognize our own page-exit upload whose response never arrived; real conflicts still block.
     if (remote.save) sync.acknowledgeLanded(remote.save);
@@ -311,7 +311,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   window.addEventListener('online', () => { if (!blocked) flush(); });
   async function checkActive() {
     if (revoked || !activated) return;
-    try { const remote = await sync.readServer(4); syncClock(remote.server_time); }
+    try { const remote = await sync.readServer(SAVE_VER); syncClock(remote.server_time); }
     catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); }
   }
   setInterval(checkActive, 15000);

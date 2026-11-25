@@ -382,6 +382,11 @@ function powerCeiling() {
   return Math.ceil(best * 1.5);
 }
 
+// Save format version. game.js stamps it on every save and the cloud runtime sends it on every read
+// (sync.readServer(SAVE_VER)), so raising it here moves both together (#59). Raise it only with a migration in
+// game.js; the server refuses reads from clients whose SAVE_VER is below the stored save_ver.
+const SAVE_VER = 4;
+
 // App version and update policy (#37). The app version itself is package.json "version" (injected at build).
 // SAVE_VER is a separate integer for the save format; never compare the two.
 // Pre-launch the app is 0.x (1.0.0 is the official launch). Raise MIN_CLIENT_VERSION only for an incompatible change
@@ -428,5 +433,5 @@ export {
   MOB_HP_BASE, MOB_ATK_BASE, MOB_STEP_K, MOB_WALL_21, MOB_WALL_41, MOB_MINI_MUL, MOB_STAGE_MUL, MOB_REGION_MUL,
   BOSS_TIME_LIMIT, isRegionBossStage, mobGrowth, mobStepMul, mobScale, mobKindMul, mobHp, mobAtkValue,
   stepClearExp, expToNext, miniBossType, bossKindAt, bossTypeAt, bossHpAt,
-  MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
+  SAVE_VER, MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
 };

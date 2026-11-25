@@ -219,15 +219,6 @@ html, body {
 #btn-auto { background: linear-gradient(180deg, #3d8f4a, #1f5a28); }
 #btn-auto.off { background: linear-gradient(180deg, #5a5a5a, #333); }
 #btn-auto .chk { font-size: 12px; }
-#speeds {
-  display: flex; gap: 3px; margin-top: 1px;
-}
-#speeds button {
-  border: 1px solid #c9a36a; background: #1a140e; color: #efe0bc;
-  font-size: 10px; font-weight: 800; border-radius: 8px;
-  padding: 2px 6px; cursor: pointer;
-}
-#speeds button.on { background: linear-gradient(180deg, #f2c14b, #c88818); color: #3a2a16; }
 
 #panel {
   flex: 1; min-height: 0;
@@ -587,9 +578,6 @@ button:focus-visible, input:focus-visible {
 #btn-auto { font-family: inherit; font-size: 12px; font-weight: 700; min-height: 44px; min-width: 0; background: #2c573e; border: 1px solid #64836b; border-radius: 9px; padding: 5px 9px; box-shadow: none; }
 #btn-auto.off { background: #24362b; border-color: #4f6250; }
 #btn-auto .chk { color: #f2db9c; margin-left: 3px; }
-#speeds { gap: 3px; margin: 0; }
-#speeds button { background: #17251e; border-color: #526353; font-size: 12px; min-width: 44px; }
-#speeds button.on { background: var(--amber); color: #37280d; border-color: var(--amber); }
 
 #panel, #panel.battle-mode { grid-area: panel; min-height: 0; flex: none; border: 1px solid #cbb48a; border-radius: 14px; background: var(--sand); }
 #panel .pane { padding: 13px; }
@@ -1524,7 +1512,6 @@ button:focus-visible, input:focus-visible {
   #field-wrap { position: relative; flex: 1 1 auto; }
   #battle-scene { flex: 1 1 auto; }
 }
-#speeds { display: none; }
 #stage-goal { font-size: 11px; color: #c9b882; margin-top: 3px; }
 #shop-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
 #shop-tabs button { flex: 1; min-height: 44px; border: 1px solid #526353; border-radius: 10px; background: #17251e; color: #d9e4cf; }

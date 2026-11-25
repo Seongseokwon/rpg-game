@@ -44,7 +44,7 @@ def main() -> int:
         pg.wait_for_function("window.__gs")
         pg.wait_for_timeout(300)
         js = pg.evaluate
-        js("(() => { const s=__gs.state(); s.stage=7; s.step=6; s.wave=2; s.farmBoss=false; s.pendingStage=false; s.clearedStage={}; s.speed=4; })()")
+        js("(() => { const s=__gs.state(); s.stage=7; s.step=6; s.wave=2; s.farmBoss=false; s.pendingStage=false; s.clearedStage={}; })()")
         CAMP = "(() => { const s=__gs.state(); return [s.stage, s.step, s.wave, s.farmBoss, s.pendingStage]; })()"
         camp0 = js(CAMP)
         W = "(() => { const s=__gs.state(); return { gold:s.gold, stone:s.stone }; })()"

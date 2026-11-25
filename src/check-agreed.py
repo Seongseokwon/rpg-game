@@ -16,7 +16,7 @@ try:
         page.wait_for_function('window.__gs !== undefined')
         page.wait_for_timeout(500)
         assert page.locator('#game-main').evaluate('(e) => e.scrollHeight <= e.clientHeight')
-        assert not page.locator('#speeds').is_visible()
+        assert page.locator('#speeds').count() == 0
         for width, height in [(390, 844), (375, 667)]:
             page.set_viewport_size({'width': width, 'height': height})
             page.locator('#battle-party summary').click()

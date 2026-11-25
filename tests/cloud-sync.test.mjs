@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createCloudSync } from '../src/cloud-sync.mjs';
+import { SAVE_VER } from '../src/rules.js';
 function setup(fetcher) {
   const map = new Map();
   const storage = { getItem: k => map.get(k) ?? null, setItem: (k,v) => map.set(k,v), removeItem: k => map.delete(k) };
@@ -69,6 +71,19 @@ test('authentication failure keeps unsynced progress', async () => {
 test('older client cannot receive a newer save', async () => {
   const { sync } = setup(async () => Response.json({error:'newer_save_version'}, {status:409}));
   await assert.rejects(sync.readServer(4), /newer_save_version/);
+});
+test('cloud reads send the shared SAVE_VER, never a copied number (#59)', async () => {
+  // A literal here silently 409s every read once SAVE_VER is raised, and the runtime reports that as offline.
+  const runtime = readFileSync(new URL('../src/cloud-runtime.js', import.meta.url), 'utf8');
+  const reads = runtime.match(/readServer\([^)]*\)/g);
+  assert.ok(reads.length > 0);
+  for (const read of reads) assert.equal(read, 'readServer(SAVE_VER)');
+  const game = readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(game, /\b(const|let|var)\s+SAVE_VER\b/);
+  let url;
+  const { sync } = setup(async u => { url = u; return Response.json({ save: { revision: 1, save_ver: SAVE_VER, data: { ver: SAVE_VER } }, server_time: new Date().toISOString() }); });
+  assert.equal((await sync.readServer(SAVE_VER)).save.save_ver, SAVE_VER);
+  assert.equal(new URL(url).searchParams.get('save_ver'), String(SAVE_VER));
 });
 test('remote revision is never adopted over an unacknowledged local save', () => {
   const { sync } = setup(async () => Response.json({}));

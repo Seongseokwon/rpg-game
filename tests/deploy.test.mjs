@@ -1,8 +1,9 @@
 // #55 deploy tooling: version bump, FORCE_UPDATE literal, migration baseline, allowed origins, build kind, Vercel skip.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { pickBump, bumpVersion, forceFlag } from '../scripts/release.mjs';
 import { BASELINE, baselineToRepair, checkOrigins } from '../scripts/deploy-server.mjs';
 import { buildKind } from '../vite.config.mjs';
@@ -32,7 +33,8 @@ test('FORCE_UPDATE is read from src/rules.js as a one-line literal', () => {
 });
 
 test('baseline migrations match the migration files and must be applied in order', () => {
-  const files = spawnSync('ls', [new URL('../supabase/migrations', import.meta.url).pathname], { encoding: 'utf8' }).stdout.split('\n');
+  // fileURLToPath and readdirSync, not URL.pathname and `ls`: both break on Windows and on paths with spaces (#59).
+  const files = readdirSync(fileURLToPath(new URL('../supabase/migrations', import.meta.url)));
   for (const [v] of BASELINE) assert.ok(files.some(f => f.startsWith(v + '_')), `missing migration ${v}`);
   const row = flags => Object.fromEntries(BASELINE.map(([v], i) => [v, flags[i]]));
   assert.deepEqual(baselineToRepair(row([false, false, false, false, false])), []);
@@ -56,7 +58,13 @@ test('only production and the fixed preview branch get the cloud build', () => {
 });
 
 test('Vercel builds production only from release commits', () => {
-  const run = env => spawnSync(process.execPath, [new URL('../scripts/vercel-ignore.mjs', import.meta.url).pathname], { env: { PATH: process.env.PATH, ...env } }).status;
+  // A script that fails to start also exits 1, which reads as BUILD; the stdout line proves it ran (#59).
+  const script = fileURLToPath(new URL('../scripts/vercel-ignore.mjs', import.meta.url));
+  const run = env => {
+    const r = spawnSync(process.execPath, [script], { encoding: 'utf8', env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ...env } });
+    assert.match(r.stdout, r.status === 0 ? /^skip: / : /^build: /, r.stderr);
+    return r.status;
+  };
   const BUILD = 1, SKIP = 0;
   assert.equal(run({ VERCEL_ENV: 'production', VERCEL_GIT_COMMIT_MESSAGE: 'release: v1.0.1\n\npatch' }), BUILD);
   assert.equal(run({ VERCEL_ENV: 'production', VERCEL_GIT_COMMIT_MESSAGE: 'Merge pull request #60 from x/y' }), SKIP);

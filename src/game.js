@@ -13,7 +13,6 @@ const PITY_SOFT = 40;   // legend chance rises from roll 41
 const PITY_STEP = 10;   // +10%p per roll past PITY_SOFT
 const PITY_HARD = 50;   // roll 50 is always a legend
 const DUP_SHARDS = { 1:1, 2:1, 3:2, 4:3 };
-const SAVE_VER = 4;
 const COMPANION_IDS = GACHA_POOL.map(x => x.id);
 const EL_ORDER = ['빛','불','얼음','번개'];
 const TARGET_KR = { nearest:'가장 가까운 적', front:'전열', lowhp:'체력이 낮은 적', cluster:'밀집 범위', party:'아군 전체' };
@@ -174,7 +173,7 @@ function defaultState() {
     stage: 1, step: 1, wave: 1,
     farmBoss: false,
     pendingStage: false,
-    auto: true, speed: 1, tab: 'battle',
+    auto: true, tab: 'battle',
     selSlot: 'weapon',
     useProtect: true,
     job: 0, branch: null,
@@ -268,13 +267,14 @@ function load() {
     S.gachaPity = Math.max(0, Math.min(PITY_HARD, S.gachaPity|0));
     S.plusTicket = Math.max(0, S.plusTicket|0);
     for (const s of SLOTS) S.gear[s].extra = Math.max(0, +S.gear[s].extra || 0); // saves before #31 start at 0
+    for (const s of SLOTS) S.gear[s].pity = Math.max(0, Math.floor(+S.gear[s].pity) || 0); // a missing pity would turn g.pity++ into NaN (#59)
     ensureTrain();
     ensureSkins();
     for (const skin of SKINS) if (!S.owned[skin.hero]) {
       delete S.skins[skin.id];
       if (S.skinEq[skin.hero] === skin.id) delete S.skinEq[skin.hero];
     }
-    S.speed = 1;
+    delete S.speed; // the unused x2/x4 speed setting was removed (#59); older saves may still carry it
     applyTestWealth(false);
     ensureMail();
   } catch (e) {
@@ -1958,11 +1958,6 @@ function renderUI() {
   auto.classList.toggle('off', !S.auto);
   auto.setAttribute('aria-pressed', S.auto);
   auto.querySelector('.chk').textContent = S.auto ? '켜짐' : '꺼짐';
-  document.querySelectorAll('#speeds button').forEach(b => {
-    const selected = +b.dataset.sp === S.speed;
-    b.classList.toggle('on', selected);
-    b.setAttribute('aria-pressed', selected);
-  });
 
   const partyHealth = document.querySelectorAll('#battle-party-list li');
   S.party.forEach((id, i) => {
@@ -2334,7 +2329,8 @@ function renderTraining() {
     row.querySelector('.tv').textContent = fmtTrainVal(key, cur);
     const capTxt = d.cap!=null || key==='atk' ? ' · 상한 '+(key==='atk' ? '250단계' : fmtTrainVal(key, d.cap)) : '';
     row.querySelector('.next').textContent = atCap ? '최고 단계입니다' : ('다음 +'+fmtTrainVal(key, key==='atk' && n<=1 ? trainNextGain(key) : nextN))+capTxt;
-    const badgeHtml = TRAIN_MILE.map(m => '<span class="badge'+(lv>=m?' on':'')+'">'+m+'</span>').join('');
+    // Only milestones the stat can reach: crit, cdmg and aspd stop at 200, 166 and 166 levels (#59).
+    const badgeHtml = TRAIN_MILE.filter(m => m <= trainCapLevel(key)).map(m => '<span class="badge'+(lv>=m?' on':'')+'">'+m+'</span>').join('');
     const badgeBox = row.querySelector('.badges');
     if (badgeBox.innerHTML !== badgeHtml) badgeBox.innerHTML = badgeHtml;
     const btn = row.querySelector('.buy');
@@ -3246,7 +3242,7 @@ function idleReward(hours, stage, step) {
   const steps = hours * OFFLINE_STEPS_PER_HOUR;
   return {
     hours, stage, step,
-    gold: Math.floor(steps * (30*stage + 80*stage)),
+    gold: Math.floor(steps * 110 * stage),
     stone: Math.floor(steps * (1 + Math.floor((stage-1)/10))),
     exp: Math.floor(steps * (8+stage)),
     star: Math.floor(hours * OFFLINE_STAR_PER_HOUR),
