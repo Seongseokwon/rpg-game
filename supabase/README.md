@@ -102,6 +102,7 @@ console.log(r.status, await r.json());   // 422 invalid_game_data
 
 - `npm run test:cloud`: 클라우드 동기화와 `save` 핸들러(랭킹 포함)
 - `npm run test:rules`: 능력치·전투력·닉네임 규칙
+- `npm run test:balance`: 몬스터 스케일링과 기획서 §13 밸런스 시나리오
 - SQL 테스트는 Docker Postgres에 최소 `auth` 스키마(`auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`, `anon`·`authenticated`·`service_role` 역할)를 만든 뒤 마이그레이션을 순서대로 적용하고 `tests/*.sql`을 실행합니다. `save_history.sql`, `activity_days.sql`, `leaderboard.sql`이 현재 기준입니다. `cloud_save.sql`과 `active_session.sql`은 세션 도입 전 함수 시그니처를 써서 고쳐야 합니다.
 
 ## 남은 일

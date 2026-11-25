@@ -1,0 +1,124 @@
+// Balance estimator for the design §13 growth scenarios. Node only; the game never loads this file.
+//
+//   npm run balance            print the table (estimate next to the design doc's numbers)
+//   npm run balance -- --json  print the rows as JSON
+//   npm run balance -- --write rewrite tests/balance.snapshot.json after an intended balance change
+//
+// Model (deliberately simple, so a change in any rule shows up as a change here):
+// - Level: EXP from first-time campaign step clears only (no offline, no farming) on arrival at the stage.
+// - Party damage per second against one target = sum over heroes of
+//   atk / period x crit factor x attack-speed factor. Basic attacks only; skills are left out.
+// - Normal wave: basic waves pierce every enemy they cross at full damage (applyWaveHits), so the
+//   wave dies together: seconds = one normal enemy's HP / party DPS. Walking and wind-up are ignored.
+// - Boss: the boss's HP (same rule as spawnWave) / party DPS.
+// The owner's original sim is not in the repo, so absolute seconds will not equal §13's column;
+// the snapshot test pins this model's output so any rule change is visible in review.
+import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import * as R from './rules.js';
+
+// Three rarity-2 companions (grade x1.00) with different elements, none Light like Roro: no synergy.
+// The first gets the highest star count; §13 does not name companions.
+export const COMPANIONS = ['hwasan', 'seori', 'gureum'];
+
+// design §13: stage, weapon level, attack training, companion stars, and the doc's own numbers.
+export const SCENARIOS = [
+  { stage: 1,  weapon: 0,  atkTrain: 0,   stars: [],        doc: { power: 750,   gearPct: 100, waveSec: 5.6, bossSec: null } },
+  { stage: 10, weapon: 6,  atkTrain: 20,  stars: [2, 1],    doc: { power: 5700,  gearPct: 84,  waveSec: 2.1, bossSec: 5.3 } },
+  { stage: 20, weapon: 12, atkTrain: 45,  stars: [3, 2, 2], doc: { power: 14500, gearPct: 82,  waveSec: 3.3, bossSec: 17.5 } },
+  { stage: 21, weapon: 12, atkTrain: 45,  stars: [3, 2, 2], doc: { power: 14500, gearPct: 82,  waveSec: 2.7, bossSec: null } },
+  { stage: 30, weapon: 16, atkTrain: 65,  stars: [5, 4, 4], doc: { power: 26200, gearPct: 83,  waveSec: 3.1, bossSec: 7.8 } },
+  { stage: 40, weapon: 18, atkTrain: 80,  stars: [6, 5, 5], doc: { power: 34800, gearPct: 84,  waveSec: 5.2, bossSec: 27.7 } },
+  { stage: 41, weapon: 18, atkTrain: 80,  stars: [6, 5, 5], doc: { power: 34800, gearPct: 84,  waveSec: 4.3, bossSec: null } },
+  { stage: 50, weapon: 22, atkTrain: 100, stars: [8, 7, 7], doc: { power: 61200, gearPct: 86,  waveSec: 4.5, bossSec: 11.2 } },
+  { stage: 60, weapon: 24, atkTrain: 120, stars: [9, 8, 8], doc: { power: 80000, gearPct: 87,  waveSec: 6.5, bossSec: 34.7 } },
+];
+
+// §13's representative step: 1 on stage 1 and the barrier stages, 10 on mid-boss stages, 20 on region ends.
+export function sampleStep(stage) {
+  if (stage === 1 || stage === 21 || stage === 41) return 1;
+  return R.isRegionBossStage(stage) ? 20 : 10;
+}
+// Which boss §13 times on that stage (none on stage 1 and barrier stages).
+export function sampleBossStep(stage) {
+  if (stage === 1 || stage === 21 || stage === 41) return null;
+  return R.isRegionBossStage(stage) ? 20 : 10;
+}
+
+export function levelAtStage(stage) {
+  let exp = 0;
+  for (let s = 1; s < stage; s++) exp += 20 * R.stepClearExp(s);
+  let level = 1;
+  while (exp >= R.expToNext(level)) { exp -= R.expToNext(level); level++; }
+  return level;
+}
+
+export function scenarioState(sc) {
+  const party = ['roro', ...COMPANIONS.slice(0, sc.stars.length)];
+  const owned = { roro: { star: 1 } };
+  sc.stars.forEach((star, i) => { owned[COMPANIONS[i]] = { star, shards: 0 }; });
+  return {
+    level: levelAtStage(sc.stage), job: 0, branch: null, skins: {}, party, owned,
+    train: { atk: sc.atkTrain, hp: 0, crit: 0, cdmg: 0, aspd: 0 },
+    gear: Object.fromEntries(R.SLOTS.map(k => [k, { lv: k === 'weapon' ? sc.weapon : 0, broken: false, pity: 0, extra: 0 }])),
+  };
+}
+
+export function partyDps(s) {
+  let dps = 0;
+  for (const id of s.party) {
+    const c = R.heroCombatStatsOf(s, id);
+    dps += c.atk / (R.HEROES[id].period || 1) * (1 + c.crit * (c.cdmg - 1)) / Math.max(0.3, 1 - c.aspd);
+  }
+  return dps;
+}
+
+const round = (x, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
+
+export function estimate(sc) {
+  const s = scenarioState(sc);
+  const stats = R.playerStatsOf(s);
+  const step = sampleStep(sc.stage), bossStep = sampleBossStep(sc.stage);
+  const dps = partyDps(s);
+  const mobHp = R.mobHp('slime', false, 'normal', sc.stage, step);
+  const bossHp = bossStep ? R.bossHpAt(sc.stage, bossStep) : null;
+  return {
+    stage: sc.stage, step, level: s.level,
+    power: R.powerV1(s),
+    gearPct: round(100 * stats.gearAtk / stats.atk, 1),
+    mobHp, mobAtk: Math.round(R.mobAtkValue(false, false, 'normal', sc.stage, step)),
+    dps: round(dps, 1),
+    waveSec: round(mobHp / dps),
+    boss: bossStep ? R.bossKindAt(sc.stage, bossStep) : null,
+    bossHp,
+    bossSec: bossHp ? round(bossHp / dps) : null,
+  };
+}
+
+export const balanceRows = () => SCENARIOS.map(estimate);
+
+export const SNAPSHOT = new URL('../tests/balance.snapshot.json', import.meta.url);
+
+function printTable(rows) {
+  const n = x => (x == null ? '—' : x.toLocaleString('en-US'));
+  const out = ['| 스테이지 | 레벨 | 일반 체력 / 공격 | 전투력 (기획서) | 로로 장비 비율 (기획서) | 웨이브 초 (기획서) | 보스 | 보스 초 (기획서, 제한 ' + R.BOSS_TIME_LIMIT + ') |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |'];
+  rows.forEach((r, i) => {
+    const d = SCENARIOS[i].doc;
+    out.push(`| ${r.stage}-${r.step} | ${r.level} | ${n(r.mobHp)} / ${n(r.mobAtk)} | ${n(r.power)} (${n(d.power)}) | ${r.gearPct}% (${d.gearPct}%) | ${r.waveSec} (${d.waveSec}) | ${r.boss || '—'} | ${n(r.bossSec)} (${n(d.bossSec)}) |`);
+  });
+  console.log(out.join('\n'));
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const rows = balanceRows();
+  if (process.argv.includes('--write')) {
+    writeFileSync(SNAPSHOT, JSON.stringify(rows, null, 2) + '\n');
+    console.log('wrote ' + fileURLToPath(SNAPSHOT));
+  } else if (process.argv.includes('--json')) {
+    console.log(JSON.stringify(rows, null, 2));
+  } else {
+    printTable(rows);
+  }
+}
+

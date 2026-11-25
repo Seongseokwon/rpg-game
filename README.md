@@ -27,7 +27,8 @@ Vercel에는 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`를 Production과 Preview
 ```
 rpg-game/
 ├── src/
-│   ├── rules.js         # 데이터와 능력치·전투력·닉네임 규칙 (게임과 서버가 함께 씀)
+│   ├── rules.js         # 데이터와 능력치·전투력·몬스터·닉네임 규칙 (게임과 서버가 함께 씀)
+│   ├── balance.mjs      # 기획서 §13 밸런스 표 계산 (Node 전용, npm run balance)
 │   ├── game.js          # 게임 로직과 화면
 │   ├── game.css         # 스타일
 │   ├── shell.html       # HTML 템플릿
@@ -158,7 +159,9 @@ python3 src/check-cloud-email.py
 
 **테스트 범위**: 12개 검사가 전투, 강화(확률 10만 회 시뮬레이션), 소환, 던전, 훈련, 미션, 오프라인 보상, 반응형 레이아웃, UI 버그 수정을 검증합니다. `check-vite.py`는 Vite 클라우드 빌드를 만들어 로그인, 클라우드 저장, 랭킹, 서버 시각 처리를 가짜 서버로 확인합니다. `check-cloud-email.py`는 이메일 가입·로그인·오류 문구·비밀번호 재설정, 게스트 계정의 이메일 연결, 기기 진행 이관과 충돌 대화를 가짜 인증으로 확인합니다. `index.html`이 아닌 다른 빌드를 검사하려면 `--index`를 쓰고, Chrome 경로가 다르면 `CHROME` 환경변수로 지정합니다.
 
-Node 테스트는 `npm run test:cloud`(클라우드 동기화, 저장 서버)와 `npm run test:rules`(능력치·전투력·닉네임 규칙)입니다. GitHub Actions가 PR마다 두 테스트를 돌립니다.
+Node 테스트는 `npm run test:cloud`(클라우드 동기화, 저장 서버), `npm run test:rules`(능력치·전투력·닉네임 규칙), `npm run test:balance`(기획서 §13 밸런스)입니다. GitHub Actions가 PR마다 세 테스트와 Playwright 검사를 돌립니다.
+
+`npm run balance`는 기획서 §13의 성장 시나리오 9개에 대해 몬스터 수치, 전투력, 웨이브·보스 처치 예상 시간을 기획서 값과 나란히 표로 보여 줍니다. 계산 모델은 `src/balance.mjs` 첫머리에 있습니다. 수치를 일부러 바꿨다면 `npm run balance -- --write`로 `tests/balance.snapshot.json`을 다시 만들고, PR에서 그 차이를 함께 검토합니다.
 
 ## 새 동료/스킨 아트 추가 방법
 
