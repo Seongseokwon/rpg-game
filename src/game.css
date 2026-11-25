@@ -1685,3 +1685,17 @@ button:focus-visible, input:focus-visible {
 .mail-chip.g2 { border-color: var(--g2); }
 .mail-chip.g3 { border-color: var(--g3); }
 .mail-chip.g4 { border-color: var(--g4); }
+
+/* #59 C-4: locked tabs and the new-player guide. */
+.navbtn.locked { opacity: .45; filter: grayscale(1); }
+#tutor[hidden] { display: none; }
+#tutor { position: absolute; inset: 0; z-index: 34; pointer-events: none; }
+#tutor-ring { position: absolute; border: 3px solid #ffd166; border-radius: 12px; box-shadow: 0 0 0 4px #ffd16655, 0 0 18px #ffd166; animation: tutor-pulse 1.2s ease-in-out infinite; }
+#tutor-bubble { position: absolute; width: min(270px, calc(100% - 16px)); padding: 10px 12px; border: 2px solid #c9a36a; border-radius: 12px; background: #fff8e6; color: #3a2a10; box-shadow: 0 6px 18px #0008; pointer-events: auto; }
+#tutor-text { margin: 0; font-size: 14px; line-height: 1.45; }
+.tutor-btns { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.tutor-btns button { min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: #7a6040; font-size: 12px; }
+#tutor-ok { background: var(--amber, #e9a93a); color: #37280d; font-weight: 700; }
+#tutor-ok[hidden] { display: none; }
+@keyframes tutor-pulse { 50% { transform: scale(1.04); box-shadow: 0 0 0 7px #ffd16633, 0 0 24px #ffd166; } }
+@media (prefers-reduced-motion: reduce) { #tutor-ring { animation: none; } }
