@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Acceptance checks for the HUD summon screen (issue #11) on a packed file:// build:
+"""Acceptance checks for the HUD summon screen (issue #11) on the device Vite build:
 party tab has no gacha box, HUD button opens a full-phone summon screen that fits 390x844,
 only the standard banner pulls, showcase art loads, costs, daily free summon (Asia/Seoul)
 with HUD badge, odds dialog with live pity, back/close/Escape return to the previous screen.
@@ -13,6 +13,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from check_env import chrome_path
+from check_build import game_url
 
 ROOT = Path(__file__).resolve().parent.parent
 CHROME = chrome_path()
@@ -20,8 +21,8 @@ CHROME = chrome_path()
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--index", type=Path, default=ROOT / "index.html")
-    url = ap.parse_args().index.resolve().as_uri()
+    ap.add_argument("--url", help="game index.html URL (default: build and serve the device build)")
+    url = ap.parse_args().url or game_url("device")
     fails: list[str] = []
 
     def check(ok: bool, name: str, info: object = "") -> None:

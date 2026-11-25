@@ -103,10 +103,10 @@ body:
       label: 테스트 방법
       description: 어떻게 확인하면 되는지 적어 주세요. 쓸 검사 스크립트가 있으면 함께 적습니다.
       placeholder: |
-        1. python3 src/pack.py 로 빌드합니다.
+        1. npm run dev -- --mode device 로 게임을 띄웁니다.
         2. 휴대폰 크기의 화면에서 장비 탭을 엽니다.
         3. 강화를 성공, 실패, 파괴 각각 한 번씩 해 봅니다.
-        4. 관련 있으면 python3 src/check-fixes.py 를 실행합니다.
+        4. 관련 있으면 npm run check -- fixes 를 실행합니다.
     validations:
       required: true
   - type: textarea

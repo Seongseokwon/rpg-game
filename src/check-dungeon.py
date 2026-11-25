@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Acceptance checks for daily boss dungeons (issue #16) on a packed file:// build:
+"""Acceptance checks for daily boss dungeons (issue #16) on the device Vite build:
 tickets and Seoul-midnight refill, unlocks, boss HP formula, win/timeout/give-up, sweep,
 shard rewards (no Roro, unowned banked, ~10% legend), campaign state untouched, campaign boss still works.
 """
@@ -12,6 +12,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from check_env import chrome_path
+from check_build import game_url
 
 ROOT = Path(__file__).resolve().parent.parent
 CHROME = chrome_path()
@@ -23,8 +24,8 @@ def seoul(day: str, hhmm: str = "12:00") -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--index", type=Path, default=ROOT / "index.html")
-    url = ap.parse_args().index.resolve().as_uri()
+    ap.add_argument("--url", help="game index.html URL (default: build and serve the device build)")
+    url = ap.parse_args().url or game_url("device")
     fails: list[str] = []
 
     def check(ok: bool, name: str, info: object = "") -> None:

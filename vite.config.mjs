@@ -2,20 +2,41 @@ import { defineConfig, loadEnv } from 'vite';
 import { readFileSync } from 'node:fs';
 import { versionManifest, parseVersion } from './src/rules.js';
 
+// Build kinds (#55, docs: DEPLOY.md):
+// - cloud: `vite build` for production and the fixed preview branch. Login and cloud save on, ?test and __gs removed.
+// - device: `vite build --mode device`, and every other Vercel preview (per-PR URLs). No login, saves stay on the
+//   device, ?test and __gs kept. The Playwright checks run on this build.
+const PREVIEW_BRANCH = process.env.GAME_PREVIEW_BRANCH || 'preview';
+
+export function buildKind(mode, env = process.env) {
+  if (mode === 'device') return 'device';
+  if (env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_COMMIT_REF !== PREVIEW_BRANCH) return 'device';
+  return 'cloud';
+}
+
 export default defineConfig(({ command, mode }) => {
+  const kind = buildKind(mode);
+  const cloud = kind === 'cloud';
   const env = loadEnv(mode, process.cwd(), '');
   const url = process.env.SUPABASE_URL || env.SUPABASE_URL || '';
   const key = process.env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_PUBLISHABLE_KEY || '';
-  if (!url.startsWith('https://') || !key) {
-    throw new Error('SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are required for cloud login');
+  if (cloud && (!url.startsWith('https://') || !key)) {
+    throw new Error('SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are required for the cloud build (or use --mode device)');
   }
   const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
   // #37: package.json "version" is the single source of the app version (client constant and version.json).
+  // The release workflow bumps it on every deploy (scripts/release.mjs).
   const appVersion = JSON.parse(read('./package.json')).version;
   if (!parseVersion(appVersion)) throw new Error('package.json version must be major.minor.patch');
   const manifest = JSON.stringify(versionManifest(appVersion), null, 2) + '\n';
   return {
-    define: { __SUPABASE_URL__: JSON.stringify(url.replace(/\/$/, '')), __SUPABASE_PUBLISHABLE_KEY__: JSON.stringify(key), __APP_VERSION__: JSON.stringify(appVersion) },
+    define: {
+      __SUPABASE_URL__: JSON.stringify(cloud ? url.replace(/\/$/, '') : ''),
+      __SUPABASE_PUBLISHABLE_KEY__: JSON.stringify(cloud ? key : ''),
+      __APP_VERSION__: JSON.stringify(appVersion),
+      // Checks only: lets a Playwright page swap in a fake Supabase client. Off (and removed) in real builds.
+      __TEST_SDK__: JSON.stringify(process.env.GAME_TEST_SDK === '1'),
+    },
     plugins: [{
       name: 'goddess-game-shell',
       generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: manifest }); },
@@ -31,18 +52,19 @@ export default defineConfig(({ command, mode }) => {
           '\nexport const art = {' + entries.map(([name], i) => `${JSON.stringify(name)}:a${i}`).join(',') + '};';
       },
       transformIndexHtml: { order: 'pre', handler() {
+        const shell = read('./src/shell.html').replace('<style>/*__CSS__*/</style>', '').replace('<script>/*__JS__*/</script>', '');
+        if (!cloud) return shell.replace('<script>/*__ART__*/</script>', '<script type="module" src="/src/vite-device.js"></script>');
         const start = read('./src/cloud-start.html').replace(' style="--cloud-splash:url(\'SPLASH\')"', '');
         const conflict = read('./src/cloud-conflict.html');
         const account = read('./src/cloud-account.html');
-        return read('./src/shell.html')
-          .replace('<style>/*__CSS__*/</style>', '')
+        return shell
           .replace('<div id="balance-debug"></div>', '<div id="balance-debug"></div>' + account)
           .replace('<span id="lv-text">Lv.1</span></div>', '<span id="lv-text">Lv.1</span></div><button type="button" id="cloud-state" aria-label="클라우드 저장 상태">클라우드 연결 중</button>')
-          .replace('<script>/*__ART__*/</script>', start + conflict + '<script type="module" src="/src/vite-main.js"></script>')
-          .replace('<script>/*__JS__*/</script>', '');
+          .replace('<script>/*__ART__*/</script>', start + conflict + '<script type="module" src="/src/vite-main.js"></script>');
       }},
       transform(code, id) {
-        if (command !== 'build' || !id.split('?')[0].endsWith('/src/game.js')) return null;
+        // Only the cloud build strips the test entry points; the device build keeps ?test and __gs for checks.
+        if (command !== 'build' || !cloud || !id.split('?')[0].endsWith('/src/game.js')) return null;
         const flag = 'const TEST_MODE = /[?&]test(=|&|$)/.test(location.search);';
         const begin = 'window.__gs = {';
         const end = '\n\n\nfunction initializeStoredGame()';
@@ -51,6 +73,7 @@ export default defineConfig(({ command, mode }) => {
         return before + end + rest.split(end)[1];
       }
     }],
-    build: { assetsInlineLimit: 0 }
+    // The device build stays unminified so checks can read and probe the game source.
+    build: { assetsInlineLimit: 0, minify: cloud }
   };
 });

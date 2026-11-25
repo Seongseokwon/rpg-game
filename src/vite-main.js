@@ -11,7 +11,8 @@ window.__ART = art;
 Object.assign(window, rules); // game.js reads the shared rules as globals, same as the packed build
 window.__APP_VERSION = __APP_VERSION__; // #37: from package.json
 window.__CLOUD_CONFIG = { url: __SUPABASE_URL__, key: __SUPABASE_PUBLISHABLE_KEY__ };
-window.SupabaseSDK = { createClient };
+// __TEST_SDK__ is only true in check builds (GAME_TEST_SDK=1); real builds drop this branch.
+window.SupabaseSDK = (__TEST_SDK__ && window.__fakeSDK) || { createClient };
 window.createCloudSync = createCloudSync;
 window.CloudEmail = CloudEmail;
 document.getElementById('cloud-start').style.setProperty('--cloud-splash', `url("${splashUrl}")`);

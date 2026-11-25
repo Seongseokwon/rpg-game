@@ -1,26 +1,21 @@
 """#37 app version and update checks.
 
-Part A uses the packed build (pack.py) over HTTP with ?test so __gs can hold a reveal open.
+Part A uses the device Vite build over HTTP with ?test so __gs can hold a reveal open.
 Part B uses the Vite cloud build with a fake server for the save-before-reload and refusal paths.
 """
-import base64, json, os, subprocess, tempfile, threading, time
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import base64, json, os, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from check_env import chrome_path
+from check_build import dist as dist_of, serve
 
 repo = Path(__file__).resolve().parent.parent
 APP = json.loads((repo / 'package.json').read_text(encoding='utf-8'))['version']
 major, minor, patch = map(int, APP.split('.'))
 SOFT = f'{major}.{minor}.{patch + 1}'
 FORCE = f'{major + 1}.0.0'
-tmp = tempfile.TemporaryDirectory()
-packed = Path(tmp.name) / 'packed'
-dist = Path(tmp.name) / 'dist'
-subprocess.run(['python3', str(repo / 'src/pack.py'), '--output', str(packed / 'index.html')], check=True, stdout=subprocess.DEVNULL)
-env = {**os.environ, 'SUPABASE_URL': 'https://example.invalid', 'SUPABASE_PUBLISHABLE_KEY': 'public-test-key'}
-subprocess.run(['npm', 'run', 'build', '--', '--outDir', str(dist)], cwd=repo, env=env, check=True, stdout=subprocess.DEVNULL)
+packed = dist_of('device')  # keeps ?test and __gs so a reveal can be held open
+dist = dist_of('cloud')
 for d in (packed, dist):
     shipped = json.loads((d / 'version.json').read_text(encoding='utf-8'))
     assert shipped['version'] == APP and isinstance(shipped['forceUpdate'], bool) and shipped['minClientVersion'], shipped
@@ -31,12 +26,6 @@ assert 'immutable' in cache.get('/assets/(.*)', ''), cache
 assert all(p.name == 'version.json' or p.name == 'index.html' or p.parent.name == 'assets' for p in dist.rglob('*') if p.is_file()), 'unhashed file outside assets/'
 assert not list(dist.rglob('*sw*.js')) and 'serviceWorker' not in (dist / 'index.html').read_text(encoding='utf-8'), 'no service worker (#37)'
 print('PASS build: version.json from package.json, cache headers, hashed assets, no service worker')
-
-
-def serve(directory):
-    srv = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=str(directory)))
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    return srv
 
 
 def manifest(version, force=False, min_client='1.0.0'):
@@ -50,7 +39,7 @@ UNLOAD_PROBE = "addEventListener('beforeunload',()=>{try{sessionStorage.setItem(
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=chrome_path())
-    # ---------- Part A: packed build ----------
+    # ---------- Part A: device build ----------
     srv = serve(packed)
     page = b.new_page(viewport={'width': 390, 'height': 844})
     errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
@@ -223,4 +212,4 @@ with sync_playwright() as p:
     assert not errors, errors
     print('PASS server refusal: CLIENT_VERSION_UNSUPPORTED shows the notice, stops uploads, keeps the snapshot')
     b.close()
-srv.shutdown(); tmp.cleanup()
+srv.shutdown()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Acceptance checks for idle rewards (issue #14) on a packed file:// build:
+"""Acceptance checks for idle rewards (issue #14) on the device Vite build:
 offline formula and cap, pay-on-claim (survives reload), one-time ad double, clock rollback,
 boss steps never farmed, idle chest (30 min/charge, max 4, no overlap with offline), old saves.
 """
@@ -13,6 +13,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from check_env import chrome_path
+from check_build import game_url
 
 ROOT = Path(__file__).resolve().parent.parent
 SAVE_KEY = "goddess-spring-v03"
@@ -22,8 +23,8 @@ H = 3600 * 1000
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--index", type=Path, default=ROOT / "index.html")
-    url = ap.parse_args().index.resolve().as_uri()
+    ap.add_argument("--url", help="game index.html URL (default: build and serve the device build)")
+    url = ap.parse_args().url or game_url("device")
     fails: list[str] = []
 
     def check(ok: bool, name: str, info: object = "") -> None:

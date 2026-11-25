@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enhancement odds and plus-ticket checks (#31) on a packed file:// build.
+"""Enhancement odds and plus-ticket checks (#31) on the device Vite build.
 100k simulated rolls per target level must match the odds table; +1 always succeeds;
 plus ticket lowers odds by 10%, is spent per attempt, adds 50% of the step gain, and is wiped on break.
 """
@@ -12,6 +12,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from check_env import chrome_path
+from check_build import game_url
 
 ROOT = Path(__file__).resolve().parent.parent
 CHROME = chrome_path()
@@ -21,8 +22,8 @@ TOL = 0.6  # percentage points; 100k rolls give sd <= 0.16pp
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--index", type=Path, default=ROOT / "index.html")
-    url = ap.parse_args().index.resolve().as_uri()
+    ap.add_argument("--url", help="game index.html URL (default: build and serve the device build)")
+    url = ap.parse_args().url or game_url("device")
     fails: list[str] = []
 
     def check(ok: bool, name: str, info: object = "") -> None:

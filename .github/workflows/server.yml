@@ -1,0 +1,35 @@
+name: server
+# Manual server deploy from any ref, mainly to roll the Edge Function back to an earlier release tag.
+# Migrations never roll back here: undo a schema change with a new migration (DEPLOY.md, "롤백").
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Release tag or commit to deploy from (e.g. v1.0.3)
+        required: true
+      functions_only:
+        description: Deploy only the Edge Functions (rollback)
+        type: boolean
+        default: true
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Deploy server
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          GAME_ALLOWED_ORIGIN: ${{ vars.GAME_ALLOWED_ORIGIN }}
+        run: npm run deploy:server -- ${{ inputs.functions_only && '--functions-only' || '' }}

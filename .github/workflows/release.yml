@@ -1,0 +1,84 @@
+name: release
+# Every main merge: deploy the server (migrations, secret, Edge Functions), bump the app version, then push a
+# "release: v<version>" commit. Vercel builds production only from that commit (scripts/vercel-ignore.mjs), so the
+# client never goes out ahead of its server. Steps and one-time setup: DEPLOY.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+concurrency:
+  group: release
+  cancel-in-progress: false
+permissions:
+  contents: write
+  pull-requests: read
+jobs:
+  release:
+    # The release commit itself (and anything pushed with it) must not start another release.
+    if: "${{ !startsWith(github.event.head_commit.message, 'release: v') }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          # Optional: a token that may push to a protected main. Without it the default token is used.
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check -- --node
+
+      - name: Deploy server (migrations, GAME_ALLOWED_ORIGIN, Edge Functions)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          GAME_ALLOWED_ORIGIN: ${{ vars.GAME_ALLOWED_ORIGIN }}
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_PROJECT_REF" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo "::warning title=Server not deployed::SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF or SUPABASE_DB_PASSWORD is not set. Register them once (DEPLOY.md); until then the server stays as it is and only the client is released."
+            exit 0
+          fi
+          npm run deploy:server
+
+      - name: Bump version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          labels=""
+          if [ "${{ github.event_name }}" = "push" ]; then
+            labels=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" --jq '[.[].labels[].name] | join(",")' || true)
+          fi
+          RELEASE_LABELS="$labels" node scripts/release.mjs --bump "${{ inputs.bump || '' }}"
+
+      - name: Push release commit
+        run: |
+          v="${{ steps.version.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json src/rules.js
+          note="patch"
+          [ "${{ steps.version.outputs.bump }}" != "patch" ] && note="${{ steps.version.outputs.bump }}"
+          [ "${{ steps.version.outputs.forceOff }}" = "true" ] && note="$note, FORCE_UPDATE off after one forced release"
+          [ "${{ steps.version.outputs.forceUpdate }}" = "true" ] && note="$note, forced update"
+          git commit -m "release: v$v" -m "$note (from ${GITHUB_SHA::7})"
+          git tag "v$v"
+          # Another merge landed meanwhile: its own (queued) release run deploys and releases both changes.
+          if ! git push origin HEAD:main; then
+            echo "::notice title=Release skipped::main moved on during this run; the next release run ships this change."
+            exit 0
+          fi
+          git push origin "v$v"
+          echo "### Released v$v ($note)" >> "$GITHUB_STEP_SUMMARY"
