@@ -15,6 +15,7 @@ jobs:
       - run: npm ci
       - run: npm run test:cloud
       - run: npm run test:rules
+      - run: npm run test:balance
       - run: node --check src/game.js
 
   playwright:
