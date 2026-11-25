@@ -1,10 +1,6 @@
 /* ===== gear drops (#33) =====
  * Items carry a grade and an item level; enhancement stays on the slot (rules.js gearStatOf adds the item's base).
  * The odds dialog reads these tables, so the shown numbers match the code. */
-const GEAR_GRADE_ODDS = { field: [70, 24, 5.5, 0.5], boss: [40, 40, 16, 4] };  // percent for grades 1..4
-const GEAR_PITY = 40;            // after 40 drops below hero in a row, the next drop is hero or better
-const GEAR_OFFLINE_RATE = 0.5;   // idle reward and chest: half the field rate of normal and elite kills, no bosses
-const GEAR_MAIL_DAYS = 30;
 // Salvage: stone per item, gold per item level.
 const GEAR_DROP_KR = { normal: '일반 몬스터', elite: '엘리트', mini: '중간 보스', stage: '스테이지 보스', king: '왕슬라임' };
 let gearBagSlot = null;   // slot shown in the bag dialog
