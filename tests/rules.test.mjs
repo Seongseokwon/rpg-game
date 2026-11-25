@@ -54,6 +54,9 @@ test('stage score and power ceiling', () => {
   assert.ok(R.powerV1(s) < R.powerCeiling(), 'strong legit roro stays under the cheat ceiling');
 });
 
+// A version just below v, or null at 0.0.0 (nothing is below the floor before launch).
+const versionBelow = v => { const [M, m, p] = v.split('.').map(Number); return p ? `${M}.${m}.${p - 1}` : m ? `${M}.${m - 1}.999` : M ? `${M - 1}.999.999` : null; };
+
 test('#37: app versions compare as SemVer and classify updates', () => {
   assert.equal(R.compareVersions('1.2.10', '1.10.0'), -1);
   assert.equal(R.compareVersions('2.0.0', '1.99.99'), 1);
@@ -72,6 +75,8 @@ test('#37: app versions compare as SemVer and classify updates', () => {
   assert.equal(R.updateKind('1.2.3', { version: 'x' }), 'none');
   assert.deepEqual(R.versionManifest('1.4.0'), { version: '1.4.0', forceUpdate: R.FORCE_UPDATE, minClientVersion: R.MIN_CLIENT_VERSION });
   assert.equal(R.clientVersionSupported(R.MIN_CLIENT_VERSION), true);
-  assert.equal(R.clientVersionSupported('0.0.1'), false);
+  const below = versionBelow(R.MIN_CLIENT_VERSION);
+  if (below) assert.equal(R.clientVersionSupported(below), false);
+  assert.equal(R.clientVersionSupported('garbage'), false);
   assert.equal(R.clientVersionSupported(42), false);
 });

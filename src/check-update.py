@@ -28,7 +28,7 @@ assert not list(dist.rglob('*sw*.js')) and 'serviceWorker' not in (dist / 'index
 print('PASS build: version.json from package.json, cache headers, hashed assets, no service worker')
 
 
-def manifest(version, force=False, min_client='1.0.0'):
+def manifest(version, force=False, min_client='0.0.0'):
     return {'version': version, 'forceUpdate': force, 'minClientVersion': min_client}
 
 

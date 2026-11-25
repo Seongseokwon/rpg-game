@@ -384,11 +384,12 @@ function powerCeiling() {
 
 // App version and update policy (#37). The app version itself is package.json "version" (injected at build).
 // SAVE_VER is a separate integer for the save format; never compare the two.
-// Release edits: raise MIN_CLIENT_VERSION only for a save-format major or to retire old clients;
-// FORCE_UPDATE marks a critical patch (a major is always forced). The server reads the same values.
-const MIN_CLIENT_VERSION = '1.0.0';
+// Pre-launch the app is 0.x (1.0.0 is the official launch). Raise MIN_CLIENT_VERSION only for an incompatible change
+// (save format) or to retire old clients; FORCE_UPDATE marks a critical fix (a higher major is always forced).
+// The server reads the same values and refuses saves from apps below MIN_CLIENT_VERSION.
+const MIN_CLIENT_VERSION = '0.0.0';
 const FORCE_UPDATE = false;
-// Clients that predate the version field were all built as 1.0.0.
+// Clients that predate the version field (#37) were all built as 1.0.0, before the 0.x reset.
 const LEGACY_CLIENT_VERSION = '1.0.0';
 function parseVersion(v) {
   const m = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.exec(String(v ?? ''));
