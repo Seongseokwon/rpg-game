@@ -1,61 +1,90 @@
-# 클라우드 저장 기반 (#34)
+# Supabase: 로그인 · 클라우드 저장 · 랭킹 (#34)
 
-> 현재 단일 세션 브랜치에는 `20261124020000_bound_save_history.sql`이 추가되어 있습니다.
-> 기존 두 마이그레이션이 적용된 개발 DB에 이 파일을 한 번 실행해야 자동 저장 백업이 계정별 최신 720개로 제한됩니다. 기존 백업도 해당 계정의 다음 저장 때 정리됩니다. 이 제한은 충돌에서 선택하지 않은 기록을 서버에 30일 보관하는 별도 기능을 구현하지 않습니다. 아래 일부 초기 시험 단계 설명은 과거 상태입니다.
->
-> 로컬 저장은 5초마다, 서버 저장은 중요한 행동 후 디바운스 및 변경된 내용의 60초 주기와 화면 이탈·복귀 시 시도합니다. 세션 대체 감지를 위한 조회는 별도로 15초마다 실행됩니다. `keepalive`는 전송 완료를 보장하지 않으므로 실패한 기록은 기기에 보존합니다.
+운영(`https://pink-island-eight.vercel.app`)에서 게스트·Google 로그인, 클라우드 저장, 단일 기기 세션, 서버 저장 검증, 활동 지표가 동작합니다. 랭킹(마이그레이션 `20261124040000`)은 #47 머지 후 아래 배포 절차로 적용합니다.
 
-이 코드는 서버 저장과 클라우드 로그인 시험 빌드이며 아직 운영 배포되지 않았습니다. Google 계정 연결과 기기 전환의 실기기 검증 및 랭킹은 후속 작업입니다. 테스트 모드로 만들어진 기존 저장을 구별할 신뢰할 만한 표식이 없으므로 자동 업로드하지 않습니다.
+## 구성
 
-- `migrations/20261124000000_cloud_save.sql`: 사용자별 읽기 RLS, 서비스 역할 전용 원자적 저장 함수와 이전 버전 백업.
-- `functions/save/`: 검증된 Supabase 인증 사용자의 GET/POST 저장 API. `GET`에는 클라이언트 `save_ver` 쿼리가 필요하고 POST에는 `base_revision`, `save_ver`, `data`, 선택적 `device_id`가 필요합니다. 버전 충돌 시 409를 반환합니다.
-- `GAME_ALLOWED_ORIGIN`은 배포 환경에서 명시합니다. 정확한 Origin을 쉼표로 구분해 여러 개 설정할 수 있으며 와일드카드는 허용하지 않습니다. `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`는 서버 런타임 환경에서 제공해야 합니다. 서비스 역할 키는 브라우저나 저장소에 넣지 않습니다.
+| 파일 | 내용 |
+|---|---|
+| `migrations/20261124000000_cloud_save.sql` | `profiles`, `saves`, `save_backups`, 본인 읽기 RLS, 원자적 저장 함수 |
+| `migrations/20261124010000_active_session.sql` | 계정당 활성 세션 하나. 새 기기 로그인 시 이전 세션의 읽기·쓰기 차단 |
+| `migrations/20261124020000_bound_save_history.sql` | 자동 백업을 계정별 최신 720개로 제한 |
+| `migrations/20261124030000_activity_days.sql` | `saves` 트리거로 계정·서울 날짜별 저장 횟수와 최고 스테이지 기록 (D1/D7, 이탈 스테이지) |
+| `migrations/20261124040000_leaderboard.sql` | 닉네임, `leaderboard_entries`(보드별 최고 기록, 그림자 숨김), `cheat_flags`, 서비스 역할 전용 함수 |
+| `functions/save/handler.mjs` | Edge Function 본체. `index.ts`가 환경변수를 넣어 실행 |
+| `dashboard/save.ts` | 대시보드 편집기에 붙여 넣는 단일 파일. `python3 supabase/prepare-dashboard.py`로 생성하며 `src/rules.js`를 함께 묶음 |
+| `tests/` | 핸들러 Node 테스트, SQL 테스트 |
 
-## 검증
+모든 쓰기는 Edge Function(서비스 키)으로만 합니다. 클라이언트에는 프로젝트 URL과 공개 키만 들어갑니다.
 
-- `node --test supabase/tests/save_handler.test.mjs`
-- `CHROME=/usr/bin/chromium python3 src/check-cloud-prep.py`
-- 로컬 Supabase 데이터베이스에서 마이그레이션 적용 후 `supabase/tests/cloud_save.sql` 실행. 테스트는 `auth.users`에 두 테스트 UUID를 추가하므로 빈 로컬 테스트 DB에서만 실행합니다.
+## `save` 함수 동작
 
-## 서비스 공개 전 남은 일
+| 요청 | 동작 |
+|---|---|
+| `POST ?operation=activate` | 이 세션을 활성 세션으로 등록 (`replace`로 기존 세션 대체 여부 지정) |
+| `GET ?save_ver=N` | 서버 저장과 `server_time` 반환. 클라이언트보다 새 버전 저장은 내려주지 않음 (409) |
+| `POST` (본문 `base_revision`, `save_ver`, `data`) | 크기(64KB)·형식·게임 값 범위(`validGameData`, 벗어나면 422) 확인 후 revision 기반 저장. 게스트가 아니면 `src/rules.js`로 전투력을 다시 계산해 랭킹 기록 |
+| `GET ?operation=leaderboard&board=stage\|power` | 상위 100명과 내 순위 |
+| `POST ?operation=nickname` | 닉네임 등록 (한글 2~10자, 영문·숫자 4~16자, 중복 409, 게스트 403) |
 
-클라이언트 게임 로직은 여전히 신뢰할 수 없으며 이 저장 API는 서버 권위 경제나 치팅 방지를 제공하지 않습니다. 저장 스냅샷과 클라이언트 시각은 랭킹에 사용하면 안 됩니다. 세션 전환과 미동기화 데이터 처리의 실환경 검증, 백업 보존·삭제 정책, 요청 제한, 입력·게임 상태 검증을 완료하기 전에는 운영 공개하지 않습니다. 새 기기 로그인 시 기존 기기 로그아웃 정책은 서버에서 이전 세션의 쓰기를 차단해야 하며, 단순히 클라이언트 로그아웃 이벤트만 보내서는 충분하지 않습니다.
+- 클라이언트는 5초마다 기기에 저장하고, 서버에는 중요한 행동 직후(3초 디바운스), 바뀐 내용이 있을 때 60초마다, 화면을 떠날 때(`keepalive`)만 보냅니다.
+- 서버 응답의 `server_time`으로 기기 시계를 보정합니다. 오프라인 보상과 서울 날짜 초기화는 보정된 시각을 쓰고, 오프라인 보상은 서버가 마지막 저장 이후 본 시간을 넘지 않습니다.
+- 의심 기록(전투력 상한 초과, 열린 스테이지 초과, 보유하지 않은 동료)은 거부하지 않고 랭킹에서만 숨깁니다. 숨김 해제는 운영자가 `leaderboard_entries.hidden`을 직접 바꿉니다.
+- `src/rules.js`의 `HEROES`가 바뀌면(새 동료 등) 함수를 다시 배포해야 합니다. 그대로 두면 새 동료를 가진 저장이 422로 거부됩니다(기기 진행은 보존).
 
-## 확정된 운영 방향
+## 배포 절차
 
-현재 배포 주소는 `https://pink-island-eight.vercel.app/`이며 Google 연결을 먼저 지원하고 Apple은 계정 준비 후 추가합니다. 게스트와 테스트 데이터는 랭킹에서 제외합니다. 새 기기 로그인 시 기존 기기는 로그아웃하며, 기존 기기의 미동기화 상태는 가능하면 로컬에 보존해 다시 로그인할 때 서버 진행과 비교 후 사용자가 선택합니다. 오프라인 기기의 저장소가 삭제되면 서버에 전달되지 않은 데이터는 복구할 수 없습니다. 이 정책은 아직 구현되지 않았습니다.
+대시보드 SQL Editor로 적용한 마이그레이션은 이력이 남지 않으므로, 적용 전에 어떤 객체가 있는지 먼저 확인합니다.
 
-## 동기화 대기열 (미연결)
+**0. 인증 설정 (최초 1회, 주소가 바뀔 때)**
+- Authentication → URL Configuration: **Site URL** = `https://pink-island-eight.vercel.app`, **Redirect URLs**에 `https://pink-island-eight.vercel.app/**` (로컬·Preview에서 시험하려면 그 주소도). 빠지면 Google 로그인 후 `localhost:3000`으로 돌아갑니다.
+- Authentication → Providers: 익명 로그인 켜기, Google 공급자 설정.
+- Edge Functions → Secrets: `GAME_ALLOWED_ORIGIN` = `https://pink-island-eight.vercel.app` (쉼표로 여러 개, 와일드카드 불가). `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`는 Supabase가 기본 제공합니다.
 
-`src/cloud-sync.mjs`는 네트워크 장애나 409 충돌 시 로컬에 저장 스냅샷을 보존합니다. 서버로 보내는 동안 새 진행이 생기면 이전 응답이 새 데이터를 지우지 않으며, 대기열과 revision은 프로젝트·계정별로 분리됩니다. 로그인 세션에 묶인 `accountId`와 access token을 함께 전달해야 합니다. 시험 빌드에서 계정별 저장 및 충돌 해결 UI에 연결되며 기존 테스트 게임 저장은 자동 업로드하지 않습니다. 이전 테스트 저장을 구분할 신뢰 가능한 이력이 없어 서버 이전 정책 역시 별도로 처리해야 합니다.
+**1. 현재 상태 확인** (읽기 전용)
 
-대기열 회귀 검사는 `node --test tests/cloud-sync.test.mjs`로 실행합니다. 기존 기기 로그아웃 정책은 서버 세션 제어가 개발 브랜치에 구현되어 있으며 실환경 검증 후 활성화합니다.
+```sql
+select
+  to_regclass('public.saves') is not null                                    as m1_cloud_save,
+  to_regprocedure('public.claim_game_session(uuid,uuid,boolean)') is not null as m2_active_session,
+  exists(select 1 from pg_proc where proname = 'write_game_save'
+         and prosrc like '%offset 720%')                                      as m3_bounded_history,
+  to_regclass('public.activity_days') is not null                            as m4_activity_days,
+  to_regclass('public.leaderboard_entries') is not null                      as m5_leaderboard;
+```
 
-## 대시보드에서 개발 환경 설정
+**2. 마이그레이션 적용**: `false`인 것만 번호 순서대로 SQL Editor에 붙여 넣어 실행하고, 1번 쿼리로 다시 확인합니다. 앞 번호가 빠진 채 뒤 번호를 적용하지 않습니다.
 
-1. SQL Editor에서 `migrations/20261124000000_cloud_save.sql`을 실행합니다. 기존 테이블이 없는 새 개발 프로젝트에서만 최초 1회 실행하도록 작성돼 있습니다.
-2. Edge Functions의 Secrets에서 `GAME_ALLOWED_ORIGIN`을 `https://pink-island-eight.vercel.app`으로 설정합니다.
-3. Edge Functions 편집기에서 `save` 함수를 생성하고 `dashboard/save.ts` 내용을 붙여 넣어 배포합니다. 이 파일은 `python3 supabase/prepare-dashboard.py`로 원본 함수에서 생성합니다.
-4. Authentication에서 익명 로그인을 활성화합니다. Google 로그인은 OAuth 클라이언트를 별도로 설정해야 합니다.
+**3. 함수 배포**
+1. 롤백용으로 대시보드 `save` 편집기의 현재 코드를 복사해 둡니다.
+2. `python3 supabase/prepare-dashboard.py` → `supabase/dashboard/save.ts` 내용을 편집기에 통째로 붙여 넣고 Deploy.
+3. 함수 Logs에 시작 오류가 없는지 확인합니다.
 
-프로덕션 서비스를 공개하기 전, 요청 제한·인증 남용 방지·게임 상태 검증·백업 보존 정책과 세션 강제 종료를 구현하고 Supabase 실제 환경에서 보안 및 통합 테스트를 완료해야 합니다. 이 함수는 명시적인 --cloud 시험 빌드에서만 사용합니다.
+**4. 확인**: 시크릿 창에서 게스트로 플레이해 「클라우드 저장됨」을 확인합니다. 게임 탭 콘솔에서 잘못된 저장을 보내면 422가 나와야 합니다(데이터는 바뀌지 않음).
 
-## 인증 처리 (미연결)
+```js
+const k = Object.keys(localStorage).find(k => /^sb-.*-auth-token$/.test(k));
+const token = JSON.parse(localStorage.getItem(k)).access_token;
+const r = await fetch(__CLOUD_CONFIG.url + '/functions/v1/save', { method: 'POST',
+  headers: { Authorization: 'Bearer ' + token, apikey: __CLOUD_CONFIG.key, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ base_revision: 0, save_ver: 4, data: { ver: 4, gold: -1 } }) });
+console.log(r.status, await r.json());   // 422 invalid_game_data
+```
 
-`src/cloud-auth.mjs`는 Supabase JS 클라이언트를 주입받는 인증 어댑터입니다. 기존 세션이 있으면 재사용하고, 세션 확인에 실패했을 때 새 게스트 계정을 만들지 않습니다. 대기열의 계정 ID와 현재 세션이 다르면 전송을 거부합니다. 시험 빌드는 번들된 Supabase JS를 사용하며 이 별도 어댑터는 게임에서 호출하지 않습니다. 단일 기기 세션 정책은 아직 구현되지 않았습니다.
+랭킹은 Google 계정으로 로그인해 트로피 버튼 → 닉네임 등록 후, 다음 클라우드 저장 때 내 순위가 보이는지 확인합니다.
 
-프로젝트 개발 환경에서 익명 계정 생성, 저장·조회, 이전 revision 충돌(409), 오래된 클라이언트 차단(409), 사용자 간 RLS 읽기 격리 및 직접 쓰기 차단을 확인했습니다. 검증용 익명 계정과 저장이 개발 프로젝트에 생성되었습니다.
+**5. 롤백**: 함수는 1단계에서 복사해 둔 코드를 다시 붙여 넣습니다. 클라이언트는 Vercel에서 이전 배포를 Promote합니다. 새 테이블은 기존 저장과 독립적이라, 문제가 있으면 해당 마이그레이션의 함수·트리거·테이블만 `drop`합니다.
 
-## 로그인과 클라우드 저장 시험 빌드
+## 로컬 검증
 
-`python3 src/pack.py --prod --cloud --output dist/index.html`은 로그인 시작 화면과 Supabase JS 2.49.8을 포함합니다. 빌드 시 `SUPABASE_URL`과 `SUPABASE_PUBLISHABLE_KEY`가 필요하며, 공개 키만 사용합니다. Vercel의 빌드 설정은 `vercel.json`을 따릅니다. 앱은 기존 테스트 저장을 가져오지 않고 계정마다 별도 저장 키를 사용합니다.
+- `npm run test:cloud`: 클라우드 동기화와 `save` 핸들러(랭킹 포함)
+- `npm run test:rules`: 능력치·전투력·닉네임 규칙
+- SQL 테스트는 Docker Postgres에 최소 `auth` 스키마(`auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`, `anon`·`authenticated`·`service_role` 역할)를 만든 뒤 마이그레이션을 순서대로 적용하고 `tests/*.sql`을 실행합니다. `save_history.sql`, `activity_days.sql`, `leaderboard.sql`이 현재 기준입니다. `cloud_save.sql`과 `active_session.sql`은 세션 도입 전 함수 시그니처를 써서 고쳐야 합니다.
 
-로그인되지 않은 경우 Google 로그인과 익명 로그인, 기기에서만 시작을 제공합니다. 기존 세션을 재사용하며, 계정별 로컬 저장과 서버 저장을 동기화합니다. 저장 충돌 시 사용자가 기기 또는 서버 기록을 선택할 수 있으며 선택하지 않은 기록을 백업합니다. 아직 Supabase의 Google 계정 연결 및 Safari 실기기에서 실제 OAuth 리디렉션을 검증하지 않았습니다. 게스트의 Google 연결에는 Supabase에서 수동 계정 연결 설정이 필요할 수 있습니다.
+## 남은 일
 
-신규 기기 로그인 시 기존 기기 세션을 차단하는 기능은 별도 브랜치에 구현됐으나 실환경 검증 전입니다. 서버의 입력 값 검증, 치팅 방지, 요청 제한, 세션 정책과 Google 연결·복구의 실제 통합 검증을 완료하기 전까지는 초안으로 유지합니다. Vercel Preview 도메인에서는 Supabase의 허용 리디렉션 URL과 Edge Function의 허용 Origin을 별도로 설정해야 하며, 현재 설정은 프로덕션 주소만 허용합니다.
-
-## 단일 기기 세션 작업 (별도 브랜치, 미배포)
-
-`20261124010000_active_session.sql`은 로그인 세션을 사용자별로 관리하고, 새 로그인에서 대체된 세션의 저장 요청과 직접 읽기를 거부합니다. 사용 중인 기기는 대체 사실을 감지하면 현재 진행을 기기에 보존하고 로컬 세션을 종료합니다. 다른 기기 로그인 중 오프라인이던 기기는 복귀 후 서버에 접속할 때 이를 감지합니다. 이전 기기가 즉시 감지하지 못할 수 있으나 서버는 대체된 세션의 쓰기를 즉시 차단합니다.
-
-이 변경은 기존 `save` 함수를 새 인터페이스로 교체하므로 **마이그레이션, Edge Function 및 클라이언트는 함께 배포해야 합니다.** 기존 미리보기와 운영 주소의 저장에 영향을 주므로, 전체 테스트와 적용 순서를 확인하기 전까지 개발 Supabase에 적용하지 않습니다. 별도 브라우저에서 실제 Google 로그인 및 오프라인 대기열 복구를 검증해야 합니다.
+- 치팅 기준 추가: 계정 나이별 전투력 상한, 저장 간 급등 (새 밸런스로 시뮬레이션 후), 서버 검증 2단계(재화 증가량 상한)
+- 요청 제한, 익명 가입 CAPTCHA
+- 계정 삭제, 개인정보 처리방침 (Google OAuth 정식 전환 전 필요)
+- 저장 기록 복구 화면, 이전 기기의 미동기화 진행을 서버에 보류 저장하는 흐름
+- Apple 로그인, 유료 재화의 서버 권위 처리(결제 도입 시)

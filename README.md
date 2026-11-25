@@ -14,7 +14,9 @@ npm run build
 npm run preview
 ```
 
-Vercel에는 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`를 Production과 Preview 환경에 설정합니다. `vercel.json`이 `npm run build`를 실행하며 결과는 `dist/`에 생성됩니다. Preview URL에서 OAuth와 저장을 시험하려면 Supabase의 허용 리디렉션 URL과 Edge Function의 Origin 허용 설정이 필요합니다. Google OAuth 실기기 검증, 기존 기기 강제 로그아웃과 서버 측 게임 상태 검증은 아직 미완료입니다.
+Vercel에는 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`를 Production과 Preview 환경에 설정합니다. `vercel.json`이 `npm run build`를 실행하며 결과는 `dist/`에 생성됩니다. main에 머지하면 운영(`https://pink-island-eight.vercel.app`)에 자동 배포됩니다.
+
+로그인이 동작하려면 Supabase 대시보드의 Authentication → URL Configuration에서 **Site URL**을 운영 주소로, **Redirect URLs**에 `https://pink-island-eight.vercel.app/**`를 넣어야 합니다. 빠져 있으면 Google 로그인 후 `localhost:3000`으로 돌아갑니다. 로컬(`http://localhost:5173/**`)이나 Preview 주소에서 로그인과 저장을 시험하려면 그 주소도 Redirect URLs와 Edge Function의 `GAME_ALLOWED_ORIGIN`에 추가합니다. 서버 쪽(마이그레이션, Edge Function) 배포 방법은 [supabase/README.md](supabase/README.md)를 보세요.
 
 `python3 src/pack.py`는 기존 자동 검사 및 단일 HTML을 위한 별도 경로이며 Vercel 빌드에는 사용하지 않습니다.
 
@@ -23,14 +25,20 @@ Vercel에는 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`를 Production과 Preview
 ```
 rpg-game/
 ├── src/
-│   ├── game.js       # 게임 로직
-│   ├── game.css      # 스타일
-│   ├── shell.html    # HTML 템플릿
-│   ├── pack.py       # 빌드 스크립트
-│   └── check-*.py    # 자동 테스트 (8개)
-├── art/              # 게임 아트 (스프라이트, 배경, UI)
-│   └── illust/       # 프로모션 일러스트
-├── index.html        # 빌드 결과 (실행 파일)
+│   ├── rules.js         # 데이터와 능력치·전투력·닉네임 규칙 (게임과 서버가 함께 씀)
+│   ├── game.js          # 게임 로직과 화면
+│   ├── game.css         # 스타일
+│   ├── shell.html       # HTML 템플릿
+│   ├── art-map.json     # 아트 키 → art/ 파일 이름
+│   ├── vite-main.js     # Vite 진입점 (클라우드 빌드)
+│   ├── cloud-*.js/.mjs  # 로그인 화면, 클라우드 저장·동기화, 랭킹 API
+│   ├── pack.py          # 단일 HTML 빌드 (검사·오프라인용)
+│   └── check-*.py       # Playwright 자동 검사
+├── supabase/            # 마이그레이션, Edge Function `save`, 서버 테스트
+├── tests/               # Node 단위 테스트 (클라우드, 규칙)
+├── art/                 # 게임 아트 (스프라이트, 배경, UI)
+├── docs/                # 기획서, 강화 수치표
+├── index.html           # pack.py 빌드 결과
 └── README.md
 ```
 
@@ -59,8 +67,8 @@ brew install python3
 git clone https://github.com/Seongseokwon/rpg-game.git
 cd rpg-game
 
-# 작업 브랜치로 전환 (예시)
-git checkout cursor/summon-showcase-redesign-b6cb
+# 기능 작업은 main에서 새 브랜치를 만들어 PR로 올립니다
+git checkout -b feature/my-change
 ```
 
 ### 3. 빌드
@@ -75,7 +83,7 @@ python src/pack.py
 python3 src/pack.py
 ```
 
-빌드 스크립트는 `src/game.js`, `src/game.css`, `src/shell.html`과 `art/` 폴더의 모든 아트 애셋을 하나의 `index.html` 파일로 번들링합니다. encoding='utf-8' 처리로 한국어 Windows(기본 cp949)에서도 정상 작동합니다.
+빌드 스크립트는 `src/rules.js`, `src/game.js`, `src/game.css`, `src/shell.html`과 `src/art-map.json`에 적힌 아트를 하나의 `index.html` 파일로 묶습니다. 주소 끝에 `?test`를 붙이면 테스트 재화와 개발자 콘솔 명령(`__gs`)을 쓸 수 있습니다. encoding='utf-8' 처리로 한국어 Windows(기본 cp949)에서도 정상 작동합니다.
 
 ### 4. 게임 플레이
 
@@ -116,7 +124,9 @@ playwright install chromium
 
 **Windows (PowerShell)**:
 ```powershell
+python src/check-agreed.py
 python src/check-dungeon.py
+python src/check-enhance.py
 python src/check-fixes.py
 python src/check-gacha.py
 python src/check-idle.py
@@ -124,11 +134,14 @@ python src/check-missions.py
 python src/check-relayout.py
 python src/check-summon.py
 python src/check-train.py
+python src/check-vite.py
 ```
 
 **macOS / Linux (Terminal)**:
 ```bash
+python3 src/check-agreed.py
 python3 src/check-dungeon.py
+python3 src/check-enhance.py
 python3 src/check-fixes.py
 python3 src/check-gacha.py
 python3 src/check-idle.py
@@ -136,9 +149,12 @@ python3 src/check-missions.py
 python3 src/check-relayout.py
 python3 src/check-summon.py
 python3 src/check-train.py
+python3 src/check-vite.py
 ```
 
-**테스트 범위**: 8개 테스트가 전투, 소환, 던전, 훈련, 미션, 오프라인 보상, 반응형 레이아웃, UI 버그 수정 등을 검증합니다.
+**테스트 범위**: 11개 검사가 전투, 강화(확률 10만 회 시뮬레이션), 소환, 던전, 훈련, 미션, 오프라인 보상, 반응형 레이아웃, UI 버그 수정을 검증합니다. `check-vite.py`는 Vite 클라우드 빌드를 만들어 로그인, 클라우드 저장, 랭킹, 서버 시각 처리를 가짜 서버로 확인합니다. `index.html`이 아닌 다른 빌드를 검사하려면 `--index`를 쓰고, Chrome 경로가 다르면 `CHROME` 환경변수로 지정합니다.
+
+Node 테스트는 `npm run test:cloud`(클라우드 동기화, 저장 서버)와 `npm run test:rules`(능력치·전투력·닉네임 규칙)입니다. GitHub Actions가 PR마다 두 테스트를 돌립니다.
 
 ## 새 동료/스킨 아트 추가 방법
 
@@ -148,27 +164,24 @@ PNG 파일을 `art/` 폴더에 추가합니다.
 - 동료 스프라이트: 투명 배경, 220px 높이 (하늘은 240px)
 - 스킨 스프라이트: 기본 동료와 동일한 규격
 
-### 2. `src/pack.py` 수정
+### 2. `src/art-map.json` 수정
 
-`ART_MAP`에 키와 파일명을 추가:
+키와 파일 이름을 추가합니다. Vite 빌드와 `pack.py`가 모두 이 파일을 읽습니다.
 
-```python
-ART_MAP = {
-    # ... 기존 항목 ...
-    "newHero": "new-hero.png",
-    "newHeroXmas": "new-hero-xmas.png",
-}
+```json
+"newHero": "new-hero.png",
+"newHeroXmas": "new-hero-xmas.png"
 ```
 
-### 3. `src/game.js` 수정
+### 3. `src/rules.js` 수정
 
-**동료 추가**: `HEROES` 배열에 추가 (line ~39)
+**동료 추가**: `HEROES` 객체에 추가합니다. 서버의 저장 검증과 랭킹 전투력도 이 목록을 쓰므로, 머지 후 Edge Function을 다시 배포해야 합니다([supabase/README.md](supabase/README.md)). 다시 배포하지 않으면 새 동료를 가진 저장이 서버에서 거부됩니다.
 
 ```javascript
-{ id:'newHero', name:'새 영웅', role:'딜러', baseDmg:120, baseHp:800, baseCrit:15 },
+newHero: { name:'새 영웅', role:'공격', el:'빛', skill:'스킬 이름', cd:6.5, rare:2, motion:'melee', target:'nearest', period:1.0, range:365, fly:false, concept:'한 줄 소개' },
 ```
 
-**스킨 추가**: `SKINS` 배열에 추가 (line ~74)
+**스킨 추가**: `SKINS` 배열에 추가
 
 ```javascript
 // 틴트/액세서리 스킨 (기본 스프라이트 재사용)
@@ -178,7 +191,7 @@ ART_MAP = {
 { id:'newHero-xmas', hero:'newHero', tier:'크리스마스', name:'크리스마스 스킨', atk:2, hp:0, crit:0, star:5000, gold:250000, tint:null, acc:null, image:'newHeroXmas' },
 ```
 
-**스프라이트 좌우 반전**: 필요시 `SPRITE_FLIP` 객체에 추가 (line ~196)
+**스프라이트 좌우 반전**: 필요하면 `src/game.js`의 `SPRITE_FLIP` 객체에 추가
 
 ```javascript
 const SPRITE_FLIP = {
