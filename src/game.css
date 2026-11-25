@@ -619,7 +619,7 @@ button:focus-visible, input:focus-visible {
 #btn-restore { min-height: 36px; padding: 3px 7px; border: 1px solid #bb9d6f; border-radius: 7px; background: #fff6df; color: #563610; font-weight: 700; cursor: pointer; }
 .party-row { flex-wrap: wrap; }
 .gbtns button, .shop-item button, .job-card button { min-height: 44px; }
-.shop-item .ico { flex: 0 0 28px; }
+.shop-item .ico { flex: 0 0 44px; }
 .shop-item button { flex: none; }
 .shop-item .info span, .job-card p { font-size: 12px; line-height: 1.5; }
 .job-card.locked { opacity: 1; background: #ede0c4; }
@@ -1699,3 +1699,7 @@ button:focus-visible, input:focus-visible {
 #tutor-ok[hidden] { display: none; }
 @keyframes tutor-pulse { 50% { transform: scale(1.04); box-shadow: 0 0 0 7px #ffd16633, 0 0 24px #ffd166; } }
 @media (prefers-reduced-motion: reduce) { #tutor-ring { animation: none; } }
+
+.shop-item .ico img { display: block; width: 44px; height: 44px; margin: auto; object-fit: contain; }
+#btn-dungeon { display: inline-flex; align-items: center; gap: 4px; }
+#btn-dungeon .dg-ico { width: 26px; height: 26px; object-fit: contain; }
