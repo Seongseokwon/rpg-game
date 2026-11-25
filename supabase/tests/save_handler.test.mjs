@@ -170,16 +170,24 @@ test('leaderboard read validates the board and passes the guest flag', async () 
   assert.deepEqual(JSON.parse(m.rpcCall('get_leaderboard')[1].body), { p_board:'stage', p_user_id:uid });
 });
 
+// A version just below v, or null at 0.0.0 (nothing is below the floor before launch).
+const versionBelow = v => { const [M, m, p] = v.split('.').map(Number); return p ? `${M}.${m}.${p - 1}` : m ? `${M}.${m - 1}.999` : M ? `${M - 1}.999.999` : null; };
+
 test('#37: saves from app builds below the minimum client version are refused with a fixed code', async () => {
   const R = await import('../../src/rules.js');
   const m = mock();
   const req = extra => new Request('https://api.test/save', { method:'POST', headers:auth, body:JSON.stringify({ base_revision:0, save_ver:4, data:{ ver:4 }, ...extra }) });
-  const old = await handleSave(req({ client_version:'0.9.9' }), env, m.fetcher);
-  assert.equal(old.status, 426);
-  assert.deepEqual(await old.json(), { error:'CLIENT_VERSION_UNSUPPORTED', minClientVersion:R.MIN_CLIENT_VERSION });
-  assert.equal((await handleSave(req({ client_version:'garbage' }), env, m.fetcher)).status, 426);
+  const below = versionBelow(R.MIN_CLIENT_VERSION);
+  if (below) {
+    const old = await handleSave(req({ client_version:below }), env, m.fetcher);
+    assert.equal(old.status, 426);
+    assert.deepEqual(await old.json(), { error:'CLIENT_VERSION_UNSUPPORTED', minClientVersion:R.MIN_CLIENT_VERSION });
+  }
+  const garbage = await handleSave(req({ client_version:'garbage' }), env, m.fetcher);
+  assert.equal(garbage.status, 426);
+  assert.deepEqual(await garbage.json(), { error:'CLIENT_VERSION_UNSUPPORTED', minClientVersion:R.MIN_CLIENT_VERSION });
   assert.equal(m.calls.filter(([url]) => url.includes('/rpc/write_game_save')).length, 0, 'refused saves never reach the database');
-  // Current builds and builds from before the version field (all 1.0.0) are accepted at the 1.0.0 floor.
+  // Current builds and builds from before the version field (all 1.0.0) are accepted at the floor.
   assert.equal((await handleSave(req({ client_version:R.MIN_CLIENT_VERSION }), env, m.fetcher)).status, 200);
   assert.equal((await handleSave(req({}), env, m.fetcher)).status, R.compareVersions(R.LEGACY_CLIENT_VERSION, R.MIN_CLIENT_VERSION) >= 0 ? 200 : 426);
 });

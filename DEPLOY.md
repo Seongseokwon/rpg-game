@@ -103,9 +103,9 @@ CLI 배포가 다루지 않는 설정입니다. 처음 한 번, 주소가 바뀔
 
 ### 버전 규칙
 
-- 기본은 patch 자동. minor/major는 PR 라벨(`release:minor`, `release:major`)이나 병합 메시지의 `[minor]`, `[major]`로 정합니다. 수동 실행(Run workflow)에서는 bump를 고릅니다.
+- 정식 런칭 전이라 `0.x`입니다(0.0.1부터). 기본은 patch 자동이고, minor는 PR 라벨 `release:minor`나 병합 메시지의 `[minor]`로 올립니다. `release:major`(`[major]`)는 정식 런칭(1.0.0) 때 씁니다. 수동 실행(Run workflow)에서는 bump를 고릅니다.
 - `FORCE_UPDATE = true`로 병합하면 그 배포 하나만 강제 업데이트이고, 다음 배포에서 release가 `false`로 돌립니다. 같은 버전을 연달아 강제할 일은 없습니다.
-- `MIN_CLIENT_VERSION`은 사람이 PR에서 정합니다(저장 형식 major 등). 함수가 클라이언트보다 먼저 배포되므로 거절은 배포와 함께 시작됩니다.
+- `MIN_CLIENT_VERSION`(지금 `0.0.0`)은 사람이 PR에서 정합니다. `0.x` 동안 호환되지 않는 변경은 `FORCE_UPDATE`와 함께 이 값을 그 버전으로 올립니다. 함수가 클라이언트보다 먼저 배포되므로 거절은 배포와 함께 시작됩니다.
 - 자세한 업데이트 동작은 README '버전과 업데이트'.
 
 ## 미리보기

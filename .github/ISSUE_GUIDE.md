@@ -76,7 +76,7 @@ Copilot Pro+ 또는 Enterprise를 쓰고, 설정에서 Claude나 Codex 파트너
 - PR을 병합하지 않습니다. 병합은 저장소 주인이 합니다.
 - 빌드는 Vite 하나입니다. `index.html`을 다시 만들어 커밋하는 단계는 없습니다(#55).
 - `npm run check`로 Node 테스트, 두 가지 Vite 빌드, Playwright 검사(`src/check-*.py`) 전체를 돌리고 결과를 PR에 적습니다. 일부만 돌리려면 `npm run check -- idle train`처럼 이름을 붙입니다. 검사 목록은 `scripts/check.mjs`의 `CHECKS`에 있습니다.
-- 앱 버전(`package.json`)은 main에 병합될 때 자동으로 올라가므로 PR에서 직접 바꾸지 않습니다. minor나 major가 필요하면 PR에 `release:minor`나 `release:major` 라벨을 붙입니다.
+- 앱 버전(`package.json`)은 main에 병합될 때 자동으로 올라가므로 PR에서 직접 바꾸지 않습니다. 정식 런칭 전이라 `0.x`이며, 큰 콘텐츠는 PR에 `release:minor` 라벨을 붙입니다. `release:major`는 정식 런칭(1.0.0) 때만 씁니다.
 - 요청하지 않은 기능은 넣지 않습니다.
 - 저장 데이터 형식을 함부로 바꾸거나, 기존 진행 상황을 지워서는 안 됩니다.
 - UI 문구는 자연스러운 한국어로 작성합니다.
