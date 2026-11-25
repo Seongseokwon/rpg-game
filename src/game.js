@@ -2004,6 +2004,7 @@ function renderUI() {
     skill.querySelector('.skill-state').textContent = remain > 0 ? String(Math.ceil(remain)) : '';
     skill.setAttribute('aria-label', HEROES[id].name + ' 스킬, ' + label);
     skill.style.setProperty('--cooldown', Math.min(100, 100 * remain / skillDef(id).cd) + '%');
+    skill.classList.toggle('cooling', remain > 0);
   });
 
   // Hidden panes skip their 15/s rebuild; setTab() calls renderUI() so a pane is fresh when it opens (#59 A-8).
@@ -2426,6 +2427,7 @@ function renderSkillBar() {
     el.querySelector('.lab').textContent = id ? skillDef(id).name : '빈 자리';
     el.querySelector('.skill-state').textContent = '';
     el.style.removeProperty('--cooldown');
+    el.classList.remove('cooling');
   });
   paintSkillIcons();
 }

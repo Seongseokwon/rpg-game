@@ -162,6 +162,17 @@ def main() -> int:
             pg.evaluate("() => __gs.tab('battle')")
             pg.wait_for_timeout(300)
             assert_ground(pg, "wide back to battle", errs)
+            # skill cooldown text used to sit under the label and collapse when ready, shaking the panel by 13px
+            pg.context.close()
+            # a fresh roro-only game: with one skill its countdown text is often empty, which is when the row shrank
+            pg = browser.new_context(viewport={"width": 1280, "height": 800}).new_page()
+            pg.goto(url + "?test")
+            pg.wait_for_function("window.__gs")
+            pg.wait_for_timeout(800)
+            ys = pg.evaluate("""() => new Promise(res => { const ys = new Set(); let n = 0;
+              const tick = () => { ys.add(Math.round(document.getElementById('panel').getBoundingClientRect().y));
+                if (performance.now() - t0 < 6000) requestAnimationFrame(tick); else res([...ys]); }; const t0 = performance.now(); tick(); })""")
+            check(len(ys) == 1, "1280 panel holds still while skills cool down", ys)
             pg.context.close()
             browser.close()
 
