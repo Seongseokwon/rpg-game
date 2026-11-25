@@ -1,5 +1,5 @@
 /** Conflict-safe storage transport. The caller owns authentication and conflict UI. */
-export function createCloudSync({ endpoint, apiKey, accountId, accessToken, storage, fetcher = fetch, prefix = 'goddess-spring-cloud-v1' }) {
+export function createCloudSync({ endpoint, apiKey, accountId, accessToken, storage, fetcher = fetch, prefix = 'goddess-spring-cloud-v1', clientVersion = null }) {
   if (!endpoint || !apiKey || !accountId || !accessToken || !storage) throw new TypeError('missing cloud configuration');
   // Never share pending state or revision between accounts or projects.
   const namespace = `${prefix}:${encodeURIComponent(endpoint)}:${encodeURIComponent(accountId)}`;
@@ -55,7 +55,8 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     const raw = storage.getItem(key);
     if (!raw) return { status: 'clean', revision: meta.revision };
     const entry = pending();
-    const payload = JSON.stringify({ base_revision: meta.revision, save_ver: entry.data.ver, data: entry.data, device_id: entry.deviceId });
+    // client_version is the app build (#37), separate from save_ver; the server refuses builds below its minimum.
+    const payload = JSON.stringify({ base_revision: meta.revision, save_ver: entry.data.ver, data: entry.data, device_id: entry.deviceId, ...(clientVersion ? { client_version: clientVersion } : {}) });
     if (new TextEncoder().encode(payload).byteLength > 65536) throw new Error('save_too_large');
     inFlight = (async () => {
       const init = { method: 'POST', headers: await headers(), body: payload, keepalive };
@@ -63,6 +64,11 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
       const r = await fetcher(endpoint, init);
       if (storage.getItem(sentKey) === payload) storage.removeItem(sentKey);
       if (r.status === 409) { const result = await r.json(); return { ...result, status: result.error === 'session_replaced' ? 'session_replaced' : 'conflict' }; }
+      if (r.status === 426) {
+        // The pending snapshot stays queued for the updated build to upload; never retry from this build.
+        const result = await r.json().catch(() => ({}));
+        if (result.error === 'CLIENT_VERSION_UNSUPPORTED') return { status: 'client_outdated', minClientVersion: result.minClientVersion };
+      }
       if (!r.ok) throw new Error(`cloud_write_${r.status}`);
       const result = await r.json();
       if (!Number.isSafeInteger(result.revision) || result.revision <= meta.revision) throw new Error('invalid_server_revision');

@@ -22,6 +22,22 @@ Vercel에는 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`를 Production과 Preview
 
 `python3 src/pack.py`는 기존 자동 검사 및 단일 HTML을 위한 별도 경로이며 Vercel 빌드에는 사용하지 않습니다.
 
+## 버전과 업데이트 (#37)
+
+앱 버전은 `package.json`의 `version`(SemVer `major.minor.patch`) 하나가 기준입니다. Vite 빌드와 `pack.py`가 이 값을 게임(`window.__APP_VERSION`, 설정 화면에 표시)과 사이트 루트의 `version.json`에 함께 넣습니다. 저장 형식 버전 `SAVE_VER`(`src/game.js`)는 별개의 정수이며 서로 바꿔 쓰지 않습니다.
+
+| 올릴 자리 | 언제 | 함께 할 일 |
+|---|---|---|
+| major (`2.0.0`) | 저장 형식이 바뀌거나 옛 클라이언트와 호환되지 않을 때, 대규모 업데이트 | 항상 강제 업데이트로 처리됩니다. 저장 형식이 바뀌면 `SAVE_VER`와 `src/rules.js`의 `MIN_CLIENT_VERSION`도 올립니다. |
+| minor (`1.3.0`) | 호환되는 새 콘텐츠·기능 | 없음 |
+| patch (`1.2.4`) | 버그 수정 | 심각한 오류면 `src/rules.js`의 `FORCE_UPDATE`를 `true`로, 다음 배포에서 다시 `false`로 |
+
+- 배포할 때마다 `version.json`(`{version, forceUpdate, minClientVersion}`)이 함께 올라갑니다. 게임은 시작할 때, 백그라운드에서 돌아올 때, 화면이 켜진 동안 5분마다 캐시 없이 확인합니다. 확인에 실패하면 조용히 넘어가고 연결이 돌아오면 다시 확인합니다.
+- 강제 업데이트(`forceUpdate` 또는 major 상승, 최저 버전 미만): 게임 안 알림을 띄우고, 보스·던전 전투나 웨이브, 소환·강화·성급 연출이 끝난 뒤 로컬 저장과(로그인 시) 서버 저장이 성공해야만 새로고침합니다. 실패하면 새로고침하지 않고 다시 시도 버튼을 보여 줍니다.
+- 그 밖의 업데이트: 열린 탭의 플레이를 끊지 않습니다. 다음 방문이나 직접 새로고침, 또는 백그라운드에서 돌아온 뒤 저장이 성공하면 조용히 반영합니다.
+- 서버(`save` 함수)는 `MIN_CLIENT_VERSION`보다 낮은 앱의 저장을 `426 CLIENT_VERSION_UNSUPPORTED`로 거절하고, 게임은 업데이트 알림을 띄운 뒤 업로드를 멈춥니다. 거절된 진행은 기기 대기열에 남아 새 버전이 올립니다. `MIN_CLIENT_VERSION`을 바꾸면 Edge Function을 다시 배포해야 합니다.
+- 캐시: `vercel.json`이 `index.html`과 `version.json`은 `no-cache`/`no-store`로, 해시가 붙은 `assets/`는 1년 캐시로 보냅니다. 서비스 워커는 쓰지 않습니다.
+
 ## 폴더 구조
 
 ```
@@ -137,6 +153,7 @@ python src/check-missions.py
 python src/check-relayout.py
 python src/check-summon.py
 python src/check-train.py
+python src/check-update.py
 python src/check-vite.py
 python src/check-cloud-email.py
 ```
@@ -153,11 +170,12 @@ python3 src/check-missions.py
 python3 src/check-relayout.py
 python3 src/check-summon.py
 python3 src/check-train.py
+python3 src/check-update.py
 python3 src/check-vite.py
 python3 src/check-cloud-email.py
 ```
 
-**테스트 범위**: 12개 검사가 전투, 강화(확률 10만 회 시뮬레이션), 소환, 던전, 훈련, 미션, 오프라인 보상, 반응형 레이아웃, UI 버그 수정을 검증합니다. `check-vite.py`는 Vite 클라우드 빌드를 만들어 로그인, 클라우드 저장, 랭킹, 서버 시각 처리를 가짜 서버로 확인합니다. `check-cloud-email.py`는 이메일 가입·로그인·오류 문구·비밀번호 재설정, 게스트 계정의 이메일 연결, 기기 진행 이관과 충돌 대화를 가짜 인증으로 확인합니다. `index.html`이 아닌 다른 빌드를 검사하려면 `--index`를 쓰고, Chrome 경로가 다르면 `CHROME` 환경변수로 지정합니다.
+**테스트 범위**: 13개 검사가 전투, 강화(확률 10만 회 시뮬레이션), 소환, 던전, 훈련, 미션, 오프라인 보상, 반응형 레이아웃, UI 버그 수정을 검증합니다. `check-vite.py`는 Vite 클라우드 빌드를 만들어 로그인, 클라우드 저장, 랭킹, 서버 시각 처리를 가짜 서버로 확인합니다. `check-update.py`는 버전 확인, 조용한 업데이트, 강제 업데이트(연출·전투 대기, 저장 성공 후에만 새로고침), 서버의 옛 클라이언트 거절, 캐시 헤더를 확인합니다. `check-cloud-email.py`는 이메일 가입·로그인·오류 문구·비밀번호 재설정, 게스트 계정의 이메일 연결, 기기 진행 이관과 충돌 대화를 가짜 인증으로 확인합니다. `index.html`이 아닌 다른 빌드를 검사하려면 `--index`를 쓰고, Chrome 경로가 다르면 `CHROME` 환경변수로 지정합니다.
 
 Node 테스트는 `npm run test:cloud`(클라우드 동기화, 저장 서버), `npm run test:rules`(능력치·전투력·닉네임 규칙), `npm run test:balance`(기획서 §13 밸런스)입니다. GitHub Actions가 PR마다 세 테스트와 Playwright 검사를 돌립니다.
 

@@ -51,6 +51,17 @@ rules_body, sep, tail = rules.rpartition("\nexport {")
 if not sep or tail.count("};") != 1 or tail.strip().split("};", 1)[1].strip():
     raise SystemExit("rules.js must end with exactly one export { ... }; block")
 js = rules_body + "\n" + (src / "game.js").read_text(encoding='utf-8')
+# #37: the app version comes from package.json; version.json beside the page says what is deployed.
+import re
+app_version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
+if not re.fullmatch(r"\d+\.\d+\.\d+", app_version):
+    raise SystemExit("package.json version must be major.minor.patch")
+min_client = re.search(r"^const MIN_CLIENT_VERSION = '([0-9.]+)';$", rules, re.M)
+force_update = re.search(r"^const FORCE_UPDATE = (true|false);$", rules, re.M)
+if not min_client or not force_update:
+    raise SystemExit("rules.js must define MIN_CLIENT_VERSION and FORCE_UPDATE literals")
+js = "window.__APP_VERSION = " + json.dumps(app_version) + ";\n" + js
+manifest = {"version": app_version, "forceUpdate": force_update.group(1) == "true", "minClientVersion": min_client.group(1)}
 if args.prod:
     test_flag = "const TEST_MODE = /[?&]test(=|&|$)/.test(location.search);"
     start = "window.__gs = {"
@@ -85,4 +96,5 @@ if args.cloud:
     html = html.replace('<script>window.__ART = {', payload + '<script>window.__ART = {', 1)
 out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(html, encoding='utf-8')
+(out.parent / "version.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding='utf-8')
 print("packed", out, "bytes", out.stat().st_size, "art keys", len(ART_MAP))

@@ -382,6 +382,42 @@ function powerCeiling() {
   return Math.ceil(best * 1.5);
 }
 
+// App version and update policy (#37). The app version itself is package.json "version" (injected at build).
+// SAVE_VER is a separate integer for the save format; never compare the two.
+// Release edits: raise MIN_CLIENT_VERSION only for a save-format major or to retire old clients;
+// FORCE_UPDATE marks a critical patch (a major is always forced). The server reads the same values.
+const MIN_CLIENT_VERSION = '1.0.0';
+const FORCE_UPDATE = false;
+// Clients that predate the version field were all built as 1.0.0.
+const LEGACY_CLIENT_VERSION = '1.0.0';
+function parseVersion(v) {
+  const m = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.exec(String(v ?? ''));
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+// -1, 0 or 1; null when either side is not a plain major.minor.patch.
+function compareVersions(a, b) {
+  const x = parseVersion(a), y = parseVersion(b);
+  if (!x || !y) return null;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+  return 0;
+}
+function versionManifest(version) {
+  return { version, forceUpdate: FORCE_UPDATE, minClientVersion: MIN_CLIENT_VERSION };
+}
+// 'none' (same, older or unreadable), 'soft' (apply quietly at a safe moment) or 'force'.
+// A higher remote major forces even if the release forgot forceUpdate.
+function updateKind(current, manifest) {
+  const remote = manifest && manifest.version;
+  if (compareVersions(current, remote) !== -1) return 'none';
+  const min = manifest.minClientVersion;
+  if (manifest.forceUpdate === true || parseVersion(remote)[0] > parseVersion(current)[0] || compareVersions(current, min) === -1) return 'force';
+  return 'soft';
+}
+function clientVersionSupported(version) {
+  const c = compareVersions(version == null ? LEGACY_CLIENT_VERSION : version, MIN_CLIENT_VERSION);
+  return c !== null && c >= 0;
+}
+
 export {
   SLOTS, HEROES, GRADE_STAT, STAR_ATK_HP, STAR_ULT_ATK_HP, STAR_MAX, TRAIN_SHARE, SKINS, SKIN_SET, MILE, MS_LV,
   TRAIN_DEFS, TRAIN_KNEE, TRAIN_KEYS, POWER_VER, STAGE_OPEN,
@@ -391,4 +427,5 @@ export {
   MOB_HP_BASE, MOB_ATK_BASE, MOB_STEP_K, MOB_WALL_21, MOB_WALL_41, MOB_MINI_MUL, MOB_STAGE_MUL, MOB_REGION_MUL,
   BOSS_TIME_LIMIT, isRegionBossStage, mobGrowth, mobStepMul, mobScale, mobKindMul, mobHp, mobAtkValue,
   stepClearExp, expToNext, miniBossType, bossKindAt, bossTypeAt, bossHpAt,
+  MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
 };

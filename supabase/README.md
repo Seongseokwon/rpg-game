@@ -23,13 +23,14 @@
 |---|---|
 | `POST ?operation=activate` | 이 세션을 활성 세션으로 등록 (`replace`로 기존 세션 대체 여부 지정) |
 | `GET ?save_ver=N` | 서버 저장과 `server_time` 반환. 클라이언트보다 새 버전 저장은 내려주지 않음 (409) |
-| `POST` (본문 `base_revision`, `save_ver`, `data`) | 크기(64KB)·형식·게임 값 범위(`validGameData`, 벗어나면 422) 확인 후 revision 기반 저장. 게스트가 아니면 `src/rules.js`로 전투력을 다시 계산해 랭킹 기록 |
+| `POST` (본문 `base_revision`, `save_ver`, `data`, `client_version`) | 앱 버전이 `MIN_CLIENT_VERSION`(`src/rules.js`)보다 낮으면 `426 {error:'CLIENT_VERSION_UNSUPPORTED', minClientVersion}`로 거절(#37, `client_version`이 없는 옛 클라이언트는 1.0.0으로 봄). 크기(64KB)·형식·게임 값 범위(`validGameData`, 벗어나면 422) 확인 후 revision 기반 저장. 게스트가 아니면 `src/rules.js`로 전투력을 다시 계산해 랭킹 기록 |
 | `GET ?operation=leaderboard&board=stage\|power` | 상위 100명과 내 순위 |
 | `POST ?operation=nickname` | 닉네임 등록 (한글 2~10자, 영문·숫자 4~16자, 중복 409, 게스트 403) |
 
 - 클라이언트는 5초마다 기기에 저장하고, 서버에는 중요한 행동 직후(3초 디바운스), 바뀐 내용이 있을 때 60초마다, 화면을 떠날 때(`keepalive`)만 보냅니다.
 - 서버 응답의 `server_time`으로 기기 시계를 보정합니다. 오프라인 보상과 서울 날짜 초기화는 보정된 시각을 쓰고, 오프라인 보상은 서버가 마지막 저장 이후 본 시간을 넘지 않습니다.
 - 의심 기록(전투력 상한 초과, 열린 스테이지 초과, 보유하지 않은 동료)은 거부하지 않고 랭킹에서만 숨깁니다. 숨김 해제는 운영자가 `leaderboard_entries.hidden`을 직접 바꿉니다.
+- `src/rules.js`의 `MIN_CLIENT_VERSION`을 올리면 함수를 다시 배포해야 거절이 시작됩니다. 정적 파일(`version.json`)과 함수를 같은 배포 단계에서 함께 올립니다.
 - `src/rules.js`의 `HEROES`가 바뀌면(새 동료 등) 함수를 다시 배포해야 합니다. 그대로 두면 새 동료를 가진 저장이 422로 거부됩니다(기기 진행은 보존).
 
 ## 배포 절차

@@ -8,6 +8,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     apiKey: window.__CLOUD_CONFIG.key,
     accountId: id,
     storage: localStorage,
+    clientVersion: window.__APP_VERSION || null,
     fetcher: async (url, options = {}) => {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 10000);
@@ -42,6 +43,8 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   let blocked = false;
   let activated = false;
   let revoked = false;
+  // #37: the server refused this app build; keep saving on the device and stop uploading.
+  let outdated = false;
   let timer;
   window.__cloudRank = { leaderboard: board => sync.leaderboard(board), setNickname: name => sync.setNickname(name) };
   const indicator = document.getElementById('cloud-state');
@@ -70,6 +73,11 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
       const {error} = await client.auth.signOut({scope:'local'});
       if (!error) location.reload();
     } catch { /* Leave the screen blocked; never discard local progress. */ }
+  }
+  function markOutdated(minClientVersion) {
+    outdated = true;
+    report('업데이트 필요 · 기기에 저장 중');
+    if (window.__appUpdate) window.__appUpdate.serverRejected(minClientVersion);
   }
   async function activate(replace = false) {
     try { await sync.activate(replace); activated = true; return true; }
@@ -106,6 +114,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
         blocked = false;
         const result = await sync.flush();
         if (result.status === 'session_replaced') { await revokeLocalSession(); return; }
+        if (result.status === 'client_outdated') { dialog.close(); markOutdated(result.minClientVersion); return; }
         if (result.status === 'conflict') { showConflict(); throw new Error('conflict'); }
         dialog.close(); report('클라우드 저장됨');
         if (result.status === 'pending') schedule();
@@ -167,19 +176,32 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     report('오프라인 · 기기에 저장 중');
   }
   async function flush(options = {}) {
-    if (blocked) return false;
+    if (blocked || outdated) return false;
     try {
       if (!activated && !await activate(false)) return false;
       const result = await sync.flush(options);
       if (result.serverTime) syncClock(result.serverTime, result.serverTime);
       if (result.status === 'session_replaced') { await revokeLocalSession(); return false; }
       if (result.status === 'conflict') { showConflict(); return false; }
+      if (result.status === 'client_outdated') { markOutdated(result.minClientVersion); return false; }
       report('클라우드 저장됨');
       if (result.status === 'pending') { schedule(); return false; }
       return true;
     } catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); else report('오프라인 · 기기에 저장 중'); return false; }
   }
   function schedule() { clearTimeout(timer); timer = setTimeout(flush, 3000); }
+  // #37: an update reloads only after this resolves true. A refused old build counts as done:
+  // its snapshot stays queued on the device and the updated build uploads it on the same revision.
+  window.__cloudFlushForUpdate = async () => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (outdated) return true;
+      if (blocked || revoked) return false;
+      clearTimeout(timer);
+      if (await flush()) return true;
+      if (!sync.pending() && !outdated) return false;
+    }
+    return outdated;
+  };
   window.__cloudStage = (state, urgent = true) => {
     try { sync.stage(state); if (urgent && !blocked) schedule(); }
     catch { report('저장 공간을 확인해 주세요'); }

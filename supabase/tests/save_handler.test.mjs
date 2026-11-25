@@ -169,3 +169,17 @@ test('leaderboard read validates the board and passes the guest flag', async () 
   assert.deepEqual(await r.json(), { top:[{ rank:1, nickname:'샘빛', score:'1202' }], me:null, guest:true });
   assert.deepEqual(JSON.parse(m.rpcCall('get_leaderboard')[1].body), { p_board:'stage', p_user_id:uid });
 });
+
+test('#37: saves from app builds below the minimum client version are refused with a fixed code', async () => {
+  const R = await import('../../src/rules.js');
+  const m = mock();
+  const req = extra => new Request('https://api.test/save', { method:'POST', headers:auth, body:JSON.stringify({ base_revision:0, save_ver:4, data:{ ver:4 }, ...extra }) });
+  const old = await handleSave(req({ client_version:'0.9.9' }), env, m.fetcher);
+  assert.equal(old.status, 426);
+  assert.deepEqual(await old.json(), { error:'CLIENT_VERSION_UNSUPPORTED', minClientVersion:R.MIN_CLIENT_VERSION });
+  assert.equal((await handleSave(req({ client_version:'garbage' }), env, m.fetcher)).status, 426);
+  assert.equal(m.calls.filter(([url]) => url.includes('/rpc/write_game_save')).length, 0, 'refused saves never reach the database');
+  // Current builds and builds from before the version field (all 1.0.0) are accepted at the 1.0.0 floor.
+  assert.equal((await handleSave(req({ client_version:R.MIN_CLIENT_VERSION }), env, m.fetcher)).status, 200);
+  assert.equal((await handleSave(req({}), env, m.fetcher)).status, R.compareVersions(R.LEGACY_CLIENT_VERSION, R.MIN_CLIENT_VERSION) >= 0 ? 200 : 426);
+});

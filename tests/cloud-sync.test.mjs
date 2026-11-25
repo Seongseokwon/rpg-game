@@ -150,3 +150,17 @@ test('a handled upload response clears the in-flight record', async () => {
   await sync.flush();
   assert.equal(storage.getItem('goddess-spring-cloud-v1:https%3A%2F%2Fexample.test%2Fsave:user-a:sent'), null);
 });
+test('#37: the app version rides with each save and a refused old build keeps its snapshot queued', async () => {
+  const map = new Map();
+  const storage = { getItem: k => map.get(k) ?? null, setItem: (k,v) => map.set(k,v), removeItem: k => map.delete(k) };
+  const bodies = [];
+  const sync = createCloudSync({ endpoint:'https://example.test/save', apiKey:'public', accountId:'user-a', accessToken:async () => 'token', storage, clientVersion:'1.0.0',
+    fetcher: async (_url, opts) => { bodies.push(JSON.parse(opts.body)); return Response.json({ error:'CLIENT_VERSION_UNSUPPORTED', minClientVersion:'2.0.0' }, { status:426 }); } });
+  sync.stage({ ver:4, gold:20 });
+  const result = await sync.flush();
+  assert.deepEqual(result, { status:'client_outdated', minClientVersion:'2.0.0' });
+  assert.equal(bodies[0].client_version, '1.0.0');
+  assert.equal(bodies[0].save_ver, 4, 'save format version stays separate');
+  assert.equal(sync.pending().data.gold, 20, 'the updated build uploads the same snapshot');
+  assert.equal(sync.revision(), 0);
+});

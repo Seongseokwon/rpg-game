@@ -385,6 +385,42 @@ function powerCeiling() {
   return Math.ceil(best * 1.5);
 }
 
+// App version and update policy (#37). The app version itself is package.json "version" (injected at build).
+// SAVE_VER is a separate integer for the save format; never compare the two.
+// Release edits: raise MIN_CLIENT_VERSION only for a save-format major or to retire old clients;
+// FORCE_UPDATE marks a critical patch (a major is always forced). The server reads the same values.
+const MIN_CLIENT_VERSION = '1.0.0';
+const FORCE_UPDATE = false;
+// Clients that predate the version field were all built as 1.0.0.
+const LEGACY_CLIENT_VERSION = '1.0.0';
+function parseVersion(v) {
+  const m = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.exec(String(v ?? ''));
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+// -1, 0 or 1; null when either side is not a plain major.minor.patch.
+function compareVersions(a, b) {
+  const x = parseVersion(a), y = parseVersion(b);
+  if (!x || !y) return null;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+  return 0;
+}
+function versionManifest(version) {
+  return { version, forceUpdate: FORCE_UPDATE, minClientVersion: MIN_CLIENT_VERSION };
+}
+// 'none' (same, older or unreadable), 'soft' (apply quietly at a safe moment) or 'force'.
+// A higher remote major forces even if the release forgot forceUpdate.
+function updateKind(current, manifest) {
+  const remote = manifest && manifest.version;
+  if (compareVersions(current, remote) !== -1) return 'none';
+  const min = manifest.minClientVersion;
+  if (manifest.forceUpdate === true || parseVersion(remote)[0] > parseVersion(current)[0] || compareVersions(current, min) === -1) return 'force';
+  return 'soft';
+}
+function clientVersionSupported(version) {
+  const c = compareVersions(version == null ? LEGACY_CLIENT_VERSION : version, MIN_CLIENT_VERSION);
+  return c !== null && c >= 0;
+}
+
 const HERO_IDS = new Set(Object.keys(HEROES));
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
@@ -508,6 +544,8 @@ async function handleSave(request: Request, env: {url?: string; anonKey?: string
     let body;
     try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return reply({ error: 'invalid_json' }, 400); }
     if (!body || !Number.isSafeInteger(body.base_revision) || body.base_revision < 0 || !Number.isSafeInteger(body.save_ver) || body.save_ver < 0 || !body.data || typeof body.data !== 'object' || Array.isArray(body.data) || body.data.ver !== body.save_ver || (body.device_id != null && (typeof body.device_id !== 'string' || body.device_id.length > 128))) return reply({ error: 'invalid_save' }, 400);
+    // #37: old app builds must not overwrite saves written by a newer format; they are told to update.
+    if (!clientVersionSupported(body.client_version)) return reply({ error: 'CLIENT_VERSION_UNSUPPORTED', minClientVersion: MIN_CLIENT_VERSION }, 426);
     if (!validGameData(body.data)) return reply({ error: 'invalid_game_data' }, 422);
     const result = await rpc('write_game_save', { p_user_id: user.id, p_session_id: sessionId, p_base_revision: body.base_revision, p_save_ver: body.save_ver, p_data: body.data, p_device_id: body.device_id ?? null });
     if (!result.ok) return reply({ error: 'storage_error' }, 502);

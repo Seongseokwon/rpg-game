@@ -46,6 +46,7 @@
         <button type="button" id="btn-reset-party">동료 초기화(테스트)</button>
         <button type="button" id="btn-reseed-mail">테스트 우편 다시 받기</button>
         <div id="balance-debug"></div>
+        <div class="set-version" id="app-version" hidden></div>
       </div>
 
     </header>
@@ -225,6 +226,13 @@
         <button type="button" id="offline-double">광고 보고 2배</button>
         <button class="ok" id="offline-ok">받기</button>
       </div>
+    </div></dialog>
+    <dialog class="modal" id="update-modal" aria-labelledby="update-title" aria-describedby="update-status"><div class="box">
+      <div class="update-crest" aria-hidden="true"><img data-art="avatar" alt=""><img class="update-gem" data-art="stone" alt=""></div>
+      <h3 id="update-title">새 버전이 나왔어요</h3>
+      <p class="update-version" id="update-version"></p>
+      <p class="update-status" id="update-status" role="status"></p>
+      <button class="ok" id="update-now">지금 다시 시작</button>
     </div></dialog>
     <dialog class="modal" id="gacha-result" aria-labelledby="gacha-result-title"><div class="box">
       <h3 id="gacha-result-title">소원 우물 결과</h3>

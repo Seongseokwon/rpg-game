@@ -4243,7 +4243,7 @@ function bind() {
   skillSheet.addEventListener('close', () => { skillSheetOpen = false; skillSheetId = null; });
   const mailBtn = document.getElementById('btn-mail');
   document.getElementById('phone').addEventListener('click', (e) => {
-    if (!setPop.contains(e.target) && e.target !== setBtn && e.target !== mailBtn && !mailBtn.contains(e.target)) showSettings(false);
+    if (!setPop.contains(e.target) && !setBtn.contains(e.target) && e.target !== mailBtn && !mailBtn.contains(e.target)) showSettings(false);
   });
 }
 
@@ -4284,6 +4284,140 @@ function loop(prev) {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+}
+
+// ===== App updates (#37) =====
+// The build injects window.__APP_VERSION from package.json; version.json on the site root says what is deployed.
+// Forced updates show a notice and reload once the current bout or reveal ends and saves succeed.
+// Other updates wait for a return from the background (or the next visit) and never interrupt play.
+const APP_VERSION = typeof window.__APP_VERSION === 'string' && parseVersion(window.__APP_VERSION) ? window.__APP_VERSION : null;
+const UPDATE_CHECK_MS = 5 * 60 * 1000;
+const UPDATE_RELOAD_KEY = 'goddess-spring-update-reload';
+const appUpdate = { kind: 'none', target: null, minClient: null, checking: false, failed: false, applying: false, toasted: false };
+// A reveal or result the player is looking at; the notice waits so it never covers them.
+function updateUiBusy() {
+  return !!(enhFx || starFx || document.getElementById('gacha-result').open);
+}
+// A bout whose result would be cut off by a reload: boss or dungeon fight, or a wave still on the field.
+function updateBattleBusy() {
+  return !!(battle.bossActive || battle.dungeon || battle.hitstop > 0 || (battle.phase === 'fight' && battle.mobs.some(m => m.hp > 0)));
+}
+function updateLabel() {
+  return appUpdate.target ? '새 버전 ' + appUpdate.target : '새 버전';
+}
+function updateStatus(text, buttonText, enabled) {
+  document.getElementById('update-status').textContent = text;
+  const btn = document.getElementById('update-now');
+  btn.textContent = buttonText;
+  btn.disabled = !enabled;
+}
+function showUpdateNotice() {
+  const dlg = document.getElementById('update-modal');
+  document.getElementById('update-version').textContent = (APP_VERSION ? '지금 ' + APP_VERSION + ' → ' : '') + updateLabel();
+  if (dlg.open) return;
+  if (updateUiBusy()) {
+    if (!appUpdate.toasted) { appUpdate.toasted = true; toast('새 버전이 나왔어요. 연출이 끝나면 다시 시작합니다.'); }
+    return;
+  }
+  dlg.showModal();
+}
+function recentlyReloadedFor(target) {
+  try {
+    const r = JSON.parse(sessionStorage.getItem(UPDATE_RELOAD_KEY) || 'null');
+    return !!r && r.target === target && Date.now() - r.at < 120000;
+  } catch { return false; }
+}
+// Local save first, then the cloud save when signed in; true only when both are confirmed.
+async function saveBeforeUpdate() {
+  if (loadFailed) return false;
+  save(true);
+  try { if (localStorage.getItem(SAVE_KEY) !== JSON.stringify(S)) return false; } catch { return false; }
+  if (!window.__cloudFlushForUpdate) return true;
+  try { return await window.__cloudFlushForUpdate(); } catch { return false; }
+}
+const updateSleep = ms => new Promise(r => setTimeout(r, ms));
+async function applyUpdate() {
+  if (appUpdate.applying) return;
+  appUpdate.applying = true;
+  const forced = () => appUpdate.kind === 'force';
+  const target = appUpdate.target || 'min:' + appUpdate.minClient;
+  try {
+    // The reload already happened for this version but the old build came back (stale cache or CDN lag):
+    // stop reloading on our own and leave a manual retry.
+    if (recentlyReloadedFor(target)) {
+      if (forced()) updateStatus('새 버전을 아직 받지 못했습니다. 잠시 뒤 다시 시작을 눌러 주세요.', '다시 시작', true);
+      return;
+    }
+    for (let round = 0; round < 20; round++) {
+      while (updateBattleBusy() || updateUiBusy()) {
+        if (!forced() && document.hidden) return;   // quiet updates retry on the next return
+        if (forced()) { showUpdateNotice(); updateStatus('지금 하던 전투나 연출이 끝나면 진행을 저장하고 다시 시작합니다.', '잠시만요', false); }
+        await updateSleep(200);
+      }
+      if (forced()) { showUpdateNotice(); updateStatus('진행을 저장하는 중입니다…', '저장 중', false); }
+      if (!await saveBeforeUpdate()) {
+        if (forced()) updateStatus('저장하지 못해서 다시 시작하지 않았습니다. 진행은 이 기기에 그대로 있습니다. 연결을 확인하고 다시 시도해 주세요.', '다시 시도', true);
+        return;
+      }
+      // Saving can take seconds; if a new bout started meanwhile, let it finish and save again.
+      if (updateBattleBusy() || updateUiBusy()) continue;
+      if (forced()) updateStatus('저장했습니다. 새 버전으로 다시 시작합니다.', '다시 시작 중', false);
+      try { sessionStorage.setItem(UPDATE_RELOAD_KEY, JSON.stringify({ target, at: Date.now() })); } catch { /* the guard is best effort */ }
+      location.reload();
+      return;
+    }
+    if (forced()) updateStatus('전투가 계속 이어져 다시 시작하지 못했습니다. 다시 시작을 눌러 주세요.', '다시 시작', true);
+  } finally { appUpdate.applying = false; }
+}
+function requireUpdate() {
+  appUpdate.kind = 'force';
+  showUpdateNotice();
+  applyUpdate();
+}
+async function checkForUpdate(reason) {
+  if (!APP_VERSION || !/^https?:$/.test(location.protocol) || appUpdate.checking) return;
+  appUpdate.checking = true;
+  try {
+    const r = await fetch(new URL('version.json', location.href), { cache: 'no-store' });
+    if (!r.ok) throw new Error('version ' + r.status);
+    const manifest = await r.json();
+    appUpdate.failed = false;
+    const kind = updateKind(APP_VERSION, manifest);
+    if (kind === 'none') return;
+    appUpdate.target = manifest.version;
+    if (kind === 'force') requireUpdate();
+    else if (appUpdate.kind !== 'force') {
+      appUpdate.kind = 'soft';
+      if (reason === 'resume') applyUpdate();
+    }
+  } catch {
+    // Offline or a bad response: stay quiet and check again once the connection returns.
+    appUpdate.failed = true;
+  } finally { appUpdate.checking = false; }
+}
+function startUpdateWatch() {
+  const label = document.getElementById('app-version');
+  if (label && APP_VERSION) { label.textContent = '버전 ' + APP_VERSION; label.hidden = false; }
+  const dlg = document.getElementById('update-modal');
+  dlg.addEventListener('cancel', e => e.preventDefault());   // a forced update cannot be dismissed
+  document.getElementById('update-now').onclick = () => {
+    try { sessionStorage.removeItem(UPDATE_RELOAD_KEY); } catch { /* ignore */ }
+    applyUpdate();
+  };
+  // The server refused this build's save (cloud-runtime.js): same notice as a forced update.
+  window.__appUpdate = {
+    serverRejected(minClientVersion) {
+      appUpdate.minClient = minClientVersion || null;
+      requireUpdate();
+      checkForUpdate('server');
+    },
+  };
+  // A reveal held back the notice: show it as soon as the player closes the result.
+  document.getElementById('gacha-result').addEventListener('close', () => { if (appUpdate.kind === 'force') showUpdateNotice(); });
+  checkForUpdate('start');
+  setInterval(() => { if (!document.hidden) checkForUpdate('timer'); }, UPDATE_CHECK_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate('resume'); });
+  window.addEventListener('online', () => { if (appUpdate.failed) checkForUpdate('online'); });
 }
 
 window.__gs = {
@@ -4346,6 +4480,7 @@ window.__gs = {
   openMail, closeMail, reseedMail, claimMail, claimAllMail,
   mobHp, mobAtkValue, mobScale, mobGrowth, trainAtkValue, trainBonus,
   balanceDebug: () => balanceDebugInfo(),
+  updateBusy: () => updateBattleBusy() || updateUiBusy(),
 };
 
 
@@ -4378,4 +4513,5 @@ Promise.all([loadImages(), window.__startGate || Promise.resolve()]).then(() => 
   setInterval(() => tickChest(), 1000);
   // Returning to a tab the browser froze: settle the gap like a fresh boot.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { chestLastTick = Date.now(); grantOffline(); } });
+  startUpdateWatch();
 });
