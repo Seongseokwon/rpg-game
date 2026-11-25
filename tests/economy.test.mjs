@@ -1,0 +1,117 @@
+// #67 B-1: server bound on currency gains (src/rules.js economyViolation).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as R from '../src/rules.js';
+
+const NOW = Date.parse('2026-11-25T03:00:00Z');   // 12:00 in Seoul
+const TODAY = R.seoulDayOf(NOW);
+const MIN = 60000, HOUR = 3600000, DAY = 86400000;
+const save = (o = {}) => ({ gold: 0, stone: 0, star: 0, stage: 1, step: 1, highest: { stage: 1, step: 1 }, bag: [], ...o });
+const check = (prev, next, elapsed) => R.economyViolation(prev, next, elapsed, NOW);
+const board = (defs, chests) => ({ tasks: Object.fromEntries(defs.map(d => [d.id, { p: d.goal, c: true }])), points: 999, chests: chests.map(c => c.pt) });
+const sumOf = (list, k) => list.reduce((a, r) => a + ((r.reward || r)[k] || 0), 0);
+
+test('the fastest play the game allows for an hour fits the bound at every stage', () => {
+  // Every step at the minimum step time, the most mobs per step, every kill dropping stone, a region boss every
+  // other step, and the idle chest plus an ad-doubled offline reward on top.
+  for (const stage of [1, 5, 19, 20, 40]) {
+    const steps = Math.floor(3600 / R.ACTIVE_STEP_MIN_SEC);
+    const gold = steps * (15 * R.KILL_GOLD_PER_STAGE * stage + R.STEP_GOLD_PER_STAGE * stage) + Math.floor(steps / 2) * R.BOSS_REWARD.region.gold
+      + 3 * R.OFFLINE_STEPS_PER_HOUR * R.IDLE_GOLD_PER_STAGE * stage;
+    const stone = steps * (15 + R.stepStoneOf(stage)) + Math.floor(steps / 2) * R.BOSS_REWARD.region.stone;
+    const star = Math.floor(steps / 2) * R.BOSS_REWARD.region.star + 3 * R.OFFLINE_STAR_PER_HOUR;
+    const prev = save({ stage, highest: { stage, step: 1 } });
+    assert.equal(check(prev, { ...prev, gold, stone, star }, HOUR), null, `stage ${stage}`);
+  }
+});
+
+test('a single boss clear right after the last save fits the short-window floor', () => {
+  const prev = save({ stage: 20, step: 20, highest: { stage: 20, step: 19 } });
+  const r = R.BOSS_REWARD.region;
+  assert.equal(check(prev, { ...prev, gold: r.gold + 600, stone: r.stone + 3, star: r.star }, 3000), null);
+});
+
+test('one day of every claimable reward at once fits, even seconds after the last save', () => {
+  const prev = save({ mission: { dayKey: R.dayShift(TODAY, -1), weekKey: R.weekKeyOf(R.dayShift(TODAY, -7)) },
+    attend: { lastDay: R.dayShift(TODAY, -1), monthKey: TODAY.slice(0, 7), monthDays: [], monthChests: [] },
+    dungeon: { dayKey: R.dayShift(TODAY, -1), tickets: { gold: 0, stone: 0, shard: 0 } }, mail: { seeded: false, items: [] } });
+  const next = save({
+    mission: { dayKey: TODAY, weekKey: R.weekKeyOf(TODAY), daily: board(R.DAILY_MISSIONS, R.DAILY_CHESTS), weekly: board(R.WEEKLY_MISSIONS, R.WEEKLY_CHESTS) },
+    attend: { lastDay: TODAY, monthKey: TODAY.slice(0, 7), monthDays: [TODAY], monthChests: R.ATTEND_MONTH.map(c => c.days) },
+    dungeon: { dayKey: TODAY, tickets: { gold: 0, stone: 0, shard: 0 } },
+    mail: { seeded: true, items: R.MAIL_SEED.map(m => ({ id: m.id, claimed: true, rewards: m.rewards })) },
+    clearedStage: { 1: true, 2: true },
+  });
+  const all = [...R.DAILY_MISSIONS, ...R.DAILY_CHESTS, ...R.WEEKLY_MISSIONS, ...R.WEEKLY_CHESTS, ...R.ATTEND_MONTH, { reward: R.ATTEND_7[6] }];
+  const mail = k => R.MAIL_SEED.reduce((a, m) => a + m.rewards.filter(r => r.typ === k).reduce((b, r) => b + r.amount, 0), 0);
+  next.gold = sumOf(all, 'gold') + mail('gold') + 2 * 80000 + 80 * 3;
+  next.stone = sumOf(all, 'stone') + mail('stone') + 2 * 240;
+  next.star = sumOf(all, 'star') + mail('star') + 10;
+  assert.equal(check(prev, next, 5000), null);
+});
+
+test('offline play over several days is allowed a full board for each day in between', () => {
+  const start = R.dayShift(TODAY, -3);
+  const prev = save({ mission: { dayKey: start, daily: board(R.DAILY_MISSIONS, R.DAILY_CHESTS) } });
+  const next = save({ mission: { dayKey: TODAY, daily: board(R.DAILY_MISSIONS, R.DAILY_CHESTS) } });
+  // Three new days of the daily board (gold only here) in five minutes of server time: the save came in late.
+  next.gold = 3 * sumOf([...R.DAILY_MISSIONS, ...R.DAILY_CHESTS], 'gold');
+  next.star = 3 * sumOf([...R.DAILY_MISSIONS, ...R.DAILY_CHESTS], 'star');
+  assert.equal(check(prev, next, 5 * MIN), null);
+});
+
+test('spending never trips the bound', () => {
+  const prev = save({ gold: 5e9, stone: 1e6, star: 1e5 });
+  assert.equal(check(prev, { ...prev, gold: 10, stone: 0, star: 0 }, 1000), null);
+});
+
+test('an edited save is caught', () => {
+  const prev = save({ stage: 5, highest: { stage: 5, step: 3 }, gold: 1000, star: 50 });
+  const gold = check(prev, { ...prev, gold: 1e9 }, 10 * MIN);
+  assert.equal(gold.currency, 'gold');
+  assert.equal(gold.gain, 1e9 - 1000);
+  assert.ok(gold.limit < gold.gain);
+  assert.equal(check(prev, { ...prev, star: 100000 }, MIN).currency, 'star');
+  assert.equal(check(prev, { ...prev, stone: 5e6 }, 10 * MIN).currency, 'stone');
+});
+
+test('rewards are paid only from server tables and only once', () => {
+  const events = (prev, next) => R.econEventAllowance(prev, next, NOW);
+  const wish = R.MAIL_SEED.find(m => m.id === 'wish-star').rewards[0].amount;
+  // A welcome mail pays its server amount once; claimed before pays nothing; a made-up mail pays nothing.
+  assert.equal(events(save({ mail: { items: [] } }), save({ mail: { items: [{ id: 'wish-star', claimed: true, rewards: [{ typ: 'star', amount: 9e9 }] }] } })).star, wish);
+  assert.equal(events(save({ mail: { items: [{ id: 'wish-star', claimed: true }] } }), save({ mail: { items: [{ id: 'wish-star', claimed: true }] } })).star, 0);
+  assert.equal(events(save(), save({ mail: { items: [{ id: 'gift', claimed: true, rewards: [{ typ: 'star', amount: 5000 }] }] } })).star, 0);
+  // An offline reward is recomputed from its hours: stored amounts are ignored and hours past 8 are not paid.
+  const capped = events(save({ pendingOffline: { hours: 500, gold: 1e12, star: 1e9 } }), save()).star;
+  assert.equal(capped, 2 * R.OFFLINE_CAP_HOURS * R.OFFLINE_STAR_PER_HOUR);
+  assert.equal(check(save({ pendingOffline: { hours: 500, star: 1e9 } }), save({ star: 1e6 }), MIN).currency, 'star');
+});
+
+test('period keys from the future or moving backwards unlock nothing', () => {
+  const claimed = board(R.DAILY_MISSIONS, R.DAILY_CHESTS);
+  const star = sumOf([...R.DAILY_MISSIONS, ...R.DAILY_CHESTS], 'star');
+  const events = (prevKey, nextKey) => R.econEventAllowance(save({ mission: { dayKey: prevKey, daily: claimed } }), save({ mission: { dayKey: nextKey, daily: claimed } }), NOW).star;
+  assert.equal(events(R.dayShift(TODAY, -1), TODAY), star);   // a real reset pays the new board
+  assert.equal(events(TODAY, TODAY), 0);                       // same day, nothing newly claimed
+  assert.equal(events(TODAY, R.dayShift(TODAY, 5)), 0);        // a key from the future
+  assert.equal(events(TODAY, R.dayShift(TODAY, -1)), 0);       // a key moving backwards
+  assert.equal(events(R.dayShift(TODAY, -1), 'not-a-day'), 0);
+});
+
+test('gear owned before may be salvaged; nothing to compare is never flagged', () => {
+  const bag = Array.from({ length: R.GEAR_BAG_MAX }, (_, i) => ({ uid: i + 1, slot: 'helm', grade: 4, ilv: 40 }));
+  const prev = save({ stage: 40, highest: { stage: 40, step: 1 }, bag });
+  const all = bag.map(R.salvageRewardOf).reduce((a, r) => ({ gold: a.gold + r.gold, stone: a.stone + r.stone }), { gold: 0, stone: 0 });
+  assert.equal(check(prev, { ...prev, bag: [], ...all }, 3000), null);
+  assert.equal(R.economyViolation(null, save({ gold: 1e12 }), MIN, NOW), null);
+  assert.equal(R.economyViolation(save(), save({ gold: 1e12 }), NaN, NOW), null);
+});
+
+test('the shared day helpers match the game (Asia/Seoul days, Monday weeks)', () => {
+  assert.equal(R.seoulDayOf(Date.parse('2026-11-24T14:59:59Z')), '2026-11-24');
+  assert.equal(R.seoulDayOf(Date.parse('2026-11-24T15:00:00Z')), '2026-11-25');
+  assert.equal(R.weekKeyOf('2026-11-29'), '2026-11-23');
+  assert.equal(R.weekKeyOf('2026-11-30'), '2026-11-30');
+  assert.equal(R.dayShift('2026-12-31', 1), '2027-01-01');
+});

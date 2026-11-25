@@ -1,9 +1,10 @@
 // Pure request handler; injected dependencies make authentication and error paths testable.
-import { HEROES, SLOTS, STAR_MAX, GEAR_BAG_MAX, validGearItem, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError, MIN_CLIENT_VERSION, clientVersionSupported } from '../../../src/rules.js';
+import { HEROES, SLOTS, STAR_MAX, GEAR_BAG_MAX, validGearItem, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError, MIN_CLIENT_VERSION, clientVersionSupported, ECON_BASELINE_MS, economyViolation } from '../../../src/rules.js';
 const HERO_IDS = new Set(Object.keys(HEROES));
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
-const isAmount = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+// #67: past MAX_SAFE_INTEGER a currency loses precision, which no real save reaches.
+const isAmount = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= Number.MAX_SAFE_INTEGER;
 // Bounds check only the fields a save carries: catches edited localStorage, not every cheat.
 let ceiling; // computed on first ranked save (~150ms), then cached for the instance
 // Scores for the leaderboard plus the first cheat rule the save breaks (null when clean). Never throws.
@@ -18,6 +19,27 @@ export function scoreSave(d) {
     else if ((h.stage || 0) > STAGE_OPEN || (d.stage || 0) > STAGE_OPEN) flag = ['stage_beyond_open', { highest: h, stage: d.stage }];
     else if ((d.party || []).some(id => !(d.owned && d.owned[id]))) flag = ['party_not_owned', { party: d.party }];
     return { stage: stageScoreOf(d), power, detail: { stage: h.stage || 0, step: h.step || 0, power_ver: POWER_VER }, flag };
+  } catch { return null; }
+}
+// #67 B-1: the currency gain of the save that just landed against a save at least ECON_BASELINE_MS old (the
+// oldest kept one when none is that old), so frequent saves cannot stack allowances. Never throws; null when clean
+// or when there is nothing to compare. The save's own rows are read with the caller's token (RLS: own rows only).
+export async function economyFlag(env, auth, userId, data, nowIso, fetcher = fetch) {
+  try {
+    const now = Date.parse(nowIso);
+    if (!Number.isFinite(now)) return null;
+    const base = `${env.url}/rest/v1/save_backups?user_id=eq.${userId}&select=data,server_saved_at&limit=1`;
+    const read = async query => {
+      const res = await fetcher(base + query, { headers: { apikey: env.anonKey, Authorization: auth } });
+      if (!res.ok) return null;
+      const rows = await res.json();
+      return Array.isArray(rows) && rows[0] ? rows[0] : null;
+    };
+    const cutoff = new Date(now - ECON_BASELINE_MS).toISOString();
+    const row = await read(`&server_saved_at=lte.${encodeURIComponent(cutoff)}&order=server_saved_at.desc`) || await read('&order=server_saved_at.asc');
+    if (!row || !row.data || typeof row.data !== 'object') return null;
+    const v = economyViolation(row.data, data, now - Date.parse(row.server_saved_at), now);
+    return v ? ['economy_gain', v] : null;
   } catch { return null; }
 }
 export function validGameData(d) {
@@ -149,11 +171,14 @@ export async function handleSave(request, env, fetcher = fetch) {
     const result = await rpc('write_game_save', { p_user_id: user.id, p_session_id: sessionId, p_base_revision: body.base_revision, p_save_ver: body.save_ver, p_data: body.data, p_device_id: body.device_id ?? null });
     if (!result.ok) return reply({ error: 'storage_error' }, 502);
     const outcome = await result.json();
-    if (!outcome.conflict && !outcome.error && user.is_anonymous !== true) {
-      const score = scoreSave(body.data);
-      // Ranking is best effort: a failure here must never fail the save that already landed.
+    if (!outcome.conflict && !outcome.error) {
+      // Ranking and cheat flags are best effort: a failure here must never fail the save that already landed.
+      const econ = await economyFlag(env, auth, user.id, body.data, outcome.server_time || new Date().toISOString(), fetcher);
+      if (econ) await rpc('record_cheat_flag', { p_user_id: user.id, p_rule: econ[0], p_detail: econ[1] }).catch(() => {});
+      const score = user.is_anonymous !== true && scoreSave(body.data);
+      const flag = score && (score.flag || econ);
       if (score) await rpc('record_scores', { p_user_id: user.id, p_stage: score.stage, p_power: score.power, p_detail: score.detail,
-        p_flag: score.flag ? score.flag[0] : null, p_flag_detail: score.flag ? score.flag[1] : null }).catch(() => {});
+        p_flag: flag ? flag[0] : null, p_flag_detail: flag ? flag[1] : null }).catch(() => {});
     }
     return reply(outcome, outcome.conflict || outcome.error === 'session_replaced' ? 409 : 200);
   } catch {
