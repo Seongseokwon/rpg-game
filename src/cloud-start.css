@@ -28,6 +28,13 @@
 #cloud-offline { border: 0; background: transparent; color: #d5dfd1; text-decoration: underline; font-size: 12px; }
 #cloud-start button:disabled { opacity: .55; cursor: default; }
 #cloud-start-status { min-height: 20px; margin: 8px 0 0; color: #ffe2a4; font-size: 12px; }
+/* Loading state, the page default: a saved login goes straight to the game, so the login form shows only
+   once there is no session (or it failed). Reloads, including quiet updates, look like a game loading screen. */
+#cloud-start.cloud-restoring .cloud-actions { border-color: transparent; background: transparent; box-shadow: none; }
+#cloud-start.cloud-restoring .cloud-actions > :not(#cloud-start-status) { display: none !important; }
+#cloud-start.cloud-restoring #cloud-start-status { font-size: 15px; text-shadow: 0 2px 6px #08150b; animation: cloud-loading 1.4s ease-in-out infinite alternate; }
+@keyframes cloud-loading { from { opacity: .55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #cloud-start.cloud-restoring #cloud-start-status { animation: none; } }
 /* Sits under the nameplate: an absolute badge in the top-right covered the HUD buttons. */
 #cloud-state { display: block; width: fit-content; max-width: 100%; margin-top: 3px; text-align: left; word-break: keep-all; color: #d5dfd1; font: inherit; font-size: 10px; line-height: 1.4; border: 0; background: #173323; border-radius: 5px; padding: 1px 5px; cursor: pointer; }
 #cloud-conflict { margin: auto; width: min(90vw, 390px); border: 1px solid #c9a36a; border-radius: 18px; background: #f4e8ce; color: #402d18; padding: 18px; box-shadow: 0 12px 36px #0009; }

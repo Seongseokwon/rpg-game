@@ -52,7 +52,10 @@
     }
     panel.hidden = true; release();
   }
-  function showError(message) { status.textContent = message; setBusy(false); }
+  // The panel starts as a loading screen (class cloud-restoring in cloud-start.html); the login form appears only
+  // when the player has to choose, so a saved login never flashes it.
+  function showLogin() { panel.classList.remove('cloud-restoring'); panel.removeAttribute('aria-busy'); }
+  function showError(message) { showLogin(); status.textContent = message; setBusy(false); }
 
   // Email and password (#50): one form with sign-in, sign-up, reset-mail and new-password modes.
   const MODES = {
