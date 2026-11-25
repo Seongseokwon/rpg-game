@@ -132,6 +132,12 @@ def main() -> int:
             pg.evaluate("() => __gs.tab('train')")
             pg.wait_for_timeout(300)
             assert_ground(pg, "390 train tab compact", errs)
+            # #59 C-1: every non-battle tab shows the same pinned battle view; only the pane scrolls
+            views = pg.evaluate("""() => ['enhance','train','party','skill','shop'].map(t => {
+              __gs.tab(t); const m = document.getElementById('game-main'), f = document.getElementById('field-wrap').getBoundingClientRect();
+              return { t, scroll: m.scrollTop, top: Math.round(f.top), h: Math.round(f.height) }; })""")
+            check(all(v["scroll"] == 0 for v in views) and len({(v["top"], v["h"]) for v in views}) == 1 and views[0]["h"] > 100,
+                  "390 battle view pinned and same size on every tab", views)
             pg.evaluate("() => __gs.tab('battle')")
             pg.wait_for_timeout(300)
             assert_ground(pg, "390 back to battle", errs)
