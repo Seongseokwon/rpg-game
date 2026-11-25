@@ -1,0 +1,976 @@
+/* ===== battle runtime ===== */
+const ENGAGE_X = 318;
+const battle = {
+  phase: 'advance',
+  advanceT: 0,
+  bgx: 0,
+  time: 0,
+  party: [],
+  mobs: [],
+  parts: [],
+  floats: [],
+  loots: [],
+  bossTimer: 0,
+  bossActive: false,
+  shake: 0,
+  hitstop: 0,
+  pendingAdvance: false,
+};
+
+const GROUND_TOP = 0.62;
+const GROUND_BOT = 0.84;
+function groundY(t) {
+  if (typeof resizeCanvas === 'function') resizeCanvas();
+  const { sx, yOff } = world();
+  const viewH = battle.viewH || 240;
+  const viewW = Math.max(1, battle.viewW || 430);
+  const yCss = viewH * (GROUND_TOP + Math.max(0, Math.min(1, t)) * (GROUND_BOT - GROUND_TOP));
+  const dpr = (canvas() && battle.viewW) ? (canvas().width / viewW) : 2;
+  return yCss * dpr / sx - yOff;
+}
+function depthScale(t) {
+  return 0.88 + Math.max(0, Math.min(1, t)) * 0.20;
+}
+function isFlying(id) {
+  return !!(HEROES[id] && HEROES[id].fly);
+}
+function partyLayout() {
+  // Slot-based shallow depth on the walkable ground band (dirt/grass, ~62–84% of the field).
+  // Back row slightly higher and smaller; front row lower and larger. 로로 always front-leftish.
+  // Stay on the open left lawn, not over corner bushes, trees, or the fountain.
+  const backL  = { x: 88,  t: 0.18 };
+  const backR  = { x: 122, t: 0.40 };
+  const frontL = { x: 156, t: 0.66 };
+  const frontR = { x: 200, t: 0.90 };
+  const out = [{
+    id:'roro', x: frontL.x, y: groundY(frontL.t), scale: depthScale(frontL.t), fly:false, groundT: frontL.t
+  }];
+  // Melee and defense take the open front slot; ranged and support stand in the back row.
+  // Extra frontliners overflow to the back (backR first, nearer the enemy); with no frontliner,
+  // a third back-liner takes the front slot. Output keeps S.party order.
+  const comps = (S.party||[]).filter(id => id!=='roro');
+  const front = comps.filter(isFrontliner);
+  const back = comps.filter(id => !isFrontliner(id));
+  const slotOf = new Map();
+  if (front.length) slotOf.set(front.shift(), frontR);
+  const rest = [...back, ...front];
+  const backSlots = rest.length >= 2 ? [backL, backR] : [backR];
+  rest.forEach((id, i) => slotOf.set(id, backSlots[i] || frontR));
+  comps.forEach(id => {
+    const sl = slotOf.get(id);
+    out.push({
+      id, x: sl.x, y: groundY(sl.t), scale: depthScale(sl.t), fly: isFlying(id), groundT: sl.t
+    });
+  });
+  return out;
+}
+function isFrontliner(id) {
+  const h = HEROES[id];
+  return !!h && (h.motion === 'melee' || h.role === '방어');
+}
+function resetPartyCombat() {
+  battle.party = [];
+  syncPartyCombat();
+}
+function syncPartyCombat(joinId) {
+  const keep = new Map((battle.party||[]).map(p => [p.id, p]));
+  battle.party = partyLayout().filter(p => S.party.includes(p.id)).map(slot => {
+    const st = heroCombatStats(slot.id);
+    const old = keep.get(slot.id);
+    if (old) {
+      const ratio = old.maxhp ? Math.max(0, old.hp/old.maxhp) : 1;
+      old.x = slot.x; old.y = slot.y;
+      old.maxhp = st.hp;
+      old.hp = old.down>0 ? 0 : Math.max(1, Math.min(st.hp, Math.round(st.hp * ratio)));
+      return old;
+    }
+    return {
+      ...slot, hp: st.hp, maxhp: st.hp,
+      atkCd: 0.15+Math.random()*(atkPeriodOf(slot.id))*0.5,
+      skillCd: 0.6 + Math.random()*0.8, down: 0, recoil: 0,
+      bob: Math.random()*6, target: null, mot: null,
+      joinT: joinId===slot.id ? 0.85 : 0,
+    };
+  });
+}
+
+function spawnWave() {
+  if (battle.dungeon) { spawnDungeonBoss(); return; }
+  const stage = S.stage, step = S.step, wave = S.wave;
+  const mix = mixFor(stage);
+  const isBossWave = (step === 10 || step === 20) && wave === 3;
+  const mobs = [];
+  if (isBossWave) {
+    const kind = bossKindAt(stage, step);
+    const type = bossTypeAt(stage, step);
+    const name = kind === 'king' ? '왕슬라임' : (kind === 'mini' ? '중간 보스' : '스테이지 보스');
+    const hp = bossHpAt(stage, step);
+    mobs.push(makeMob({
+      type: type === 'kingslime' ? 'kingslime' : type, elite: false, boss: true, kind, name,
+      hp, maxhp: hp, homeX: 338, y: groundY(0.58), scale: depthScale(0.58), groundT: 0.58, atkCd: 1.2, speed: 110,
+    }));
+    const adds = 1 + (Math.random() < 0.5 ? 1 : 0);
+    for (let i = 0; i < adds; i++) {
+      const typ = pickType(mix);
+      const eh = mobHp(typ, false, 'normal', stage, step) * 0.7;
+      const t = 0.22 + i * 0.40;
+      mobs.push(makeMob({ type:typ, elite:false, boss:false, name:'', hp:eh, maxhp:eh,
+        homeX: ENGAGE_X + 8 + i*30, y: groundY(t), scale: depthScale(t), groundT: t, atkCd: 1+Math.random(), speed: 150 }));
+    }
+    battle.bossTimer = BOSS_TIME_LIMIT;
+    battle.bossActive = true;
+    battle.bossTicking = false;
+  } else {
+    const n = waveCount(step, wave);
+    const elP = eliteChance(step, wave);
+    for (let i = 0; i < n; i++) {
+      let type = pickType(mix);
+      let elite = Math.random() < elP || (mix.eliteMix && Math.random() < mix.eliteMix);
+      if (stage <= 2) elite = false;
+      const hp = mobHp(type, elite, 'normal', stage, step);
+      const col = i % 3;
+      const t = n<=1 ? 0.55 : (0.14 + i * (0.72 / Math.max(1, n-1)));
+      mobs.push(makeMob({
+        type, elite, boss:false, name: elite ? '엘리트' : '',
+        hp, maxhp: hp,
+        homeX: ENGAGE_X + col*30 + Math.random()*6,
+        y: groundY(t), scale: depthScale(t), groundT: t,
+        atkCd: 0.8+Math.random(), speed: 150,
+      }));
+    }
+    battle.bossActive = false;
+    battle.bossTicking = false;
+  }
+  battle.mobs = mobs;
+  battle.phase = 'fight';
+}
+
+let _mobSeq = 1;
+
+function makeMob(o) {
+  const startX = 470 + Math.random()*40;
+  return {
+    bob: Math.random()*6, hit: 0, dead: 0, arrived: false,
+    ...o,
+    _id: _mobSeq++,
+    x: startX,
+    homeX: o.homeX,
+    speed: o.speed || 150,
+  };
+}
+
+function dmgToMob(base, isSkill, isCrit, hid) {
+  const st = hid ? heroCombatStats(hid) : playerStats();
+  let d = base * (isSkill ? (1.35 + st.sk) : 1);
+  if (isCrit) d *= (st.cdmg || 1.8);
+  return Math.max(1, Math.floor(d * (0.9 + Math.random()*0.2)));
+}
+
+function hitMob(m, dmg, crit, color) {
+  m.hp -= dmg;
+  m.hit = 0.18;
+  m.kb = (m.kb||0) + (crit ? 14 : 8);
+  m.squash = 1;
+  addFloat(m.x, m.y - 28, dmg, crit);
+  battle.hitstop = Math.max(battle.hitstop||0, crit ? 0.06 : 0.03);
+  if (crit) battle.shake = Math.max(battle.shake, 0.2);
+  if (m.hp <= 0) {
+    m.hp = 0;
+    m.dead = 0.01;
+    onKill(m);
+  }
+}
+
+function onKill(m) {
+  missionAdd('kill', 1);
+  const g = KILL_GOLD_PER_STAGE * S.stage;
+  S.gold += g;
+  spawnLoot(m.x, m.y, 'gold', g);
+  if (Math.random() < KILL_STONE_CHANCE) {
+    S.stone += 1;
+    spawnLoot(m.x + 10, m.y - 8, 'stone', 1);
+  }
+  if (!battle.dungeon) {   // dungeon bosses do not drop gear (#33)
+    const kind = m.boss ? m.kind : (m.elite ? 'elite' : 'normal');
+    const drop = rollKillDrop(kind, S.stage, kind === 'king' && !(S.clearedStage && S.clearedStage[S.stage]));
+    if (drop) onGearDrop(drop, m.x, m.y);
+  }
+}
+
+function addFloat(x, y, n, crit) {
+  battle.floats.push({ x, y, n, crit, t: 0, vy: -28 });
+}
+function spawnLoot(x, y, typ, amt, item) {
+  // Gear stands in a grade-coloured light pillar before it flies to the enhance tab.
+  battle.loots.push({ x, y, typ, amt, item, t: 0, delay: Math.random()*0.15, hold: typ === 'gear' ? 1.2 : 0 });
+}
+function addPart(p) { battle.parts.push(p); }
+
+const SKILL_LV_MAX = 10;
+const SKILL_LV_BONUS = 0.10; // +10% skill damage per level above 1; tune with balance pass
+// Skills that are cast in battle, keyed by skillList id -> hero id.
+const SKILL_HERO = { 'roro-sig':'roro', 'miri-rain':'miri', 'tani-hammer':'tani', 'haneul-spear':'haneul' };
+function heroOfSkill(sid) {
+  if (SKILL_HERO[sid]) return SKILL_HERO[sid];
+  const h = sid.endsWith('-sig') && sid.slice(0, -4);
+  return h && HEROES[h] && !Object.values(SKILL_HERO).includes(h) ? h : null;
+}
+function skillIdOf(hid) {
+  return Object.keys(SKILL_HERO).find(k => SKILL_HERO[k]===hid) || hid+'-sig';
+}
+function skillDef(id) {
+  const d = baseSkillDef(id);
+  d.mul *= 1 + SKILL_LV_BONUS * ((S.skillLv[skillIdOf(id)] || 1) - 1);
+  if (S.branch==='light') d.cd *= 0.85;
+  return d;
+}
+function baseSkillDef(id) {
+  const r = skillRank(id);
+  const h = HEROES[id] || {};
+  const mot = h.motion || motionRoleOf(id);
+  const name = h.skill || '특기';
+  const cd = h.cd || 6;
+  if (id==='roro') return { name:'빛의 베기', cd:3.2, mul:1.9, aoe:true, hits:1, splash:0, typ:'slashwave' };
+  if (id==='miri') return { name:'불꽃 비', cd:6.5, mul:1.5+0.2*r, aoe:true, hits:1+r, splash:38+10*r, typ:'mbolt' };
+  if (id==='tani') return { name:'불꽃 망치', cd:5.5, mul:2.3+0.25*r, aoe:r>=2, hits: r>=4?2:1, splash:0, wave:280+30*r, typ:'shock' };
+  if (id==='haneul') return { name:'번개 창', cd:8.1, mul:2.8+0.25*r, aoe:true, hits:1+Math.floor((r+1)/2), splash:0, typ:'arrow' };
+  if (mot==='caster') return { name, cd, mul:1.5+0.2*r, aoe:true, hits:1+r, splash:38+10*r, typ:'mbolt' };
+  if (mot==='ranged') return { name, cd, mul:2.4+0.25*r, aoe:true, hits:1+Math.floor((r+1)/2), splash:0, typ:'arrow' };
+  if (h.role==='방어') return { name, cd, mul:2.2+0.25*r, aoe:r>=2, hits:r>=4?2:1, typ:'shock', wave:280+30*r };
+  return { name, cd, mul:1.9+0.2*r, aoe:true, hits:1, typ:'slashwave' };
+}
+
+function punchRecoil(p) { p.recoil = 0.18; }
+
+const TRAIN_MILE = [50,100,150,200,250,300];
+const TRAIN_TRACK = [50,100,200,400,600];
+let trainMult = 1;
+let trainHold = null;
+let trainHeld = false;
+let trainPress = null;
+
+function ensureTrain() {
+  if (!S.train || typeof S.train !== 'object' || Array.isArray(S.train))
+    S.train = { atk:0, hp:0, crit:0, cdmg:0, aspd:0 };
+  for (const k of TRAIN_KEYS) {
+    const v = S.train[k];
+    if (typeof v !== 'number' || !isFinite(v) || v < 0) S.train[k] = 0;
+    else S.train[k] = Math.floor(v);
+  }
+}
+function trainRaw(key) { return trainRawOf(S, key); }
+function trainMilestonePct(key) { return trainMilestonePctOf(S, key); }
+function trainTotalLevel() {
+  ensureTrain();
+  return TRAIN_KEYS.reduce((s,k)=>s+(S.train[k]||0),0);
+}
+function trainTrackPct() { ensureTrain(); return trainTrackPctOf(S); }
+function trainBonus() { ensureTrain(); return trainBonusOf(S); }
+
+function balanceDebugInfo() {
+  const stage = S.stage, step = S.step;
+  const st = playerStats();
+  const roro = heroCombatStats('roro');
+  const hpN = mobHp('slime', false, 'normal', stage, step);
+  const hpMini = mobHp('slime', false, 'mini', stage, 10);
+  const hpStage = mobHp('slime', false, 'stage', stage, 20);
+  const hpKing = mobHp('slime', false, 'king', stage, 20);
+  const atkN = mobAtkValue(false, false, 'normal', stage, step);
+  return {
+    stage, step,
+    growth: mobGrowth(stage),
+    scale: mobScale(stage, step),
+    wall: (stage>=41?MOB_WALL_21*MOB_WALL_41: stage>=21?MOB_WALL_21:1),
+    mobHp: hpN, mobAtk: atkN,
+    miniHp: hpMini, stageHp: hpStage, regionHp: hpKing,
+    gearAtk: st.gearAtk, trainAtk: st.trainAtk, roroAtk: roro.atk,
+    train: { ...S.train },
+    power: combatPower(),
+  };
+}
+function renderBalanceDebug() {
+  const el = document.getElementById('balance-debug');
+  if (!el) return;
+  const i = balanceDebugInfo();
+  el.innerHTML = '<div class="set-title">몬스터 스케일링</div>'+
+    '<p>스테이지 '+i.stage+'-'+i.step+' · 성장 ×'+i.growth.toFixed(2)+' · 장벽 ×'+i.wall.toFixed(2)+'</p>'+
+    '<p>일반 HP '+fmt(i.mobHp)+' · 공격 '+fmt(i.mobAtk)+'</p>'+
+    '<p>중간 보스 HP '+fmt(i.miniHp)+' · 스테이지 보스 '+fmt(i.stageHp)+' · 지역 보스 '+fmt(i.regionHp)+'</p>'+
+    '<p>로로 장비 공격 '+fmt(i.gearAtk)+' + 훈련 '+fmt(i.trainAtk)+' = '+fmt(i.roroAtk)+' · 전투력 '+fmt(i.power)+'</p>';
+}
+
+function fmtTrainVal(key, v) {
+  const d = TRAIN_DEFS[key];
+  if (d.kind==='pct') return (Math.round(v*10)/10) + '%';
+  return fmt(Math.round(v));
+}
+function trainBuyCount(key) {
+  const lv = S.train[key]||0;
+  const cap = trainCapLevel(key);
+  const left = Math.max(0, cap - lv);
+  if (trainMult === 'max' || trainMult === 0) {
+    let n=0, cost=0;
+    while (n<left && n<500) {
+      const c = trainCost(key, lv+n);
+      if (cost+c > S.gold) break;
+      cost += c; n++;
+    }
+    return { n, cost };
+  }
+  const want = Math.min(left, +trainMult || 1);
+  let cost=0, n=0;
+  for (let i=0;i<want;i++) {
+    const c = trainCost(key, lv+i);
+    if (cost+c > S.gold) break;
+    cost += c; n++;
+  }
+  return { n, cost };
+}
+function buyTrain(key) {
+  ensureTrain();
+  const d = TRAIN_DEFS[key];
+  const before = combatPower();
+  const beforeV = trainRaw(key);
+  const { n, cost } = trainBuyCount(key);
+  if (!n) {
+    if ((S.train[key]||0) >= trainCapLevel(key)) toast('이미 최대 단계입니다');
+    else toast('골드가 부족합니다');
+    return false;
+  }
+  const crossed = [];
+  const tBefore = trainTotalLevel();
+  S.gold -= cost;
+  missionAdd('train', n);
+  for (let i=0;i<n;i++) {
+    const lv = ++S.train[key];
+    if (TRAIN_MILE.includes(lv)) crossed.push(d.name+' '+lv+'단계 달성');
+  }
+  const tAfter = trainTotalLevel();
+  for (const mk of TRAIN_TRACK) if (tBefore < mk && tAfter >= mk) crossed.push('훈련 합계 '+mk+'단계 보상');
+  syncPartyCombat();
+  save();
+  const after = combatPower();
+  showPowerPop(d.name, beforeV, trainRaw(key), before, after, n);
+  if (crossed.length) toast(crossed[0] + (crossed.length>1 ? ' 외 '+ (crossed.length-1)+'개' : ''));
+  if (Array.isArray(window.__trainLog)) window.__trainLog.push({ key, n, cost, gold: S.gold, lv: S.train[key] });
+  renderUI();
+  return true;
+}
+function showPowerPop(statName, v0, v1, p0, p1, n) {
+  const el = document.getElementById('power-pop');
+  if (!el) return;
+  const dv = v1-v0, dp = p1-p0;
+  el.innerHTML = '<div class="delta">'+statName+' +'+fmtTrainValFromDelta(statName, dv)+'</div>'+
+    '<div class="sub">전투력 '+fmt(p0)+' → '+fmt(p1)+(dp?'  (+'+fmt(dp)+')':'')+'</div>';
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
+function fmtTrainValFromDelta(name, dv) {
+  if (name.indexOf('확률')>=0 || name.indexOf('피해')>=0 || name.indexOf('속도')>=0)
+    return (Math.round(dv*10)/10)+'%';
+  return fmt(Math.round(dv));
+}
+
+function easeOutCubic(k){ k=Math.max(0,Math.min(1,k)); return 1-Math.pow(1-k,3); }
+function easeInCubic(k){ k=Math.max(0,Math.min(1,k)); return k*k*k; }
+function easeOutBack(k){ k=Math.max(0,Math.min(1,k)); const c=1.70158; const x=k-1; return 1+x*x*((c+1)*x+c); }
+function easeInOutSine(k){ k=Math.max(0,Math.min(1,k)); return 0.5-0.5*Math.cos(Math.PI*k); }
+
+function motionRoleOf(id) {
+  const h = HEROES[id];
+  if (h && h.motion) return h.motion;
+  if (id==='roro' || id==='tani') return 'melee';
+  if (id==='miri') return 'caster';
+  if (id==='haneul') return 'ranged';
+  if (!h) return 'melee';
+  if (h.role==='지원') return 'caster';
+  if (h.el==='번개' || h.el==='바람' || h.el==='얼음') return 'ranged';
+  return 'melee';
+}
+function elemColor(id) {
+  const el = (HEROES[id]&&HEROES[id].el) || '';
+  if (el==='불') return ['255,120,40','255,200,80'];
+  if (el==='번개') return ['120,200,255','230,245,255'];
+  if (el==='빛') return ['255,220,100','255,245,200'];
+  if (el==='얼음') return ['140,210,255','230,250,255'];
+  return ['200,200,200','255,255,255'];
+}
+const MOT_ANT = 0.14, MOT_REL = 0.08, MOT_REC = 0.18;
+
+function startAttackMotion(p, kind) {
+  p.mot = { kind, role: motionRoleOf(p.id), t: 0, fired: false };
+}
+function tickHeroMotion(p, dt) {
+  if (p.joinT > 0) p.joinT = Math.max(0, p.joinT - dt);
+  if (!p.mot) return;
+  p.mot.t += dt;
+  if (!p.mot.fired && p.mot.t >= MOT_ANT) {
+    p.mot.fired = true;
+    if (p.mot.kind==='skill') fireSkill(p);
+    else fireBasic(p);
+    spawnAttackTrail(p);
+  }
+  if (p.mot.t >= MOT_ANT+MOT_REL+MOT_REC) p.mot = null;
+}
+function spawnAttackTrail(p) {
+  const [a,b] = elemColor(p.id);
+  const role = motionRoleOf(p.id);
+  for (let i=0;i<6;i++) {
+    addPart({ typ:'trail', x:p.x+10, y:p.y-6, vx: 40+Math.random()*80, vy:(Math.random()-.5)*40,
+      t:0, life:0.28+Math.random()*0.12, col: i%2?a:b });
+  }
+  if (role==='melee') addPart({ typ:'swing', x:p.x+18, y:p.y, t:0, life:0.22, col:a, owner:p.id });
+  if (role==='caster') addPart({ typ:'castglow', x:p.x, y:p.y-8, t:0, life:0.3, col:a });
+}
+function heroPose(p) {
+  const pose = { sx:1, sy:1, rot:0, ox:0, oy:0, shadow:1, flash:false, glow:0, swing:0, draw:0, scale: p.scale||1, hover:0 };
+  const ph = battle.time * 2.05 + (p.bob||0);
+  const walk = battle.phase === 'advance';
+  if (p.fly) {
+    pose.hover = 16 + Math.sin(ph) * 3;
+    pose.shadow = 0.72 + Math.sin(ph) * 0.06;
+  }
+  if (p.joinT > 0) {
+    const k = 1 - p.joinT/0.85;
+    const e = easeOutBack(k);
+    pose.sy = 0.2 + 0.8*e; pose.sx = 0.4 + 0.6*e;
+    pose.oy = (1-e)*-40; pose.glow = 1-k;
+  }
+  const role = (p.mot && p.mot.role) || motionRoleOf(p.id);
+  const ranged = role==='ranged';
+  const rotCap = ranged ? 0.07 : 0.20; // ranged lean capped at ~4°
+  if (p.mot) {
+    const t = p.mot.t;
+    if (t < MOT_ANT) {
+      const k = easeInCubic(t/MOT_ANT);
+      pose.ox = -7*k; pose.oy = 2*k;
+      pose.sx = 1+0.12*k; pose.sy = 1-0.14*k;
+      pose.rot = Math.max(-rotCap, -0.18*k);
+      pose.draw = k; pose.glow = p.mot.role==='caster' ? k : 0;
+    } else if (t < MOT_ANT+MOT_REL) {
+      const k = easeOutBack((t-MOT_ANT)/MOT_REL);
+      pose.ox = -7 + 16*k; pose.oy = 2-4*k;
+      pose.sx = 1.12-0.28*k; pose.sy = 0.86+0.28*k;
+      pose.rot = Math.max(-rotCap, Math.min(rotCap, -0.18 + 0.42*k));
+      pose.swing = k; pose.flash = k>0.2 && k<0.85;
+      pose.glow = p.mot.role==='caster' ? 1-k : 0;
+    } else {
+      const k = easeOutCubic((t-MOT_ANT-MOT_REL)/MOT_REC);
+      pose.ox = 9*(1-k); pose.oy = 0;
+      pose.sx = 1; pose.sy = 1; pose.rot = Math.min(rotCap, 0.24*(1-k));
+    }
+  } else if (walk && p.down<=0) {
+    const step = battle.time * 3.15 * Math.PI + (p.bob||0);
+    const bob = Math.sin(step);
+    pose.oy = -Math.abs(bob)*2.6;
+    pose.rot = ranged ? bob*0.07 : (0.08 + bob*0.06);
+    pose.sx = 1 - bob*0.03; pose.sy = 1 + bob*0.04;
+    pose.ox = 1.4;
+    pose.shadow = 1 + bob*0.18;
+  } else if (p.down<=0) {
+    const breath = Math.sin(ph);
+    pose.sy = 1 + breath*0.035; pose.sx = 1 - breath*0.028;
+    pose.rot = 0; // idle stands upright
+    pose.oy = breath*1.15;
+    pose.shadow = 1 - breath*0.08;
+  } else {
+    pose.sy = 0.92; pose.rot = 0.15; pose.oy = 4;
+  }
+  return pose;
+}
+function mobPose(m) {
+  const pose = { sx:1, sy:1, rot:0, ox:0, oy:0, shadow:1, flash: m.hit>0 };
+  if (m.kb) pose.ox = m.kb;
+  if (m.squash) { pose.sx = 1+0.18*m.squash; pose.sy = 1-0.22*m.squash; }
+  if (m.mot && !m.mot.fired) {
+    const k = easeInCubic(Math.min(1, m.mot.t/0.22));
+    pose.ox += -8*k; pose.sx += 0.1*k; pose.sy -= 0.1*k; pose.rot = 0.2*k;
+  } else if (m.mot && m.mot.fired) {
+    const k = easeOutBack(Math.min(1, (m.mot.t-0.22)/0.16));
+    pose.ox += -8+18*k; pose.rot = 0.2-0.45*k;
+  } else if (!m.arrived) {
+    const step = battle.time * 3.4 * Math.PI + (m.bob||0);
+    const bob = Math.sin(step);
+    pose.oy = -Math.abs(bob)*3;
+    pose.rot = -0.10 + bob*0.10;
+    pose.shadow = 1+bob*0.16;
+  } else {
+    const w = Math.sin(battle.time*1.8 + (m.bob||0));
+    pose.sy = 1 + w*0.04; pose.sx = 1 - w*0.03;
+    pose.rot = w*0.05; pose.oy = w*1.2;
+    pose.shadow = 1-w*0.08;
+  }
+  return pose;
+}
+
+function maybeWalkDust(dt) {
+  if (battle.phase !== 'advance' && !battle.mobs.some(m => m.hp>0 && !m.arrived)) return;
+  battle._dustT = (battle._dustT||0) + dt;
+  if (battle._dustT < 0.16) return;
+  battle._dustT = 0;
+  const walkers = battle.phase==='advance' ? battle.party.filter(p=>p.down<=0)
+    : battle.mobs.filter(m=>m.hp>0 && !m.arrived);
+  for (const u of walkers) {
+    addPart({ typ:'dust', x:u.x + (u.id? -6: 8), y:u.y, t:0, life:0.35, vx:(Math.random()-.3)*12, vy:-6 });
+  }
+}
+
+const ATK_PERIOD = { roro: 1.0, haneul: 0.7, miri: 1.4, tani: 1.8 };
+const ATK_RANGE  = { roro: 365, haneul: 430, miri: 400, tani: 350 };
+function atkPeriodOf(id) { return (HEROES[id] && HEROES[id].period) || ATK_PERIOD[id] || 1; }
+function atkRangeOf(id) { return (HEROES[id] && HEROES[id].range) || ATK_RANGE[id] || 360; }
+
+function atkPeriod(p) {
+  const st = playerStats();
+  const base = atkPeriodOf(p.id);
+  const jitter = 0.92 + Math.random() * 0.16;
+  return Math.max(0.28, base * (1 - st.aspd) * jitter);
+}
+function mobsInRange(p) {
+  const reach = atkRangeOf(p.id);
+  return battle.mobs.filter(m => m.hp > 0 && m.x <= reach && m.x >= p.x + 24);
+}
+function densestCluster(mobs) {
+  let best = mobs[0], bestN = -1;
+  for (const m of mobs) {
+    let n = 0;
+    for (const o of mobs) {
+      const dx = m.x - o.x, dy = m.y - o.y;
+      if (dx*dx + dy*dy < 58*58) n++;
+    }
+    if (n > bestN || (n === bestN && m.x < best.x)) { best = m; bestN = n; }
+  }
+  return best;
+}
+function pickTarget(p) {
+  const mobs = mobsInRange(p);
+  if (!mobs.length) return null;
+  const rule = (HEROES[p.id] && HEROES[p.id].target) || 'front';
+  if (rule === 'lowhp') return mobs.reduce((a,b) => (a.hp/a.maxhp) < (b.hp/b.maxhp) ? a : (a.hp===b.hp && a.x<b.x ? a : b));
+  if (rule === 'cluster') return densestCluster(mobs);
+  return mobs.reduce((a,b) => a.x <= b.x ? a : b);
+}
+
+function launchAimed(typ, from, to, dmg, crit, life, extra) {
+  addPart(Object.assign({
+    typ, x0: from.x + 18, y0: from.y - 36, x1: to.x, y1: to.y - 18,
+    t: 0, life: life || 0.32, dmg, crit, target: to, hitDone: false,
+    owner: from.id,
+  }, extra || {}));
+}
+
+function launchWave(typ, from, y, vx, life, shots) {
+  // mobsInRange() targets up to atkRangeOf(); the wave must fly at least that far or back-row attacks whiff.
+  life = Math.max(life, (atkRangeOf(from.id) - from.x - 22) / vx);
+  addPart({
+    typ, x: from.x + 22, y, vx, t: 0, life, shots: shots || [],
+    hitIds: {}, lastX: from.x + 22,
+  });
+}
+
+function applyShot(shot) {
+  if (shot.hitDone) return;
+  const m = shot.target;
+  if (m && m.hp > 0) {
+    hitMob(m, shot.dmg, shot.crit);
+    if (shot.splash) {
+      for (const o of battle.mobs) {
+        if (o.hp <= 0 || o === m) continue;
+        const dx = o.x - m.x, dy = o.y - m.y;
+        if (dx*dx + dy*dy <= shot.splash * shot.splash) {
+          hitMob(o, Math.max(1, Math.floor(shot.dmg * 0.45)), false);
+        }
+      }
+    }
+  }
+  shot.hitDone = true;
+}
+
+function applyWaveHits(wave, prevX, curX) {
+  for (const m of battle.mobs) {
+    if (m.hp <= 0 || wave.hitIds[m._id]) continue;
+    const crossed = (prevX <= m.x && curX >= m.x - 8) || (curX > m.x - 20 && curX < m.x + 24);
+    if (!crossed) continue;
+    if (wave.typ === 'shock' && Math.abs(m.y - wave.y) > 70 && wave.shots.length === 0) {
+      // ground wave still hits, slightly weaker if far in y — keep full for readability
+    }
+    const shot = wave.shots.find(s => s.target === m) || wave.shots[0];
+    if (shot) { hitMob(m, shot.dmg, shot.crit); }
+    else { hitMob(m, 1, false); }
+    wave.hitIds[m._id] = true;
+  }
+}
+
+
+function readyMobs() {
+  return battle.mobs.filter(m => m.hp > 0 && m.x < 450);
+}
+
+function castSkill(hid) {
+  const caster = battle.party.find(p => p.id===hid && p.down<=0);
+  if (!caster || caster.mot) return false;
+  if (!pickTarget(caster)) return false;
+  startAttackMotion(caster, 'skill');
+  return true;
+}
+function fireSkill(caster) {
+  const hid = caster.id;
+  const st = heroCombatStats(hid);
+  const def = skillDef(hid);
+  const main = pickTarget(caster);
+  if (!main) return false;
+  const inR = mobsInRange(caster);
+  const targets = def.aoe ? (hid==='miri' ? inR.filter(m => {
+    const dx = m.x - main.x, dy = m.y - main.y;
+    return dx*dx + dy*dy < 70*70;
+  }) : inR) : [main];
+  const shots = targets.map(m => {
+    const crit = Math.random() < st.crit;
+    return { target: m, dmg: dmgToMob(st.atk * def.mul, true, crit, hid), crit };
+  });
+  if (hid==='roro') {
+    launchWave('slashwave', caster, caster.y, 280, 0.7, shots);
+    addPart({ typ:'arc', x: caster.x+30, y: caster.y, t:0, life:0.35 });
+  } else if (hid==='tani' || def.typ==='shock') {
+    const times = def.hits || 1;
+    for (let i=0;i<times;i++) launchWave('shock', caster, caster.y, def.wave||300, 0.75+0.08*i, shots);
+  } else if (hid==='miri' || def.typ==='mbolt') {
+    const hits = def.hits || 1;
+    for (let i=0;i<hits;i++) {
+      for (const s of shots) {
+        launchAimed('mbolt', caster, s.target, s.dmg, s.crit, 0.42 + i*0.08 + Math.random()*0.06, { splash: def.splash||42 });
+      }
+    }
+  } else if (def.typ==='slashwave') {
+    launchWave('slashwave', caster, caster.y - 8, 260, 0.55, shots);
+  } else {
+    const hits = def.hits || 1;
+    const pool = shots.length ? shots : [{target:main, dmg:shots[0]&&shots[0].dmg, crit:false}];
+    for (let i=0;i<hits;i++) {
+      const s = pool[i % pool.length];
+      launchAimed(def.typ||'arrow', caster, s.target||main, s.dmg, s.crit, 0.36 + i*0.08);
+    }
+  }
+  battle.shake = Math.max(battle.shake, 0.22);
+  battle.hitstop = Math.max(battle.hitstop||0, 0.06);
+  return true;
+}
+
+function basicAttack(p) {
+  if (p.mot) return false;
+  if (!pickTarget(p)) return false;
+  startAttackMotion(p, 'basic');
+  return true;
+}
+function fireBasic(p) {
+  const st = heroCombatStats(p.id);
+  const m = pickTarget(p);
+  if (!m) return false;
+  p.target = m;
+  const crit = Math.random() < st.crit;
+  const dmg = dmgToMob(st.atk * (p.id==='tani'?0.85:1), false, crit, p.id);
+  const typ = (skillDef(p.id).typ) || 'arrow';
+  if (p.id==='roro' || typ==='slashwave') launchWave('slashwave', p, p.y - 8, 260, 0.55, [{target:m, dmg, crit}]);
+  else if (p.id==='tani' || typ==='shock') launchWave('shock', p, p.y, 280, 0.55, [{target:m, dmg, crit}]);
+  else if (p.id==='miri' || typ==='mbolt') launchAimed('mbolt', p, m, dmg, crit, 0.45, { splash: 38 });
+  else launchAimed(typ, p, m, dmg, crit, 0.38);
+  if (crit) battle.shake = Math.max(battle.shake, 0.16);
+  return true;
+}
+
+function stepClearReward() {
+  missionAdd('step', 1);
+  S.gold += STEP_GOLD_PER_STAGE * S.stage;
+  S.stone += stepStoneOf(S.stage);
+  addExp(stepClearExp(S.stage));
+}
+function addExp(n) {
+  S.exp += n;
+  while (S.exp >= expToNext(S.level)) { S.exp -= expToNext(S.level); S.level++; }
+}
+
+function bossClearReward() {
+  const isChapter = S.step === 20 && isRegionBossStage(S.stage);
+  const isMini = S.step === 10;
+  const r = isChapter ? BOSS_REWARD.region : S.step === 20 ? BOSS_REWARD.stage : isMini ? BOSS_REWARD.mini : null;
+  if (r) { S.gold += r.gold; S.stone += r.stone; S.star += r.star; }
+}
+function stageFirstClearReward(stage) {
+  if (!S.clearedStage) S.clearedStage = {};
+  if (S.clearedStage[stage]) return;
+  S.clearedStage[stage] = true;
+  // Documented first-clear bonus so 1,200-step totals stay consistent.
+  S.gold += FIRST_CLEAR_GOLD_PER_STAGE * stage;
+  S.star += FIRST_CLEAR_STAR;
+}
+
+function markHighest() {
+  if (S.stage > S.highest.stage || (S.stage===S.highest.stage && S.step > S.highest.step)) {
+    S.highest = { stage:S.stage, step:S.step };
+  }
+}
+
+function advanceStep() {
+  stepClearReward();
+  const wasBoss = S.step===10 || S.step===20;
+  if (wasBoss) bossClearReward();
+  if (S.step === 20) {
+    S.pendingStage = false;
+    S.farmBoss = false;
+    stageFirstClearReward(S.stage);
+    if (S.stage < STAGE_OPEN) {
+      S.stage++; S.step = 1; S.wave = 1;
+    } else {
+      S.step = 19; S.wave = 1; S.pendingStage = true;
+      toast('열린 스테이지를 모두 클리어했습니다!');
+    }
+  } else if (S.step === 19) {
+    S.pendingStage = true;
+    S.farmBoss = false;
+    S.wave = 1;
+    markHighest();
+    save(false);
+    beginAdvance(0.75);
+    battle.bossActive = false;
+    return;
+  } else {
+    S.step++; S.wave = 1; S.farmBoss = false; S.pendingStage = false;
+  }
+  markHighest();
+  save(wasBoss);
+  beginAdvance(0.75);
+  battle.bossActive = false;
+}
+
+function failBoss() {
+  toast(S.step===10 ? '중간 보스에 실패했습니다' : '스테이지 보스에 실패했습니다');
+  if (S.step === 20) {
+    S.pendingStage = true;
+    S.farmBoss = false;
+    S.step = 19;
+  } else {
+    S.farmBoss = true;
+    S.pendingStage = false;
+    S.step = 9;
+  }
+  S.wave = 1;
+  battle.bossActive = false;
+  beginAdvance(0.5);
+  save();
+  renderUI();
+}
+
+function tryBoss() {
+  if (!S.farmBoss || battle.dungeon) return;
+  S.farmBoss = false;
+  S.step = 10;
+  S.wave = 1;
+  beginAdvance(0.35);
+  battle.bossActive = false;
+  renderUI();
+}
+
+function tryStage() {
+  if (!S.pendingStage || battle.dungeon) return;
+  S.pendingStage = false;
+  S.farmBoss = false;
+  S.step = 20;
+  S.wave = 1;
+  beginAdvance(0.35);
+  battle.bossActive = false;
+  renderUI();
+}
+
+function wipeOrTimer() {
+  if (battle.dungeon) { finishDungeon(false); return; }
+  if (battle.bossActive) failBoss();
+  else {
+    // restart wave 1 of same step
+    S.wave = 1;
+    resetPartyCombat();
+    beginAdvance(0.6);
+  }
+}
+
+function beginAdvance(sec) {
+  battle.phase = 'advance';
+  battle.advanceT = sec;
+  battle.mobs = [];
+  battle.bossActive = battle.bossActive && false;
+}
+
+function updateBattle(dt) {
+  const raw = dt;
+  if (battle.shake > 0) battle.shake -= raw;
+  if (battle.hitstop > 0) {
+    battle.hitstop -= raw;
+    maybeWalkDust(0);
+    return;
+  }
+  const spd = 1; // Speed controls are reserved for a future entitlement.
+  dt *= spd;
+  battle.time += dt;
+  maybeWalkDust(dt);
+
+  if (battle.phase === 'advance') {
+    battle.bgx += 120 * dt;
+    battle.advanceT -= dt;
+    if (battle.advanceT <= 0) spawnWave();
+  } else {
+    battle.bgx += 3 * dt;
+    // monsters walk in from the right to the engagement line
+    for (const m of battle.mobs) {
+      if (m.hp<=0) continue;
+      if (!m._id) m._id = _mobSeq++;
+      if (!m.arrived) {
+        m.x -= (m.speed || 150) * dt;
+        if (m.x <= m.homeX) { m.x = m.homeX; m.arrived = true; }
+      }
+    }
+    // skills / attacks from fixed slots, staggered cadence
+    for (const p of battle.party) {
+      if (p.down > 0) {
+        p.down -= dt;
+        if (p.down <= 0) p.hp = p.maxhp * 0.3;
+        p.target = null;
+        continue;
+      }
+      if (p.recoil > 0) p.recoil -= dt;
+      tickHeroMotion(p, dt);
+      p.target = pickTarget(p);
+      p.atkCd -= dt;
+      p.skillCd -= dt;
+      if (p.atkCd <= 0 && !p.mot) {
+        if (p.target && basicAttack(p)) p.atkCd = atkPeriod(p);
+        else p.atkCd = 0.12;
+      }
+      if (p.skillCd <= 0 && !p.mot && (S.auto || p.queued)) {
+        if (castSkill(p.id)) {
+          p.skillCd = skillDef(p.id).cd;
+          p.queued = false;
+        } else {
+          p.skillCd = 0.12;
+        }
+      }
+    }
+    // mob attacks only after they stop at the line
+    const aliveP = battle.party.filter(p=>p.down<=0);
+    for (const m of battle.mobs) {
+      if (m.hp<=0) { if (m.dead>=0) m.dead += dt; continue; }
+      if (m.hit>0) m.hit -= dt;
+      if (m.kb) m.kb = Math.max(0, m.kb - 40*dt);
+      if (m.squash) m.squash = Math.max(0, m.squash - 5*dt);
+      if (m.mot) {
+        m.mot.t += dt;
+        if (!m.mot.fired && m.mot.t >= 0.22) {
+          m.mot.fired = true;
+          const tgt = m.mot.tgt && m.mot.tgt.down<=0 ? m.mot.tgt : (aliveP[0]||null);
+          if (tgt) {
+            tgt.hp -= m.mot.dmg;
+            punchRecoil(tgt);
+            addFloat(tgt.x, tgt.y-30, m.mot.dmg, false);
+            if (tgt.hp<=0) { tgt.hp=0; tgt.down=8; }
+            battle.shake = Math.max(battle.shake, m.boss?0.18:0.08);
+          }
+        }
+        if (m.mot.t >= 0.42) { m.mot = null; m.atkCd = m.boss ? 1.6 : 2.1; }
+        continue;
+      }
+      if (!m.arrived) continue;
+      m.atkCd -= dt;
+      if (m.atkCd<=0 && aliveP.length) {
+        const tgt = aliveP[Math.floor(Math.random()*aliveP.length)];
+        const kind = m.boss ? (isRegionBossStage(S.stage) && S.step===20 ? 'king' : (S.step===20 ? 'stage' : 'mini')) : 'normal';
+        const rawD = m.atk != null ? m.atk : mobAtkValue(!!m.elite, !!m.boss, kind, S.stage, S.step);
+        const stt = playerStats();
+        const dmg = Math.max(1, Math.floor(rawD * (100/(100+stt.def))));
+        m.mot = { kind:'atk', t:0, fired:false, tgt, dmg };
+      }
+    }
+    if (battle.bossActive) {
+      const boss = battle.mobs.find(mm => mm.boss);
+      if (boss && boss.arrived) battle.bossTicking = true;
+      if (battle.bossTicking) {
+        battle.bossTimer -= dt;
+        if (battle.bossTimer <= 0) { battle.bossTimer = 0; wipeOrTimer(); return; }
+      }
+    }
+    if (battle.party.every(p=>p.down>0)) { wipeOrTimer(); return; }
+
+    // wave clear
+    if (battle.mobs.length && battle.mobs.every(m => m.hp<=0 && m.dead>0.25)) {
+      if (battle.dungeon) { finishDungeon(true); return; }
+      if (S.wave < 3) {
+        S.wave++;
+        battle.bossActive = false;
+        beginAdvance(0.7);
+      } else {
+        advanceStep();
+        resetPartyCombat();
+      }
+    }
+  }
+
+  // particles / floats / loot
+  for (const f of battle.floats) { f.t += dt; f.y += f.vy * dt; f.vy += 40*dt; }
+  battle.floats = battle.floats.filter(f => f.t < 0.9);
+  for (const pr of battle.parts) {
+    const prevX = (pr.typ==='slashwave' || pr.typ==='shock') ? pr.x + pr.vx * pr.t : 0;
+    pr.t += dt;
+    if (pr.typ==='slashwave' || pr.typ==='shock') {
+      const curX = pr.x + pr.vx * pr.t;
+      applyWaveHits(pr, prevX, curX);
+      pr.lastX = curX;
+    } else if (pr.typ==='mbolt' || pr.typ==='arrow') {
+      if (!pr.hitDone) {
+        if (!pr.target || pr.target.hp <= 0) {
+          const owner = battle.party.find(pp => pp.id === pr.owner);
+          const nxt = owner ? pickTarget(owner) : null;
+          if (nxt) {
+            const k0 = Math.min(0.95, pr.t / (pr.life || 1));
+            const cx = pr.x0 + (pr.x1 - pr.x0) * k0;
+            const cy = pr.y0 + (pr.y1 - pr.y0) * k0;
+            pr.x0 = cx; pr.y0 = cy;
+            pr.x1 = nxt.x; pr.y1 = nxt.y;
+            pr.target = nxt;
+            pr.t = 0;
+            pr.life = Math.max(0.16, (pr.life || 0.3) * (1 - k0));
+          } else {
+            pr.hitDone = true;
+          }
+        } else {
+          pr.x1 = pr.target.x; pr.y1 = pr.target.y;
+        }
+      }
+      if (!pr.hitDone && pr.t >= pr.life) applyShot(pr);
+    }
+  }
+  battle.parts = battle.parts.filter(pr => pr.t < pr.life);
+  const lootTo = battle.loots.length ? lootTargets() : null;
+  for (const l of battle.loots) {
+    l.t += dt;
+    const { x: tx, y: ty } = lootTo[l.typ==='gear' ? 'gear' : l.typ==='gold' ? 'gold' : 'stone'];
+    const k = Math.min(1, Math.max(0, (l.t - l.delay - l.hold) / 0.7));
+    const e = k*k;
+    l.cx = l.x + (tx - l.x) * e;
+    l.cy = l.y + (ty - l.y) * e - Math.sin(k*Math.PI)*40;
+    if (k>=1) l.done = true;
+  }
+  if (battle.loots.some(l=>l.done)) {
+    battle.loots = battle.loots.filter(l=>!l.done);
+    renderCurrencies();
+  }
+}
+
+// Where flying loot lands, in field coordinates. Read layout once per frame (3 rects),
+// not twice per loot: each getBoundingClientRect() forces a synchronous style/layout pass.
+function lootTargets() {
+  const fw = (document.getElementById('battle-scene') || document.getElementById('field-wrap')).getBoundingClientRect();
+  const { yOff } = world();
+  const k = 430 / fw.width;
+  const at = id => {
+    const r = document.getElementById(id).getBoundingClientRect();
+    return { x: (r.left + r.width/2 - fw.left) * k, y: (r.top + r.height/2 - fw.top) * k - yOff };
+  };
+  return { gold: at('cur-gold'), stone: at('cur-stone'), gear: at('nav-enhance-btn') };
+}
+

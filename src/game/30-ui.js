@@ -1,0 +1,768 @@
+/* ===== UI ===== */
+function renderCurrencies() {
+  for (const k of ['gold','stone','star']) {
+    const el = document.querySelector('#cur-'+k+' span');
+    if (!el) continue;
+    const anim = curAnim[k];
+    el.textContent = fmt(anim ? anim.shown : S[k]);
+  }
+}
+function renderUI() {
+  renderCurrencies();
+  if (typeof renderMailBadge === 'function') renderMailBadge();
+  document.getElementById('lv-text').textContent = 'Lv.' + S.level;
+  const regionEl = document.getElementById('st-region');
+  if (regionEl) regionEl.textContent = regionName(S.stage);
+  document.getElementById('st-name').textContent = S.stage + '스테이지';
+  document.getElementById('stage-count').textContent = S.step + ' / 20 단계';
+  document.getElementById('st-fill').value = (S.step-1)*3 + S.wave-1;
+  renderBattleStatus();
+
+  const auto = document.getElementById('btn-auto');
+  auto.classList.toggle('off', !S.auto);
+  auto.setAttribute('aria-pressed', S.auto);
+  auto.querySelector('.chk').textContent = S.auto ? '켜짐' : '꺼짐';
+
+  const partyHealth = document.querySelectorAll('#battle-party-list li');
+  S.party.forEach((id, i) => {
+    const p = battle.party.find(member => member.id === id);
+    if (!p) return;
+    const down = p.down > 0;
+    const pct = down ? 0 : Math.max(0, Math.min(100, Math.ceil(100 * p.hp / p.maxhp)));
+    const health = partyHealth[i];
+    if (health) {
+      health.querySelector('meter').value = pct;
+      health.querySelector('.health-value').textContent = down ? '회복 중' : pct + '%';
+      health.classList.toggle('wounded', pct <= 25);
+    }
+    const skill = document.querySelector('.sk[data-hid="' + id + '"]');
+    if (!skill) return;
+    const remain = Math.max(0, p.skillCd);
+    const hasTarget = remain === 0 && !p.mot && battle.phase === 'fight' && !!pickTarget(p);
+    const ready = !down && !p.queued && hasTarget;
+    let label = '대상 대기';
+    if (down) label = '회복 중';
+    else if (p.queued) label = '사용 예약';
+    else if (remain > 0) label = (Math.ceil(remain * 10) / 10).toFixed(1) + '초';
+    else if (p.mot) label = '공격 중';
+    else if (ready) label = '사용 가능';
+    skill.classList.toggle('ready', ready);
+    skill.classList.toggle('queued', !down && !!p.queued);
+    skill.querySelector('.skill-state').textContent = remain > 0 ? String(Math.ceil(remain)) : '';
+    skill.setAttribute('aria-label', HEROES[id].name + ' 스킬, ' + label);
+    skill.style.setProperty('--cooldown', Math.min(100, 100 * remain / skillDef(id).cd) + '%');
+  });
+
+  // Hidden panes skip their 15/s rebuild; setTab() calls renderUI() so a pane is fresh when it opens (#59 A-8).
+  if (S.tab==='enhance' && !enhFx) renderEnhance();
+  if (S.tab==='party' && !starFx) renderPartyPane();
+  renderSummon();
+  renderMission();
+  renderDungeon();
+  if (S.tab==='shop') renderShopSkins();
+  if (S.tab==='skill' && !skillSheetOpen) { renderSkills(); renderJobs(); }
+  if (S.tab==='train') renderTraining();
+  updatePartyBadge();
+  renderUnlocks();
+  renderTutor();
+  const jobNav = document.querySelector('.navbtn[data-tab=skill]');
+  const jobReady = (S.job === 0 && reachedStageClear(10) && S.gold >= 2000) || (S.job === 1 && reachedStageClear(20) && S.gold >= 8000);
+  jobNav.classList.toggle('job-ready', jobReady);
+  document.getElementById('protect-n').textContent = S.protect;
+  document.getElementById('restore-n').textContent = S.restore;
+  document.getElementById('plus-n').textContent = S.plusTicket;
+  // Restore items only matter for gear broken before #31 (breaking now resets to +1).
+  const anyBroken = SLOTS.some(s => S.gear[s].broken);
+  for (const k of ['restore', 'safeline']) document.querySelector('[data-buy="' + k + '"]').closest('.shop-item').hidden = !anyBroken;
+}
+
+function renderBattleStatus() {
+  const boss = battle.bossActive ? battle.mobs.find(m => m.boss) : null;
+  const bossBanner = document.getElementById('boss-banner');
+  const waveTag = document.getElementById('wave-tag');
+  bossBanner.hidden = !boss;
+  waveTag.hidden = !!boss;
+  if (boss) {
+    const sec = Math.max(0, Math.ceil(battle.bossTimer));
+    document.getElementById('boss-name').textContent = boss.name;
+    document.getElementById('boss-time').textContent = battle.bossTicking ? '남은 시간 ' + sec + '초' : '접근 중';
+    document.getElementById('boss-hp').value = Math.max(0, Math.ceil(100 * boss.hp / boss.maxhp));
+    bossBanner.classList.toggle('urgent', battle.bossTicking && sec <= 10);
+  } else {
+    waveTag.textContent = '웨이브 ' + S.wave + ' / 3';
+  }
+
+  const bossAction = document.getElementById('boss-action');
+  const challengeReady = !battle.dungeon && (S.pendingStage || S.farmBoss);
+  bossAction.hidden = !challengeReady;
+  if (challengeReady) {
+    const target = S.pendingStage ? (S.stage === 20 ? '왕슬라임' : '스테이지 보스') : '중간 보스';
+    const action = S.pendingStage ? '도전하기' : '재도전';
+    document.getElementById('boss-action-title').textContent = target;
+    document.getElementById('boss-action-detail').textContent = S.step + '단계 반복 사냥 중';
+    const btn = document.getElementById('btn-boss-challenge');
+    btn.textContent = action;
+    btn.setAttribute('aria-label', target + ' ' + action);
+  }
+
+  const approaching = battle.phase === 'advance' || battle.mobs.some(m => m.hp>0 && !m.arrived);
+  const bossStep = S.step <= 10 ? 10 : 20;
+  const bossType = bossStep === 10 ? '중간 보스' : (S.stage === 20 ? '챕터 보스' : '스테이지 보스');
+  const remaining = bossStep - S.step;
+  let status = approaching ? '웨이브 준비 중' : '사냥 중';
+  let goal = remaining ? `${bossType}까지 ${remaining}단계` : `${bossType} 도전`;
+  let detail = '한 단계마다 웨이브가 세 번 이어집니다.';
+  let mode = 'normal';
+  if (challengeReady) {
+    mode = 'farm';
+    status = '반복 사냥 중';
+    goal = '보스 도전 준비';
+    detail = '사냥은 도전 버튼을 누를 때까지 계속됩니다.';
+  } else if (battle.dungeon) {
+    mode = 'boss';
+    status = '일일 던전';
+    goal = boss ? boss.name : '던전 입장 중';
+    detail = '제한 ' + diffDef(battle.dungeon.diff).time + '초 안에 보스를 쓰러뜨리세요. 캠페인 진행은 그대로입니다.';
+  } else if (boss) {
+    mode = 'boss';
+    status = battle.bossTicking ? '보스전' : '보스 접근 중';
+    goal = boss.name;
+    detail = '보스가 도착하면 제한 시간 30초가 시작됩니다.';
+    if (battle.bossTicking) detail = '제한 시간 안에 보스를 쓰러뜨리세요.';
+  }
+  const battleStatus = document.getElementById('battle-status');
+  battleStatus.textContent = status;
+  battleStatus.dataset.mode = mode;
+  document.getElementById('battle-goal').textContent = goal;
+  document.getElementById('stage-goal').textContent = goal;
+  document.getElementById('battle-detail').textContent = detail;
+}
+
+function renderEnhance() {
+  for (const s of SLOTS) {
+    const el = document.querySelector('.gslot[data-slot="'+s+'"]');
+    el.classList.toggle('on', S.selSlot===s);
+    el.setAttribute('aria-pressed', S.selSlot===s);
+    el.classList.toggle('broken', S.gear[s].broken);
+    el.querySelector('.plus').textContent = (S.gear[s].broken?'파손 ':'') + '+' + S.gear[s].lv;
+    const it = S.gear[s].item;
+    for (let g = 1; g <= 4; g++) el.classList.toggle('g' + g, !!it && it.grade === g);
+    el.classList.toggle('has-new', gearNewCount(s) > 0);
+    el.setAttribute('aria-label', SLOT_KR[s] + ' +' + S.gear[s].lv + (it ? ', ' + GEAR_GRADES[it.grade].name + ' 장비 Lv.' + it.ilv : '') + (gearNewCount(s) ? ', 새 장비 있음' : ''));
+  }
+  const worn = equippedItem(S.selSlot);
+  document.getElementById('enh-item-name').textContent = worn ? gearItemName(worn) : '무광의 기본 ' + SLOT_KR[S.selSlot];
+  document.getElementById('enh-item-name').className = worn ? 'g' + worn.grade : '';
+  document.getElementById('enh-item-stat').textContent = worn ? SLOT_STAT_KR[S.selSlot] + ' +' + fmtSlotStat(S.selSlot, itemStat(worn)) + ' (강화와 별도)' : '사냥하면 장비가 떨어집니다';
+  const bagBtn = document.getElementById('btn-gear-bag');
+  bagBtn.querySelector('span').textContent = '장비 가방 ' + S.bag.length + '/' + GEAR_BAG_MAX;
+  bagBtn.classList.toggle('dot', gearNewCount() > 0);
+  const g = S.gear[S.selSlot];
+  const lv = g.lv;
+  const t = Math.min(25, lv+1);
+  document.getElementById('enh-title').textContent = `${SLOT_KR[S.selSlot]} ${g.broken ? '파손 ' : ''}+${lv}` +
+    (g.extra ? ` · 플러스권 추가 ${SLOT_STAT_KR[S.selSlot]} +${fmtSlotStat(S.selSlot, g.extra)}` : '');
+  const plusBox = document.getElementById('use-plus');
+  plusBox.disabled = !S.plusTicket;
+  plusBox.checked = usePlus && S.plusTicket > 0;
+  const btn = document.getElementById('btn-enh');
+  const restore = document.getElementById('btn-restore');
+  if (restore) { restore.disabled = !g.broken || S.restore <= 0; restore.hidden = !g.broken; } // only saves from before #31 can hold broken gear
+  const row = ENHANCE[t];
+  if (g.broken) {
+    document.getElementById('enh-chance').textContent = '파손된 장비는 강화할 수 없습니다. 복원석으로 +'+lv+' 그대로 고치거나, 상점의 안전선 복구(+20으로 복구)를 쓰세요.';
+    document.getElementById('enh-cost').textContent = '보유 복원석 ' + fmt(S.restore) + '개';
+    btn.textContent = '장비 파손';
+    btn.disabled = true;
+  } else if (lv>=25) {
+    document.getElementById('enh-chance').textContent = '이미 최고 단계입니다';
+    document.getElementById('enh-cost').textContent = '';
+    btn.textContent = g.broken ? '장비 파손' : '최고 강화 단계';
+    btn.disabled = true;
+  } else {
+    const pity = PITY_N[t];
+    const o = enhanceOdds(t, plusBox.checked);
+    const pc = v => (Math.round(v*10)/10) + '%';
+    let msg = '성공 확률 ' + pc(o.s + o.g);
+    if (o.g) msg += '  ·  대성공 ' + pc(o.g);
+    if (o.d||o.x) msg += '  ·  하락 ' + pc(o.d) + '  ·  파괴 ' + pc(o.x);
+    if (pity) msg += '  ·  천장 ' + S.gear[S.selSlot].pity + '/' + pity;
+    if (plusBox.checked) msg += '  ·  플러스권: 성공 시 ' + SLOT_STAT_KR[S.selSlot] + ' +' + fmtSlotStat(S.selSlot, plusGain(S.selSlot, lv, t)) + ' 추가';
+    if (o.x) msg += '  ·  파괴되면 +1로 돌아가고 플러스권 추가 능력치도 사라집니다. 장비의 등급과 기본 능력치는 유지됩니다';
+    document.getElementById('enh-chance').textContent = msg;
+    document.getElementById('enh-cost').innerHTML =
+      '<img alt=""> 샘빛돌 ' + fmt(row.stone) + '  +  <img alt=""> 골드 ' + fmt(row.gold);
+    const imgsIn = document.querySelectorAll('#enh-cost img');
+    if (imgs.stone) imgsIn[0].src = ART.stone;
+    if (imgs.gold) imgsIn[1].src = ART.gold;
+    const short = [];
+    if (S.stone < row.stone) short.push(`샘빛돌 ${fmt(row.stone-S.stone)}`);
+    if (S.gold < row.gold) short.push(`골드 ${fmt(row.gold-S.gold)}`);
+    btn.textContent = g.broken ? '장비 파손' : short.length ? `${short.join(' · ')} 부족` : `+${t} 강화하기`;
+    btn.disabled = g.broken || short.length > 0;
+  }
+}
+
+function partySlotHtml(id, locked) {
+  if (!id) {
+    return `<div class="party-slot empty"><div class="ph">동료 뽑기로 채우세요</div></div>`;
+  }
+  const h = HEROES[id]; const o = S.owned[id]||{star:1,shards:0};
+  const src = spriteFor(id)||'';
+  const cs = heroCombatStats(id);
+  return `<div class="party-slot${locked?' locked':''}" data-pid="${id}">
+    <img src="${src}" alt="${h.name}">
+    <div class="cn">${h.name}</div>
+    <div class="meta">${h.el} · ${h.role}</div>
+    ${starRowHtml(o.star||1)}
+    <div class="meta">공격 ${fmt(cs.atk)} · 체력 ${fmt(cs.hp)}</div>
+  </div>`;
+}
+function shardBarHtml(id) {
+  const o = S.owned[id];
+  if (!o) return '';
+  if (o.star>=STAR_MAX) return '<div class="shard-bar"><div class="lab"><span>최대 성급</span><span>10성</span></div></div>';
+  const need = shardNeed(id), have = o.shards||0;
+  const pct = Math.min(100, 100*have/Math.max(1,need));
+  const next = o.star+1;
+  const lab = next<=5 ? (o.star+'→'+next+'성') : ('궁극 '+(next)+'성');
+  return `<div class="shard-bar"><div class="lab"><span>${lab}</span><span>${have} / ${need} 조각</span></div>
+    <div class="bar"><i style="width:${pct}%"></i></div></div>`;
+}
+function starBtnHtml(id) {
+  const o = S.owned[id];
+  if (!o || o.star>=STAR_MAX) return '';
+  const ready = canStarUp(id);
+  const ult = o.star>=5;
+  const gold = ultGoldNeed(id);
+  const label = ult ? '궁극 강화' : '성급 강화';
+  const cost = gold ? ' · 골드 '+fmt(gold) : '';
+  return `<button type="button" class="btn-starup${ready?' ready':''}${ult?' ult':''}" data-starup="${id}">${label}${ready?cost:''}</button>`;
+}
+
+const paneMarkup = new WeakMap();
+function updatePaneMarkup(element, html) {
+  // Background battles refresh the UI frequently. Keep unchanged controls focused and clickable.
+  if (paneMarkup.get(element) === html) return false;
+  element.innerHTML = html;
+  paneMarkup.set(element, html);
+  return true;
+}
+
+function renderPartyPane() {
+  const row = document.getElementById('party-row');
+  if (!row) return;
+  const slots = [S.party[0]||'roro', S.party[1]||'', S.party[2]||'', S.party[3]||''];
+  if (updatePaneMarkup(row, slots.map((id,i) => partySlotHtml(id, i===0)).join(''))) {
+    row.querySelectorAll('.party-slot[data-pid]').forEach(el => {
+      if (el.dataset.pid==='roro') return;
+      el.onclick = () => toggleParty(el.dataset.pid);
+    });
+  }
+  const synEl = document.getElementById('synergy-line') || (function(){
+    const row = document.getElementById('party-row');
+    if (!row) return null;
+    let el = document.getElementById('synergy-line');
+    if (!el) { el = document.createElement('div'); el.id='synergy-line'; row.insertAdjacentElement('afterend', el); }
+    return el;
+  })();
+  if (synEl) {
+    const bits = synergyInfo();
+    synEl.innerHTML = bits.length
+      ? bits.map(b => '<strong>'+b.el+' 속성 '+b.n+'명</strong> 시너지 · 해당 속성 공격력 +'+b.pct+'%').join('<br>')
+      : '같은 속성 동료를 둘 이상 넣으면 공격력 시너지가 생깁니다.';
+  }
+  const roster = document.getElementById('roster-list');
+  if (roster) {
+    let filters = document.getElementById('roster-filters');
+    if (!filters) {
+      filters = document.createElement('div');
+      filters.id = 'roster-filters';
+      filters.setAttribute('role', 'group');
+      filters.setAttribute('aria-label', '동료 속성');
+      roster.parentNode.insertBefore(filters, roster);
+    }
+    const tabs = ['전체', ...EL_ORDER];
+    if (!filters.children.length) {
+      filters.innerHTML = tabs.map(t => '<button type="button" data-elf="'+t+'">'+t+'</button>').join('');
+      filters.querySelectorAll('[data-elf]').forEach(b => b.onclick = () => { rosterFilter = b.dataset.elf; renderUI(); });
+    }
+    filters.querySelectorAll('[data-elf]').forEach(b => {
+      const selected = b.dataset.elf === rosterFilter;
+      b.classList.toggle('on', selected);
+      b.setAttribute('aria-pressed', selected);
+    });
+    const shown = COMPANION_IDS.filter(id => rosterFilter==='전체' || (HEROES[id]&&HEROES[id].el===rosterFilter));
+    const cards = shown.map(id => {
+      const h = HEROES[id];
+      const o = S.owned[id];
+      if (!o) {
+        return `<div class="roster-card sil"><img src="${ART[id]||''}" alt=""><div class="cn">${h.name}</div>
+          <div class="meta">미보유</div>${starRowHtml(0)}<div class="meta">실루엣</div></div>`;
+      }
+      const cs = heroCombatStats(id);
+      const sk = equippedSkin(id);
+      const inP = S.party.includes(id);
+      return `<div class="roster-card${inP?' in':''}" data-rid="${id}">
+        <img src="${spriteFor(id)||''}" alt="${h.name}">
+        <div class="cn">${h.name}</div>
+        <div class="meta">${h.el} · ${h.role}${sk?' · '+sk.name:''}</div>
+        ${starRowHtml(o.star||1)}
+        <div class="meta">공격 ${fmt(cs.atk)} · 체력 ${fmt(cs.hp)} · 보정 ${starMulLabel(o.star)}</div>
+        ${shardBarHtml(id)}
+        ${starBtnHtml(id)}
+        <div class="meta">${inP?'파티에서 빼기':'파티에 넣기'}</div>
+      </div>`;
+    }).join('');
+    if (updatePaneMarkup(roster, cards)) {
+      roster.querySelectorAll('.roster-card[data-rid]').forEach(el => {
+        el.onclick = (e) => {
+          if (e.target.closest('[data-starup]')) return;
+          toggleParty(el.dataset.rid);
+        };
+      });
+      roster.querySelectorAll('[data-starup]').forEach(b => b.onclick = (e) => { e.stopPropagation(); startStarUp(b.dataset.starup); });
+    }
+  }
+  renderSkinPanel();
+  renderShopSkins();
+  updatePartyBadge();
+}
+function toggleParty(id) {
+  if (id==='roro' || !S.owned[id]) return;
+  const i = S.party.indexOf(id);
+  if (i>=0) {
+    S.party = S.party.filter(x => x!==id);
+    if (!S.party.includes('roro')) S.party.unshift('roro');
+    toast(josa(HEROES[id].name,'을','를')+' 파티에서 뺐습니다');
+  } else {
+    const comps = S.party.filter(x => x!=='roro');
+    if (comps.length>=3) { toast('파티는 동료 세 명까지 넣을 수 있습니다'); return; }
+    S.party = ['roro', ...comps, id];
+    toast(josa(HEROES[id].name,'이','가')+' 파티에 합류했습니다');
+  }
+  syncPartyCombat();
+  renderSkillBar();
+  applyArt();
+  save(); renderUI();
+}
+
+function trainNextGain(key) {
+  const lv = S.train[key]||0;
+  if (lv >= trainCapLevel(key)) return 0;
+  if (key==='atk') {
+    let g = trainAtkGain(lv);
+    if (lv===49 || lv===99) g += 2;
+    if (lv===149 || lv===199 || lv===249) g += 3;
+    return g;
+  }
+  return TRAIN_DEFS[key].per;
+}
+
+function renderTraining() {
+  const pow = document.getElementById('train-power');
+  const track = document.getElementById('train-track');
+  const list = document.getElementById('train-list');
+  if (!pow || !list) return;
+  ensureTrain();
+  const pwr = combatPower();
+  const tot = trainTotalLevel();
+  const nextTrk = TRAIN_TRACK.find(x => tot < x) || TRAIN_TRACK[TRAIN_TRACK.length-1];
+  const prevTrk = [...TRAIN_TRACK].reverse().find(x => tot >= x) || 0;
+  const span = Math.max(1, nextTrk - prevTrk);
+  const tPct = tot >= TRAIN_TRACK[TRAIN_TRACK.length-1] ? 100 : Math.min(100, 100*(tot-prevTrk)/span);
+  pow.innerHTML = '<div class="lab">전투력</div><div class="num">'+fmt(pwr)+'</div>';
+  track.innerHTML = '<div class="trk-lab"><span>훈련 합계 '+tot+'단계</span><span>전체 보정 '+fmtPct(trainTrackPct())+'</span></div>'+
+    '<div class="bar"><i style="width:'+tPct+'%"></i></div>'+
+    '<div class="marks">'+TRAIN_TRACK.map(x => '<span>'+x+'</span>').join('')+'</div>';
+  document.querySelectorAll('#train-mult button').forEach(b => {
+    const v = b.dataset.tm;
+    const on = (v==='max' && (trainMult==='max'||trainMult===0)) || String(trainMult)===v;
+    b.classList.toggle('on', on);
+  });
+  const rowsNeeded = TRAIN_KEYS.join(',');
+  const existing = [...list.querySelectorAll('.train-row')].map(r => r.dataset.tk).join(',');
+  if (existing !== rowsNeeded) {
+    list.innerHTML = TRAIN_KEYS.map(key =>
+      `<div class="train-row" data-tk="${key}">
+        <div><div class="tn">${TRAIN_DEFS[key].name} <span class="meta lv"></span></div>
+          <div class="tv"></div>
+          <div class="meta next"></div>
+          <div class="badges"></div></div>
+        <button type="button" class="buy" data-train="${key}"></button>
+      </div>`
+    ).join('');
+  }
+  TRAIN_KEYS.forEach(key => {
+    const d = TRAIN_DEFS[key];
+    const lv = S.train[key]||0;
+    const cap = trainCapLevel(key);
+    const atCap = lv>=cap;
+    const { n, cost } = trainBuyCount(key);
+    const cur = trainRaw(key);
+    const nextN = atCap ? 0 : (key==='atk' ? trainNextGain(key) * Math.max(1, n||1) : d.per * Math.min(n||1, cap-lv));
+    const row = list.querySelector('.train-row[data-tk="'+key+'"]');
+    if (!row) return;
+    row.querySelector('.lv').textContent = 'Lv.'+lv;
+    row.querySelector('.tv').textContent = fmtTrainVal(key, cur);
+    const capTxt = d.cap!=null || key==='atk' ? ' · 상한 '+(key==='atk' ? '250단계' : fmtTrainVal(key, d.cap)) : '';
+    row.querySelector('.next').textContent = atCap ? '최고 단계입니다' : ('다음 +'+fmtTrainVal(key, key==='atk' && n<=1 ? trainNextGain(key) : nextN))+capTxt;
+    // Only milestones the stat can reach: crit, cdmg and aspd stop at 200, 166 and 166 levels (#59).
+    const badgeHtml = TRAIN_MILE.filter(m => m <= trainCapLevel(key)).map(m => '<span class="badge'+(lv>=m?' on':'')+'">'+m+'</span>').join('');
+    const badgeBox = row.querySelector('.badges');
+    if (badgeBox.innerHTML !== badgeHtml) badgeBox.innerHTML = badgeHtml;
+    const btn = row.querySelector('.buy');
+    btn.textContent = atCap ? '최대' : (!n ? '골드 부족' : (n>1?n+'회 ':'')+fmt(cost)+' 골드');
+    btn.disabled = !n || atCap;
+  });
+}
+
+function clearTrainHold() {
+  clearTimeout(trainHold); clearInterval(trainHold);
+  trainHold = null;
+}
+// Cancels a press in progress (leaving the tab, pointercancel, window blur) without buying.
+function stopTrainHold() {
+  trainPress = null; trainHeld = false; clearTrainHold();
+}
+function bindTrainEvents() {
+  const list = document.getElementById('train-list');
+  if (!list || list._trainBound) return;
+  list._trainBound = true;
+  list.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('[data-train]');
+    if (!b || b.disabled || e.button) return;
+    const key = b.dataset.train;
+    trainHeld = false;
+    trainPress = { key };
+    clearTrainHold();
+    trainHold = setTimeout(() => {
+      if (!trainPress || trainPress.key !== key) return;
+      trainHeld = true;
+      if (!buyTrain(key)) { trainPress = null; return; }
+      trainHold = setInterval(() => {
+        if (!trainPress || !buyTrain(trainPress.key)) { clearTrainHold(); trainPress = null; }
+      }, 110);
+    }, 280);
+  });
+  const endPress = (e) => {
+    if (!trainPress) return;
+    const key = trainPress.key;
+    const held = trainHeld;
+    const origin = trainPress;
+    trainPress = null;
+    clearTrainHold();
+    // A tap uses pointerup (click is unreliable because the list used to be rebuilt every frame,
+    // and a leftover click after a hold would double-buy).
+    if (!held && origin) buyTrain(key);
+    trainHeld = false;
+  };
+  document.addEventListener('pointerup', endPress, true);
+  document.addEventListener('pointercancel', stopTrainHold, true);
+  window.addEventListener('blur', stopTrainHold);
+}
+
+function renderSkillBar() {
+  const ids = ['roro', ...S.party.filter(x => x!=='roro')];
+  document.querySelectorAll('.sk').forEach((el, i) => {
+    const id = ids[i];
+    el.dataset.hid = id || '';
+    el.classList.toggle('empty', !id);
+    el.classList.remove('ready', 'queued');
+    el.disabled = !id;
+    el.querySelector('.lab').textContent = id ? skillDef(id).name : '빈 자리';
+    el.querySelector('.skill-state').textContent = '';
+    el.style.removeProperty('--cooldown');
+  });
+  paintSkillIcons();
+}
+
+function skinEffText(s) {
+  const bits = [];
+  if (s.atk) bits.push('공격력 '+fmtPct(s.atk));
+  if (s.hp) bits.push('체력 '+fmtPct(s.hp));
+  if (s.crit) bits.push('치명타 '+fmtPct(s.crit));
+  return bits.join(' · ') || '효과 없음';
+}
+
+function renderSkinPanel() {
+  const bonus = document.getElementById('skin-bonus');
+  const panel = document.getElementById('skin-panel');
+  if (!bonus || !panel) return;
+  const sb = skinBonus();
+  bonus.innerHTML = '<div class="sum">보유 효과 합계</div>로로 적용 · 공격력 '+fmtPct(sb.atk)+' · 체력 '+fmtPct(sb.hp)+' · 치명타 '+fmtPct(sb.crit);
+  const cards = ['miri','tani','haneul'].map(hero => {
+    const set = SKIN_SET[hero];
+    const complete = hasSkinSet(hero);
+    const ownedEff = SKINS.filter(s => s.hero===hero && ownsSkin(s.id)).map(skinEffText).join(', ');
+    const chips = SKINS.filter(s => s.hero===hero).map(s => {
+      const owned = ownsSkin(s.id);
+      const on = S.skinEq[hero]===s.id;
+      const cls = 'skin-chip'+(s.tier==='희귀'?' rare':'')+(s.tier==='한정'?' lim':'')+(owned?'':' locked')+(on?' on':'');
+      const st = owned ? (on ? '착용 중' : skinEffText(s)) : (s.star? '🔒 '+fmt(s.star)+'구슬' : '잠김');
+      return `<button type="button" class="${cls}" data-skin="${s.id}"><div class="tier">${s.tier}</div><div class="sn">${s.name}</div><div class="st">${st}</div></button>`;
+    }).join('');
+    return `<div class="skin-hero"><div class="sh-top"><img src="${ART[hero]||''}" alt="">
+      <div><div class="sh-name">${HEROES[hero].name}</div>
+      <div class="sh-eff">보유 효과: ${ownedEff||'기본 스킨만'}</div>
+      <div class="sh-set${complete?' on':''}">${complete?'세트 완성 · ':'세트 '}${set.name} (${skinEffText(set)})</div></div></div>
+      <div class="skin-row">${chips}</div></div>`;
+  }).join('');
+  if (updatePaneMarkup(panel, cards)) {
+    panel.querySelectorAll('[data-skin]').forEach(b => b.onclick = () => onSkinClick(b.dataset.skin));
+  }
+}
+
+function renderShopSkins() {
+  const box = document.getElementById('shop-skins');
+  if (!box) return;
+  const cards = SKINS.filter(s => s.tier!=='기본').map(s => {
+    const owned = ownsSkin(s.id);
+    const heroOwned = !!S.owned[s.hero];
+    const hero = HEROES[s.hero].name;
+    return `<div class="shop-skin${owned?' owned':''}">
+      <div class="swatch" style="background-image:url('${ART[s.hero]||''}'); ${s.tint?'filter:saturate(1.4) hue-rotate(10deg);':''}"></div>
+      <div class="info"><b>${hero} · ${s.tier} · ${s.name}</b>${heroOwned ? '' : '<span>동료 획득 시 구매 가능</span>'}<span>보유 효과 ${skinEffText(s)} · 착용하지 않아도 로로에게 적용됩니다.</span></div>
+      <div class="buys">${owned ? '<div class="owned-lab">보유 중</div>' :
+        '<button '+(!heroOwned?'disabled ':'')+'class="star" data-buyskin="'+s.id+'" data-pay="star">구슬 '+fmt(s.star)+'</button>'+
+        '<button '+(!heroOwned?'disabled ':'')+'data-buyskin="'+s.id+'" data-pay="gold">골드 '+fmt(s.gold)+'</button>'}</div>
+    </div>`;
+  }).join('');
+  if (updatePaneMarkup(box, cards)) {
+    box.querySelectorAll('[data-buyskin]').forEach(b => b.onclick = () => buySkin(b.dataset.buyskin, b.dataset.pay));
+  }
+}
+
+function onSkinClick(id) {
+  const s = skinById(id);
+  if (!s) return;
+  if (ownsSkin(id)) {
+    if (!S.owned[s.hero]) { toast('동료를 보유해야 스킨을 착용할 수 있습니다'); return; }
+    S.skinEq[s.hero] = id;
+    save(); renderUI();
+    toast(josa(s.name,'을','를')+' 착용했습니다');
+    return;
+  }
+  // locked: offer cheapest test path via a toast; shop also sells
+  toast(s.name+'은(는) 상점에서 살 수 있습니다');
+}
+
+function buySkin(id, pay) {
+  const s = skinById(id);
+  if (!s || !S.owned[s.hero] || ownsSkin(id) || !s.star) return;
+  if (pay==='star') {
+    if (S.star < s.star) { toast('별 구슬이 부족합니다'); return; }
+    S.star -= s.star;
+  } else {
+    if (S.gold < s.gold) { toast('골드가 부족합니다'); return; }
+    S.gold -= s.gold;
+  }
+  S.skins[id] = true;
+  if (S.owned[s.hero]) S.skinEq[s.hero] = id;
+  save(); renderUI();
+  toast(josa(s.name,'을','를')+' 얻었습니다. 보유 효과는 로로에게 적용됩니다.');
+}
+
+
+function renderJobs() {
+  renderJobs.job = S.job;
+  renderJobs.highest = S.highest;
+  const need = [
+    { job:0, title:'시작 · 샘의 견습', desc:'기본 스킬은 빛의 베기입니다. 검이 길게 빛나며 전방을 가로로 벱니다.', need:null },
+    { job:1, title:'1차 전직 · 샘의 수호 검사', desc:'스테이지 10을 클리어하고 골드 2,000이 필요합니다. 파티 전체의 스킬 피해가 15% 오릅니다.', gold:2000, stg:10 },
+    { job:2, title:'2차 전직 · 가지 선택', desc:'스테이지 20을 클리어하고 골드 8,000이 필요합니다. 빛의 검사(스킬 재사용 대기 -15%), 샘의 수호자(방어 +20%), 원소 검사(원소 시너지 +10%p) 가운데 하나를 고릅니다. 가지 전용 스킬과 궁극기는 다음 업데이트에서 전투에 들어갑니다.', gold:8000, stg:20 },
+    { job:3, title:'3차 전직', desc:'광산 챕터(스테이지 40)에서 해금됩니다. 이 프로토타입에는 들어 있지 않습니다.', lock:true },
+  ];
+  const box = document.getElementById('job-list');
+  const cards = need.map(j => {
+    let can = false;
+    if (j.job===1) can = S.job===0 && reachedStageClear(10);
+    if (j.job===2) can = S.job===1 && reachedStageClear(20);
+    let extra = '';
+    const affordable = S.gold >= (j.gold || 0);
+    if (j.job === S.job+1 && !j.lock && (!can || !affordable)) {
+      const missing = [];
+      if (!can) missing.push('스테이지 ' + j.stg + ' 클리어');
+      if (!affordable) missing.push('골드 ' + fmt(j.gold - S.gold) + ' 부족');
+      extra = '<p>필요: ' + missing.join(' · ') + '</p>';
+    }
+    if (j.job===2 && can && affordable) {
+      extra = `<div class="branches">
+        <button data-branch="light">빛의 검사</button>
+        <button data-branch="guard">샘의 수호자</button>
+        <button data-branch="elem">원소 검사</button>
+      </div>`;
+    } else if (can && affordable) extra = `<button data-job="${j.job}">전직하기 (${fmt(j.gold)}골드)</button>`;
+    const branchTxt = S.branch==='light'?'빛의 검사': S.branch==='guard'?'샘의 수호자': S.branch==='elem'?'원소 검사': '';
+    const status = S.job>j.job || (j.job===0 && S.job>=0) ? (j.job===2 && S.branch ? '선택함: '+branchTxt : (j.job===0||S.job>=j.job?'해금됨':'')) : '';
+    const phase = j.job === S.job ? '현재 단계' : j.job === S.job + 1 ? '다음 단계' : j.job > S.job ? '잠김' : '완료';
+    return `<div class="job-card ${(!can && j.job>S.job)?'locked':''}"><h4>${j.title} · ${phase}</h4><p>${j.desc}</p>${status?`<p><b>${status}</b></p>`:''}${S.job===j.job-1?extra:''}</div>`;
+  }).join('');
+  if (!updatePaneMarkup(box, cards)) return;
+  box.querySelectorAll('[data-job]').forEach(b => b.onclick = () => doJob(+b.dataset.job, null));
+  box.querySelectorAll('[data-branch]').forEach(b => b.onclick = () => doJob(2, b.dataset.branch));
+}
+function reachedStageClear(st) {
+  return S.highest.stage > st || (S.highest.stage===st && S.highest.step>=20);
+}
+function doJob(job, branch) {
+  const cost = job===1?2000:8000;
+  if (S.gold < cost) { toast('골드가 부족합니다'); return; }
+  S.gold -= cost; S.job = job; if (branch) S.branch = branch;
+  toast(job===1?'1차 전직을 마쳤습니다!':'2차 전직을 마쳤습니다!');
+  save(); renderUI();
+}
+
+const SLOT_STAT_KR = {helm:'체력', armor:'방어', weapon:'공격력', gloves:'치명타', boots:'공격 속도', cape:'스킬 피해'};
+function fmtSlotStat(slot, v) {
+  if (slot==='gloves' || slot==='boots' || slot==='cape') return (Math.round(v*10)/10) + '%';
+  return String(Math.round(v));
+}
+
+function rollEnhance(forceResult) {
+  const slot = S.selSlot;
+  const g = S.gear[slot];
+  if (g.broken || g.lv>=25) return null;
+  const t = g.lv+1;
+  const row = ENHANCE[t];
+  if (!forceResult && (S.stone < row.stone || S.gold < row.gold)) { toast('재화가 부족합니다'); return null; }
+  if (!forceResult) { S.stone -= row.stone; S.gold -= row.gold; }
+  const useP = S.useProtect && t>=21 && S.protect>0;
+  if (useP && !forceResult) S.protect--;
+  const plus = usePlus && S.plusTicket > 0;
+  if (plus) { S.plusTicket--; if (!S.plusTicket) usePlus = false; } // spent per attempt, whatever the result
+  let result = forceResult || 'fail';
+  if (!forceResult) {
+    const pityNeed = PITY_N[t];
+    if (pityNeed && g.pity+1 >= pityNeed) result = 'success';
+    else result = rollOutcome(enhanceOdds(t, plus));
+    if ((result==='drop' || result==='break') && useP) result = 'fail';
+  }
+  const beforeLv = g.lv;
+  const extraBefore = g.extra || 0;
+  let afterLv = beforeLv;
+  if (result==='great') afterLv = Math.min(25, beforeLv+2);
+  else if (result==='success') afterLv = beforeLv+1;
+  else if (result==='drop') afterLv = Math.max(0, beforeLv-1);
+  else if (result==='break') afterLv = 1; // #31: breaking resets the gear to a fresh +1, plus extra included
+  const extra = plus && (result==='great' || result==='success') ? plusGain(slot, beforeLv, afterLv) : 0;
+  return {
+    slot, result, useP, plus, extra, beforeLv, afterLv, broken: result==='break',
+    beforeStat: slotStat(slot, beforeLv) + extraBefore,
+    afterStat: result==='break' ? slotStat(slot, 1) : slotStat(slot, afterLv) + extraBefore + extra,
+  };
+}
+
+function startEnhanceFx(plan) {
+  const high = plan.beforeLv >= 20;
+  const dur = high ? 2.4 : 1.7;
+  enhFx = {
+    plan, high, dur,
+    t0: performance.now(),
+    phase: 'charge',
+    hitsDone: 0,
+    hits: high ? [0.45, 0.95, 1.45] : [0.4, 0.9],
+  };
+  const ov = document.getElementById('enh-overlay');
+  ov.className = 'show charge' + (high ? ' high' : '');
+  const img = ov.querySelector('#enh-zoom img');
+  if (ART[plan.slot]) img.src = ART[plan.slot];
+  ov.querySelector('#enh-zoom .plus').textContent = '+' + plan.beforeLv;
+  document.getElementById('enh-gauge-i').style.width = '0%';
+  document.getElementById('enh-hammer').classList.remove('hit');
+  document.getElementById('enh-sparks').innerHTML = '';
+  renderCurrencies();
+}
+
+function burstSparks() {
+  const box = document.getElementById('enh-sparks');
+  box.innerHTML = '';
+  for (let i=0;i<12;i++) {
+    const el = document.createElement('i');
+    const ang = (Math.PI*2*i)/12, dist = 40+Math.random()*50;
+    el.style.setProperty('--dx', Math.cos(ang)*dist + 'px');
+    el.style.setProperty('--dy', Math.sin(ang)*dist + 'px');
+    box.appendChild(el);
+  }
+}
+
+function tickEnhance() {
+  if (!enhFx) return;
+  if (enhFx.phase === 'result') return;
+  const t = (performance.now() - enhFx.t0) / 1000;
+  const k = Math.min(1, t / enhFx.dur);
+  document.getElementById('enh-gauge-i').style.width = (k*100) + '%';
+  const ham = document.getElementById('enh-hammer');
+  const next = enhFx.hits[enhFx.hitsDone];
+  if (next != null && t >= next) {
+    ham.classList.remove('hit'); void ham.offsetWidth; ham.classList.add('hit');
+    burstSparks();
+    enhFx.hitsDone++;
+  }
+  if (t >= enhFx.dur) showEnhanceResult();
+}
+
+function applyEnhancePlan(plan) {
+  const g = S.gear[plan.slot];
+  if (plan.result==='great' || plan.result==='success') { g.lv = plan.afterLv; g.pity=0; g.extra = (g.extra||0) + plan.extra; }
+  else if (plan.result==='drop') { g.lv = plan.afterLv; g.pity++; }
+  else if (plan.result==='break') { g.lv = 1; g.pity = 0; g.extra = 0; g.broken = false; }
+  else g.pity++;
+  save();
+}
+
+function showEnhanceResult() {
+  if (!enhFx) return;
+  const plan = enhFx.plan;
+  applyEnhancePlan(plan);
+  enhFx.phase = 'result';
+  const ov = document.getElementById('enh-overlay');
+  ov.className = 'show result ' + plan.result + (enhFx.high ? ' high' : '');
+  const labels = { great:'대성공!', success:'성공!', fail:'강화 실패', drop:'하락', break:'파손' };
+  document.getElementById('enh-outcome').textContent = labels[plan.result] || plan.result;
+  const plus = document.getElementById('enh-plus');
+  plus.style.display = '';
+  if (plan.result==='success') plus.textContent = '+' + plan.afterLv;
+  else if (plan.result==='great') plus.textContent = '+' + plan.afterLv;
+  else if (plan.result==='drop') plus.textContent = '▼  -1';
+  else if (plan.result==='break') plus.textContent = '+1';
+  else plus.textContent = '';
+  const down = plan.result==='drop' || plan.result==='break';
+  const card = document.getElementById('enh-card');
+  card.innerHTML =
+    '<div style="font-weight:800;margin-bottom:6px">'+SLOT_KR[plan.slot]+'</div>' +
+    '<div class="pair'+(down?' down':'')+'"><span>강화 단계</span><span>+'+plan.beforeLv+' → <b>+'+plan.afterLv+'</b></span></div>' +
+    '<div class="pair'+(down?' down':'')+'"><span>'+SLOT_STAT_KR[plan.slot]+'</span><span>'+fmtSlotStat(plan.slot, plan.beforeStat)+' → <b>'+fmtSlotStat(plan.slot, plan.afterStat)+'</b></span></div>' +
+    (plan.result === 'great' ? '<p>대성공: ' + (plan.afterLv - plan.beforeLv) + '단계 상승 · ' + SLOT_STAT_KR[plan.slot] + ' +' + fmtSlotStat(plan.slot, plan.afterStat - plan.beforeStat) + (MS_LV.some(lv => lv > plan.beforeLv && lv <= plan.afterLv) ? ' · 강화 마일스톤 달성!' : '') + '</p>' : '') +
+    (plan.extra ? '<p>강화 플러스권 추가 ' + SLOT_STAT_KR[plan.slot] + ' +' + fmtSlotStat(plan.slot, plan.extra) + '</p>' : '') +
+    (plan.result === 'break' ? '<p>장비가 파괴되어 +1로 돌아갔습니다. 플러스권 추가 능력치도 사라졌습니다. 장비의 등급과 기본 능력치는 유지됩니다.</p>' : '');
+  const act = document.getElementById('enh-actions');
+  act.innerHTML = '';
+  const b = document.createElement('button');
+  b.textContent = '확인';
+  b.onclick = (e) => { e.stopPropagation(); closeEnhanceFx(); };
+  act.append(b);
+  renderUI();
+}
+
+function closeEnhanceFx() {
+  enhFx = null;
+  const ov = document.getElementById('enh-overlay');
+  ov.className = '';
+  renderUI();
+}
+
+function skipEnhance() {
+  if (!enhFx) return;
+  if (enhFx.phase === 'charge') showEnhanceResult();
+  else closeEnhanceFx();
+}
+
+function doEnhance(forceResult) {
+  if (enhFx) return;
+  const plan = rollEnhance(forceResult || null);
+  if (!plan) return;
+  if (!forceResult) missionAdd('enhance', 1);   // a real roll that spent materials
+  startEnhanceFx(plan);
+}
+

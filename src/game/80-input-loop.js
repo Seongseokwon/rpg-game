@@ -1,0 +1,194 @@
+function bind() {
+  document.querySelectorAll('.navbtn').forEach(b => b.onclick = e => setTab(b.dataset.tab === S.tab && S.tab !== 'battle' ? 'battle' : b.dataset.tab, e.detail === 0));
+  document.getElementById('tutor-skip').onclick = endTutorial;
+  document.getElementById('tutor-ok').onclick = endTutorial;
+  document.querySelectorAll('[data-shop-tab]').forEach(b => b.onclick = () => {
+    const skins = b.dataset.shopTab === 'skins';
+    document.getElementById('shop-general').hidden = skins;
+    document.getElementById('shop-skins').hidden = !skins;
+    document.querySelectorAll('[data-shop-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+  });
+  document.getElementById('btn-auto').onclick = () => { S.auto = !S.auto; renderUI(); };
+  document.getElementById('btn-boss-challenge').onclick = e => {
+    if (S.pendingStage) tryStage();
+    else if (S.farmBoss) tryBoss();
+    else return;
+    setTab('battle', e.detail === 0);
+  };
+  // Speed selection is hidden until the future entitlement is implemented.
+  document.querySelectorAll('.gslot').forEach(el => el.onclick = () => { S.selSlot = el.dataset.slot; renderEnhance(); });
+  document.getElementById('btn-enh').onclick = () => doEnhance();
+  document.getElementById('btn-gear-bag').onclick = () => openGearBag(S.selSlot);
+  document.getElementById('gear-bag-close').onclick = closeGearBag;
+  document.getElementById('gear-bag').addEventListener('cancel', e => { e.preventDefault(); closeGearBag(); });
+  document.querySelectorAll('#gear-bag-tabs button').forEach(b => b.onclick = () => { seeGearSlot(gearBagSlot); gearBagSlot = b.dataset.gslot; renderGearBag(); });
+  document.getElementById('gear-auto-equip').onchange = e => { S.gearOpt.autoEquip = e.target.checked; save(false); };
+  document.getElementById('gear-auto-salvage').onchange = e => { S.gearOpt.autoSalvage = +e.target.value; save(false); };
+  document.querySelectorAll('[data-bulk]').forEach(b => b.onclick = () => { if (!salvageUpTo(+b.dataset.bulk)) toast('분해할 장비가 없습니다 · 잠근 장비는 분해되지 않습니다'); });
+
+  document.getElementById('use-protect').onchange = (e) => { S.useProtect = e.target.checked; };
+  document.getElementById('use-protect').checked = !!S.useProtect;
+  document.getElementById('use-plus').onchange = (e) => { usePlus = e.target.checked; renderEnhance(); };
+  document.getElementById('btn-pull1').onclick = () => pull(1);
+  document.getElementById('btn-pull10').onclick = () => pull(10);
+  document.getElementById('btn-pull-free').onclick = () => pull(1, null, true);
+  document.getElementById('btn-summon').onclick = (e) => { e.stopPropagation(); showSettings(false); summonOpen ? closeSummon() : openSummon(); };
+  document.getElementById('summon-back').onclick = closeSummon;
+  document.getElementById('btn-mission').onclick = (e) => { e.stopPropagation(); showSettings(false); missionOpen ? closeMission() : openMission(); };
+  document.getElementById('mission-back').onclick = closeMission;
+  document.getElementById('btn-dungeon').onclick = openDungeon;
+  document.getElementById('dungeon-back').onclick = () => closeDungeon();
+  document.getElementById('dungeon-close').onclick = () => closeDungeon();
+  document.getElementById('dungeon-overlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeDungeon(); } });
+  document.getElementById('dungeon-giveup').onclick = giveUpDungeon;
+  document.getElementById('dungeon-result-ok').onclick = () => document.getElementById('dungeon-result').close();
+  document.getElementById('mission-close').onclick = closeMission;
+  document.getElementById('mission-overlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeMission(); } });
+  document.querySelectorAll('#mission-tabs button').forEach(b => b.onclick = () => { missionTab = b.dataset.mtab; renderMission(); });
+  document.getElementById('summon-close').onclick = closeSummon;
+  document.getElementById('summon-overlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeSummon(); } });
+  document.getElementById('gacha-ok').onclick = () => document.getElementById('gacha-result').close();
+  document.getElementById('btn-gacha-odds').onclick = openGachaOdds;
+  document.getElementById('gacha-odds-ok').onclick = () => document.getElementById('gacha-odds').close();
+  document.getElementById('offline-ok').onclick = claimOffline;
+  document.getElementById('offline-double').onclick = doubleOffline;
+  document.getElementById('idle-chest').onclick = claimChest;
+  document.querySelectorAll('.shop-item button').forEach(b => b.onclick = () => {
+    if (b.dataset.buy==='restore' && S.gear[S.selSlot].broken && S.restore>0) { useRestore(); return; }
+    buy(b.dataset.buy);
+  });
+  document.querySelectorAll('.sk').forEach(b => b.onclick = () => {
+    const id = b.dataset.hid;
+    const p = battle.party.find(member => member.id === id);
+    if (!p) return;
+    if (p.skillCd <= 0 && castSkill(id)) {
+      p.skillCd = skillDef(id).cd;
+      p.queued = false;
+    } else {
+      p.queued = true;
+    }
+  });
+  document.getElementById('btn-restore').onclick = useRestore;
+  const setBtn = document.getElementById('btn-settings');
+  const setPop = document.getElementById('settings-pop');
+  const nameOpt = document.getElementById('opt-names');
+  nameOpt.checked = !!S.showNames;
+  function showSettings(open) {
+    setPop.classList.toggle('show', open);
+    setBtn.setAttribute('aria-expanded', open);
+    if (open && typeof renderBalanceDebug === 'function') renderBalanceDebug();
+  }
+  setBtn.onclick = () => showSettings(!setPop.classList.contains('show'));
+  setPop.onkeydown = e => {
+    if (e.key === 'Escape') { showSettings(false); setBtn.focus(); }
+  };
+  nameOpt.onchange = () => { S.showNames = nameOpt.checked; save(); };
+  // #67: test tools only in ?test pages. Re-seeding mail paid real currency on every press in live builds.
+  for (const id of ['btn-test-wealth', 'btn-reset-party', 'btn-reseed-mail']) document.getElementById(id).hidden = !TEST_MODE;
+  document.getElementById('btn-test-wealth').onclick = (e) => {
+    e.stopPropagation();
+    applyTestWealth(true);
+    save(); renderUI();
+    toast('테스트 재화를 충전했습니다');
+  };
+  document.getElementById('btn-reset-party').onclick = (e) => {
+    e.stopPropagation();
+    resetCompanions(false);
+    toast('동료를 초기화했습니다. 로로만 파티에 남아 있습니다.');
+  };
+  document.getElementById('btn-reseed-mail').onclick = (e) => {
+    e.stopPropagation();
+    reseedMail();
+  };
+  document.getElementById('btn-mail').onclick = (e) => {
+    e.stopPropagation();
+    showSettings(false);
+    if (document.getElementById('phone').classList.contains('rank-open')) closeRank();
+    if (document.getElementById('phone').classList.contains('mail-open')) closeMail();
+    else openMail();
+  };
+  document.getElementById('mail-close').onclick = (e) => { e.stopPropagation(); closeMail(); };
+  const rankBtn = document.getElementById('btn-rank');
+  rankBtn.hidden = !window.__cloudRank;
+  rankBtn.onclick = (e) => { e.stopPropagation(); showSettings(false); document.getElementById('phone').classList.contains('rank-open') ? closeRank() : openRank(); };
+  document.getElementById('rank-close').onclick = (e) => { e.stopPropagation(); closeRank(); };
+  document.getElementById('rank-tabs').onclick = (e) => { const b = e.target.closest('[data-board]'); if (b && b.dataset.board !== rankBoard) { rankBoard = b.dataset.board; renderRank(); } };
+  document.getElementById('rank-overlay').addEventListener('click', (e) => { if (e.target.id === 'rank-overlay') closeRank(); });
+  document.getElementById('mail-claim-all').onclick = (e) => { e.stopPropagation(); claimAllMail(); };
+  document.getElementById('mail-list').onclick = (e) => {
+    const btn = e.target.closest('.mail-claim');
+    if (!btn || btn.disabled) return;
+    const row = btn.closest('.mail-row');
+    if (row && row.dataset.id) claimMail(row.dataset.id);
+  };
+  document.getElementById('mail-overlay').addEventListener('click', (e) => {
+    if (e.target.id === 'mail-overlay') closeMail();
+  });
+  window.addEventListener('resize', () => {
+    updateSummonBackground();
+    if (document.getElementById('phone').classList.contains('mail-open') || document.getElementById('phone').classList.contains('rank-open')) layoutMailOverlay();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.getElementById('phone').classList.contains('mail-open')) closeMail();
+    if (e.key === 'Escape' && document.getElementById('phone').classList.contains('rank-open')) closeRank();
+  });
+  document.querySelectorAll('#train-mult button').forEach(b => b.onclick = () => {
+    trainMult = b.dataset.tm==='max' ? 'max' : +b.dataset.tm;
+    renderTraining();
+  });
+  bindTrainEvents();
+  const starOv = document.getElementById('star-overlay');
+  if (starOv) starOv.addEventListener('click', (e) => {
+    if (e.target && e.target.id==='star-ok') { e.stopPropagation(); closeStarFx(); return; }
+    skipStarUp();
+  });
+  document.getElementById('enh-overlay').addEventListener('click', skipEnhance);
+  document.getElementById('skill-sheet-close').onclick = closeSkillSheet;
+  document.getElementById('sheet-up').onclick = levelSkill;
+  const skillSheet = document.getElementById('skill-sheet');
+  skillSheet.addEventListener('close', () => { skillSheetOpen = false; skillSheetId = null; });
+  const mailBtn = document.getElementById('btn-mail');
+  document.getElementById('phone').addEventListener('click', (e) => {
+    if (!setPop.contains(e.target) && !setBtn.contains(e.target) && e.target !== mailBtn && !mailBtn.contains(e.target)) showSettings(false);
+  });
+}
+
+function applyArt() {
+  renderSkillBar();
+  document.getElementById('battle-party-list').innerHTML = S.party.map(id => {
+    const name = HEROES[id].name;
+    return `<li>
+      <img src="${spriteFor(id)}" alt="">
+      <div class="health-name"><span>${name}</span><span class="health-value">100%</span></div>
+      <meter min="0" max="100" value="100" aria-label="${name} 체력"></meter>
+    </li>`;
+  }).join('');
+
+  if (ART.avatar) document.getElementById('avatar').src = ART.avatar;
+  if (ART.gold) document.querySelector('#cur-gold img').src = ART.gold;
+  if (ART.stone) document.querySelector('#cur-stone img').src = ART.stone;
+  if (ART.star) document.querySelector('#cur-star img').src = ART.star;
+  document.querySelectorAll('img[data-art]').forEach(img => { if (ART[img.dataset.art]) img.src = ART[img.dataset.art]; });
+  if (ART.roro) document.querySelector('#enh-char img').src = ART.roro;
+  const map = {helm:'helm',armor:'armor',weapon:'weapon',gloves:'gloves',boots:'boots',cape:'cape'};
+  for (const s of SLOTS) {
+    const im = document.querySelector('.gslot[data-slot="'+s+'"] img');
+    if (im && ART[s]) im.src = ART[s];
+  }
+}
+
+function loop(prev) {
+  function frame(t) {
+    const dt = Math.min(0.05, (t-prev)/1000);
+    prev = t;
+    updateBattle(dt);
+    tickEnhance();
+    tickStarUp();
+    tickCurrencies();
+    draw();
+    if ((frame._n=(frame._n||0)+1) % 4 === 0) renderUI();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+

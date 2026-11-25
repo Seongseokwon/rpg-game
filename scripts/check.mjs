@@ -5,10 +5,11 @@
 //   npm run check -- --node       Node tests only (no browser needed)
 // Playwright for Python and a Chromium are required for the browser checks; see DEPLOY.md.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gameSource } from '../src/game-source.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Every src/check-*.py. A new check must be added here, or CI will not run it.
@@ -43,7 +44,14 @@ step('node: test:cloud', npm, ['run', 'test:cloud']);
 step('node: test:rules', npm, ['run', 'test:rules']);
 step('node: test:balance', npm, ['run', 'test:balance']);
 step('node: test:deploy', npm, ['run', 'test:deploy']);
-step('node: syntax src/game.js', process.execPath, ['--check', 'src/game.js']);
+// #67 B-2: the game script is joined from src/game/; check the joined result, as the build ships it.
+{
+  const dir = mkdtempSync(join(tmpdir(), 'game-syntax-'));
+  const file = join(dir, 'game.js');
+  writeFileSync(file, gameSource());
+  step('node: syntax src/game/ (joined)', process.execPath, ['--check', file]);
+  rmSync(dir, { recursive: true, force: true });
+}
 
 if (!nodeOnly) {
   const temp = mkdtempSync(join(tmpdir(), 'game-check-'));

@@ -2,7 +2,7 @@
 import './game.css';
 import * as rules from './rules.js';
 import { art } from 'virtual:game-art';
-import gameUrl from './game.js?url';
+import gameUrl from 'virtual:game-script-url';
 
 window.__ART = art;
 Object.assign(window, rules); // game.js reads the shared rules as globals
