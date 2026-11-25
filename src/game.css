@@ -755,6 +755,7 @@ button:focus-visible, input:focus-visible {
   min-height: 40px; border: 1px solid var(--forest-line); border-radius: 9px;
   background: var(--amber); color: #37280d; font-size: 12px; font-weight: 700; cursor: pointer;
 }
+#settings-pop button[hidden] { display: none; }
 #skill-bento {
   display: grid; grid-template-columns: 1fr 1fr;
   gap: 7px; margin-bottom: 8px;

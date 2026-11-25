@@ -114,13 +114,14 @@ test('#33: equipped items and the gear bag are bounds checked', async () => {
 const save = (extra = {}) => ({ ver:4, level:40, job:0, branch:null, skins:{}, stage:12, step:3, highest:{ stage:12, step:2 },
   party:['roro','tani'], owned:{ roro:{ star:1 }, tani:{ star:3 } }, train:{ atk:20, hp:0, crit:0, cdmg:0, aspd:0 },
   gear:Object.fromEntries(['helm','armor','weapon','gloves','boots','cape'].map(k => [k, { lv:6, broken:false, pity:0, extra:0 }])), ...extra });
-function rankMock({ anonymous = false, rpc = {} } = {}) {
+function rankMock({ anonymous = false, rpc = {}, backups = () => [] } = {}) {
   const calls = [];
   const fetcher = async (url, opts = {}) => {
     calls.push([url, opts]);
     if (url.endsWith('/auth/v1/user')) return Response.json({ id:uid, is_anonymous:anonymous });
     const name = url.split('/rpc/')[1];
     if (name in rpc) return typeof rpc[name] === 'function' ? rpc[name](JSON.parse(opts.body)) : Response.json(rpc[name]);
+    if (url.includes('/rest/v1/save_backups?')) return Response.json(backups(new URL(url)));
     return Response.json({ conflict:false, revision:1, server_time:'2026-11-24T00:00:00Z' });
   };
   const rpcCall = name => calls.find(([url]) => url.endsWith('/rpc/' + name));
@@ -160,6 +161,52 @@ test('impossible saves are ranked hidden with a cheat rule, not rejected', async
 test('a failing score write does not fail the save', async () => {
   const m = rankMock({ rpc:{ record_scores:() => { throw new Error('db down'); } } });
   assert.equal((await handleSave(post({ base_revision:0, save_ver:4, data:save() }), env, m.fetcher)).status, 200);
+});
+
+// --- currency bound (#67 B-1) ---
+const old = (data, minutesAgo) => [{ data, server_saved_at:new Date(Date.parse('2026-11-24T00:00:00Z') - minutesAgo * 60000).toISOString() }];
+test('#67: a currency gain over the bound is flagged for ranked and guest accounts, and the save still lands', async () => {
+  for (const anonymous of [false, true]) {
+    const m = rankMock({ anonymous, backups:() => old(save({ gold:1000, star:10 }), 15) });
+    const r = await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1000, star:500000 }) }), env, m.fetcher);
+    assert.equal(r.status, 200);
+    const flag = JSON.parse(m.rpcCall('record_cheat_flag')[1].body);
+    assert.equal(flag.p_user_id, uid);
+    assert.equal(flag.p_rule, 'economy_gain');
+    assert.equal(flag.p_detail.currency, 'star');
+    assert.equal(flag.p_detail.elapsedSec, 900);
+    if (anonymous) assert.equal(m.rpcCall('record_scores'), undefined);
+    else assert.equal(JSON.parse(m.rpcCall('record_scores')[1].body).p_flag, 'economy_gain', 'ranking rows stay hidden');
+  }
+});
+test('#67: honest gains, missing history and conflicts raise no currency flag', async () => {
+  const ok = rankMock({ backups:() => old(save({ gold:1000 }), 15) });
+  assert.equal((await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:50000 }) }), env, ok.fetcher)).status, 200);
+  assert.equal(ok.rpcCall('record_cheat_flag'), undefined);
+  assert.equal(JSON.parse(ok.rpcCall('record_scores')[1].body).p_flag, null);
+  const first = rankMock();
+  await handleSave(post({ base_revision:0, save_ver:4, data:save({ gold:1e12 }) }), env, first.fetcher);
+  assert.equal(first.rpcCall('record_cheat_flag'), undefined);
+  const down = rankMock({ backups:() => { throw new Error('db down'); } });
+  assert.equal((await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1e12 }) }), env, down.fetcher)).status, 200);
+  const conflict = rankMock({ rpc:{ write_game_save:{ conflict:true, revision:5 } }, backups:() => old(save(), 15) });
+  await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1e12 }) }), env, conflict.fetcher);
+  assert.equal(conflict.calls.some(([url]) => url.includes('save_backups')), false);
+});
+test('#67: the bound compares against a save at least 10 minutes old, else the oldest kept one', async () => {
+  const seen = [];
+  const m = rankMock({ backups:url => { seen.push(url); return url.searchParams.get('server_saved_at') ? [] : old(save(), 3); } });
+  await handleSave(post({ base_revision:1, save_ver:4, data:save({ star:500000 }) }), env, m.fetcher);
+  assert.equal(seen[0].searchParams.get('server_saved_at'), 'lte.2026-11-23T23:50:00.000Z');
+  assert.equal(seen[0].searchParams.get('order'), 'server_saved_at.desc');
+  assert.equal(seen[1].searchParams.get('order'), 'server_saved_at.asc');
+  assert.equal(seen[0].searchParams.get('user_id'), 'eq.' + uid);
+  assert.equal(seen[0].searchParams.get('limit'), '1');
+  assert.equal(JSON.parse(m.rpcCall('record_cheat_flag')[1].body).p_detail.elapsedSec, 180);
+});
+test('#67: currencies past the safe integer range are rejected', async () => {
+  const m = rankMock();
+  assert.equal((await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:2 ** 60 }) }), env, m.fetcher)).status, 422);
 });
 
 test('nickname: format, guests and duplicates', async () => {

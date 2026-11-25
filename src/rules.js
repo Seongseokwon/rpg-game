@@ -449,6 +449,230 @@ function clientVersionSupported(version) {
   return c !== null && c >= 0;
 }
 
+/* ===== Economy (#67 B-1) =====
+   Every currency source the game pays out, shared so the save server can bound how much gold, stone and star
+   a save may gain. The game reads these same tables; change a reward here and the server bound follows. */
+const KILL_GOLD_PER_STAGE = 8;
+const KILL_STONE_CHANCE = 0.08;   // 1 stone
+const STEP_GOLD_PER_STAGE = 30;
+function stepStoneOf(stage) { return 1 + Math.floor((stage - 1) / 10); }
+const BOSS_REWARD = {
+  region: { gold:5000, stone:80, star:40 },   // step 20 of a region boss stage (20, 40, 60)
+  stage:  { gold:800,  stone:10, star:8 },    // other step 20 bosses
+  mini:   { gold:400,  stone:6,  star:5 },    // step 10
+};
+const FIRST_CLEAR_GOLD_PER_STAGE = 80;
+const FIRST_CLEAR_STAR = 5;
+const OFFLINE_STEPS_PER_HOUR = 100;
+const OFFLINE_STAR_PER_HOUR = 15;
+const OFFLINE_CAP_HOURS = 8;   // the offline popup pays at most this many hours
+const IDLE_GOLD_PER_STAGE = 110;   // per farmed step: step clear plus its kills
+const CHEST_FILL_MS = 30 * 60000;
+const CHEST_MAX = 4;
+const GEAR_DROP = { normal: 0.004, elite: 0.015, mini: 0.15, stage: 0.25, king: 0.40 };
+const GEAR_SALVAGE = [null, { stone: 2, gold: 10 }, { stone: 6, gold: 30 }, { stone: 20, gold: 80 }, { stone: 60, gold: 200 }];
+function salvageRewardOf(it) { const t = GEAR_SALVAGE[it.grade]; return { stone: t.stone, gold: t.gold * it.ilv }; }
+// Missions and attendance (#15). Days reset at 00:00 Asia/Seoul, weeks on Monday.
+const DAILY_MISSIONS = [
+  { id:'kill',    name:'몬스터 처치',      goal:100, reward:{ gold:5000 }, pt:20 },
+  { id:'enhance', name:'장비 강화 시도',   goal:5,   reward:{ stone:20 },  pt:20 },
+  { id:'train',   name:'훈련 레벨 구매',   goal:10,  reward:{ gold:3000 }, pt:20 },
+  { id:'summon',  name:'소원 우물 소환',   goal:1,   reward:{ star:30 },   pt:30 },
+  { id:'step',    name:'스텝 클리어',      goal:10,  reward:{ gold:8000 }, pt:20 },
+  { id:'mail',    name:'우편 받기',        goal:1,   reward:{ gold:2000 }, pt:10 },
+];
+const DAILY_CHESTS = [
+  { pt:50,  reward:{ gold:10000, stone:30 } },
+  { pt:100, reward:{ star:50 } },
+  { pt:120, reward:{ star:80, protect:1 } },
+];
+const WEEKLY_MISSIONS = [
+  { id:'kill',    name:'몬스터 처치',      goal:1000, reward:{ gold:30000 }, pt:20 },
+  { id:'enhance', name:'장비 강화 시도',   goal:30,   reward:{ stone:80 },   pt:20 },
+  { id:'train',   name:'훈련 레벨 구매',   goal:50,   reward:{ gold:20000 }, pt:20 },
+  { id:'summon',  name:'소원 우물 소환',   goal:15,   reward:{ star:100 },   pt:30 },
+  { id:'step',    name:'스텝 클리어',      goal:80,   reward:{ gold:40000 }, pt:20 },
+  { id:'attend',  name:'출석하기',         goal:5,    reward:{ stone:50 },   pt:20, unit:'일' },
+];
+const WEEKLY_CHESTS = [
+  { pt:50,  reward:{ gold:50000, stone:80 } },
+  { pt:100, reward:{ star:150 } },
+  { pt:130, reward:{ star:200, restore:1 } },
+];
+const ATTEND_7 = [
+  { star:80 }, { star:80 }, { star:100, gold:5000 }, { star:100 },
+  { star:120, stone:20 }, { star:150 }, { star:200, protect:1 },
+];
+const ATTEND_MONTH = [
+  { days:7,  reward:{ gold:30000, star:100 } },
+  { days:14, reward:{ stone:80, star:150 } },
+  { days:21, reward:{ star:200, protect:1 } },
+  { days:28, reward:{ star:400, restore:1, safeTicket:1 } },
+];
+// Daily boss dungeons (#16). Tickets refill at 00:00 Asia/Seoul.
+const DUNGEON_TICKETS = 2;
+const DUNGEON_DIFFS = [
+  { id:'easy',   name:'초급',   need:0,  ref:5,  time:45, gold:8000,  stone:40,  shard:[[1,2]] },
+  { id:'normal', name:'중급',   need:10, ref:15, time:45, gold:20000, stone:80,  shard:[[2,2]] },
+  { id:'hard',   name:'고급',   need:20, ref:25, time:50, gold:40000, stone:140, shard:[[3,1]] },
+  { id:'master', name:'최상급', need:40, ref:45, time:60, gold:80000, stone:240, shard:[[3,2]], legendChance:0.10 },
+];
+// The welcome mails every new save gets once. The server pays a claimed mail only by these ids and amounts.
+const MAIL_DAY = 86400000;
+const MAIL_SEED = [
+  { id:'open-gold', title:'오픈 기념 선물', sender:'운영팀', days:7,
+    message:'여신의 샘이 문을 열었습니다. 모험의 시작을 응원하며 골드를 보냅니다.', rewards:[{ typ:'gold', amount:100000 }] },
+  { id:'login-gold', title:'접속 감사 선물', sender:'운영팀', days:5,
+    message:'오늘도 찾아 주셔서 고맙습니다. 작은 골드를 보냅니다.', rewards:[{ typ:'gold', amount:50000 }] },
+  { id:'week-gold', title:'주간 보상', sender:'운영팀', days:3,
+    message:'이번 주 모험을 응원하며 골드를 보냅니다.', rewards:[{ typ:'gold', amount:30000 }] },
+  { id:'enhance-stone', title:'강화 지원', sender:'운영팀', days:7,
+    message:'장비 강화를 돕기 위해 샘빛돌을 보냅니다.', rewards:[{ typ:'stone', amount:500 }] },
+  { id:'wish-star', title:'소원 우물 지원', sender:'운영팀', days:7,
+    message:'새로운 동료를 만날 수 있도록 별 구슬을 보냅니다.', rewards:[{ typ:'star', amount:300 }] },
+];
+// Asia/Seoul has no daylight saving, so its day is UTC+9.
+function seoulDayOf(ms) { return new Date(ms + 9 * 3600000).toISOString().slice(0, 10); }
+function dayShift(day, n) { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function weekKeyOf(day) { const dow = (new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7; return dayShift(day, -dow); }   // Monday
+
+// --- server bound on currency gains ---
+// A save may gain at most: the fastest possible play for the time the server saw pass (time part), plus the
+// one-time rewards the save's own state proves were claimed (event part), times ECON_SLACK. Spending only
+// lowers the gain, so an honest save always fits. It catches edited saves, not a script that fakes slow growth.
+const ECON_CURRENCIES = ['gold', 'stone', 'star'];
+const ECON_SLACK = 1.25;
+const ECON_MIN_WINDOW_MS = 120000;     // short windows still allow one boss clear and one claim burst
+const ECON_BASELINE_MS = 10 * 60000;   // the server compares against a save at least this old when it has one
+// A step is 3 waves; each wave waits 0.7 s (0.75 s after a step) to advance and 0.25 s for the last death fade.
+const ACTIVE_STEP_MIN_SEC = 0.7 + 0.7 + 0.75 + 3 * 0.25;
+const STEP_KILLS_MAX = 15;             // waveCount tops out at 5 mobs in each of the 3 waves
+const IDLE_STEPS_PER_HOUR = 3 * OFFLINE_STEPS_PER_HOUR;   // ad-doubled offline reward plus the idle chest
+const ECON_IDLE_STAR_PER_HOUR = 3 * OFFLINE_STAR_PER_HOUR;
+const isNum = v => typeof v === 'number' && Number.isFinite(v);
+function econStageOf(d) {
+  const h = d && d.highest && isNum(d.highest.stage) ? d.highest.stage : 0;
+  const s = d && isNum(d.stage) ? d.stage : 0;
+  return Math.max(1, Math.min(STAGE_OPEN, Math.max(h, s)));
+}
+// Most a stage can pay per real hour of the fastest play, every source at its best case.
+function econHourlyCap(stage) {
+  const steps = 3600 / ACTIVE_STEP_MIN_SEC;
+  const boss = BOSS_REWARD.region;                    // a boss step at most every other step (the step 19-20 loop)
+  const salvage = salvageRewardOf({ grade: GEAR_SALVAGE.length - 1, ilv: Math.min(GEAR_ILV_MAX, stage) });
+  const drops = STEP_KILLS_MAX * GEAR_DROP.elite + 0.5;   // field drops plus a guaranteed boss drop every other step
+  const idle = IDLE_STEPS_PER_HOUR;
+  return {
+    gold: steps * (STEP_KILLS_MAX * KILL_GOLD_PER_STAGE * stage + STEP_GOLD_PER_STAGE * stage + 0.5 * boss.gold + drops * salvage.gold)
+      + idle * (IDLE_GOLD_PER_STAGE * stage + drops * salvage.gold),
+    stone: steps * (STEP_KILLS_MAX + stepStoneOf(stage) + 0.5 * boss.stone + drops * salvage.stone)
+      + idle * (stepStoneOf(stage) + drops * salvage.stone),
+    star: steps * 0.5 * boss.star + ECON_IDLE_STAR_PER_HOUR,
+  };
+}
+function addReward(sum, r, times = 1) { for (const k of ECON_CURRENCIES) if (r && isNum(r[k])) sum[k] += r[k] * times; }
+function maxReward(list) { const m = { gold:0, stone:0, star:0 }; for (const r of list) for (const k of ECON_CURRENCIES) if (isNum(r[k])) m[k] = Math.max(m[k], r[k]); return m; }
+const isKey = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / MAIL_DAY);
+// How many periods a key moved forward (0 = same period, -1 = not a valid move: backwards or past `limit`).
+function keyMoves(prevKey, nextKey, limit, periodDays) {
+  if (!isKey(nextKey) || nextKey > limit) return -1;
+  if (!isKey(prevKey)) return nextKey === prevKey ? 0 : 1;
+  if (nextKey === prevKey) return 0;
+  if (nextKey < prevKey) return -1;
+  return Math.max(1, Math.round(daysBetween(prevKey, nextKey) / periodDays));
+}
+function boardClaimed(board, defs, chests) {
+  const out = { tasks: new Set(), chests: new Set() };
+  if (!board || typeof board !== 'object') return out;
+  for (const d of defs) if (board.tasks && board.tasks[d.id] && board.tasks[d.id].c === true) out.tasks.add(d.id);
+  if (Array.isArray(board.chests)) for (const pt of board.chests) if (chests.some(c => c.pt === pt)) out.chests.add(pt);
+  return out;
+}
+// Mission boards: newly claimed tasks and chests in the same period, everything claimed after a reset, and a
+// full board for every whole period in between (offline play over several days).
+function boardAllowance(sum, prevBoard, nextBoard, moves, defs, chests) {
+  if (moves < 0) return;
+  const before = moves === 0 ? boardClaimed(prevBoard, defs, chests) : { tasks: new Set(), chests: new Set() };
+  const after = boardClaimed(nextBoard, defs, chests);
+  for (const d of defs) if (after.tasks.has(d.id) && !before.tasks.has(d.id)) addReward(sum, d.reward);
+  for (const c of chests) if (after.chests.has(c.pt) && !before.chests.has(c.pt)) addReward(sum, c.reward);
+  if (moves > 1) { for (const d of defs) addReward(sum, d.reward, moves - 1); for (const c of chests) addReward(sum, c.reward, moves - 1); }
+}
+const obj = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+// One-time rewards that the change between two saves proves were claimed. `nowMs` is the server time.
+function econEventAllowance(prev, next, nowMs) {
+  const sum = { gold:0, stone:0, star:0 };
+  const today = dayShift(seoulDayOf(nowMs), 1);   // one day of slack for a device clock slightly ahead
+  const week = weekKeyOf(today), month = today.slice(0, 7);
+  const pm = obj(prev.mission), nm = obj(next.mission);
+  boardAllowance(sum, pm.daily, nm.daily, keyMoves(pm.dayKey, nm.dayKey, today, 1), DAILY_MISSIONS, DAILY_CHESTS);
+  boardAllowance(sum, pm.weekly, nm.weekly, keyMoves(pm.weekKey, nm.weekKey, week, 7), WEEKLY_MISSIONS, WEEKLY_CHESTS);
+  // Attendance: one daily reward per day the last attended day moved; month chests like a board.
+  const pa = obj(prev.attend), na = obj(next.attend);
+  const attended = keyMoves(pa.lastDay, na.lastDay, today, 1);
+  if (attended > 0) addReward(sum, maxReward(ATTEND_7), attended);
+  const pMonth = isKey(pa.monthKey + '-01') ? pa.monthKey : null, nMonth = isKey(na.monthKey + '-01') ? na.monthKey : null;
+  if (nMonth && nMonth <= month && (!pMonth || nMonth >= pMonth)) {
+    const before = new Set(nMonth === pMonth && Array.isArray(pa.monthChests) ? pa.monthChests : []);
+    const after = Array.isArray(na.monthChests) ? na.monthChests : [];
+    for (const c of ATTEND_MONTH) if (after.includes(c.days) && !before.has(c.days)) addReward(sum, c.reward);
+    const months = pMonth ? (Number(nMonth.slice(0, 4)) - Number(pMonth.slice(0, 4))) * 12 + Number(nMonth.slice(5)) - Number(pMonth.slice(5)) : 0;
+    if (months > 1) for (const c of ATTEND_MONTH) addReward(sum, c.reward, months - 1);
+  }
+  // Dungeons: each spent ticket pays the best difficulty's reward.
+  const pd = obj(prev.dungeon), nd = obj(next.dungeon);
+  const dMoves = keyMoves(pd.dayKey, nd.dayKey, today, 1);
+  if (dMoves >= 0) {
+    const best = { gold: Math.max(...DUNGEON_DIFFS.map(x => x.gold)), stone: Math.max(...DUNGEON_DIFFS.map(x => x.stone)) };
+    for (const kind of ['gold', 'stone']) {
+      const left = t => (t && Number.isInteger(t[kind]) ? Math.max(0, Math.min(DUNGEON_TICKETS, t[kind])) : DUNGEON_TICKETS);
+      const start = dMoves === 0 ? left(pd.tickets) : DUNGEON_TICKETS;
+      const used = Math.max(0, start - left(nd.tickets)) + (dMoves > 1 ? DUNGEON_TICKETS * (dMoves - 1) : 0);
+      sum[kind] += used * best[kind];
+    }
+  }
+  // Welcome mails, paid by id at the server's amounts; a mail is paid once (claimed in `next`, not in `prev`).
+  const claimedIds = d => new Set((obj(d.mail).items || []).filter(m => m && m.claimed === true).map(m => m.id));
+  const was = claimedIds(prev), now = claimedIds(next);
+  for (const m of MAIL_SEED) if (now.has(m.id) && !was.has(m.id)) for (const r of m.rewards) if (r.typ in sum) sum[r.typ] += r.amount;
+  // First clears of a stage.
+  const pc = obj(prev.clearedStage), nc = obj(next.clearedStage);
+  for (const k of Object.keys(nc)) {
+    const st = Number(k);
+    if (nc[k] === true && !pc[k] && Number.isInteger(st) && st >= 1 && st <= STAGE_OPEN) { sum.gold += FIRST_CLEAR_GOLD_PER_STAGE * st; sum.star += FIRST_CLEAR_STAR; }
+  }
+  // Gear already owned in `prev` may all have been salvaged since: bag items that left the bag, plus gear
+  // waiting in unclaimed mail and in an unclaimed offline reward. New drops are in the time part.
+  const kept = new Set((Array.isArray(next.bag) ? next.bag : []).map(it => it && it.uid));
+  for (const it of (Array.isArray(prev.bag) ? prev.bag : [])) if (validGearItem(it) && !kept.has(it.uid)) addReward(sum, salvageRewardOf(it));
+  for (const m of (obj(prev.mail).items || [])) if (m && m.claimed !== true && Array.isArray(m.rewards))
+    for (const r of m.rewards) if (r && r.typ === 'gear' && validGearItem(r.item)) addReward(sum, salvageRewardOf(r.item));
+  const pending = obj(prev.pendingOffline);
+  for (const it of (Array.isArray(pending.gear) ? pending.gear : [])) if (validGearItem(it)) addReward(sum, salvageRewardOf(it));
+  // An offline reward settled before `prev` and claimed after it, recomputed from its hours (never trusting its
+  // amounts), ad-doubled, at most the 8-hour cap.
+  if (isNum(pending.hours) && pending.hours > 0) {
+    const steps = 2 * Math.min(OFFLINE_CAP_HOURS, pending.hours) * OFFLINE_STEPS_PER_HOUR, st = econStageOf(prev);
+    addReward(sum, { gold: steps * IDLE_GOLD_PER_STAGE * st, stone: steps * stepStoneOf(st), star: 2 * Math.min(OFFLINE_CAP_HOURS, pending.hours) * OFFLINE_STAR_PER_HOUR });
+  }
+  return sum;
+}
+// The first currency whose gain from `prev` to `next` is over the bound, or null. `elapsedMs` is server time.
+function economyViolation(prev, next, elapsedMs, nowMs) {
+  if (!prev || !next || !isNum(elapsedMs) || elapsedMs < 0) return null;
+  const hours = Math.max(elapsedMs, ECON_MIN_WINDOW_MS) / 3600000;
+  const rate = econHourlyCap(Math.max(econStageOf(prev), econStageOf(next)));
+  const events = econEventAllowance(prev, next, nowMs);
+  for (const k of ECON_CURRENCIES) {
+    const before = isNum(prev[k]) ? prev[k] : 0, after = isNum(next[k]) ? next[k] : 0;
+    const gain = after - before;
+    const limit = Math.ceil(ECON_SLACK * (rate[k] * hours + events[k]));
+    if (gain > limit) return { currency: k, before, after, gain, limit, elapsedSec: Math.round(elapsedMs / 1000) };
+  }
+  return null;
+}
+
 export {
   SLOTS, HEROES, GRADE_STAT, STAR_ATK_HP, STAR_ULT_ATK_HP, STAR_MAX, TRAIN_SHARE, SKINS, SKIN_SET, MILE, MS_LV,
   TRAIN_DEFS, TRAIN_KNEE, TRAIN_KEYS, POWER_VER, STAGE_OPEN,
@@ -460,4 +684,8 @@ export {
   BOSS_TIME_LIMIT, isRegionBossStage, mobGrowth, mobStepMul, mobScale, mobKindMul, mobHp, mobAtkValue,
   stepClearExp, expToNext, miniBossType, bossKindAt, bossTypeAt, bossHpAt,
   SAVE_VER, MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
+  KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, BOSS_REWARD, FIRST_CLEAR_GOLD_PER_STAGE, FIRST_CLEAR_STAR,
+  OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE, CHEST_FILL_MS, CHEST_MAX, GEAR_DROP, GEAR_SALVAGE, salvageRewardOf,
+  DAILY_MISSIONS, DAILY_CHESTS, WEEKLY_MISSIONS, WEEKLY_CHESTS, ATTEND_7, ATTEND_MONTH, DUNGEON_TICKETS, DUNGEON_DIFFS, MAIL_DAY, MAIL_SEED,
+  seoulDayOf, dayShift, weekKeyOf, ECON_BASELINE_MS, ACTIVE_STEP_MIN_SEC, econHourlyCap, econEventAllowance, economyViolation,
 };

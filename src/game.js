@@ -192,7 +192,7 @@ function defaultState() {
     lastSeen: gameNow(),
     showNames: false,
     mail: { items: [], seeded: false },
-    offlineCapHours: 8,
+    offlineCapHours: OFFLINE_CAP_HOURS,
     pendingOffline: null,
     chestAccMs: 0,
     chestStored: 0,
@@ -266,7 +266,7 @@ function load() {
     if (!S.skins) S.skins = {};
     if (!S.skinEq) S.skinEq = {};
     if (!S.clearedStage) S.clearedStage = {};
-    if (!(S.offlineCapHours > 0)) S.offlineCapHours = 8;
+    if (!(S.offlineCapHours > 0)) S.offlineCapHours = OFFLINE_CAP_HOURS;
     if (!S.pendingOffline || typeof S.pendingOffline !== 'object') S.pendingOffline = null;
     S.chestAccMs = Math.max(0, +S.chestAccMs || 0);
     S.chestStored = Math.max(0, Math.min(CHEST_MAX, S.chestStored|0));
@@ -634,10 +634,10 @@ function hitMob(m, dmg, crit, color) {
 
 function onKill(m) {
   missionAdd('kill', 1);
-  const g = 8 * S.stage;
+  const g = KILL_GOLD_PER_STAGE * S.stage;
   S.gold += g;
   spawnLoot(m.x, m.y, 'gold', g);
-  if (Math.random() < 0.08) {
+  if (Math.random() < KILL_STONE_CHANCE) {
     S.stone += 1;
     spawnLoot(m.x + 10, m.y - 8, 'stone', 1);
   }
@@ -1130,9 +1130,8 @@ function fireBasic(p) {
 
 function stepClearReward() {
   missionAdd('step', 1);
-  S.gold += 30 * S.stage;
-  const baseStone = 1 + Math.floor((S.stage-1)/10);
-  S.stone += baseStone;
+  S.gold += STEP_GOLD_PER_STAGE * S.stage;
+  S.stone += stepStoneOf(S.stage);
   addExp(stepClearExp(S.stage));
 }
 function addExp(n) {
@@ -1143,21 +1142,16 @@ function addExp(n) {
 function bossClearReward() {
   const isChapter = S.step === 20 && isRegionBossStage(S.stage);
   const isMini = S.step === 10;
-  if (isChapter) {
-    S.gold += 5000; S.stone += 80; S.star += 40;
-  } else if (S.step === 20) {
-    S.gold += 800; S.stone += 10; S.star += 8;
-  } else if (isMini) {
-    S.gold += 400; S.stone += 6; S.star += 5;
-  }
+  const r = isChapter ? BOSS_REWARD.region : S.step === 20 ? BOSS_REWARD.stage : isMini ? BOSS_REWARD.mini : null;
+  if (r) { S.gold += r.gold; S.stone += r.stone; S.star += r.star; }
 }
 function stageFirstClearReward(stage) {
   if (!S.clearedStage) S.clearedStage = {};
   if (S.clearedStage[stage]) return;
   S.clearedStage[stage] = true;
   // Documented first-clear bonus so 1,200-step totals stay consistent.
-  S.gold += 80 * stage;
-  S.star += 5;
+  S.gold += FIRST_CLEAR_GOLD_PER_STAGE * stage;
+  S.star += FIRST_CLEAR_STAR;
 }
 
 function markHighest() {
@@ -2724,13 +2718,11 @@ function doEnhance(forceResult) {
 /* ===== gear drops (#33) =====
  * Items carry a grade and an item level; enhancement stays on the slot (rules.js gearStatOf adds the item's base).
  * The odds dialog reads these tables, so the shown numbers match the code. */
-const GEAR_DROP = { normal: 0.004, elite: 0.015, mini: 0.15, stage: 0.25, king: 0.40 };
 const GEAR_GRADE_ODDS = { field: [70, 24, 5.5, 0.5], boss: [40, 40, 16, 4] };  // percent for grades 1..4
 const GEAR_PITY = 40;            // after 40 drops below hero in a row, the next drop is hero or better
 const GEAR_OFFLINE_RATE = 0.5;   // idle reward and chest: half the field rate of normal and elite kills, no bosses
 const GEAR_MAIL_DAYS = 30;
 // Salvage: stone per item, gold per item level.
-const GEAR_SALVAGE = [null, { stone: 2, gold: 10 }, { stone: 6, gold: 30 }, { stone: 20, gold: 80 }, { stone: 60, gold: 200 }];
 const GEAR_DROP_KR = { normal: '일반 몬스터', elite: '엘리트', mini: '중간 보스', stage: '스테이지 보스', king: '왕슬라임' };
 let gearBagSlot = null;   // slot shown in the bag dialog
 
@@ -2806,7 +2798,7 @@ function rollIdleGear(hours, stage, step) {
   return out;
 }
 
-function salvageReward(it) { const t = GEAR_SALVAGE[it.grade]; return { stone: t.stone, gold: t.gold * it.ilv }; }
+const salvageReward = salvageRewardOf;
 function addSalvage(sum, it) { const r = salvageReward(it); sum.gold += r.gold; sum.stone += r.stone; return sum; }
 function bagPush(it, isNew) {
   const item = { uid: ++S.gearSeq, slot: it.slot, grade: it.grade, ilv: it.ilv, locked: false, isNew: !!isNew };
@@ -3605,17 +3597,13 @@ function farmStepForOffline() {
 }
 
 const OFFLINE_MIN_MS = 2 * 60000;
-const OFFLINE_STEPS_PER_HOUR = 100;
-const OFFLINE_STAR_PER_HOUR = 15;
-const CHEST_FILL_MS = 30 * 60000;
-const CHEST_MAX = 4;
 // Rewards for farming already-cleared normal steps for `hours` (offline popup and idle chest share this).
 function idleReward(hours, stage, step) {
   const steps = hours * OFFLINE_STEPS_PER_HOUR;
   return {
     hours, stage, step,
-    gold: Math.floor(steps * 110 * stage),
-    stone: Math.floor(steps * (1 + Math.floor((stage-1)/10))),
+    gold: Math.floor(steps * IDLE_GOLD_PER_STAGE * stage),
+    stone: Math.floor(steps * stepStoneOf(stage)),
     exp: Math.floor(steps * (8+stage)),
     star: Math.floor(hours * OFFLINE_STAR_PER_HOUR),
     doubled: false,
@@ -3634,7 +3622,7 @@ function grantOffline() {
   // Never pay more than the server saw pass since its last save (a forwarded device clock or edited lastSeen).
   const ms = Math.min(now - last, window.__serverSavedAt ? Math.max(0, now - window.__serverSavedAt) : Infinity);
   if (ms < OFFLINE_MIN_MS) return;
-  const hours = Math.min(S.offlineCapHours || 8, ms / 3600000);
+  const hours = Math.min(S.offlineCapHours || OFFLINE_CAP_HOURS, ms / 3600000);
   const { stage, step } = farmStepForOffline();
   S.pendingOffline = idleReward(hours, stage, step);
   // Rolled once and saved with the reward, so reopening the popup never changes the result (#33).
@@ -3737,42 +3725,14 @@ function claimChest() {
 
 
 const MAIL_REWARD_KR = { gold:'골드', stone:'샘빛돌', star:'별 구슬' };
-const MAIL_DAY = 86400000;
 
 function makeSeedMails(now) {
   now = now || gameNow();
-  return [
-    {
-      id: 'open-gold', title: '오픈 기념 선물', sender: '운영팀',
-      message: '여신의 샘이 문을 열었습니다. 모험의 시작을 응원하며 골드를 보냅니다.',
-      rewards: [{ typ:'gold', amount:100000 }],
-      createdAt: now, expireAt: now + 7*MAIL_DAY, claimed: false
-    },
-    {
-      id: 'login-gold', title: '접속 감사 선물', sender: '운영팀',
-      message: '오늘도 찾아 주셔서 고맙습니다. 작은 골드를 보냅니다.',
-      rewards: [{ typ:'gold', amount:50000 }],
-      createdAt: now, expireAt: now + 5*MAIL_DAY, claimed: false
-    },
-    {
-      id: 'week-gold', title: '주간 보상', sender: '운영팀',
-      message: '이번 주 모험을 응원하며 골드를 보냅니다.',
-      rewards: [{ typ:'gold', amount:30000 }],
-      createdAt: now, expireAt: now + 3*MAIL_DAY, claimed: false
-    },
-    {
-      id: 'enhance-stone', title: '강화 지원', sender: '운영팀',
-      message: '장비 강화를 돕기 위해 샘빛돌을 보냅니다.',
-      rewards: [{ typ:'stone', amount:500 }],
-      createdAt: now, expireAt: now + 7*MAIL_DAY, claimed: false
-    },
-    {
-      id: 'wish-star', title: '소원 우물 지원', sender: '운영팀',
-      message: '새로운 동료를 만날 수 있도록 별 구슬을 보냅니다.',
-      rewards: [{ typ:'star', amount:300 }],
-      createdAt: now, expireAt: now + 7*MAIL_DAY, claimed: false
-    }
-  ];
+  return MAIL_SEED.map(m => ({
+    id: m.id, title: m.title, sender: m.sender, message: m.message,
+    rewards: m.rewards.map(r => ({ ...r })),
+    createdAt: now, expireAt: now + m.days*MAIL_DAY, claimed: false
+  }));
 }
 
 function ensureMail() {
@@ -3785,6 +3745,7 @@ function ensureMail() {
 }
 
 function reseedMail() {
+  if (!TEST_MODE) return;
   ensureMail();
   S.mail.items = makeSeedMails();
   S.mail.seeded = true;
@@ -4102,48 +4063,10 @@ function claimAllMail() {
 }
 
 /* ===== missions and attendance (issue #15). Days reset at 00:00 Asia/Seoul, weeks on Monday. ===== */
-const DAILY_MISSIONS = [
-  { id:'kill',    name:'몬스터 처치',      goal:100, reward:{ gold:5000 }, pt:20 },
-  { id:'enhance', name:'장비 강화 시도',   goal:5,   reward:{ stone:20 },  pt:20 },
-  { id:'train',   name:'훈련 레벨 구매',   goal:10,  reward:{ gold:3000 }, pt:20 },
-  { id:'summon',  name:'소원 우물 소환',   goal:1,   reward:{ star:30 },   pt:30 },
-  { id:'step',    name:'스텝 클리어',      goal:10,  reward:{ gold:8000 }, pt:20 },
-  { id:'mail',    name:'우편 받기',        goal:1,   reward:{ gold:2000 }, pt:10 },
-];
-const DAILY_CHESTS = [
-  { pt:50,  reward:{ gold:10000, stone:30 } },
-  { pt:100, reward:{ star:50 } },
-  { pt:120, reward:{ star:80, protect:1 } },
-];
-const WEEKLY_MISSIONS = [
-  { id:'kill',    name:'몬스터 처치',      goal:1000, reward:{ gold:30000 }, pt:20 },
-  { id:'enhance', name:'장비 강화 시도',   goal:30,   reward:{ stone:80 },   pt:20 },
-  { id:'train',   name:'훈련 레벨 구매',   goal:50,   reward:{ gold:20000 }, pt:20 },
-  { id:'summon',  name:'소원 우물 소환',   goal:15,   reward:{ star:100 },   pt:30 },
-  { id:'step',    name:'스텝 클리어',      goal:80,   reward:{ gold:40000 }, pt:20 },
-  { id:'attend',  name:'출석하기',         goal:5,    reward:{ stone:50 },   pt:20, unit:'일' },
-];
-const WEEKLY_CHESTS = [
-  { pt:50,  reward:{ gold:50000, stone:80 } },
-  { pt:100, reward:{ star:150 } },
-  { pt:130, reward:{ star:200, restore:1 } },
-];
-const ATTEND_7 = [
-  { star:80 }, { star:80 }, { star:100, gold:5000 }, { star:100 },
-  { star:120, stone:20 }, { star:150 }, { star:200, protect:1 },
-];
-const ATTEND_MONTH = [
-  { days:7,  reward:{ gold:30000, star:100 } },
-  { days:14, reward:{ stone:80, star:150 } },
-  { days:21, reward:{ star:200, protect:1 } },
-  { days:28, reward:{ star:400, restore:1, safeTicket:1 } },
-];
 const REWARD_KR = { gold:'골드', stone:'샘빛돌', star:'별 구슬', protect:'보호 주문서', restore:'복원석', safeTicket:'안전선 복구권' };
 function rewardText(r) { return Object.keys(r).map(k => REWARD_KR[k] + ' ' + fmt(r[k])).join(' · '); }
 function grantReward(r) { for (const k of Object.keys(r)) S[k] = (S[k]||0) + r[k]; }
 
-function dayShift(day, n) { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
-function weekKeyOf(day) { const dow = (new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7; return dayShift(day, -dow); }   // Monday
 function emptyBoard(defs) { const tasks = {}; for (const d of defs) tasks[d.id] = { p:0, c:false }; return { tasks, points:0, chests:[] }; }
 function ensureMissions() {
   const today = seoulDay(), week = weekKeyOf(today), month = today.slice(0, 7);
@@ -4300,17 +4223,10 @@ function closeMission() {
 }
 
 /* ===== daily boss dungeons (issue #16). Tickets refill at 00:00 Asia/Seoul. ===== */
-const DUNGEON_TICKETS = 2;
 const DUNGEONS = [
   { id:'gold',  name:'골드 던전',     desc:'골드를 많이 얻는 보스 도전입니다.' },
   { id:'stone', name:'샘빛돌 던전',   desc:'강화 재료 샘빛돌을 얻습니다.' },
   { id:'shard', name:'동료 조각 던전', desc:'동료 조각을 얻습니다. 아직 없는 동료의 조각은 모아 두었다가 합류할 때 들어갑니다.' },
-];
-const DUNGEON_DIFFS = [
-  { id:'easy',   name:'초급',   need:0,  ref:5,  time:45, gold:8000,  stone:40,  shard:[[1,2]] },
-  { id:'normal', name:'중급',   need:10, ref:15, time:45, gold:20000, stone:80,  shard:[[2,2]] },
-  { id:'hard',   name:'고급',   need:20, ref:25, time:50, gold:40000, stone:140, shard:[[3,1]] },
-  { id:'master', name:'최상급', need:40, ref:45, time:60, gold:80000, stone:240, shard:[[3,2]], legendChance:0.10 },
 ];
 let dungeonOpen = false;
 const dungeonSel = { gold:'easy', stone:'easy', shard:'easy' };
@@ -4577,6 +4493,8 @@ function bind() {
     if (e.key === 'Escape') { showSettings(false); setBtn.focus(); }
   };
   nameOpt.onchange = () => { S.showNames = nameOpt.checked; save(); };
+  // #67: test tools only in ?test pages. Re-seeding mail paid real currency on every press in live builds.
+  for (const id of ['btn-test-wealth', 'btn-reset-party', 'btn-reseed-mail']) document.getElementById(id).hidden = !TEST_MODE;
   document.getElementById('btn-test-wealth').onclick = (e) => {
     e.stopPropagation();
     applyTestWealth(true);
