@@ -324,11 +324,11 @@ function bossTypeAt(stage, step) {
   const kind = bossKindAt(stage, step);
   return kind === 'king' ? 'kingslime' : (kind === 'mini' ? miniBossType(stage) : (stage >= 15 ? 'wolf' : 'slime'));
 }
-// Region bosses currently spawn with the stage-boss HP multiplier (x11), not MOB_REGION_MUL (x16) from design §13.
-// Kept as-is (behaviour-neutral refactor); tests/balance.test.mjs carries it as a todo for the owner to decide.
+// Region bosses (step 20 of stages 20/40/60) use MOB_REGION_MUL (x16) as design §13 says; they used the
+// stage-boss x11 before the owner's decision on PR #51.
 function bossHpAt(stage, step) {
   const kind = bossKindAt(stage, step), type = bossTypeAt(stage, step);
-  return mobHp(type === 'kingslime' ? 'slime' : type, false, kind === 'king' ? 'stage' : kind, stage, step);
+  return mobHp(type === 'kingslime' ? 'slime' : type, false, kind, stage, step);
 }
 const BOSS_TIME_LIMIT = 30; // campaign boss timer, seconds
 // EXP: each campaign step clear gives 8 + stage; level L needs 20 x L to reach L + 1.
