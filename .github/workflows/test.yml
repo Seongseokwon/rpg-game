@@ -16,3 +16,38 @@ jobs:
       - run: npm run test:cloud
       - run: npm run test:rules
       - run: node --check src/game.js
+
+  playwright:
+    # Playwright 1.55 installs Chromium only on OS images it knows; ubuntu-latest (26.04) is not one.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Install Playwright for Python
+        run: |
+          pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+      - name: index.html matches src (python3 src/pack.py)
+        run: |
+          python3 src/pack.py
+          git diff --exit-code --stat index.html || { echo "::error::index.html is stale; run python3 src/pack.py and commit it"; exit 1; }
+      - name: Gameplay checks
+        env:
+          # Use Playwright's own Chromium, not whatever Chrome the runner image ships.
+          CHROME: playwright
+        run: |
+          failed=""
+          for c in agreed dungeon enhance fixes gacha idle missions relayout summon train vite; do
+            echo "::group::check-$c"
+            python3 "src/check-$c.py" || failed="$failed $c"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "::error::failed checks:$failed"; exit 1; fi
