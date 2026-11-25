@@ -135,6 +135,8 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     if (!activated) throw new Error('offline');
     const remote = await sync.readServer(4);
     syncClock(remote.server_time, remote.save && remote.save.server_saved_at);
+    // Recognize our own page-exit upload whose response never arrived; real conflicts still block.
+    if (remote.save) sync.acknowledgeLanded(remote.save);
     // #50: the first email login on this device carries device-only progress into the account.
     // The source key is never removed; a different server save goes through the conflict dialog below.
     if (newLogin && CloudEmail.isEmailUser(session.user) && !localStorage.getItem(localKey) && !sync.pending()) {

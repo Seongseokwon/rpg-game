@@ -5,6 +5,8 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
   const namespace = `${prefix}:${encodeURIComponent(endpoint)}:${encodeURIComponent(accountId)}`;
   const key = `${namespace}:pending`;
   const metaKey = `${namespace}:meta`;
+  // The last upload whose response has not been handled yet (see acknowledgeLanded).
+  const sentKey = `${namespace}:sent`;
   let inFlight = null;
   let meta;
   try { meta = JSON.parse(storage.getItem(metaKey) || '{}'); } catch { meta = {}; }
@@ -56,7 +58,10 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     const payload = JSON.stringify({ base_revision: meta.revision, save_ver: entry.data.ver, data: entry.data, device_id: entry.deviceId });
     if (new TextEncoder().encode(payload).byteLength > 65536) throw new Error('save_too_large');
     inFlight = (async () => {
-      const r = await fetcher(endpoint, { method: 'POST', headers: await headers(), body: payload, keepalive });
+      const init = { method: 'POST', headers: await headers(), body: payload, keepalive };
+      try { storage.setItem(sentKey, payload); } catch { /* Recognition is best effort; the upload still proceeds. */ }
+      const r = await fetcher(endpoint, init);
+      if (storage.getItem(sentKey) === payload) storage.removeItem(sentKey);
       if (r.status === 409) { const result = await r.json(); return { ...result, status: result.error === 'session_replaced' ? 'session_replaced' : 'conflict' }; }
       if (!r.ok) throw new Error(`cloud_write_${r.status}`);
       const result = await r.json();
@@ -81,6 +86,28 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     meta.revision = revision;
     saveMeta();
   }
+  // A keepalive upload on page exit can land on the server after the page has unloaded, leaving
+  // the queue with a stale revision. Recognize our own landed write and adopt its revision:
+  // - the recorded in-flight upload was applied exactly on top of our revision with the same data;
+  //   any pending snapshot was staged later on this device, so it stays queued on the new revision;
+  // - or the server holds exactly the pending snapshot at a newer revision; the entry is dropped.
+  // Data is compared structurally because the server stores jsonb, which may reorder object keys.
+  function acknowledgeLanded(save) {
+    if (!save || !Number.isSafeInteger(save.revision) || save.revision <= meta.revision) return false;
+    let sent = null;
+    try { sent = JSON.parse(storage.getItem(sentKey) || 'null'); } catch { /* Ignore an unreadable record. */ }
+    const raw = storage.getItem(key);
+    const entry = raw ? pending() : null;
+    const ours = sent && sent.base_revision === meta.revision && save.revision === meta.revision + 1
+      && sameJson(sent.data, save.data) && (sent.device_id ?? null) === (save.device_id ?? null);
+    const same = entry && sameJson(entry.data, save.data) && (entry.deviceId ?? null) === (save.device_id ?? null);
+    if (!ours && !same) return false;
+    meta.revision = save.revision;
+    saveMeta();
+    storage.removeItem(sentKey);
+    if (same && storage.getItem(key) === raw) storage.removeItem(key);
+    return true;
+  }
   function discardPending() { storage.removeItem(key); }
   async function leaderboard(board) {
     const r = await fetcher(`${endpoint}?operation=leaderboard&board=${encodeURIComponent(board)}`, { headers: await headers() });
@@ -93,5 +120,13 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     const result = await r.json().catch(() => ({}));
     return r.ok ? result : { error: result.error || `http_${r.status}`, message: result.message };
   }
-  return { stage, pending, activate, readServer, flush, adoptRevision, rebasePending, discardPending, leaderboard, setNickname, revision: () => meta.revision };
+  return { stage, pending, activate, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, setNickname, revision: () => meta.revision };
+}
+
+function sameJson(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  return ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && sameJson(a[k], b[k]));
 }
