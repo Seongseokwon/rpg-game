@@ -166,7 +166,7 @@ function gameNow() { return Date.now() + (window.__clockOffset || 0); }
 
 function defaultState() {
   const gear = {};
-  for (const s of SLOTS) gear[s] = { lv: 0, broken: false, pity: 0, extra: 0 };
+  for (const s of SLOTS) gear[s] = { lv: 0, broken: false, pity: 0, extra: 0, item: null };
   return {
     gold: 0, stone: 0, star: 0, protect: 0, restore: 0, plusTicket: 0,
     level: 5, exp: 0,
@@ -196,6 +196,10 @@ function defaultState() {
     pendingOffline: null,
     chestAccMs: 0,
     chestStored: 0,
+    bag: [],            // dropped gear not equipped (#33); equipped items live on S.gear[slot].item
+    gearSeq: 0,
+    gearDropPity: 0,
+    gearOpt: { autoEquip: true, autoSalvage: 0 },
   };
 }
 
@@ -268,6 +272,7 @@ function load() {
     S.plusTicket = Math.max(0, S.plusTicket|0);
     for (const s of SLOTS) S.gear[s].extra = Math.max(0, +S.gear[s].extra || 0); // saves before #31 start at 0
     for (const s of SLOTS) S.gear[s].pity = Math.max(0, Math.floor(+S.gear[s].pity) || 0); // a missing pity would turn g.pity++ into NaN (#59)
+    ensureGear(); // saves from before #33 wear the plain starter piece on every slot
     ensureTrain();
     ensureSkins();
     for (const skin of SKINS) if (!S.owned[skin.hero]) {
@@ -285,6 +290,7 @@ function load() {
     S = defaultState();
     applyTestWealth(false);
     ensureMail();
+    ensureGear();
     if (!saveTooNew && raw) {
       try {
         localStorage.setItem(SAVE_KEY + '-corrupt-' + Date.now(), raw);
@@ -549,7 +555,7 @@ function spawnWave() {
     const name = kind === 'king' ? '왕슬라임' : (kind === 'mini' ? '중간 보스' : '스테이지 보스');
     const hp = bossHpAt(stage, step);
     mobs.push(makeMob({
-      type: type === 'kingslime' ? 'kingslime' : type, elite: false, boss: true, name,
+      type: type === 'kingslime' ? 'kingslime' : type, elite: false, boss: true, kind, name,
       hp, maxhp: hp, homeX: 338, y: groundY(0.58), scale: depthScale(0.58), groundT: 0.58, atkCd: 1.2, speed: 110,
     }));
     const adds = 1 + (Math.random() < 0.5 ? 1 : 0);
@@ -633,13 +639,19 @@ function onKill(m) {
     S.stone += 1;
     spawnLoot(m.x + 10, m.y - 8, 'stone', 1);
   }
+  if (!battle.dungeon) {   // dungeon bosses do not drop gear (#33)
+    const kind = m.boss ? m.kind : (m.elite ? 'elite' : 'normal');
+    const drop = rollKillDrop(kind, S.stage, kind === 'king' && !(S.clearedStage && S.clearedStage[S.stage]));
+    if (drop) onGearDrop(drop, m.x, m.y);
+  }
 }
 
 function addFloat(x, y, n, crit) {
   battle.floats.push({ x, y, n, crit, t: 0, vy: -28 });
 }
-function spawnLoot(x, y, typ, amt) {
-  battle.loots.push({ x, y, typ, amt, t: 0, delay: Math.random()*0.15 });
+function spawnLoot(x, y, typ, amt, item) {
+  // Gear stands in a grade-coloured light pillar before it flies to the enhance tab.
+  battle.loots.push({ x, y, typ, amt, item, t: 0, delay: Math.random()*0.15, hold: typ === 'gear' ? 1.2 : 0 });
 }
 function addPart(p) { battle.parts.push(p); }
 
@@ -953,14 +965,8 @@ function maybeWalkDust(dt) {
 
 const ATK_PERIOD = { roro: 1.0, haneul: 0.7, miri: 1.4, tani: 1.8 };
 const ATK_RANGE  = { roro: 365, haneul: 430, miri: 400, tani: 350 };
-const MARK_COL   = { roro: '#ffe37a', haneul: '#8ad8ff', miri: '#d09cff', tani: '#ffb050' };
 function atkPeriodOf(id) { return (HEROES[id] && HEROES[id].period) || ATK_PERIOD[id] || 1; }
 function atkRangeOf(id) { return (HEROES[id] && HEROES[id].range) || ATK_RANGE[id] || 360; }
-function markCol(id) {
-  if (MARK_COL[id]) return MARK_COL[id];
-  const el = HEROES[id] && HEROES[id].el;
-  return { '빛':'#ffe37a', '불':'#ffb050', '얼음':'#a8e4ff', '번개':'#8ad8ff' }[el] || '#ffe37a';
-}
 
 function atkPeriod(p) {
   const st = playerStats();
@@ -1397,8 +1403,8 @@ function updateBattle(dt) {
   const lootTo = battle.loots.length ? lootTargets() : null;
   for (const l of battle.loots) {
     l.t += dt;
-    const { x: tx, y: ty } = lootTo[l.typ==='gold' ? 'gold' : 'stone'];
-    const k = Math.min(1, Math.max(0, (l.t - l.delay) / 0.7));
+    const { x: tx, y: ty } = lootTo[l.typ==='gear' ? 'gear' : l.typ==='gold' ? 'gold' : 'stone'];
+    const k = Math.min(1, Math.max(0, (l.t - l.delay - l.hold) / 0.7));
     const e = k*k;
     l.cx = l.x + (tx - l.x) * e;
     l.cy = l.y + (ty - l.y) * e - Math.sin(k*Math.PI)*40;
@@ -1420,7 +1426,7 @@ function lootTargets() {
     const r = document.getElementById(id).getBoundingClientRect();
     return { x: (r.left + r.width/2 - fw.left) * k, y: (r.top + r.height/2 - fw.top) * k - yOff };
   };
-  return { gold: at('cur-gold'), stone: at('cur-stone') };
+  return { gold: at('cur-gold'), stone: at('cur-stone'), gear: at('nav-enhance-btn') };
 }
 
 /* ===== canvas render ===== */
@@ -1682,33 +1688,6 @@ function draw() {
       }
     }
   }
-  const marked = new Set();
-  for (const p of battle.party) {
-    const m = p.target;
-    if (!m || m.hp <= 0 || marked.has(m._id)) continue;
-    marked.add(m._id);
-    const mh = mobH(m) * sx / 2 * (m.scale||1);
-    const mx = X(m.x), my = Y(m.y);
-    ctx.save();
-    ctx.strokeStyle = markCol(p.id);
-    ctx.fillStyle = markCol(p.id);
-    ctx.globalAlpha = 0.85;
-    const u = sx;
-    ctx.lineWidth = 2 * u;
-    const ty = my - mh - 12*u;
-    ctx.beginPath();
-    ctx.moveTo(mx, ty + 10*u);
-    ctx.lineTo(mx - 9*u, ty);
-    ctx.lineTo(mx + 9*u, ty);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(mx, my, 18*u, 0, 7);
-    ctx.globalAlpha = 0.35;
-    ctx.stroke();
-    ctx.restore();
-  }
-
   // particles
   for (const p of battle.parts) {
     const k = p.t / p.life;
@@ -1875,11 +1854,47 @@ function draw() {
   // loot
   for (const l of battle.loots) {
     if (l.t < l.delay) continue;
+    if (l.typ === 'gear') { drawGearLoot(ctx, l, X, Y, sx); continue; }
     const im = l.typ==='gold' ? imgs.gold : imgs.stone;
     if (im) ctx.drawImage(im, X(l.cx)-16, Y(l.cy)-16, 32*sx/2, 32*sx/2);
   }
 
   ctx.restore();
+}
+
+const GEAR_GLOW = [null, '#dfe8e2', '#5aa8ff', '#c070ff', '#ffd040'];
+function drawGearLoot(ctx, l, X, Y, sx) {
+  const it = l.item, col = GEAR_GLOW[it.grade];
+  const held = Math.min(1, (l.t - l.delay) / Math.max(0.01, l.hold));
+  const flying = l.t - l.delay > l.hold;
+  const x = X(l.cx), y = Y(l.cy), u = sx / 2;
+  if (!flying) {
+    // light pillar: taller and brighter by grade; fades as the item lifts off
+    const h = (130 + it.grade * 45) * u, w = (18 + it.grade * 7) * u;
+    const a = Math.sin(Math.PI * Math.min(1, held * 1.1)) * (0.35 + it.grade * 0.13);
+    const gr = ctx.createLinearGradient(0, y - h, 0, y + 8 * u);
+    gr.addColorStop(0, col + '00'); gr.addColorStop(0.7, col); gr.addColorStop(1, col + '00');
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = gr;
+    ctx.fillRect(x - w / 2, y - h, w, h + 8 * u);
+    if (it.grade >= 3) {
+      ctx.beginPath(); ctx.ellipse(x, y + 4 * u, w * 1.6, w * 0.45, 0, 0, Math.PI * 2);
+      ctx.fillStyle = col; ctx.fill();
+    }
+    ctx.restore();
+  }
+  const bob = flying ? 0 : Math.sin(l.t * 6) * 3 * u - 18 * u * Math.min(1, held * 3);
+  const r = 24 * u;
+  ctx.save();
+  ctx.shadowColor = col; ctx.shadowBlur = (6 + it.grade * 5) * u;
+  ctx.beginPath(); ctx.arc(x, y + bob, r, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff8e8'; ctx.fill();
+  ctx.lineWidth = 3 * u; ctx.strokeStyle = col; ctx.stroke();
+  ctx.restore();
+  const im = imgs[it.slot];
+  if (im) ctx.drawImage(im, x - r * 0.8, y + bob - r * 0.8, r * 1.6, r * 1.6);
 }
 
 function skillIconSpec(id) {
@@ -1989,7 +2004,8 @@ function renderUI() {
     skill.style.setProperty('--cooldown', Math.min(100, 100 * remain / skillDef(id).cd) + '%');
   });
 
-  if (!enhFx) renderEnhance();
+  // Hidden panes skip their 15/s rebuild; setTab() calls renderUI() so a pane is fresh when it opens (#59 A-8).
+  if (S.tab==='enhance' && !enhFx) renderEnhance();
   if (S.tab==='party' && !starFx) renderPartyPane();
   renderSummon();
   renderMission();
@@ -2078,7 +2094,18 @@ function renderEnhance() {
     el.setAttribute('aria-pressed', S.selSlot===s);
     el.classList.toggle('broken', S.gear[s].broken);
     el.querySelector('.plus').textContent = (S.gear[s].broken?'파손 ':'') + '+' + S.gear[s].lv;
+    const it = S.gear[s].item;
+    for (let g = 1; g <= 4; g++) el.classList.toggle('g' + g, !!it && it.grade === g);
+    el.classList.toggle('has-new', gearNewCount(s) > 0);
+    el.setAttribute('aria-label', SLOT_KR[s] + ' +' + S.gear[s].lv + (it ? ', ' + GEAR_GRADES[it.grade].name + ' 장비 Lv.' + it.ilv : '') + (gearNewCount(s) ? ', 새 장비 있음' : ''));
   }
+  const worn = equippedItem(S.selSlot);
+  document.getElementById('enh-item-name').textContent = worn ? gearItemName(worn) : '무광의 기본 ' + SLOT_KR[S.selSlot];
+  document.getElementById('enh-item-name').className = worn ? 'g' + worn.grade : '';
+  document.getElementById('enh-item-stat').textContent = worn ? SLOT_STAT_KR[S.selSlot] + ' +' + fmtSlotStat(S.selSlot, itemStat(worn)) + ' (강화와 별도)' : '사냥하면 장비가 떨어집니다';
+  const bagBtn = document.getElementById('btn-gear-bag');
+  bagBtn.querySelector('span').textContent = '장비 가방 ' + S.bag.length + '/' + GEAR_BAG_MAX;
+  bagBtn.classList.toggle('dot', gearNewCount() > 0);
   const g = S.gear[S.selSlot];
   const lv = g.lv;
   const t = Math.min(25, lv+1);
@@ -2110,7 +2137,7 @@ function renderEnhance() {
     if (o.d||o.x) msg += '  ·  하락 ' + pc(o.d) + '  ·  파괴 ' + pc(o.x);
     if (pity) msg += '  ·  천장 ' + S.gear[S.selSlot].pity + '/' + pity;
     if (plusBox.checked) msg += '  ·  플러스권: 성공 시 ' + SLOT_STAT_KR[S.selSlot] + ' +' + fmtSlotStat(S.selSlot, plusGain(S.selSlot, lv, t)) + ' 추가';
-    if (o.x) msg += '  ·  파괴되면 +1로 돌아가고 플러스권 추가 능력치도 사라집니다';
+    if (o.x) msg += '  ·  파괴되면 +1로 돌아가고 플러스권 추가 능력치도 사라집니다. 장비의 등급과 기본 능력치는 유지됩니다';
     document.getElementById('enh-chance').textContent = msg;
     document.getElementById('enh-cost').innerHTML =
       '<img alt=""> 샘빛돌 ' + fmt(row.stone) + '  +  <img alt=""> 골드 ' + fmt(row.gold);
@@ -2657,7 +2684,7 @@ function showEnhanceResult() {
     '<div class="pair'+(down?' down':'')+'"><span>'+SLOT_STAT_KR[plan.slot]+'</span><span>'+fmtSlotStat(plan.slot, plan.beforeStat)+' → <b>'+fmtSlotStat(plan.slot, plan.afterStat)+'</b></span></div>' +
     (plan.result === 'great' ? '<p>대성공: ' + (plan.afterLv - plan.beforeLv) + '단계 상승 · ' + SLOT_STAT_KR[plan.slot] + ' +' + fmtSlotStat(plan.slot, plan.afterStat - plan.beforeStat) + (MS_LV.some(lv => lv > plan.beforeLv && lv <= plan.afterLv) ? ' · 강화 마일스톤 달성!' : '') + '</p>' : '') +
     (plan.extra ? '<p>강화 플러스권 추가 ' + SLOT_STAT_KR[plan.slot] + ' +' + fmtSlotStat(plan.slot, plan.extra) + '</p>' : '') +
-    (plan.result === 'break' ? '<p>장비가 파괴되어 +1로 돌아갔습니다. 플러스권 추가 능력치도 사라졌습니다.</p>' : '');
+    (plan.result === 'break' ? '<p>장비가 파괴되어 +1로 돌아갔습니다. 플러스권 추가 능력치도 사라졌습니다. 장비의 등급과 기본 능력치는 유지됩니다.</p>' : '');
   const act = document.getElementById('enh-actions');
   act.innerHTML = '';
   const b = document.createElement('button');
@@ -2686,6 +2713,277 @@ function doEnhance(forceResult) {
   if (!plan) return;
   if (!forceResult) missionAdd('enhance', 1);   // a real roll that spent materials
   startEnhanceFx(plan);
+}
+
+/* ===== gear drops (#33) =====
+ * Items carry a grade and an item level; enhancement stays on the slot (rules.js gearStatOf adds the item's base).
+ * The odds dialog reads these tables, so the shown numbers match the code. */
+const GEAR_DROP = { normal: 0.004, elite: 0.015, mini: 0.15, stage: 0.25, king: 0.40 };
+const GEAR_GRADE_ODDS = { field: [70, 24, 5.5, 0.5], boss: [40, 40, 16, 4] };  // percent for grades 1..4
+const GEAR_PITY = 40;            // after 40 drops below hero in a row, the next drop is hero or better
+const GEAR_OFFLINE_RATE = 0.5;   // idle reward and chest: half the field rate of normal and elite kills, no bosses
+const GEAR_MAIL_DAYS = 30;
+// Salvage: stone per item, gold per item level.
+const GEAR_SALVAGE = [null, { stone: 2, gold: 10 }, { stone: 6, gold: 30 }, { stone: 20, gold: 80 }, { stone: 60, gold: 200 }];
+const GEAR_DROP_KR = { normal: '일반 몬스터', elite: '엘리트', mini: '중간 보스', stage: '스테이지 보스', king: '왕슬라임' };
+let gearBagSlot = null;   // slot shown in the bag dialog
+
+function gearItemName(it) { return GEAR_GRADES[it.grade].name + ' ' + SLOT_KR[it.slot] + ' Lv.' + it.ilv; }
+function itemStat(it) { return it ? gearItemStat(it.slot, it.grade, it.ilv) : 0; }
+function equippedItem(slot) { const it = S.gear[slot].item; return it ? { slot, grade: it.grade, ilv: it.ilv } : null; }
+function bagFull() { return S.bag.length >= GEAR_BAG_MAX; }
+
+// Repairs gear fields on load: unknown or malformed items are dropped, never guessed.
+function ensureGear() {
+  if (!Array.isArray(S.bag)) S.bag = [];
+  S.bag = S.bag.filter(it => validGearItem(it) && SLOTS.includes(it.slot)).slice(0, GEAR_BAG_MAX);
+  let seq = Math.max(0, Math.floor(+S.gearSeq) || 0);
+  const seen = new Set();
+  for (const it of S.bag) {
+    if (!Number.isInteger(it.uid) || it.uid <= 0 || seen.has(it.uid)) it.uid = 0;
+    else { seen.add(it.uid); seq = Math.max(seq, it.uid); }
+    it.locked = !!it.locked; it.isNew = !!it.isNew;
+  }
+  for (const it of S.bag) if (!it.uid) { it.uid = ++seq; }
+  S.gearSeq = seq;
+  for (const s of SLOTS) {
+    const it = S.gear[s].item;
+    S.gear[s].item = validGearItem(it) ? { grade: it.grade, ilv: it.ilv } : null;
+  }
+  S.gearDropPity = Math.max(0, Math.min(GEAR_PITY, Math.floor(+S.gearDropPity) || 0));
+  const o = S.gearOpt && typeof S.gearOpt === 'object' ? S.gearOpt : {};
+  S.gearOpt = { autoEquip: o.autoEquip !== false, autoSalvage: [0, 1, 2].includes(o.autoSalvage) ? o.autoSalvage : 0 };
+}
+
+// Pure: grade for a uniform roll u in [0,1) from a percent table, restricted to grades >= lo.
+function gearGradeFrom(odds, lo, u) {
+  let total = 0;
+  for (let g = lo; g <= 4; g++) total += odds[g - 1];
+  let acc = 0;
+  for (let g = lo; g <= 4; g++) { acc += odds[g - 1] / total; if (u < acc) return g; }
+  return 4;
+}
+function rollGearGrade(table, minGrade, u = Math.random()) {
+  let lo = minGrade || 1;
+  if (S.gearDropPity >= GEAR_PITY) lo = Math.max(lo, 3);
+  const grade = gearGradeFrom(GEAR_GRADE_ODDS[table], lo, u);
+  S.gearDropPity = grade >= 3 ? 0 : S.gearDropPity + 1;
+  return grade;
+}
+function rollGearItem(table, stage, minGrade) {
+  return { slot: SLOTS[Math.floor(Math.random() * SLOTS.length)], grade: rollGearGrade(table, minGrade), ilv: Math.max(1, Math.min(GEAR_ILV_MAX, stage)) };
+}
+// One kill drops at most one item. The first kill of a region's king slime always drops rare or better.
+function rollKillDrop(kind, stage, kingFirst) {
+  if (kind === 'king' && kingFirst) return rollGearItem('boss', stage, 2);
+  if (!(Math.random() < GEAR_DROP[kind])) return null;
+  return rollGearItem(kind === 'normal' || kind === 'elite' ? 'field' : 'boss', stage, 1);
+}
+
+// Expected idle drops per farmed step, from the same wave sizes and elite odds the field uses.
+function idleGearPerStep(stage, step) {
+  const mix = mixFor(stage);
+  let e = 0;
+  for (let w = 1; w <= 3; w++) {
+    let p = eliteChance(step, w);
+    if (mix.eliteMix) p += (1 - p) * mix.eliteMix;
+    if (stage <= 2) p = 0;
+    e += waveCount(step, w) * ((1 - p) * GEAR_DROP.normal + p * GEAR_DROP.elite);
+  }
+  return e * GEAR_OFFLINE_RATE;
+}
+function rollIdleGear(hours, stage, step) {
+  const mean = hours * OFFLINE_STEPS_PER_HOUR * idleGearPerStep(stage, step);
+  const n = Math.min(200, Math.floor(mean) + (Math.random() < mean % 1 ? 1 : 0));
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(rollGearItem('field', stage, 1));
+  return out;
+}
+
+function salvageReward(it) { const t = GEAR_SALVAGE[it.grade]; return { stone: t.stone, gold: t.gold * it.ilv }; }
+function addSalvage(sum, it) { const r = salvageReward(it); sum.gold += r.gold; sum.stone += r.stone; return sum; }
+function bagPush(it, isNew) {
+  const item = { uid: ++S.gearSeq, slot: it.slot, grade: it.grade, ilv: it.ilv, locked: false, isNew: !!isNew };
+  S.bag.push(item);
+  return item;
+}
+function mailGear(it) {
+  ensureMail();
+  const now = gameNow();
+  S.mail.items.push({
+    id: 'gear-' + (++S.gearSeq), title: '장비 보관', sender: '장비 가방',
+    message: '가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.',
+    rewards: [{ typ: 'gear', item: { slot: it.slot, grade: it.grade, ilv: it.ilv } }],
+    createdAt: now, expireAt: now + GEAR_MAIL_DAYS * MAIL_DAY, claimed: false,
+  });
+}
+// Stores a new item: auto-equip if better, then auto-salvage, the bag, or (bag full) salvage common/rare
+// and mail hero/legend. Returns what happened; `salvage` is already paid out.
+function storeGear(drop) {
+  const res = { item: drop, equipped: false, salvage: { gold: 0, stone: 0 }, salvaged: 0, mailed: 0, bagged: 0 };
+  let it = drop, isNew = true;
+  if (S.gearOpt.autoEquip && itemStat(drop) > itemStat(equippedItem(drop.slot))) {
+    const old = equippedItem(drop.slot);
+    S.gear[drop.slot].item = { grade: drop.grade, ilv: drop.ilv };
+    res.equipped = true;
+    if (!old) return res;
+    it = old; isNew = false;
+  }
+  if (it.grade <= S.gearOpt.autoSalvage) { addSalvage(res.salvage, it); res.salvaged++; }
+  else if (!bagFull()) { bagPush(it, isNew); res.bagged++; }
+  else if (it.grade <= 2) { addSalvage(res.salvage, it); res.salvaged++; }
+  else { mailGear(it); res.mailed++; }
+  S.gold += res.salvage.gold; S.stone += res.salvage.stone;
+  return res;
+}
+function storeGearList(list) {
+  const sum = { count: list.length, equipped: 0, salvaged: 0, mailed: 0, gold: 0, stone: 0, best: null, grades: [0, 0, 0, 0, 0] };
+  for (const it of list) {
+    const r = storeGear(it);
+    sum.equipped += r.equipped ? 1 : 0; sum.salvaged += r.salvaged; sum.mailed += r.mailed;
+    sum.gold += r.salvage.gold; sum.stone += r.salvage.stone; sum.grades[it.grade]++;
+    if (!sum.best || it.grade > sum.best.grade || (it.grade === sum.best.grade && itemStat(it) > itemStat(sum.best))) sum.best = it;
+  }
+  return sum;
+}
+function gearSummaryText(sum) {
+  if (!sum || !sum.count) return '';
+  const bits = ['장비 ' + sum.count + '개'];
+  if (sum.equipped) bits.push(sum.equipped + '개 자동 장착');
+  if (sum.salvaged) bits.push(sum.salvaged + '개 분해');
+  if (sum.mailed) bits.push(sum.mailed + '개 우편 보관');
+  return bits.join(' · ');
+}
+
+function onGearDrop(drop, x, y) {
+  const res = storeGear(drop);
+  spawnLoot(x, y - 6, 'gear', 0, drop);
+  if (drop.grade >= 3) battle.shake = Math.max(battle.shake, drop.grade >= 4 ? 0.45 : 0.25);
+  gearNote(drop, res);
+  save();
+}
+function gearNote(drop, res) {
+  const box = document.getElementById('gear-notes');
+  if (!box) return;
+  const el = document.createElement('div');
+  el.className = 'gear-note g' + drop.grade;
+  const tail = res.equipped ? '자동 장착' : res.salvaged ? '분해됨' : res.mailed ? '우편 보관' : '획득';
+  el.innerHTML = `<img src="${ART[drop.slot] || ''}" alt=""><span>${gearItemName(drop)}</span><b>${tail}</b>`;
+  box.appendChild(el);
+  while (box.childElementCount > 3) box.firstElementChild.remove();
+  setTimeout(() => el.classList.add('out'), drop.grade >= 3 ? 3600 : 2200);
+  setTimeout(() => el.remove(), drop.grade >= 3 ? 4000 : 2600);
+}
+
+function equipFromBag(uid) {
+  const i = S.bag.findIndex(it => it.uid === uid);
+  if (i < 0) return false;
+  const it = S.bag[i];
+  const old = equippedItem(it.slot);
+  S.gear[it.slot].item = { grade: it.grade, ilv: it.ilv };
+  S.bag.splice(i, 1);
+  if (old) bagPush(old, false);
+  save(); renderUI(); renderGearBag();
+  return true;
+}
+function unequipGear(slot) {
+  const old = equippedItem(slot);
+  if (!old) return false;
+  if (bagFull()) { toast('가방이 가득 찼습니다'); return false; }
+  S.gear[slot].item = null;
+  bagPush(old, false);
+  save(); renderUI(); renderGearBag();
+  return true;
+}
+function toggleGearLock(uid) {
+  const it = S.bag.find(x => x.uid === uid);
+  if (!it) return;
+  it.locked = !it.locked;
+  save(); renderGearBag();
+}
+function salvageItems(items) {
+  const sum = { gold: 0, stone: 0 };
+  const ids = new Set(items.filter(it => !it.locked).map(it => it.uid));
+  if (!ids.size) return null;
+  for (const it of S.bag) if (ids.has(it.uid)) addSalvage(sum, it);
+  S.bag = S.bag.filter(it => !ids.has(it.uid));
+  S.gold += sum.gold; S.stone += sum.stone;
+  save();
+  toast('장비 ' + ids.size + '개 분해: 골드 ' + fmt(sum.gold) + ' · 샘빛돌 ' + fmt(sum.stone));
+  renderUI(); renderGearBag();
+  return { n: ids.size, ...sum };
+}
+function salvageOne(uid) { const it = S.bag.find(x => x.uid === uid); return it ? salvageItems([it]) : null; }
+function salvageUpTo(maxGrade) { return salvageItems(S.bag.filter(it => it.grade <= maxGrade && !it.locked)); }
+function gearNewCount(slot) { return S.bag.filter(it => it.isNew && (!slot || it.slot === slot)).length; }
+
+function fmtGearDelta(slot, d) {
+  if (Math.abs(d) < 1e-9) return '<span class="gd same">같음</span>';
+  return `<span class="gd ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${fmtSlotStat(slot, Math.abs(d))}</span>`;
+}
+function gearCardHtml(it, equipped) {
+  const stat = itemStat(it);
+  const d = equipped ? 0 : stat - itemStat(equippedItem(it.slot));
+  const btns = equipped
+    ? `<button type="button" data-unequip="${it.slot}">해제</button>`
+    : `<button type="button" class="eq" data-equip="${it.uid}">장착</button><button type="button" data-lock="${it.uid}" aria-pressed="${it.locked}">${it.locked ? '잠금 해제' : '잠금'}</button><button type="button" data-salvage="${it.uid}"${it.locked ? ' disabled' : ''}>분해</button>`;
+  return `<li class="gear-card g${it.grade}${equipped ? ' worn' : ''}">
+    <span class="gico"><img src="${ART[it.slot] || ''}" alt="">${it.isNew && !equipped ? '<i class="gnew">NEW</i>' : ''}${it.locked ? '<i class="glock" aria-label="잠김"></i>' : ''}</span>
+    <span class="ginfo"><b>${equipped ? '장착 중 · ' : ''}${gearItemName(it)}</b><small>${SLOT_STAT_KR[it.slot]} +${fmtSlotStat(it.slot, stat)} ${equipped ? '' : fmtGearDelta(it.slot, d)}</small></span>
+    <span class="gbtn">${btns}</span>
+  </li>`;
+}
+function renderGearBag() {
+  const dlg = document.getElementById('gear-bag');
+  if (!dlg || !dlg.open) return;
+  const slot = gearBagSlot || S.selSlot;
+  document.getElementById('gear-bag-count').textContent = S.bag.length + ' / ' + GEAR_BAG_MAX;
+  document.querySelectorAll('#gear-bag-tabs button').forEach(b => {
+    const on = b.dataset.gslot === slot;
+    b.setAttribute('aria-selected', on); b.classList.toggle('on', on);
+    b.classList.toggle('dot', gearNewCount(b.dataset.gslot) > 0);
+  });
+  const worn = equippedItem(slot);
+  const items = S.bag.filter(it => it.slot === slot).sort((a, b) => itemStat(b) - itemStat(a) || b.uid - a.uid);
+  const list = document.getElementById('gear-bag-list');
+  list.innerHTML = (worn ? gearCardHtml(worn, true) : `<li class="gear-card worn base"><span class="gico"><img src="${ART[slot] || ''}" alt=""></span><span class="ginfo"><b>장착 중 · 무광의 기본 ${SLOT_KR[slot]}</b><small>기본 능력치 없음</small></span></li>`)
+    + (items.length ? items.map(it => gearCardHtml(it, false)).join('') : `<li class="gear-empty">보유한 ${josa(SLOT_KR[slot], '이', '가')} 없습니다. 사냥하면 떨어집니다.</li>`);
+  list.querySelectorAll('[data-equip]').forEach(b => b.onclick = () => equipFromBag(+b.dataset.equip));
+  list.querySelectorAll('[data-unequip]').forEach(b => b.onclick = () => unequipGear(b.dataset.unequip));
+  list.querySelectorAll('[data-lock]').forEach(b => b.onclick = () => toggleGearLock(+b.dataset.lock));
+  list.querySelectorAll('[data-salvage]').forEach(b => b.onclick = () => salvageOne(+b.dataset.salvage));
+  document.getElementById('gear-auto-equip').checked = S.gearOpt.autoEquip;
+  document.getElementById('gear-auto-salvage').value = String(S.gearOpt.autoSalvage);
+  document.getElementById('gear-pity').textContent = '영웅 이상 천장 ' + S.gearDropPity + '/' + GEAR_PITY;
+}
+function openGearBag(slot) {
+  gearBagSlot = slot || S.selSlot;
+  const dlg = document.getElementById('gear-bag');
+  const odds = document.getElementById('gear-odds-body');
+  if (!odds.childElementCount) odds.innerHTML = gearOddsHtml();
+  if (!dlg.open) dlg.showModal();
+  renderGearBag();
+}
+// Leaving the dialog (or switching its tab) marks what was seen as no longer new.
+function seeGearSlot(slot) {
+  let changed = false;
+  for (const it of S.bag) if (it.slot === slot && it.isNew) { it.isNew = false; changed = true; }
+  if (changed) save(false);
+}
+function closeGearBag() {
+  const dlg = document.getElementById('gear-bag');
+  seeGearSlot(gearBagSlot || S.selSlot);
+  if (dlg.open) dlg.close();
+  renderUI();
+}
+function gearOddsHtml() {
+  const g = n => `<span class="rb r${n}">${GEAR_GRADES[n].name}</span>`;
+  const pc = v => (Math.round(v * 100) / 100) + '%';
+  return `<table class="odds"><thead><tr><th>처치 대상</th><th>드롭 확률</th></tr></thead><tbody>`
+    + Object.keys(GEAR_DROP).map(k => `<tr><td>${GEAR_DROP_KR[k]}</td><td>${k === 'king' ? '첫 처치 100% (희귀 이상), 이후 ' + pc(GEAR_DROP[k] * 100) : pc(GEAR_DROP[k] * 100)}</td></tr>`).join('')
+    + `</tbody></table><table class="odds"><thead><tr><th>등급</th><th>일반·엘리트</th><th>보스</th><th>능력치</th></tr></thead><tbody>`
+    + [1, 2, 3, 4].map(n => `<tr><td>${g(n)}</td><td>${pc(GEAR_GRADE_ODDS.field[n - 1])}</td><td>${pc(GEAR_GRADE_ODDS.boss[n - 1])}</td><td>×${GEAR_GRADES[n].mul}</td></tr>`).join('')
+    + `</tbody></table><ul class="odds-notes"><li>부위는 여섯 부위 중 하나가 같은 확률로 정해집니다.</li><li>영웅 이상이 아닌 장비가 ${GEAR_PITY}번 이어지면 다음 장비는 영웅 이상입니다.</li><li>자리 비움 보상과 방치 상자에서는 일반·엘리트 확률의 ${GEAR_OFFLINE_RATE * 100}%로 떨어지고, 2배 받기는 장비 개수에 적용되지 않습니다.</li><li>장비 레벨은 떨어진 스테이지 번호입니다. 강화 단계는 부위에 남아 장비를 바꿔도 그대로입니다.</li></ul>`;
 }
 
 function hasBatchim(word) {
@@ -3252,6 +3550,7 @@ function idleReward(hours, stage, step) {
 function grantIdle(r) {
   S.gold += r.gold; S.stone += r.stone; S.star += r.star;
   addExp(r.exp);
+  return storeGearList(Array.isArray(r.gear) ? r.gear.filter(it => validGearItem(it) && SLOTS.includes(it.slot)) : []);
 }
 function grantOffline() {
   if (S.pendingOffline) { showOfflineModal(); return; }
@@ -3264,12 +3563,21 @@ function grantOffline() {
   const hours = Math.min(S.offlineCapHours || 8, ms / 3600000);
   const { stage, step } = farmStepForOffline();
   S.pendingOffline = idleReward(hours, stage, step);
+  // Rolled once and saved with the reward, so reopening the popup never changes the result (#33).
+  S.pendingOffline.gear = rollIdleGear(hours, stage, step);
   save();
   showOfflineModal();
 }
 function idleRewardHtml(r) {
   const row = (art, label, v) => `<li><img src="${ART[art]||''}" alt=""><span>${label}</span><b>${fmt(v)}</b></li>`;
-  return `<ul class="idle-rewards">${row('gold','골드',r.gold)}${row('stone','샘빛돌',r.stone)}${row('star','별 구슬',r.star)}${row('exp','경험치',r.exp)}</ul>`;
+  const gear = Array.isArray(r.gear) ? r.gear : [];
+  let gearRow = '';
+  if (gear.length) {
+    const best = gear.reduce((a, b) => b.grade > a.grade ? b : a);
+    const counts = [4, 3, 2, 1].filter(g => gear.some(it => it.grade === g)).map(g => GEAR_GRADES[g].name + ' ' + gear.filter(it => it.grade === g).length).join(' · ');
+    gearRow = `<li class="idle-gear g${best.grade}"><img src="${ART[best.slot]||''}" alt=""><span>획득 장비<small>${counts}</small></span><b>${gear.length}개</b></li>`;
+  }
+  return `<ul class="idle-rewards">${row('gold','골드',r.gold)}${row('stone','샘빛돌',r.stone)}${row('star','별 구슬',r.star)}${row('exp','경험치',r.exp)}${gearRow}</ul>`;
 }
 function showOfflineModal() {
   const r = S.pendingOffline;
@@ -3284,12 +3592,12 @@ function showOfflineModal() {
 function claimOffline() {
   const r = S.pendingOffline;
   if (!r) return;
-  grantIdle(r);
+  const gear = grantIdle(r);
   S.pendingOffline = null;
   S.lastSeen = gameNow();
   save();
   document.getElementById('offline-modal').close();
-  toast('자리 비움 보상을 받았습니다');
+  toast('자리 비움 보상을 받았습니다' + (gear.count ? ' · ' + gearSummaryText(gear) : ''));
   renderUI();
 }
 // Ad slot only: no SDK yet. Succeeds instantly in ?test builds.
@@ -3344,11 +3652,12 @@ function claimChest() {
   const { stage, step } = farmStepForOffline();
   const r = idleReward(0.5 * n, stage, step);
   r.star = n * Math.floor(0.5 * OFFLINE_STAR_PER_HOUR);   // 7 per charge, as the spec rounds per 30 min
-  grantIdle(r);
+  r.gear = rollIdleGear(r.hours, stage, step);
+  const gear = grantIdle(r);
   S.chestStored = 0;
   save();
   renderChest();
-  toast('방치 상자 ' + n + '회분: 골드 ' + fmt(r.gold) + ' · 샘빛돌 ' + fmt(r.stone) + ' · 별 구슬 ' + r.star);
+  toast('방치 상자 ' + n + '회분: 골드 ' + fmt(r.gold) + ' · 샘빛돌 ' + fmt(r.stone) + ' · 별 구슬 ' + r.star + (gear.count ? ' · ' + gearSummaryText(gear) : ''));
   renderUI();
 }
 
@@ -3444,6 +3753,7 @@ function mailExpiryText(m, now) {
 }
 
 function mailRewardLabel(r) {
+  if (r.typ === 'gear') return r.item ? gearItemName(r.item) : '장비';
   const name = MAIL_REWARD_KR[r.typ] || r.typ;
   const n = (r.amount||0).toLocaleString('ko-KR');
   return name + ' ' + n;
@@ -3588,10 +3898,11 @@ function renderMailList() {
   list.innerHTML = items.map(m => {
     const expired = !m.claimed && (m.expireAt||0) <= now;
     const cls = 'mail-row' + (m.claimed ? ' claimed' : '') + (expired ? ' expired' : '');
-    const primary = (m.rewards && m.rewards[0] && m.rewards[0].typ) || 'gold';
-    const ico = ART[primary] || '';
+    const first = m.rewards && m.rewards[0];
+    const primary = (first && first.typ) || 'gold';
+    const ico = ART[primary === 'gear' && first.item ? first.item.slot : primary] || '';
     const chips = (m.rewards||[]).map(r =>
-      `<span class="mail-chip"><img src="${ART[r.typ]||''}" alt="">${mailRewardLabel(r)}</span>`
+      `<span class="mail-chip${r.typ === 'gear' && r.item ? ' g' + r.item.grade : ''}"><img src="${ART[r.typ === 'gear' && r.item ? r.item.slot : r.typ]||''}" alt="">${mailRewardLabel(r)}</span>`
     ).join('');
     const btnLab = m.claimed ? '수령 완료' : (expired ? '기간 만료' : '받기');
     const dis = (m.claimed || expired) ? ' disabled' : '';
@@ -3669,9 +3980,14 @@ function claimMails(ids) {
   const now = gameNow();
   const got = { gold:0, stone:0, star:0 };
   const claimed = [];
+  let gearGot = 0, gearWaiting = 0;
   for (const id of ids) {
     const m = S.mail.items.find(x => x.id === id);
     if (!m || m.claimed || (m.expireAt||0) <= now) continue;
+    // Stored gear (#33) needs bag room; without it the mail stays unclaimed.
+    const gearIn = (m.rewards||[]).filter(r => r.typ === 'gear' && validGearItem(r.item) && SLOTS.includes(r.item.slot));
+    if (gearIn.length && S.bag.length + gearIn.length > GEAR_BAG_MAX) { gearWaiting++; continue; }
+    for (const r of gearIn) { bagPush(r.item, true); gearGot++; }
     m.claimed = true;
     m.claimedAt = now;
     for (const r of (m.rewards||[])) {
@@ -3679,7 +3995,7 @@ function claimMails(ids) {
     }
     claimed.push(m);
   }
-  if (!claimed.length) { toast('받을 우편이 없습니다.'); return false; }
+  if (!claimed.length) { toast(gearWaiting ? '가방이 가득 차서 장비를 받을 수 없습니다. 가방을 비워 주세요.' : '받을 우편이 없습니다.'); return false; }
   missionAdd('mail', 1);
   const from = { gold:S.gold, stone:S.stone, star:S.star };
   const origins = {};
@@ -3696,7 +4012,8 @@ function claimMails(ids) {
     flyIcons(typ, origins[typ], 6);
     startCurTick(typ, from[typ], S[typ]);
   }
-  toast(formatMailToast(got));
+  toast(got.gold || got.stone || got.star || !gearGot ? formatMailToast(got) + (gearGot ? ' 장비 ' + gearGot + '개는 가방에 넣었습니다.' : '') : '장비 ' + gearGot + '개를 가방에 넣었습니다.');
+  if (gearWaiting) setTimeout(() => toast('가방이 가득 차서 장비 우편 ' + gearWaiting + '통은 남겨 두었습니다.'), 1600);
   renderMailList();
   renderMailBadge();
   return true;
@@ -4119,6 +4436,14 @@ function bind() {
   // Speed selection is hidden until the future entitlement is implemented.
   document.querySelectorAll('.gslot').forEach(el => el.onclick = () => { S.selSlot = el.dataset.slot; renderEnhance(); });
   document.getElementById('btn-enh').onclick = () => doEnhance();
+  document.getElementById('btn-gear-bag').onclick = () => openGearBag(S.selSlot);
+  document.getElementById('gear-bag-close').onclick = closeGearBag;
+  document.getElementById('gear-bag').addEventListener('cancel', e => { e.preventDefault(); closeGearBag(); });
+  document.querySelectorAll('#gear-bag-tabs button').forEach(b => b.onclick = () => { seeGearSlot(gearBagSlot); gearBagSlot = b.dataset.gslot; renderGearBag(); });
+  document.getElementById('gear-auto-equip').onchange = e => { S.gearOpt.autoEquip = e.target.checked; save(false); };
+  document.getElementById('gear-auto-salvage').onchange = e => { S.gearOpt.autoSalvage = +e.target.value; save(false); };
+  document.querySelectorAll('[data-bulk]').forEach(b => b.onclick = () => { if (!salvageUpTo(+b.dataset.bulk)) toast('분해할 장비가 없습니다 · 잠근 장비는 분해되지 않습니다'); });
+
   document.getElementById('use-protect').onchange = (e) => { S.useProtect = e.target.checked; };
   document.getElementById('use-protect').checked = !!S.useProtect;
   document.getElementById('use-plus').onchange = (e) => { usePlus = e.target.checked; renderEnhance(); };
@@ -4435,6 +4760,9 @@ window.__gs = {
   tab: setTab,
   wealth(g,s,st) { if(g!=null)S.gold=g; if(s!=null)S.stone=s; if(st!=null)S.star=st; renderUI(); },
   gear(lv) { for (const k of SLOTS) S.gear[k].lv = lv; renderUI(); },
+  gearGradeFrom, rollKillDrop, rollIdleGear, idleGearPerStep, storeGear, equipFromBag, unequipGear, salvageUpTo, salvageOne,
+  toggleGearLock, openGearBag, closeGearBag, gearDrop(drop) { const m = battle.mobs.find(x => x.hp > 0) || { x: 330, y: groundY(0.58) }; onGearDrop(drop, m.x, m.y); renderUI(); },
+  GEAR_DROP, GEAR_GRADE_ODDS, GEAR_PITY, GEAR_SALVAGE,
   playEnhance(result) { closeEnhanceFx(); doEnhance(result); },
   enhanceOdds, rollOutcome, setPlus(on) { usePlus = !!on; renderEnhance(); }, usingPlus: () => usePlus,
   skipEnhance, closeEnhanceFx,

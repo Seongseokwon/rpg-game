@@ -96,6 +96,20 @@ test('game data outside known bounds is rejected before database write', async (
   assert.equal(m.calls.filter(([url]) => url.includes('/rpc/')).length, 1);
 });
 
+test('#33: equipped items and the gear bag are bounds checked', async () => {
+  const m = mock();
+  const req = data => new Request('https://api.test/save', { method:'POST', headers:auth, body:JSON.stringify({ base_revision:0, save_ver:4, data:{ ver:4, ...data } }) });
+  const item = { uid:1, slot:'weapon', grade:4, ilv:20, locked:false, isNew:true };
+  const ok = { gear:{ weapon:{ lv:3, broken:false, item:{ grade:4, ilv:20 } }, helm:{ lv:0, item:null } }, bag:[item] };
+  assert.equal((await handleSave(req(ok), env, m.fetcher)).status, 200);
+  for (const bad of [{ gear:{ weapon:{ lv:3, item:{ grade:5, ilv:20 } } } }, { gear:{ weapon:{ lv:3, item:{ grade:2, ilv:61 } } } },
+    { gear:{ weapon:{ lv:3, item:{ grade:2 } } } }, { bag:{} }, { bag:[{ ...item, slot:'ring' }] }, { bag:[{ ...item, grade:0 }] },
+    { bag:Array.from({ length:61 }, (_, i) => ({ ...item, uid:i + 1 })) }]) {
+    const r = await handleSave(req(bad), env, m.fetcher);
+    assert.equal(r.status, 422, JSON.stringify(bad).slice(0, 120));
+  }
+});
+
 // --- leaderboard (#34) ---
 const save = (extra = {}) => ({ ver:4, level:40, job:0, branch:null, skins:{}, stage:12, step:3, highest:{ stage:12, step:2 },
   party:['roro','tani'], owned:{ roro:{ star:1 }, tani:{ star:3 } }, train:{ atk:20, hp:0, crit:0, cdmg:0, aspd:0 },

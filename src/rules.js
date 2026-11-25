@@ -144,9 +144,34 @@ function skinBonusOf(s) {
   }
   return { atk, hp, crit };
 }
+// Dropped gear (#33). Enhancement level, pity and plus-ticket extra stay on the slot; an equipped item adds
+// a base stat on top, set by its grade and item level (the stage it dropped on). A slot with no item wears the
+// plain starter piece (base 0), so saves from before drops keep their exact stats.
+const GEAR_GRADES = [null,
+  { name:'일반', mul:1.0 },
+  { name:'희귀', mul:1.5 },
+  { name:'영웅', mul:2.0 },
+  { name:'전설', mul:2.6 },
+];
+const GEAR_BASE_RATIO = 0.13;  // slot base = 13% of the +5 milestone stat
+const GEAR_ILV_GROWTH = 0.1;   // +10% of the base per item level above 1
+const GEAR_ILV_MAX = 60;       // item level is a stage number; 60 is the last planned stage
+const GEAR_BAG_MAX = 60;
+function validGearItem(it) {
+  return !!it && typeof it === 'object' && Number.isInteger(it.grade) && it.grade >= 1 && it.grade < GEAR_GRADES.length
+    && Number.isInteger(it.ilv) && it.ilv >= 1 && it.ilv <= GEAR_ILV_MAX;
+}
+function gearItemStat(slot, grade, ilv) {
+  return MILE[slot][1] * GEAR_BASE_RATIO * (1 + GEAR_ILV_GROWTH * (ilv - 1)) * GEAR_GRADES[grade].mul;
+}
+function equippedItemStatOf(s, slot) {
+  const it = s.gear[slot] && s.gear[slot].item;
+  return validGearItem(it) ? gearItemStat(slot, it.grade, it.ilv) : 0;
+}
 function gearStatOf(s, slot) {
   const g = s.gear[slot];
-  return g.broken ? 0 : slotStat(slot, g.lv) + (g.extra || 0);
+  // A broken slot (only saves from before #31) loses its enhancement, never the item's base stat.
+  return (g.broken ? 0 : slotStat(slot, g.lv) + (g.extra || 0)) + equippedItemStatOf(s, slot);
 }
 function trainLv(s, key) { return (s.train && s.train[key]) || 0; }
 function trainRawOf(s, key) {
@@ -367,11 +392,11 @@ function powerV1(s) {
   }
   return Math.floor(10 * Math.sqrt(offense * survival));
 }
-// Cheat ceiling: best party of maxed content (level 1000, all +25 with full plus extra, training caps,
+// Cheat ceiling: best party of maxed content (level 1000, all +25 with full plus extra and a level-60 legend item, training caps,
 // every skin, 10-star companions, any job branch) x1.5 margin. Brute force over parties; run once.
 function powerCeiling() {
   const ids = Object.keys(HEROES).filter(id => id !== 'roro');
-  const gear = Object.fromEntries(SLOTS.map(k => [k, { lv: 25, broken: false, extra: 0.5 * slotStat(k, 25) }]));
+  const gear = Object.fromEntries(SLOTS.map(k => [k, { lv: 25, broken: false, extra: 0.5 * slotStat(k, 25), item: { grade: GEAR_GRADES.length - 1, ilv: GEAR_ILV_MAX } }]));
   const train = Object.fromEntries(TRAIN_KEYS.map(k => [k, Math.min(trainCapLevel(k), 300)]));
   const owned = Object.fromEntries(['roro', ...ids].map(id => [id, { star: STAR_MAX }]));
   const skins = Object.fromEntries(SKINS.map(k => [k.id, true]));
@@ -427,6 +452,7 @@ function clientVersionSupported(version) {
 export {
   SLOTS, HEROES, GRADE_STAT, STAR_ATK_HP, STAR_ULT_ATK_HP, STAR_MAX, TRAIN_SHARE, SKINS, SKIN_SET, MILE, MS_LV,
   TRAIN_DEFS, TRAIN_KNEE, TRAIN_KEYS, POWER_VER, STAGE_OPEN,
+  GEAR_GRADES, GEAR_BASE_RATIO, GEAR_ILV_GROWTH, GEAR_ILV_MAX, GEAR_BAG_MAX, validGearItem, gearItemStat, equippedItemStatOf,
   slotStat, trainCost, trainCapLevel, trainAtkGain, trainAtkValue, heroRareOf, hasSkinSetOf, skinBonusOf, gearStatOf,
   trainRawOf, trainMilestonePctOf, trainTrackPctOf, trainBonusOf, playerStatsOf, heroStarMulOf, elCountOf, elemBonusOf,
   elAtkMulOf, heroCombatStatsOf, powerV1, powerCeiling, stageScoreOf, nicknameError,

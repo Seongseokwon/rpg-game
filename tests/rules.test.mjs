@@ -80,3 +80,50 @@ test('#37: app versions compare as SemVer and classify updates', () => {
   assert.equal(R.clientVersionSupported('garbage'), false);
   assert.equal(R.clientVersionSupported(42), false);
 });
+
+// --- gear drops (#33) ---
+test('#33: item base stat = 13% of the +5 milestone x (1 + 0.1 x (ilv - 1)) x grade', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.05, a + ' vs ' + b);
+  near(R.gearItemStat('weapon', 1, 20), 22.62);
+  near(R.gearItemStat('weapon', 4, 20), 58.81);
+  near(R.gearItemStat('helm', 1, 20), 150.8);
+  near(R.gearItemStat('helm', 4, 20), 392.08);
+  near(R.gearItemStat('cape', 4, 20), 3.92);
+  near(R.gearItemStat('armor', 1, 1), 6.5);
+});
+
+test('#33: the item adds on top of the slot enhancement and survives a broken slot', () => {
+  const s = fresh(30);
+  s.gear.weapon.lv = 12;
+  const plain = R.gearStatOf(s, 'weapon');
+  s.gear.weapon.item = { grade: 2, ilv: 15 };
+  assert.equal(R.gearStatOf(s, 'weapon'), plain + R.gearItemStat('weapon', 2, 15));
+  assert.ok(R.powerV1(s) > R.powerV1({ ...s, gear: { ...s.gear, weapon: { ...s.gear.weapon, item: null } } }));
+  s.gear.weapon.broken = true;
+  assert.equal(R.gearStatOf(s, 'weapon'), R.gearItemStat('weapon', 2, 15), 'broken loses enhancement only');
+  s.gear.weapon.item = { grade: 9, ilv: 15 };
+  assert.equal(R.gearStatOf(s, 'weapon'), 0, 'an unknown grade counts as the starter piece');
+});
+
+test('#33: saves without items keep their exact stats', () => {
+  const s = fresh(40);
+  s.gear.weapon.lv = 12;
+  const before = R.powerV1(s);
+  for (const k of R.SLOTS) s.gear[k].item = null;
+  assert.equal(R.powerV1(s), before);
+});
+
+test('#33: at stage 20, even all-legend drops stay below 40% of the planned enhancement stat', () => {
+  // design §13: weapon +12 on arrival at stage 20; other slots at the same level for the bound.
+  for (const k of R.SLOTS) {
+    const share = R.gearItemStat(k, 4, 20) / R.slotStat(k, 12);
+    assert.ok(share < 0.40, k + ' ' + share.toFixed(3));
+  }
+});
+
+test('#33: the cheat ceiling covers maxed gear with level-60 legend items', () => {
+  const s = fresh(1000);
+  s.job = 2; s.branch = 'light';
+  for (const k of R.SLOTS) Object.assign(s.gear[k], { lv: 25, extra: 0.5 * R.slotStat(k, 25), item: { grade: 4, ilv: R.GEAR_ILV_MAX } });
+  assert.ok(R.powerV1(s) < R.powerCeiling());
+});

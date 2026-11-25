@@ -51,8 +51,8 @@ try:
         page.evaluate("__gs.buySkin('saebyeol-xmas', 'gold')")
         assert page.evaluate("!!__gs.state().skins['saebyeol-xmas']")
         page.evaluate('__gs.away(3600000)')
-        assert page.locator('#offline-modal .idle-rewards img').count() == 4
-        assert page.locator('#offline-modal .idle-rewards img').last.evaluate('(e) => e.complete && e.naturalWidth > 0')
+        assert page.locator('#offline-modal .idle-rewards li:not(.idle-gear) img').count() == 4
+        assert page.locator('#offline-modal .idle-rewards li:not(.idle-gear) img').last.evaluate('(e) => e.complete && e.naturalWidth > 0')
         page.locator('#offline-ok').click()
         page.locator('#btn-summon').click()
         assert page.locator('.summon-bg').evaluate("e => getComputedStyle(e).objectFit") == 'contain'

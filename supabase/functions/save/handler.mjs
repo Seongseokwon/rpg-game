@@ -1,5 +1,5 @@
 // Pure request handler; injected dependencies make authentication and error paths testable.
-import { HEROES, SLOTS, STAR_MAX, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError, MIN_CLIENT_VERSION, clientVersionSupported } from '../../../src/rules.js';
+import { HEROES, SLOTS, STAR_MAX, GEAR_BAG_MAX, validGearItem, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError, MIN_CLIENT_VERSION, clientVersionSupported } from '../../../src/rules.js';
 const HERO_IDS = new Set(Object.keys(HEROES));
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
@@ -29,7 +29,10 @@ export function validGameData(d) {
   if ('gear' in d) {
     if (!isObj(d.gear)) return false;
     for (const s of SLOTS) if (s in d.gear && !(isObj(d.gear[s]) && isInt(d.gear[s].lv, 0, 25))) return false;
+    // #33: an equipped item is null (starter piece) or a known grade and item level; it feeds the ranked power.
+    for (const s of SLOTS) if (isObj(d.gear[s]) && d.gear[s].item != null && !validGearItem(d.gear[s].item)) return false;
   }
+  if ('bag' in d && !(Array.isArray(d.bag) && d.bag.length <= GEAR_BAG_MAX && d.bag.every(it => validGearItem(it) && SLOTS.includes(it.slot)))) return false;
   if ('owned' in d) {
     if (!isObj(d.owned)) return false;
     for (const [id, o] of Object.entries(d.owned)) if (!HERO_IDS.has(id) || !isObj(o) || !isInt(o.star, 1, STAR_MAX)) return false;

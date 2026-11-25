@@ -71,7 +71,7 @@ Chrome 경로가 다르면 `CHROME` 환경 변수로 지정합니다(`CHROME=pla
 | `test:rules` | 능력치·전투력·닉네임 규칙 |
 | `test:balance` | 기획서 §13 밸런스 시나리오 |
 | `test:deploy` | 버전 올리기, `FORCE_UPDATE` 자동 끄기, 마이그레이션 기준선, 허용 주소 형식, 빌드 종류, Vercel 건너뛰기 |
-| `check-*.py` 15개 | 전투, 강화(확률 10만 회 시뮬레이션), 소환, 던전, 훈련, 미션, 오프라인 보상, 반응형 레이아웃, UI 버그 수정. `check-vite`, `check-cloud-start`, `check-cloud-email`은 운영 빌드로 로그인·클라우드 저장·랭킹·계정 삭제·이메일 로그인을 가짜 서버로, `check-update`는 버전 확인과 강제 업데이트, 캐시 헤더를, `check-cloud-prep`은 저장 마이그레이션과 운영 빌드에 테스트 진입점이 없는지 확인합니다. |
+| `check-*.py` 16개 | 전투, 강화(확률 10만 회 시뮬레이션), 장비 드롭(등급 분포 10만 회 시뮬레이션, 가방·분해·우편 보관), 소환, 던전, 훈련, 미션, 오프라인 보상, 반응형 레이아웃, UI 버그 수정. `check-vite`, `check-cloud-start`, `check-cloud-email`은 운영 빌드로 로그인·클라우드 저장·랭킹·계정 삭제·이메일 로그인을 가짜 서버로, `check-update`는 버전 확인과 강제 업데이트, 캐시 헤더를, `check-cloud-prep`은 저장 마이그레이션과 운영 빌드에 테스트 진입점이 없는지 확인합니다. |
 
 검사 목록은 `scripts/check.mjs`의 `CHECKS`입니다. 새 검사를 만들면 여기에 추가해야 CI가 돌립니다.
 
