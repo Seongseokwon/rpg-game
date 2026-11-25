@@ -6014,7 +6014,7 @@ async function renderRank() {
   list.replaceChildren(...(data.top || []).map(row => rankRow(row, me.nickname && row.nickname === me.nickname)));
   if (!list.children.length) list.innerHTML = '<li class="rank-empty">아직 순위에 오른 모험가가 없습니다.</li>';
   if (data.guest) {
-    meBox.textContent = '게스트 계정은 랭킹에 오르지 않습니다. 설정에서 Google 계정을 연결하면 참여할 수 있습니다.';
+    meBox.textContent = '게스트 계정은 랭킹에 오르지 않습니다. 설정에서 Google이나 이메일 계정을 연결하면 참여할 수 있습니다.';
   } else if (!me.nickname) {
     meBox.innerHTML = '랭킹에 표시할 닉네임을 정해 주세요. 한글은 2~10자, 영문·숫자는 4~16자입니다.' +
       '<form id="rank-nick-form"><input id="rank-nick" maxlength="16" autocomplete="off" aria-label="닉네임"><button type="submit">등록</button></form><p class="err" id="rank-nick-err" role="alert"></p>';

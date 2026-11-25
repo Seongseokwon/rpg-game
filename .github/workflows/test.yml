@@ -45,7 +45,7 @@ jobs:
           CHROME: playwright
         run: |
           failed=""
-          for c in agreed dungeon enhance fixes gacha idle missions relayout summon train vite; do
+          for c in agreed cloud-email dungeon enhance fixes gacha idle missions relayout summon train vite; do
             echo "::group::check-$c"
             python3 "src/check-$c.py" || failed="$failed $c"
             echo "::endgroup::"
