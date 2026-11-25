@@ -10,6 +10,16 @@ try:
         page = browser.new_page(viewport={'width':390,'height':844})
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
+        # Records whether the login buttons were ever on screen during a page load (sampled every frame).
+        page.add_init_script('''(() => {
+          window.__loginSeen = false;
+          const tick = () => {
+            const google = document.getElementById('cloud-google'), panel = document.getElementById('cloud-start');
+            if (google && google.getClientRects().length) window.__loginSeen = true;
+            if (!panel || !panel.hidden) requestAnimationFrame(tick);
+          };
+          document.addEventListener('DOMContentLoaded', tick);
+        })()''')
         page.add_init_script('''(() => {
           const id = 'test-account';
           if (!localStorage.getItem('goddess-spring-v03')) localStorage.setItem('goddess-spring-v03', JSON.stringify({ver:4,gold:999999}));
@@ -37,6 +47,7 @@ try:
         page.locator('#cloud-google').click()
         assert page.evaluate('window.__oauthCalled === true')
         page.reload(); page.wait_for_function("!document.getElementById('cloud-google').disabled")
+        assert page.evaluate('window.__loginSeen') is True and page.locator('#cloud-google').is_visible(), 'no session: the login form must show'
         page.locator('#cloud-guest').click()
         page.wait_for_function("document.getElementById('cloud-start').hidden")
         page.wait_for_timeout(800)
@@ -45,6 +56,8 @@ try:
         assert page.evaluate("JSON.parse(localStorage.getItem('goddess-spring-v03')).gold") == 999999
         assert page.evaluate("window.__CLOUD_SAVE_KEY") == 'goddess-spring-account-v1:test-account'
         page.reload(); page.wait_for_function("document.getElementById('cloud-start').hidden && !!window.__persistGame")
+        # A saved login (also every quiet-update reload) shows only the loading screen, never the login form.
+        assert page.evaluate('window.__loginSeen') is False, 'login form flashed while restoring a saved session'
         page.evaluate("sessionStorage.setItem('mock-session-removed','1'); document.dispatchEvent(new Event('visibilitychange'))")
         page.wait_for_function("document.getElementById('cloud-start-status').textContent.includes('다른 기기')")
         assert page.evaluate("localStorage.getItem('mock-login')") is None
