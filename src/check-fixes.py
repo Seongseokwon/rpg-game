@@ -134,6 +134,13 @@ def main() -> int:
             pg.wait_for_timeout(250)
         check(back_x == 88 and ends and min(ends) >= 318, "back-row melee wave reaches enemies", {"layout": lay, "ends": sorted(set(round(e) for e in ends))[:5]})
 
+        # Roro alone (range 365) vs a lone back-row monster parked at x=384: it must walk into reach, not stall the wave
+        r = pg.evaluate("""async () => { const s = __gs.state(); s.party = ['roro']; resetPartyCombat(); spawnWave();
+          const m = battle.mobs[0]; battle.mobs = [m]; m.hp = m.maxhp = 1e12; m.homeX = 384; m.x = 384; m.arrived = true;
+          await new Promise(res => setTimeout(res, 2500));
+          return { x: Math.round(m.x), hit: m.hp < m.maxhp, reach: atkRangeOf('roro') }; }""")
+        check(r["x"] <= r["reach"] and r["hit"], "lone back-row monster walks into Roro's reach and gets hit", r)
+
         # phase-1: job and branch effects reach combat stats
         r = pg.evaluate("""() => { const s = __gs.state(); const j0 = s.job, b0 = s.branch;
           s.job = 0; s.branch = null; const sk0 = __gs.heroStats('roro').sk, def0 = __gs.heroStats('roro').def;

@@ -1275,12 +1275,17 @@ function updateBattle(dt) {
   } else {
     battle.bgx += 3 * dt;
     // monsters walk in from the right to the engagement line
+    // Back-row homes (up to ~384) lie past melee reach (350-365); a monster no living hero can reach keeps walking,
+    // or a short-range party (Roro alone) waits forever on the last back-row monster.
+    const reach = Math.max(0, ...battle.party.filter(p => p.down <= 0).map(p => atkRangeOf(p.id)));
     for (const m of battle.mobs) {
       if (m.hp<=0) continue;
       if (!m._id) m._id = _mobSeq++;
+      const stop = reach ? Math.min(m.homeX, reach - 4) : m.homeX;
+      if (m.arrived && m.x > stop) m.arrived = false;
       if (!m.arrived) {
         m.x -= (m.speed || 150) * dt;
-        if (m.x <= m.homeX) { m.x = m.homeX; m.arrived = true; }
+        if (m.x <= stop) { m.x = stop; m.arrived = true; }
       }
     }
     // skills / attacks from fixed slots, staggered cadence
