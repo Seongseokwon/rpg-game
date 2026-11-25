@@ -74,11 +74,13 @@ if args.cloud:
     vendor = (src / "vendor/supabase-2.49.8.js").read_text(encoding="utf-8")
     start_js = (src / "cloud-start.js").read_text(encoding="utf-8")
     cloud_sync = (src / "cloud-sync.mjs").read_text(encoding="utf-8").replace('export function createCloudSync', 'function createCloudSync', 1)
+    cloud_email = (src / "cloud-email.mjs").read_text(encoding="utf-8").replace('export const CloudEmail', 'const CloudEmail', 1)
     cloud_runtime = (src / "cloud-runtime.js").read_text(encoding="utf-8")
     cloud_html = (src / "cloud-start.html").read_text(encoding="utf-8").replace("SPLASH", splash)
     conflict_html = (src / "cloud-conflict.html").read_text(encoding="utf-8")
-    payload = '<style>' + start_css + '</style>' + cloud_html + conflict_html + '<script>' + vendor + '\nwindow.__CLOUD_CONFIG=' + config + ';\n' + cloud_sync + '\n' + cloud_runtime + '\n' + start_js + '</script>'
-    html = html.replace('<div id="balance-debug"></div>', '<div id="balance-debug"></div><div id="cloud-account"><p id="cloud-account-label"></p><button type="button" id="cloud-connect">Google 계정 연결</button><button type="button" id="cloud-logout">로그아웃</button><p id="cloud-account-status" role="status"></p></div>', 1)
+    account_html = (src / "cloud-account.html").read_text(encoding="utf-8")
+    payload = '<style>' + start_css + '</style>' + cloud_html + conflict_html + '<script>' + vendor + '\nwindow.__CLOUD_CONFIG=' + config + ';\n' + cloud_sync + '\n' + cloud_email + '\n' + cloud_runtime + '\n' + start_js + '</script>'
+    html = html.replace('<div id="balance-debug"></div>', '<div id="balance-debug"></div>' + account_html, 1)
     html = html.replace('<span id="lv-text">Lv.1</span></div>', '<span id="lv-text">Lv.1</span></div><button type="button" id="cloud-state" aria-label="클라우드 저장 상태">클라우드 연결 중</button>', 1)
     html = html.replace('<script>window.__ART = {', payload + '<script>window.__ART = {', 1)
 out.parent.mkdir(parents=True, exist_ok=True)

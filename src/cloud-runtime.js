@@ -137,6 +137,17 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     syncClock(remote.server_time, remote.save && remote.save.server_saved_at);
     // Recognize our own page-exit upload whose response never arrived; real conflicts still block.
     if (remote.save) sync.acknowledgeLanded(remote.save);
+    // #50: the first email login on this device carries device-only progress into the account.
+    // The source key is never removed; a different server save goes through the conflict dialog below.
+    if (newLogin && CloudEmail.isEmailUser(session.user) && !localStorage.getItem(localKey) && !sync.pending()) {
+      const found = CloudEmail.pickDeviceSave(localStorage);
+      if (found) {
+        localStorage.setItem(localKey, found.raw);
+        localStorage.setItem(CloudEmail.movedKey(found.key), id);
+        if (!remote.save) { try { sync.stage(found.data); } catch { /* The game stages its own copy after loading. */ } }
+        else if (found.raw === JSON.stringify(remote.save.data)) sync.adoptRevision(remote.save.revision);
+      }
+    }
     if (remote.save && !sync.pending()) {
       const current = localStorage.getItem(localKey);
       // A different local snapshot can contain unsynced progress even when queue metadata was lost.
@@ -177,9 +188,54 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   const connect = document.getElementById('cloud-connect');
   const logout = document.getElementById('cloud-logout');
   const accountStatus = document.getElementById('cloud-account-status');
-  if (accountLabel) accountLabel.textContent = session.user.is_anonymous ? '게스트 계정' : 'Google 계정';
+  const connectEmail = document.getElementById('cloud-connect-email');
+  const linkForm = document.getElementById('cloud-link-form');
+  let user = session.user;
+  function showAccount() {
+    if (accountLabel) accountLabel.textContent = CloudEmail.accountLabel(user);
+    if (connect) connect.hidden = !user.is_anonymous;
+    if (connectEmail) connectEmail.hidden = !user.is_anonymous;
+    if (linkForm && !user.is_anonymous) linkForm.hidden = true;
+  }
+  showAccount();
+  if (connectEmail && linkForm) {
+    connectEmail.onclick = () => {
+      linkForm.hidden = !linkForm.hidden;
+      connectEmail.setAttribute('aria-expanded', String(!linkForm.hidden));
+      if (!linkForm.hidden) document.getElementById('cloud-link-email').focus();
+    };
+    // #50: an email and password turn this same guest user into a permanent account (same ID and save).
+    linkForm.onsubmit = async event => {
+      event.preventDefault();
+      const email = CloudEmail.normalizeEmail(document.getElementById('cloud-link-email').value);
+      const passwordInput = document.getElementById('cloud-link-password');
+      const problem = CloudEmail.validate(email, passwordInput.value);
+      if (problem) { accountStatus.textContent = problem; return; }
+      const submit = document.getElementById('cloud-link-submit');
+      submit.disabled = true;
+      try {
+        accountStatus.textContent = '진행을 저장하는 중…';
+        if (!await flush()) { accountStatus.textContent = '서버 저장을 마친 뒤 다시 시도해 주세요. 진행은 기기에 보존됩니다.'; return; }
+        accountStatus.textContent = '이메일 계정을 연결하는 중…';
+        const { data, error } = await client.auth.updateUser({ email, password: passwordInput.value }, { emailRedirectTo: location.origin + location.pathname });
+        if (error) throw error;
+        if (!data.user || data.user.id !== id) throw new Error('account_changed');
+        passwordInput.value = '';
+        if (data.user.email === email && !data.user.new_email) {
+          // A fresh token drops the guest claim, so ranking and nicknames open right away.
+          const refreshed = await client.auth.refreshSession().catch(() => ({}));
+          user = refreshed?.data?.session?.user?.id === id ? refreshed.data.session.user : data.user;
+          showAccount();
+          accountStatus.textContent = '이메일 계정을 연결했습니다. 같은 진행으로 랭킹에도 참여할 수 있습니다.';
+        } else {
+          accountStatus.textContent = '확인 메일을 보냈습니다. 메일의 링크를 누르면 연결이 끝나고 같은 진행으로 이어집니다.';
+        }
+      } catch (error) {
+        accountStatus.textContent = CloudEmail.message(error, 'link');
+      } finally { submit.disabled = false; }
+    };
+  }
   if (connect) {
-    connect.hidden = !session.user.is_anonymous;
     connect.onclick = async () => {
       connect.disabled = true;
       try {
@@ -194,7 +250,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     };
   }
   if (logout) logout.onclick = async () => {
-    const message = session.user.is_anonymous ? '게스트 계정은 로그아웃 후 복구하지 못할 수 있습니다. 계속할까요?' : '로그아웃할까요?';
+    const message = user.is_anonymous ? '게스트 계정은 로그아웃 후 복구하지 못할 수 있습니다. 계속할까요?' : '로그아웃할까요?';
     if (!confirm(message)) return;
     logout.disabled = true;
     if (!await flush()) { accountStatus.textContent = '저장을 마친 뒤 다시 시도해 주세요.'; logout.disabled = false; return; }

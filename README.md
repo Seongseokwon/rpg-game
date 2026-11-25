@@ -16,7 +16,9 @@ npm run preview
 
 Vercel에는 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`를 Production과 Preview 환경에 설정합니다. `vercel.json`이 `npm run build`를 실행하며 결과는 `dist/`에 생성됩니다. main에 머지하면 운영(`https://pink-island-eight.vercel.app`)에 자동 배포됩니다.
 
-로그인이 동작하려면 Supabase 대시보드의 Authentication → URL Configuration에서 **Site URL**을 운영 주소로, **Redirect URLs**에 `https://pink-island-eight.vercel.app/**`를 넣어야 합니다. 빠져 있으면 Google 로그인 후 `localhost:3000`으로 돌아갑니다. 로컬(`http://localhost:5173/**`)이나 Preview 주소에서 로그인과 저장을 시험하려면 그 주소도 Redirect URLs와 Edge Function의 `GAME_ALLOWED_ORIGIN`에 추가합니다. 서버 쪽(마이그레이션, Edge Function) 배포 방법은 [supabase/README.md](supabase/README.md)를 보세요.
+로그인이 동작하려면 Supabase 대시보드의 Authentication → URL Configuration에서 **Site URL**을 운영 주소로, **Redirect URLs**에 `https://pink-island-eight.vercel.app/**`를 넣어야 합니다. 빠져 있으면 Google 로그인 후 `localhost:3000`으로 돌아갑니다. 이 `/**` 항목이 이메일 가입 확인 링크와 비밀번호 재설정 링크(`/?auth=recovery`)도 함께 허용합니다. 로컬(`http://localhost:5173/**`)이나 Preview 주소에서 로그인과 저장을 시험하려면 그 주소도 Redirect URLs와 Edge Function의 `GAME_ALLOWED_ORIGIN`에 추가합니다. 서버 쪽(마이그레이션, Edge Function) 배포 방법은 [supabase/README.md](supabase/README.md)를 보세요.
+
+시작 화면의 로그인 수단은 이메일·비밀번호(가입, 로그인, 비밀번호 재설정), Google, 게스트, 기기에서 계속입니다. 이메일 로그인은 대시보드에서 **Email 공급자를 켜야** 동작합니다. 코드만으로는 열리지 않습니다. 비밀번호 최소 길이(8자), 이메일 인증, 메일 발송(SMTP) 설정은 [supabase/README.md](supabase/README.md)의 '이메일·비밀번호 로그인'을 보세요.
 
 `python3 src/pack.py`는 기존 자동 검사 및 단일 HTML을 위한 별도 경로이며 Vercel 빌드에는 사용하지 않습니다.
 
@@ -136,6 +138,7 @@ python src/check-relayout.py
 python src/check-summon.py
 python src/check-train.py
 python src/check-vite.py
+python src/check-cloud-email.py
 ```
 
 **macOS / Linux (Terminal)**:
@@ -151,9 +154,10 @@ python3 src/check-relayout.py
 python3 src/check-summon.py
 python3 src/check-train.py
 python3 src/check-vite.py
+python3 src/check-cloud-email.py
 ```
 
-**테스트 범위**: 11개 검사가 전투, 강화(확률 10만 회 시뮬레이션), 소환, 던전, 훈련, 미션, 오프라인 보상, 반응형 레이아웃, UI 버그 수정을 검증합니다. `check-vite.py`는 Vite 클라우드 빌드를 만들어 로그인, 클라우드 저장, 랭킹, 서버 시각 처리를 가짜 서버로 확인합니다. `index.html`이 아닌 다른 빌드를 검사하려면 `--index`를 쓰고, Chrome 경로가 다르면 `CHROME` 환경변수로 지정합니다.
+**테스트 범위**: 12개 검사가 전투, 강화(확률 10만 회 시뮬레이션), 소환, 던전, 훈련, 미션, 오프라인 보상, 반응형 레이아웃, UI 버그 수정을 검증합니다. `check-vite.py`는 Vite 클라우드 빌드를 만들어 로그인, 클라우드 저장, 랭킹, 서버 시각 처리를 가짜 서버로 확인합니다. `check-cloud-email.py`는 이메일 가입·로그인·오류 문구·비밀번호 재설정, 게스트 계정의 이메일 연결, 기기 진행 이관과 충돌 대화를 가짜 인증으로 확인합니다. `index.html`이 아닌 다른 빌드를 검사하려면 `--index`를 쓰고, Chrome 경로가 다르면 `CHROME` 환경변수로 지정합니다.
 
 Node 테스트는 `npm run test:cloud`(클라우드 동기화, 저장 서버), `npm run test:rules`(능력치·전투력·닉네임 규칙), `npm run test:balance`(기획서 §13 밸런스)입니다. GitHub Actions가 PR마다 세 테스트와 Playwright 검사를 돌립니다.
 

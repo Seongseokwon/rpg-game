@@ -2,6 +2,7 @@ import './game.css';
 import './cloud-start.css';
 import { createClient } from '@supabase/supabase-js';
 import { createCloudSync } from './cloud-sync.mjs';
+import { CloudEmail } from './cloud-email.mjs';
 import * as rules from './rules.js';
 import { art } from 'virtual:game-art';
 import splashUrl from '../art/splash-well.webp';
@@ -11,6 +12,7 @@ Object.assign(window, rules); // game.js reads the shared rules as globals, same
 window.__CLOUD_CONFIG = { url: __SUPABASE_URL__, key: __SUPABASE_PUBLISHABLE_KEY__ };
 window.SupabaseSDK = { createClient };
 window.createCloudSync = createCloudSync;
+window.CloudEmail = CloudEmail;
 document.getElementById('cloud-start').style.setProperty('--cloud-splash', `url("${splashUrl}")`);
 (async () => {
   await import('./cloud-runtime.js');
