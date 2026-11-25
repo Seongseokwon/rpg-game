@@ -1989,7 +1989,8 @@ function renderUI() {
     skill.style.setProperty('--cooldown', Math.min(100, 100 * remain / skillDef(id).cd) + '%');
   });
 
-  if (!enhFx) renderEnhance();
+  // Hidden panes skip their 15/s rebuild; setTab() calls renderUI() so a pane is fresh when it opens (#59 A-8).
+  if (S.tab==='enhance' && !enhFx) renderEnhance();
   if (S.tab==='party' && !starFx) renderPartyPane();
   renderSummon();
   renderMission();
