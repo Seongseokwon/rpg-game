@@ -38,7 +38,7 @@ OLD_SAVE = {
     "farmBoss": False,
     "pendingStage": False,
     "auto": True,
-    "speed": 1,
+    "speed": 1,  # older saves carry the removed speed setting; load() drops it
     "tab": "battle",
     "selSlot": "weapon",
     "useProtect": True,
