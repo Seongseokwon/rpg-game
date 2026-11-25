@@ -47,6 +47,9 @@ try:
         page.locator('#cloud-google').click()
         assert page.evaluate('window.__oauthCalled === true')
         page.reload(); page.wait_for_function("!document.getElementById('cloud-google').disabled")
+        # __loginSeen is sampled on animation frames; the form can appear and enable within the frame this wait
+        # returns in, so let the sampler run before reading it (it raced on CI, #60).
+        page.evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')
         assert page.evaluate('window.__loginSeen') is True and page.locator('#cloud-google').is_visible(), 'no session: the login form must show'
         page.locator('#cloud-guest').click()
         page.wait_for_function("document.getElementById('cloud-start').hidden")
