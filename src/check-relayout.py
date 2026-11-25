@@ -14,9 +14,10 @@ import tempfile
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from check_env import chrome_path
 
 ROOT = Path(__file__).resolve().parent.parent
-CHROME = os.environ.get("CHROME", "/usr/bin/google-chrome-stable")
+CHROME = chrome_path()
 TOL_PX = 2.0
 
 PROBE = """

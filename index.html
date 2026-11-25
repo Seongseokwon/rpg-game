@@ -2911,15 +2911,28 @@ function partyLayout() {
   const out = [{
     id:'roro', x: frontL.x, y: groundY(frontL.t), scale: depthScale(frontL.t), fly:false, groundT: frontL.t
   }];
+  // Melee and defense take the open front slot; ranged and support stand in the back row.
+  // Extra frontliners overflow to the back (backR first, nearer the enemy); with no frontliner,
+  // a third back-liner takes the front slot. Output keeps S.party order.
   const comps = (S.party||[]).filter(id => id!=='roro');
-  const slots = [backL, backR, frontR];
-  comps.forEach((id, i) => {
-    const sl = slots[i] || frontR;
+  const front = comps.filter(isFrontliner);
+  const back = comps.filter(id => !isFrontliner(id));
+  const slotOf = new Map();
+  if (front.length) slotOf.set(front.shift(), frontR);
+  const rest = [...back, ...front];
+  const backSlots = rest.length >= 2 ? [backL, backR] : [backR];
+  rest.forEach((id, i) => slotOf.set(id, backSlots[i] || frontR));
+  comps.forEach(id => {
+    const sl = slotOf.get(id);
     out.push({
       id, x: sl.x, y: groundY(sl.t), scale: depthScale(sl.t), fly: isFlying(id), groundT: sl.t
     });
   });
   return out;
+}
+function isFrontliner(id) {
+  const h = HEROES[id];
+  return !!h && (h.motion === 'melee' || h.role === '방어');
 }
 function resetPartyCombat() {
   battle.party = [];
@@ -3849,15 +3862,10 @@ function updateBattle(dt) {
     }
   }
   battle.parts = battle.parts.filter(pr => pr.t < pr.life);
-  const goldEl = document.getElementById('cur-gold');
-  const stoneEl = document.getElementById('cur-stone');
+  const lootTo = battle.loots.length ? lootTargets() : null;
   for (const l of battle.loots) {
     l.t += dt;
-    const tgt = (l.typ==='gold'?goldEl:stoneEl).getBoundingClientRect();
-    const fw = (document.getElementById('battle-scene') || document.getElementById('field-wrap')).getBoundingClientRect();
-    const { sx, yOff } = world();
-    const tx = (tgt.left + tgt.width/2 - fw.left) * (430/fw.width);
-    const ty = (tgt.top + tgt.height/2 - fw.top) * (430/fw.width) - yOff;
+    const { x: tx, y: ty } = lootTo[l.typ==='gold' ? 'gold' : 'stone'];
     const k = Math.min(1, Math.max(0, (l.t - l.delay) / 0.7));
     const e = k*k;
     l.cx = l.x + (tx - l.x) * e;
@@ -3868,6 +3876,19 @@ function updateBattle(dt) {
     battle.loots = battle.loots.filter(l=>!l.done);
     renderCurrencies();
   }
+}
+
+// Where flying loot lands, in field coordinates. Read layout once per frame (3 rects),
+// not twice per loot: each getBoundingClientRect() forces a synchronous style/layout pass.
+function lootTargets() {
+  const fw = (document.getElementById('battle-scene') || document.getElementById('field-wrap')).getBoundingClientRect();
+  const { yOff } = world();
+  const k = 430 / fw.width;
+  const at = id => {
+    const r = document.getElementById(id).getBoundingClientRect();
+    return { x: (r.left + r.width/2 - fw.left) * k, y: (r.top + r.height/2 - fw.top) * k - yOff };
+  };
+  return { gold: at('cur-gold'), stone: at('cur-stone') };
 }
 
 /* ===== canvas render ===== */

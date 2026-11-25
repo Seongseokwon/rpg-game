@@ -8,6 +8,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from check_env import chrome_path
 root = Path(__file__).resolve().parent.parent
 with tempfile.TemporaryDirectory() as temp:
     html = Path(temp) / 'index.html'
@@ -20,7 +21,7 @@ with tempfile.TemporaryDirectory() as temp:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome-stable'))
+            browser = p.chromium.launch(executable_path=chrome_path())
             page = browser.new_page(viewport={'width':390,'height':844})
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))

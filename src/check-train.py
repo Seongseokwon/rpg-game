@@ -17,11 +17,12 @@ import sys
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from check_env import chrome_path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_INDEX = ROOT / "index.html"
 SAVE_KEY = "goddess-spring-v03"
-CHROME = os.environ.get("CHROME", "/usr/bin/google-chrome-stable")
+CHROME = chrome_path()
 
 OLD_SAVE = {
     "gold": 50000,
@@ -360,7 +361,8 @@ def main() -> int:
         page.wait_for_timeout(150)
         after = snapshot("atk")
         cap_buys = drain_log()
-        check(after["lv"] == 250 and after["gold"] == before["gold"] and cap_buys == [],
+        # gold may rise from kills while the battle keeps running; it must never drop
+        check(after["lv"] == 250 and after["gold"] >= before["gold"] and cap_buys == [],
               "capped atk click does not spend or level",
               f"lv {after['lv']} gold {before['gold']} -> {after['gold']} log={cap_buys}")
 

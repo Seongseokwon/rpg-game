@@ -11,10 +11,11 @@ import sys
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from check_env import chrome_path
 
 ROOT = Path(__file__).resolve().parent.parent
 SAVE_KEY = "goddess-spring-v03"
-CHROME = os.environ.get("CHROME", "/usr/bin/google-chrome-stable")
+CHROME = chrome_path()
 
 
 def main() -> int:
@@ -114,13 +115,23 @@ def main() -> int:
 
         # phase-1: back-row melee wave reaches the front enemy column (ENGAGE_X = 318)
         pg, errs = page("?test")
+        # roadmap stage 1: slots follow role - melee/defense in front, ranged/support in the back row
         pg.evaluate("__gs.state().party = ['roro']; __gs.grant('tani',1,0)")
-        back_x = pg.evaluate("__gs.layout().find(u => u.id === 'tani').x")
+        xs = pg.evaluate("Object.fromEntries(__gs.layout().map(u => [u.id, u.x]))")
+        check(xs.get("tani") == 200, "first melee companion takes the front slot", xs)
+        pg.evaluate("__gs.state().party = ['roro']; __gs.grant('iseul',1,0); __gs.grant('danbi',1,0); __gs.grant('tani',1,0)")
+        xs = pg.evaluate("Object.fromEntries(__gs.layout().map(u => [u.id, u.x]))")
+        check(xs.get("tani") == 200 and xs.get("iseul") in (88, 122) and xs.get("danbi") in (88, 122),
+              "ranged and support stand in the back row behind a melee", xs)
+        # all-melee party: the overflow melee stands at back-left (x=88) and its wave must still land
+        pg.evaluate("__gs.state().party = ['roro']; __gs.grant('tani',1,0); __gs.grant('toto',1,0); __gs.grant('byeorak',1,0)")
+        lay = pg.evaluate("__gs.layout().map(u => [u.id, u.x])")
+        back_x = min(x for _, x in lay)
         ends = []
         for _ in range(60):
             ends += [w["end"] for w in pg.evaluate("__gs.waves()") if abs(w["from"] - (back_x + 22)) < 1]
             pg.wait_for_timeout(250)
-        check(back_x == 88 and ends and min(ends) >= 318, "back-row tani wave reaches enemies", {"x": back_x, "ends": sorted(set(round(e) for e in ends))[:5]})
+        check(back_x == 88 and ends and min(ends) >= 318, "back-row melee wave reaches enemies", {"layout": lay, "ends": sorted(set(round(e) for e in ends))[:5]})
 
         # phase-1: job and branch effects reach combat stats
         r = pg.evaluate("""() => { const s = __gs.state(); const j0 = s.job, b0 = s.branch;

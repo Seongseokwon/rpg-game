@@ -3,6 +3,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from check_env import chrome_path
 repo=Path(__file__).resolve().parent.parent
 tmp=tempfile.TemporaryDirectory()
 root=Path(tmp.name) / 'dist'
@@ -12,7 +13,7 @@ srv=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directo
 def b64(o):return base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip('=')
 uid='00000000-0000-0000-0000-000000000014';token=b64({'alg':'none'})+'.'+b64({'sub':uid,'exp':int(time.time())+3600,'session_id':'00000000-0000-0000-0000-000000000015'})+'.test'
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome-stable'));page=b.new_page(viewport={'width':390,'height':844});errors=[];writes=[];page.on('pageerror',lambda x:errors.append(str(x)))
+ b=p.chromium.launch(executable_path=chrome_path());page=b.new_page(viewport={'width':390,'height':844});errors=[];writes=[];page.on('pageerror',lambda x:errors.append(str(x)))
  rank={'nick':None}
  def route(r):
   u=r.request.url
