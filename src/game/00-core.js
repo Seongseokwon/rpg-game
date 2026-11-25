@@ -7,22 +7,9 @@ const GACHA_POOL = Object.keys(HEROES).filter(id => id!=='roro').map(id => {
   const h = HEROES[id];
   return { id, name:h.name, rare:h.rare, el:h.el, role:h.role };
 });
-// Wishing well odds (issue #10). The odds dialog is built from these, so the shown numbers match the code.
-const GACHA_RATE = { 1:58, 2:30, 3:10, 4:2 };   // percent, before soft pity
-const PITY_SOFT = 40;   // legend chance rises from roll 41
-const PITY_STEP = 10;   // +10%p per roll past PITY_SOFT
-const PITY_HARD = 50;   // roll 50 is always a legend
-const DUP_SHARDS = { 1:1, 2:1, 3:2, 4:3 };
 const COMPANION_IDS = GACHA_POOL.map(x => x.id);
 const EL_ORDER = ['빛','불','얼음','번개'];
 const TARGET_KR = { nearest:'가장 가까운 적', front:'전열', lowhp:'체력이 낮은 적', cluster:'밀집 범위', party:'아군 전체' };
-// shards needed to go from current star -> next. Higher rarity needs fewer dupes.
-const SHARD_NEED = {
-  1: {1:5, 2:8, 3:13, 4:20, 5:30, 6:40, 7:52, 8:64, 9:80},
-  2: {1:4, 2:6, 3:10, 4:16, 5:24, 6:32, 7:40, 8:50, 9:64},
-  3: {1:3, 2:5, 3:8,  4:12, 5:18, 6:24, 7:32, 8:40, 9:50},
-  4: {1:2, 2:3, 3:5,  4:8,  5:12, 6:18, 7:24, 8:32, 9:40},
-};
 const SKILL_STAR_NOTES = {
   miri:   { 3:'불꽃 탄환이 하나 더 나갑니다.', 5:'폭발 범위가 넓어집니다.', 8:'탄환이 늘고 피해가 커집니다.', 10:'큰 화염이 한 번 더 퍼집니다.' },
   tani:   { 3:'충격파가 더 멀리 나갑니다.', 5:'충격파가 전열을 넓게 덮습니다.', 8:'피해와 범위가 한 단계 더 커집니다.', 10:'지면이 한 번 더 갈라집니다.' },
@@ -74,37 +61,6 @@ function equippedSkin(hero) {
   return id ? skinById(id) : skinById(hero+'-base');
 }
 
-// #31: g+s falls faster from +2; great success halved. d/x unchanged; k takes the rest.
-const ENHANCE = [null,
-  {g:7.5,s:92.5,k:0,d:0,x:0,stone:3,gold:45},
-  {g:6,s:84,k:10,d:0,x:0,stone:4,gold:130},
-  {g:5,s:75,k:20,d:0,x:0,stone:5,gold:250},
-  {g:5,s:67,k:28,d:0,x:0,stone:6,gold:390},
-  {g:4,s:61,k:35,d:0,x:0,stone:8,gold:540},
-  {g:4,s:54,k:42,d:0,x:0,stone:10,gold:720},
-  {g:3,s:50,k:47,d:0,x:0,stone:12,gold:920},
-  {g:3,s:45,k:52,d:0,x:0,stone:15,gold:1120},
-  {g:2.5,s:40.5,k:57,d:0,x:0,stone:18,gold:1360},
-  {g:2.5,s:35.5,k:62,d:0,x:0,stone:22,gold:1600},
-  {g:2,s:32,k:66,d:0,x:0,stone:26,gold:1860},
-  {g:2,s:29,k:69,d:0,x:0,stone:31,gold:2100},
-  {g:1.5,s:26.5,k:72,d:0,x:0,stone:37,gold:2400},
-  {g:1.5,s:23.5,k:75,d:0,x:0,stone:44,gold:2700},
-  {g:1.5,s:20.5,k:78,d:0,x:0,stone:52,gold:3000},
-  {g:1,s:18,k:81,d:0,x:0,stone:62,gold:3300},
-  {g:1,s:16,k:83,d:0,x:0,stone:74,gold:3650},
-  {g:1,s:14,k:85,d:0,x:0,stone:88,gold:3950},
-  {g:1,s:12,k:87,d:0,x:0,stone:105,gold:4300},
-  {g:1,s:11,k:88,d:0,x:0,stone:125,gold:4700},
-  {g:1,s:10,k:74,d:12,x:3,stone:150,gold:5000},
-  {g:1,s:9,k:68,d:16,x:6,stone:185,gold:5400},
-  {g:0.5,s:8.5,k:63,d:18,x:10,stone:230,gold:5800},
-  {g:0.5,s:7.5,k:57,d:22,x:13,stone:290,gold:6200},
-  {g:0.5,s:6.5,k:53,d:24,x:16,stone:360,gold:6600},
-];
-const PITY_N = {11:5,12:5,13:5,14:5,15:5,16:7,17:7,18:7,19:7,20:7,21:8,22:8,23:10,24:10,25:12};
-// Plus ticket (#31): odds x0.9 (the cut becomes fail-keep); success adds 50% of the step's stat gain, kept until the gear breaks.
-const PLUS_ODDS_MUL = 0.9, PLUS_BONUS = 0.5, PLUS_PRICE = { gold: 5000, stone: 100 };
 let usePlus = false; // per session on purpose: a forgotten toggle would burn tickets
 function enhanceOdds(t, plus) {
   const r = ENHANCE[t];
@@ -336,34 +292,23 @@ function regionName(stage) {
   return '구름성';
 }
 
+// Field tables are in src/game-data.js (MOB_MIX, WAVE_COUNTS, ELITE_CHANCE).
 function mixFor(stage) {
-  if (stage <= 2) return { slime: 1 };
-  if (stage <= 5) {
-    const t = (stage - 3) / 2;
-    const m = 0.30 + t * 0.15;
-    return { slime: 1 - m, mushroom: m };
-  }
-  if (stage <= 10) return { slime: 0.5, mushroom: 0.5 };
-  if (stage <= 14) return { slime: 0.35, mushroom: 0.35, wolf: 0.30 };
-  if (stage <= 17) return { slime: 0.25, mushroom: 0.30, wolf: 0.45 };
-  return { slime: 0.2, mushroom: 0.2, wolf: 0.2, eliteMix: 0.4 };
+  const row = MOB_MIX.find(r => stage <= r.maxStage);
+  if (!row.ramp) return { ...row.mix };
+  const { from, span, base, gain } = row.ramp;
+  const t = (stage - from) / span;
+  const m = base + t * gain;
+  return { slime: 1 - m, mushroom: m };
 }
 function waveCount(step, wave) {
-  const tbl = step <= 3 ? [2,3,3] : step <= 9 ? [3,3,4] : step === 10 ? [3,4,0] : step <= 19 ? [3,4,4] : [4,5,0];
-  let n = tbl[wave-1];
-  if (step <= 3 && wave === 3) n = Math.random() < 0.5 ? 3 : 4;
-  if (step >= 4 && step <= 9 && wave === 2) n = Math.random() < 0.5 ? 3 : 4;
-  if (step >= 11 && step <= 19 && wave === 3) n = Math.random() < 0.5 ? 4 : 5;
-  if (step === 20 && wave < 3) n = Math.random() < 0.5 ? 4 : 5;
-  return n;
+  const row = WAVE_COUNTS.find(r => step <= r.maxStep);
+  const roll = row.roll && row.roll[wave];
+  return roll ? (Math.random() < 0.5 ? roll[0] : roll[1]) : row.base[wave-1];
 }
 function eliteChance(step, wave) {
-  if (S.stage <= 2) return 0;
-  if (step <= 3) return 0.03;
-  if (step <= 9) return wave === 3 ? 0.08 : 0.05;
-  if (step === 10) return 0.15;
-  if (step <= 19) return wave === 3 ? 0.12 : 0.08;
-  return 0.20;
+  if (S.stage <= ELITE_FREE_STAGE) return 0;
+  return ELITE_CHANCE.find(r => step <= r.maxStep).waves[wave-1];
 }
 function pickType(mix) {
   const r = Math.random();
@@ -390,7 +335,7 @@ function ultGoldNeed(id) {
   const o = S.owned[id];
   if (!o || o.star < 5 || o.star>=STAR_MAX) return 0;
   const step = o.star - 4;
-  return 8000 * step * step;
+  return ULT_GOLD_BASE * step * step;
 }
 function canStarUp(id) {
   const o = S.owned[id];

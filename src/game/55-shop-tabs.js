@@ -3,17 +3,19 @@ function buy(what) {
     if (S.stone<PLUS_PRICE.stone || S.gold<PLUS_PRICE.gold) { toast('재화가 부족합니다'); return; }
     S.stone-=PLUS_PRICE.stone; S.gold-=PLUS_PRICE.gold; S.plusTicket++; toast('강화 플러스권을 샀습니다');
   } else if (what==='protect') {
-    if (S.stone<50 || S.gold<1500) { toast('재화가 부족합니다'); return; }
-    S.stone-=50; S.gold-=1500; S.protect++; toast('보호 주문서를 샀습니다');
+    const p = SHOP_PRICES.protect;
+    if (S.stone<p.stone || S.gold<p.gold) { toast('재화가 부족합니다'); return; }
+    S.stone-=p.stone; S.gold-=p.gold; S.protect++; toast('보호 주문서를 샀습니다');
   } else if (what==='restore') {
-    if (S.stone<150 || S.gold<5000) { toast('재화가 부족합니다'); return; }
-    S.stone-=150; S.gold-=5000; S.restore++; toast('복원석을 샀습니다');
+    const p = SHOP_PRICES.restore;
+    if (S.stone<p.stone || S.gold<p.gold) { toast('재화가 부족합니다'); return; }
+    S.stone-=p.stone; S.gold-=p.gold; S.restore++; toast('복원석을 샀습니다');
   } else if (what==='safeline') {
     const broken = SLOTS.filter(s=>S.gear[s].broken);
     if (!broken.length) { toast('파손된 장비가 없습니다'); return; }
     if (S.safeTicket > 0) S.safeTicket--;   // monthly attendance voucher pays for it
-    else if (S.stone<40 || S.gold<1000) { toast('재화가 부족합니다'); return; }
-    else { S.stone-=40; S.gold-=1000; }
+    else if (S.stone<SHOP_PRICES.safeline.stone || S.gold<SHOP_PRICES.safeline.gold) { toast('재화가 부족합니다'); return; }
+    else { S.stone-=SHOP_PRICES.safeline.stone; S.gold-=SHOP_PRICES.safeline.gold; }
     const s = S.selSlot && S.gear[S.selSlot].broken ? S.selSlot : broken[0];
     S.gear[s].broken=false; S.gear[s].lv=Math.min(S.gear[s].lv,20);
     toast(josa(SLOT_KR[s],'을','를')+' 안전선으로 복구했습니다');

@@ -9,7 +9,6 @@ function farmStepForOffline() {
   return { stage, step };
 }
 
-const OFFLINE_MIN_MS = 2 * 60000;
 // Rewards for farming already-cleared normal steps for `hours` (offline popup and idle chest share this).
 function idleReward(hours, stage, step) {
   const steps = hours * OFFLINE_STEPS_PER_HOUR;
@@ -92,9 +91,7 @@ function doubleOffline() {
   });
 }
 
-// Idle chest: fills while the page is alive. Each tick adds at most CHEST_TICK_CAP so time spent
-// frozen/closed is paid only by the offline popup, never twice.
-const CHEST_TICK_CAP = 65000;
+// Idle chest: fills while the page is alive. Each tick adds at most CHEST_TICK_CAP (src/game-data.js).
 let chestLastTick = Date.now();
 function tickChest(now) {
   now = now == null ? Date.now() : now;

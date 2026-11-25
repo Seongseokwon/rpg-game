@@ -206,8 +206,6 @@ function spawnLoot(x, y, typ, amt, item) {
 }
 function addPart(p) { battle.parts.push(p); }
 
-const SKILL_LV_MAX = 10;
-const SKILL_LV_BONUS = 0.10; // +10% skill damage per level above 1; tune with balance pass
 // Skills that are cast in battle, keyed by skillList id -> hero id.
 const SKILL_HERO = { 'roro-sig':'roro', 'miri-rain':'miri', 'tani-hammer':'tani', 'haneul-spear':'haneul' };
 function heroOfSkill(sid) {
@@ -242,8 +240,6 @@ function baseSkillDef(id) {
 
 function punchRecoil(p) { p.recoil = 0.18; }
 
-const TRAIN_MILE = [50,100,150,200,250,300];
-const TRAIN_TRACK = [50,100,200,400,600];
 let trainMult = 1;
 let trainHold = null;
 let trainHeld = false;
@@ -514,8 +510,6 @@ function maybeWalkDust(dt) {
   }
 }
 
-const ATK_PERIOD = { roro: 1.0, haneul: 0.7, miri: 1.4, tani: 1.8 };
-const ATK_RANGE  = { roro: 365, haneul: 430, miri: 400, tani: 350 };
 function atkPeriodOf(id) { return (HEROES[id] && HEROES[id].period) || ATK_PERIOD[id] || 1; }
 function atkRangeOf(id) { return (HEROES[id] && HEROES[id].range) || ATK_RANGE[id] || 360; }
 

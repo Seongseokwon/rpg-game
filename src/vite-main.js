@@ -4,11 +4,13 @@ import { createClient } from '@supabase/supabase-js';
 import { createCloudSync } from './cloud-sync.mjs';
 import { CloudEmail } from './cloud-email.mjs';
 import * as rules from './rules.js';
+import * as gameData from './game-data.js';
 import { art } from 'virtual:game-art';
 import splashUrl from '../art/splash-well.webp';
 
 window.__ART = art;
 Object.assign(window, rules); // game.js reads the shared rules as globals, same as the packed build
+Object.assign(window, gameData); // #67 B-2: balance tables the game script reads as globals
 window.__APP_VERSION = __APP_VERSION__; // #37: from package.json
 window.__CLOUD_CONFIG = { url: __SUPABASE_URL__, key: __SUPABASE_PUBLISHABLE_KEY__ };
 // __TEST_SDK__ is only true in check builds (GAME_TEST_SDK=1); real builds drop this branch.
