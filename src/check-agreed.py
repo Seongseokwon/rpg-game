@@ -14,6 +14,7 @@ try:
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
         page.wait_for_function('window.__gs !== undefined')
+        page.evaluate('__gs.state().tutorial = -1')  # check every tab as an existing player; check-unlock covers locked tabs
         page.wait_for_timeout(500)
         assert page.locator('#game-main').evaluate('(e) => e.scrollHeight <= e.clientHeight')
         assert page.locator('#speeds').count() == 0

@@ -38,13 +38,13 @@ with sync_playwright() as p:
  assert page.locator('#field').is_visible()
  assert page.evaluate('window.__CLOUD_SAVE_KEY') == 'goddess-spring-account-v1:' + uid
  assert page.locator('#avatar').evaluate('(e) => e.complete && e.naturalWidth > 0')
- page.locator('[data-tab=shop]').click()
- assert page.locator('#pane-shop').is_visible()
+ page.locator('[data-tab=enhance]').click()  # a new player's shop tab is locked until stage 5 (#59 C-4)
+ assert page.locator('#pane-enhance').is_visible()
  assert page.evaluate('window.__gs === undefined')
  assert not errors, errors
  assert page.locator('#cloud-state').inner_text() == '클라우드 연결됨'
  # The cloud badge must not sit on top of any HUD button (it once covered settings).
- assert page.evaluate("""() => [...document.querySelectorAll('#hud-actions button')].every(b => {
+ assert page.evaluate("""() => [...document.querySelectorAll('#hud-actions button')].filter(b => !b.hidden).every(b => {
    const r = b.getBoundingClientRect();
    return [[.5,.15],[.5,.5],[.15,.5],[.85,.5]].every(([x,y]) => b.contains(document.elementFromPoint(r.left + r.width*x, r.top + r.height*y)));
  })"""), 'a HUD button is covered'
