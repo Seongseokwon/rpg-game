@@ -3506,7 +3506,9 @@ function setTab(tab, focusContent = false) {
   if (tab==='skill' && skillSheetOpen) closeSkillSheet();
   renderUI();
   const main = document.getElementById('game-main');
-  if (main.clientHeight) main.scrollTop = pane ? panel.offsetTop : 0;
+  main.classList.toggle('pane-mode', !battleTab);
+  main.scrollTop = 0;
+  if (pane) pane.scrollTop = 0;
   if (focusContent) (pane || fw).focus({ preventScroll: true });
 }
 
