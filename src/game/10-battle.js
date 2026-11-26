@@ -97,21 +97,25 @@ function syncPartyCombat(joinId) {
 function spawnWave() {
   if (battle.dungeon) { spawnDungeonBoss(); return; }
   const stage = S.stage, step = S.step, wave = S.wave;
+  const forestStage = EARLY_FOREST_STAGES[stage];
+  const lineup = forestStage?.waves[wave - 1];
   const mix = mixFor(stage);
+  const monsterAt = index => lineup ? lineup[(step - 1 + index) % lineup.length] : pickType(mix);
   const isBossWave = (step === 10 || step === 20) && wave === 3;
   const mobs = [];
   if (isBossWave) {
     const kind = bossKindAt(stage, step);
-    const type = bossTypeAt(stage, step);
-    const name = kind === 'king' ? '왕슬라임' : (kind === 'mini' ? '중간 보스' : '스테이지 보스');
+    const miniBoss = kind === 'mini' ? forestStage?.miniBoss : null;
+    const type = miniBoss?.type ?? bossTypeAt(stage, step);
+    const name = miniBoss?.name ?? (kind === 'king' ? '왕슬라임' : (kind === 'mini' ? '중간 보스' : '스테이지 보스'));
     const hp = bossHpAt(stage, step);
     mobs.push(makeMob({
-      type: type === 'kingslime' ? 'kingslime' : type, elite: false, boss: true, kind, name,
+      type, elite: false, boss: true, kind, name,
       hp, maxhp: hp, homeX: 338, y: groundY(0.58), scale: depthScale(0.58), groundT: 0.58, atkCd: 1.2, speed: 110,
     }));
     const adds = 1 + (Math.random() < 0.5 ? 1 : 0);
     for (let i = 0; i < adds; i++) {
-      const typ = pickType(mix);
+      const typ = monsterAt(i);
       const eh = mobHp(typ, false, 'normal', stage, step) * 0.7;
       const t = 0.22 + i * 0.40;
       mobs.push(makeMob({ type:typ, elite:false, boss:false, name:'', hp:eh, maxhp:eh,
@@ -125,7 +129,7 @@ function spawnWave() {
     const n = waveCount(step, wave);
     const elP = eliteChance(step, wave);
     for (let i = 0; i < n; i++) {
-      let type = pickType(mix);
+      const type = monsterAt(i);
       let elite = Math.random() < elP || (mix.eliteMix && Math.random() < mix.eliteMix);
       if (stage <= 2) elite = false;
       const hp = mobHp(type, elite, 'normal', stage, step);
@@ -720,6 +724,7 @@ function advanceStep() {
     stageFirstClearReward(S.stage);
     if (S.stage < STAGE_OPEN) {
       S.stage++; S.step = 1; S.wave = 1;
+      if (EARLY_FOREST_STAGES[S.stage]) battle.bgx = 0;
     } else {
       S.step = 19; S.wave = 1; S.pendingStage = true;
       toast('열린 스테이지를 모두 클리어했습니다!');

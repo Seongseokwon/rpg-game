@@ -293,12 +293,7 @@ function regionName(stage) {
 
 // Field tables are in src/game-data.js (MOB_MIX, WAVE_COUNTS, ELITE_CHANCE).
 function mixFor(stage) {
-  const row = MOB_MIX.find(r => stage <= r.maxStage);
-  if (!row.ramp) return { ...row.mix };
-  const { from, span, base, gain } = row.ramp;
-  const t = (stage - from) / span;
-  const m = base + t * gain;
-  return { slime: 1 - m, mushroom: m };
+  return MOB_MIX.find(r => stage <= r.maxStage).mix;
 }
 function waveCount(step, wave) {
   const row = WAVE_COUNTS.find(r => step <= r.maxStep);

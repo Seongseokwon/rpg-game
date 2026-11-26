@@ -12,7 +12,10 @@ function renderUI() {
   if (typeof renderMailBadge === 'function') renderMailBadge();
   document.getElementById('lv-text').textContent = 'Lv.' + S.level;
   const regionEl = document.getElementById('st-region');
-  if (regionEl) regionEl.textContent = regionName(S.stage);
+  if (regionEl) {
+    const location = battle.dungeon ? null : EARLY_FOREST_STAGES[S.stage];
+    regionEl.textContent = location?.name ?? regionName(S.stage);
+  }
   document.getElementById('st-name').textContent = S.stage + '스테이지';
   document.getElementById('stage-count').textContent = S.step + ' / 20 단계';
   document.getElementById('st-fill').value = (S.step-1)*3 + S.wave-1;

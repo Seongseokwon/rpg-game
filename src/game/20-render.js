@@ -41,7 +41,10 @@ function currentBgImg() {
   if (ov==='sky') return imgs.bgSky || imgs.bg;
   if (ov==='forest') return imgs.bg;
   const st = S.stage || 1;
-  if (st <= 20) return imgs.bg;
+  if (st <= 20) {
+    const location = battle.dungeon ? null : EARLY_FOREST_STAGES[st];
+    return (location && imgs[location.background]) || imgs.bg;
+  }
   if (st <= 40) return imgs.bgMine || imgs.bg;
   return imgs.bgSky || imgs.bg;
 }
@@ -62,6 +65,9 @@ function draw() {
   const bg = currentBgImg();
   if (bg) {
     const bh = H, bw = bg.width * (bh / bg.height);
+    // Keep the landmarks in view when a narrow screen enters a new forest stage.
+    const earlyCampaign = EARLY_FOREST_STAGES[S.stage] && !battle.dungeon && !battle.bgOverride;
+    const startOffset = earlyCampaign ? Math.max(0, bw - W) / 3 : 0;
     function tileBg(scroll, y, tw, th, alpha) {
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -81,8 +87,8 @@ function draw() {
       }
       ctx.restore();
     }
-    tileBg(battle.bgx * 0.4, 0, bw, bh, 0.55);
-    tileBg(battle.bgx, 0, bw, bh, 1);
+    tileBg(startOffset + battle.bgx * 0.4, 0, bw, bh, 0.55);
+    tileBg(startOffset + battle.bgx, 0, bw, bh, 1);
   } else {
     ctx.fillStyle = '#4a8a4a'; ctx.fillRect(0,0,W,H);
   }
