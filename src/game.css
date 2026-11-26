@@ -770,7 +770,7 @@ button:focus-visible, input:focus-visible {
 .sk-tile .sk-name { font-size: 15px; font-weight: 800; line-height: 1.2; }
 .sk-tile .sk-meta, .sk-tile .sk-cond { font-size: 11px; color: #6a5335; margin-top: 3px; font-weight: 700; }
 .sk-tile.locked { filter: grayscale(1); background: #e5ddd0; }
-.sk-tile .lock { position: absolute; top: 6px; right: 7px; }
+.sk-tile .lock { position: absolute; top: 6px; right: 7px; width: 18px; height: 18px; object-fit: contain; }
 .sk-tile.ultimate { border-color: #c9a017; background: #fff4c8; }
 .sk-tile.signature { border-color: #7b5cff; background: #f3edff; }
 .job-head { margin-top: 10px; }
@@ -1706,3 +1706,4 @@ button:focus-visible, input:focus-visible {
 .shop-item .ico img { display: block; width: 44px; height: 44px; margin: auto; object-fit: contain; }
 #btn-dungeon { display: inline-flex; align-items: center; gap: 4px; }
 #btn-dungeon .dg-ico { width: 26px; height: 26px; object-fit: contain; }
+.skin-chip .lock-ico { width: 11px; height: 11px; margin-right: 2px; vertical-align: -1px; object-fit: contain; }
