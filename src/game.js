@@ -570,6 +570,7 @@ function spawnWave() {
     }
     battle.bossTimer = BOSS_TIME_LIMIT;
     battle.bossActive = true;
+    sfx('bossAppear');
     battle.bossTicking = false;
   } else {
     const n = waveCount(step, wave);
@@ -617,7 +618,11 @@ function dmgToMob(base, isSkill, isCrit, hid) {
   return Math.max(1, Math.floor(d * (0.9 + Math.random()*0.2)));
 }
 
+// #74: sound and vibration live in src/sfx.js; game code only names the moment.
+function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
+
 function hitMob(m, dmg, crit, color) {
+  sfx(crit ? 'crit' : 'hit');
   m.hp -= dmg;
   m.hit = 0.18;
   m.kb = (m.kb||0) + (crit ? 14 : 8);
@@ -633,6 +638,7 @@ function hitMob(m, dmg, crit, color) {
 }
 
 function onKill(m) {
+  if (!m.boss) sfx('kill');
   missionAdd('kill', 1);
   const g = KILL_GOLD_PER_STAGE * S.stage;
   S.gold += g;
@@ -1064,6 +1070,7 @@ function castSkill(hid) {
   return true;
 }
 function fireSkill(caster) {
+  sfx('skill');
   const hid = caster.id;
   const st = heroCombatStats(hid);
   const def = skillDef(hid);
@@ -1163,7 +1170,7 @@ function markHighest() {
 function advanceStep() {
   stepClearReward();
   const wasBoss = S.step===10 || S.step===20;
-  if (wasBoss) bossClearReward();
+  if (wasBoss) { bossClearReward(); sfx('bossClear'); }
   if (S.step === 20) {
     S.pendingStage = false;
     S.farmBoss = false;
@@ -1193,6 +1200,7 @@ function advanceStep() {
 }
 
 function failBoss() {
+  sfx('bossFail');
   toast(S.step===10 ? '중간 보스에 실패했습니다' : '스테이지 보스에 실패했습니다');
   if (S.step === 20) {
     S.pendingStage = true;
@@ -1322,6 +1330,7 @@ function updateBattle(dt) {
           const tgt = m.mot.tgt && m.mot.tgt.down<=0 ? m.mot.tgt : (aliveP[0]||null);
           if (tgt) {
             tgt.hp -= m.mot.dmg;
+            sfx('hurt');
             punchRecoil(tgt);
             addFloat(tgt.x, tgt.y-30, m.mot.dmg, false);
             if (tgt.hp<=0) { tgt.hp=0; tgt.down=8; }
@@ -2669,6 +2678,7 @@ function showEnhanceResult() {
   if (!enhFx) return;
   const plan = enhFx.plan;
   applyEnhancePlan(plan);
+  sfx({ great:'enhGreat', success:'enhSuccess', fail:'enhFail', drop:'enhDrop', break:'enhBreak' }[plan.result]);
   enhFx.phase = 'result';
   const ov = document.getElementById('enh-overlay');
   ov.className = 'show result ' + plan.result + (enhFx.high ? ' high' : '');
@@ -3241,6 +3251,7 @@ function pull(n, forced, free) {
   return got;
 }
 function showGachaResult(got) {
+  sfx('summon' + Math.max(1, ...got.map(u => u.rare || 1)));
   const box = document.getElementById('gacha-cards');
   // Lower grades flip first; hero and legend wait an extra beat (legend longest).
   const order = got.map((u,i) => i).sort((a,b) => got[a].rare - got[b].rare || a - b);
@@ -3615,6 +3626,7 @@ function idleReward(hours, stage, step) {
   };
 }
 function grantIdle(r) {
+  sfx('reward');
   S.gold += r.gold; S.stone += r.stone; S.star += r.star;
   addExp(r.exp);
   return storeGearList(Array.isArray(r.gear) ? r.gear.filter(it => validGearItem(it) && SLOTS.includes(it.slot)) : []);
@@ -4036,6 +4048,7 @@ function claimMails(ids) {
     claimed.push(m);
   }
   if (!claimed.length) { toast(gearWaiting ? '가방이 가득 차서 장비를 받을 수 없습니다. 가방을 비워 주세요.' : '받을 우편이 없습니다.'); return false; }
+  sfx('reward');
   missionAdd('mail', 1);
   const from = { gold:S.gold, stone:S.stone, star:S.star };
   const origins = {};
@@ -4070,7 +4083,7 @@ function claimAllMail() {
 /* ===== missions and attendance (issue #15). Days reset at 00:00 Asia/Seoul, weeks on Monday. ===== */
 const REWARD_KR = { gold:'골드', stone:'샘빛돌', star:'별 구슬', protect:'보호 주문서', restore:'복원석', safeTicket:'안전선 복구권' };
 function rewardText(r) { return Object.keys(r).map(k => REWARD_KR[k] + ' ' + fmt(r[k])).join(' · '); }
-function grantReward(r) { for (const k of Object.keys(r)) S[k] = (S[k]||0) + r[k]; }
+function grantReward(r) { sfx('reward'); for (const k of Object.keys(r)) S[k] = (S[k]||0) + r[k]; }
 
 function emptyBoard(defs) { const tasks = {}; for (const d of defs) tasks[d.id] = { p:0, c:false }; return { tasks, points:0, chests:[] }; }
 function ensureMissions() {
@@ -4311,6 +4324,7 @@ function spawnDungeonBoss() {
     hp, maxhp: hp, atk: dungeonBossAtk(diff), homeX: 338, y: groundY(0.58), scale: depthScale(0.58), groundT: 0.58, atkCd: 1.2, speed: 110 })];
   battle.bossTimer = diff.time;
   battle.bossActive = true;
+  sfx('bossAppear');
   battle.bossTicking = false;
   battle.phase = 'fight';
 }
@@ -4319,6 +4333,7 @@ function finishDungeon(won) {
   if (!dg) return;
   battle.dungeon = null;
   battle.bossActive = false;
+  sfx(won ? 'bossClear' : 'bossFail');
   let msg;
   if (won) {
     const diff = diffDef(dg.diff), r = rollDungeonReward(dg.kind, diff);
@@ -4353,6 +4368,7 @@ function sweepDungeon(kind, diffId) {
   S.dungeon.tickets[kind]--;
   const r = rollDungeonReward(kind, diffDef(diffId));
   grantDungeonReward(r);
+  sfx('reward');
   save();
   showDungeonResult({ title:'소탕 완료', body:'<p><b>' + dungeonRewardText(r) + '</b></p>' });
   renderUI();
@@ -4491,6 +4507,8 @@ function bind() {
   function showSettings(open) {
     setPop.classList.toggle('show', open);
     setBtn.setAttribute('aria-expanded', open);
+    // The new-player guide sits above the header; it would cover the taller menu (#74 added two switches).
+    document.getElementById('phone').classList.toggle('settings-open', open);
     if (open && typeof renderBalanceDebug === 'function') renderBalanceDebug();
   }
   setBtn.onclick = () => showSettings(!setPop.classList.contains('show'));
@@ -4498,6 +4516,15 @@ function bind() {
     if (e.key === 'Escape') { showSettings(false); setBtn.focus(); }
   };
   nameOpt.onchange = () => { S.showNames = nameOpt.checked; save(); };
+  // #74: sound and vibration switches are kept per device by src/sfx.js, not in the save.
+  const soundOpt = document.getElementById('opt-sound'), vibOpt = document.getElementById('opt-vibrate');
+  if (window.Sfx) {
+    soundOpt.checked = Sfx.sound;
+    soundOpt.onchange = () => Sfx.setSound(soundOpt.checked);
+    vibOpt.checked = Sfx.vibrate;
+    vibOpt.onchange = () => Sfx.setVibrate(vibOpt.checked);
+    document.getElementById('opt-vibrate-row').hidden = !Sfx.canVibrate;  // e.g. iOS Safari has no vibration
+  }
   // #67: test tools only in ?test pages. Re-seeding mail paid real currency on every press in live builds.
   for (const id of ['btn-test-wealth', 'btn-reset-party', 'btn-reseed-mail']) document.getElementById(id).hidden = !TEST_MODE;
   document.getElementById('btn-test-wealth').onclick = (e) => {

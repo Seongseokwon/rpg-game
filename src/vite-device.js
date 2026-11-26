@@ -1,5 +1,6 @@
 // Device-only build (`vite build --mode device`, per-PR previews and the Playwright checks): no login, no cloud save.
 import './game.css';
+import './sfx.js'; // #74: window.Sfx, before game.js
 import * as rules from './rules.js';
 import { art } from 'virtual:game-art';
 import gameUrl from './game.js?url';
