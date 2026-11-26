@@ -1,0 +1,139 @@
+function buy(what) {
+  if (what==='plus') {
+    if (S.stone<PLUS_PRICE.stone || S.gold<PLUS_PRICE.gold) { toast('재화가 부족합니다'); return; }
+    S.stone-=PLUS_PRICE.stone; S.gold-=PLUS_PRICE.gold; S.plusTicket++; toast('강화 플러스권을 샀습니다');
+  } else if (what==='protect') {
+    const p = SHOP_PRICES.protect;
+    if (S.stone<p.stone || S.gold<p.gold) { toast('재화가 부족합니다'); return; }
+    S.stone-=p.stone; S.gold-=p.gold; S.protect++; toast('보호 주문서를 샀습니다');
+  } else if (what==='restore') {
+    const p = SHOP_PRICES.restore;
+    if (S.stone<p.stone || S.gold<p.gold) { toast('재화가 부족합니다'); return; }
+    S.stone-=p.stone; S.gold-=p.gold; S.restore++; toast('복원석을 샀습니다');
+  } else if (what==='safeline') {
+    const broken = SLOTS.filter(s=>S.gear[s].broken);
+    if (!broken.length) { toast('파손된 장비가 없습니다'); return; }
+    if (S.safeTicket > 0) S.safeTicket--;   // monthly attendance voucher pays for it
+    else if (S.stone<SHOP_PRICES.safeline.stone || S.gold<SHOP_PRICES.safeline.gold) { toast('재화가 부족합니다'); return; }
+    else { S.stone-=SHOP_PRICES.safeline.stone; S.gold-=SHOP_PRICES.safeline.gold; }
+    const s = S.selSlot && S.gear[S.selSlot].broken ? S.selSlot : broken[0];
+    S.gear[s].broken=false; S.gear[s].lv=Math.min(S.gear[s].lv,20);
+    toast(josa(SLOT_KR[s],'을','를')+' 안전선으로 복구했습니다');
+  }
+  save(); renderUI();
+}
+
+function useRestore() {
+  const s = S.selSlot;
+  if (!S.gear[s].broken) { toast('파손된 부위가 아닙니다'); return; }
+  if (S.restore<=0) { toast('복원석이 없습니다'); return; }
+  S.restore--; S.gear[s].broken=false;
+  toast(josa(SLOT_KR[s],'을','를')+' 복원했습니다');
+  save(); renderUI();
+}
+
+// #59 C-4: tabs open with progress (highest cleared step); the guide walks a new player through each one.
+const TAB_LABEL = { battle:'전투', enhance:'강화', train:'훈련', party:'동료', skill:'전직', shop:'상점' };
+const UNLOCKS = {
+  train: { stage:1, step:5, when:'1-5를 지나면', opened:'훈련 탭이 열렸습니다' },
+  party: { stage:3, step:0, when:'3스테이지에 도착하면', opened:'동료 탭과 소환이 열렸습니다' },
+  shop:  { stage:5, step:0, when:'5스테이지에 도착하면', opened:'상점 탭이 열렸습니다' },
+  skill: { stage:10, step:0, when:'10스테이지에 도착하면', opened:'전직 탭이 열렸습니다' },
+};
+function tabOpen(tab) {
+  const u = UNLOCKS[tab];
+  return !u || S.tutorial < 0 || S.highest.stage > u.stage || (S.highest.stage === u.stage && S.highest.step >= u.step);
+}
+let openTabs = null;
+function renderUnlocks() {
+  const open = Object.keys(UNLOCKS).filter(tabOpen);
+  const fresh = openTabs ? open.find(t => !openTabs.includes(t)) : null;
+  if (fresh) toast(UNLOCKS[fresh].opened);
+  openTabs = open;
+  document.querySelectorAll('.navbtn').forEach(b => {
+    const on = tabOpen(b.dataset.tab);
+    b.classList.toggle('locked', !on);
+    if (on) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true');
+  });
+  document.getElementById('btn-summon').hidden = !tabOpen('party');
+}
+
+// Action steps point at the tab first when the player is elsewhere; wait steps only show on their own tab.
+const TUTORIAL = [
+  { tab:'enhance', at:'#btn-enh', say:'강화를 눌러 장비를 강해지게 해 보세요.', done: () => SLOTS.some(s => S.gear[s].lv >= 1) },
+  { tab:'battle', wait:true, at:'#stagebar', say:'좋아요! 로로는 자동으로 싸웁니다. 1-5를 지나면 훈련이 열립니다.', done: () => tabOpen('train') },
+  { tab:'train', at:'[data-train=atk]', say:'공격력 훈련을 한 번 올려 보세요.', done: () => S.train.atk >= 1 },
+  { tab:'battle', wait:true, at:'#stagebar', say:'3스테이지에 도착하면 동료를 소환할 수 있습니다.', done: () => tabOpen('party') },
+  { at: () => summonOpen ? '#btn-pull-free' : '#btn-summon', say: () => summonOpen ? '무료 1회 소환으로 첫 동료를 만나 보세요.' : '소환을 눌러 보세요.', done: () => Object.keys(S.owned).length >= 2 },
+  { tab:'party', at:'#roster-list', say:'새 동료를 눌러 파티에 넣어 보세요.', done: () => S.party.length >= 2 },
+  { tab:'battle', wait:true, at:'#stagebar', say:'5스테이지에서 상점이, 10스테이지에서 전직이 열립니다.', done: () => tabOpen('skill') },
+  { tab:'skill', ack:true, at:'#pane-skill .sec-title', say:'전직 조건을 확인해 보세요. 안내는 여기까지입니다.', done: () => false },
+];
+function endTutorial() { S.tutorial = TUTORIAL.length; save(); renderTutor(); }
+function renderTutor() {
+  const box = document.getElementById('tutor');
+  let moved = false;
+  while (S.tutorial >= 0 && S.tutorial < TUTORIAL.length && TUTORIAL[S.tutorial].done()) { S.tutorial++; moved = true; }
+  if (moved) save();
+  const step = S.tutorial >= 0 && TUTORIAL[S.tutorial];
+  const away = step && step.tab && S.tab !== step.tab;
+  const sel = step && (away ? (step.wait ? null : '.navbtn[data-tab=' + step.tab + ']') : (typeof step.at === 'function' ? step.at() : step.at));
+  const el = sel && document.querySelector(sel);
+  const r = el && el.getBoundingClientRect();
+  // Hide when the target is covered (another overlay, scrolled out of its pane) rather than pointing at nothing.
+  const hit = r && r.width && document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 20));
+  if (!hit || !(el === hit || el.contains(hit))) { box.hidden = true; return; }
+  const say = away ? TAB_LABEL[step.tab] + ' 탭을 눌러 보세요.' : (typeof step.say === 'function' ? step.say() : step.say);
+  const text = document.getElementById('tutor-text');
+  if (text.textContent !== say) text.textContent = say;
+  document.getElementById('tutor-ok').hidden = !(step.ack && !away);
+  box.hidden = false;
+  const ph = document.getElementById('phone').getBoundingClientRect();
+  const ring = document.getElementById('tutor-ring'), bub = document.getElementById('tutor-bubble');
+  Object.assign(ring.style, { left: r.left - ph.left - 4 + 'px', top: r.top - ph.top - 4 + 'px', width: r.width + 8 + 'px', height: Math.min(r.height, 120) + 8 + 'px' });
+  const bw = bub.offsetWidth, bh = bub.offsetHeight;
+  const below = r.top - ph.top < ph.height / 2;
+  bub.style.left = Math.max(8, Math.min(ph.width - bw - 8, r.left - ph.left + r.width / 2 - bw / 2)) + 'px';
+  bub.style.top = (below ? r.top - ph.top + Math.min(r.height, 120) + 12 : r.top - ph.top - bh - 12) + 'px';
+}
+
+function setTab(tab, focusContent = false) {
+  if (!tabOpen(tab)) { toast(TAB_LABEL[tab] + ' 탭은 ' + UNLOCKS[tab].when + ' 열립니다'); return; }
+  if (S.tab === 'train' && tab !== 'train') stopTrainHold();
+  S.tab = tab;
+  if (tab === 'skill' && !S.jobIntroSeen) {
+    S.jobIntroSeen = true;
+    toast('전직 화면에서 로로의 다음 목표와 필요한 조건을 확인하세요.');
+    save();
+  }
+  document.querySelectorAll('.navbtn').forEach(b => {
+    const selected = b.dataset.tab === tab;
+    b.classList.toggle('on', selected);
+    if (selected) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  const panel = document.getElementById('panel');
+  const fw = document.getElementById('field-wrap');
+  const battleTab = tab === 'battle';
+  const pane = battleTab ? null : document.getElementById('pane-' + tab);
+  document.querySelectorAll('#panel .pane').forEach(p => p.classList.toggle('on', p === pane));
+  panel.classList.toggle('battle-mode', battleTab);
+  fw.classList.toggle('compact', !battleTab);
+  if (tab==='skill' && skillSheetOpen) closeSkillSheet();
+  renderUI();
+  const main = document.getElementById('game-main');
+  main.classList.toggle('pane-mode', !battleTab);
+  main.scrollTop = 0;
+  if (pane) pane.scrollTop = 0;
+  if (focusContent) (pane || fw).focus({ preventScroll: true });
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+

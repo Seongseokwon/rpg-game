@@ -1,12 +1,15 @@
 import { defineConfig, loadEnv } from 'vite';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { versionManifest, parseVersion } from './src/rules.js';
+import { gameParts, gameSource } from './src/game-source.mjs';
 
 // Build kinds (#55, docs: DEPLOY.md):
 // - cloud: `vite build` for production and the fixed preview branch. Login and cloud save on, ?test and __gs removed.
 // - device: `vite build --mode device`, and every other Vercel preview (per-PR URLs). No login, saves stay on the
 //   device, ?test and __gs kept. The Playwright checks run on this build.
 const PREVIEW_BRANCH = process.env.GAME_PREVIEW_BRANCH || 'preview';
+const GAME_SCRIPT_DEV_URL = '/@game-script.js';
 
 export function buildKind(mode, env = process.env) {
   if (mode === 'device') return 'device';
@@ -42,9 +45,23 @@ export default defineConfig(({ command, mode }) => {
       generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: manifest }); },
       configureServer(server) {
         server.middlewares.use('/version.json', (_req, res) => { res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); res.end(manifest); });
+        server.middlewares.use(GAME_SCRIPT_DEV_URL, (_req, res) => { res.setHeader('Content-Type', 'text/javascript'); res.setHeader('Cache-Control', 'no-store'); res.end(gameSource()); });
       },
-      resolveId(id) { if (id === 'virtual:game-art') return '\0game-art'; },
+      resolveId(id) {
+        if (id === 'virtual:game-art') return '\0game-art';
+        // #67 B-2: the game script joined from src/game/ (src/game-source.mjs). As a module for the cloud build,
+        // as the URL of a classic script for the device build.
+        if (id === 'virtual:game-script') return '\0game-script';
+        if (id === 'virtual:game-script-url') return '\0game-script-url';
+      },
       load(id) {
+        if (id === '\0game-script' || id === '\0game-script-url') for (const u of gameParts()) this.addWatchFile(fileURLToPath(u));
+        if (id === '\0game-script') return gameSource();
+        if (id === '\0game-script-url') {
+          if (command !== 'build') return `export default ${JSON.stringify(GAME_SCRIPT_DEV_URL)};`;
+          const ref = this.emitFile({ type: 'asset', name: 'game.js', source: gameSource() });
+          return `export default import.meta.ROLLUP_FILE_URL_${ref};`;
+        }
         if (id !== '\0game-art') return null;
         const manifest = JSON.parse(read('./src/art-map.json'));
         const entries = Object.entries(manifest);
@@ -64,7 +81,7 @@ export default defineConfig(({ command, mode }) => {
       }},
       transform(code, id) {
         // Only the cloud build strips the test entry points; the device build keeps ?test and __gs for checks.
-        if (command !== 'build' || !cloud || !id.split('?')[0].endsWith('/src/game.js')) return null;
+        if (command !== 'build' || !cloud || id !== '\0game-script') return null;
         const flag = 'const TEST_MODE = /[?&]test(=|&|$)/.test(location.search);';
         const begin = 'window.__gs = {';
         const end = '\n\n\nfunction initializeStoredGame()';
