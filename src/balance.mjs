@@ -114,6 +114,8 @@ export function estimate(sc) {
     boss,
     bossHp,
     bossSec: bossHp ? round(bossHp / dps) : null,
+    bossLimit: bossStep ? R.bossTimeLimit(sc.stage, bossStep) : null,
+    bossRatio: bossHp ? round(bossHp / dps / R.bossTimeLimit(sc.stage, bossStep)) : null,
     hits: round(hitsToSurvive(s, mobAtk), 1),
     hitsEven: round(hitsToSurvive(even, mobAtk), 1),
     bossHitsEven: bossStep ? round(hitsToSurvive(even, bossAtk), 1) : null,
@@ -126,11 +128,11 @@ export const SNAPSHOT = new URL('../tests/balance.snapshot.json', import.meta.ur
 
 function printTable(rows) {
   const n = x => (x == null ? '—' : x.toLocaleString('en-US'));
-  const out = ['| 스테이지 | 레벨 | 일반 체력 / 공격 | 전투력 (기획서) | 로로 장비 비율 (기획서) | 웨이브 초 (기획서) | 보스 | 보스 초 (기획서, 제한 ' + R.BOSS_TIME_LIMIT + ') | 버티는 타수: 무기만 / 고르게 / 보스 |',
-    '| ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |'];
+  const out = ['| 스테이지 | 레벨 | 일반 체력 / 공격 | 전투력 (기획서) | 로로 장비 비율 (기획서) | 웨이브 초 (기획서) | 보스 | 보스 초 (기획서) | 제한 초 | 처치÷제한 | 버티는 타수: 무기만 / 고르게 / 보스 |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |'];
   rows.forEach((r, i) => {
     const d = SCENARIOS[i].doc;
-    out.push(`| ${r.stage}-${r.step} | ${r.level} | ${n(r.mobHp)} / ${n(r.mobAtk)} | ${n(r.power)} (${n(d.power)}) | ${r.gearPct}% (${d.gearPct}%) | ${r.waveSec} (${d.waveSec}) | ${r.boss || '—'} | ${n(r.bossSec)} (${n(d.bossSec)}) | ${r.hits} / ${r.hitsEven} / ${n(r.bossHitsEven)} |`);
+    out.push(`| ${r.stage}-${r.step} | ${r.level} | ${n(r.mobHp)} / ${n(r.mobAtk)} | ${n(r.power)} (${n(d.power)}) | ${r.gearPct}% (${d.gearPct}%) | ${r.waveSec} (${d.waveSec}) | ${r.boss || '—'} | ${n(r.bossSec)} (${n(d.bossSec)}) | ${n(r.bossLimit)} | ${n(r.bossRatio)} | ${r.hits} / ${r.hitsEven} / ${n(r.bossHitsEven)} |`);
   });
   console.log(out.join('\n'));
 }

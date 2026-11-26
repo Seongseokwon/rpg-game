@@ -297,6 +297,11 @@ const MOB_WALL_41 = 1.6;
 const MOB_MINI_MUL = 7.5;
 const MOB_STAGE_MUL = 11;
 const MOB_REGION_MUL = 16;
+// #75 (owner decision F-2, 2026-11-25): each region's end boss gets a little less HP and a little more time,
+// so the wall at 20 / 40 / 60 stays about one growth step instead of growing 1x -> 2x -> 3x the timer.
+// Index 0 = stage 20 (keeps MOB_REGION_MUL and the 30 s timer), 1 = stage 40, 2 = stage 60.
+const REGION_BOSS_HP_MUL = [MOB_REGION_MUL, 12.5, 10.5];
+const REGION_BOSS_TIME = [30, 40, 48];
 
 function isRegionBossStage(stage) {
   return stage === 20 || stage === 40 || stage === 60;
@@ -314,14 +319,29 @@ function mobStepMul(step) {
 function mobScale(stage, step) {
   return mobGrowth(stage) * mobStepMul(step);
 }
-function mobKindMul(kind) {
+// #75 follow-up (owner, 2026-11-26: "raise monster HP"): normal waves ran 1-4 s against the 3-6 s goal because
+// players outgrow the §13 table early on. Wave monsters (normal and elite, kind 'normal') get extra HP by
+// stage, read off these [stage, multiplier] points with straight lines between them; bosses do not.
+// Stage 1 and stage 60 stay at the §13 values.
+const WAVE_HP_KNOTS = [[1, 1.0], [10, 2.7], [20, 1.9], [21, 2.0], [30, 1.65], [40, 1.25], [50, 1.2], [60, 1.0]];
+function waveHpMul(stage) {
+  const s = Math.max(1, stage || 1), k = WAVE_HP_KNOTS;
+  for (let i = 1; i < k.length; i++) {
+    const [a, x] = k[i - 1], [b, y] = k[i];
+    if (s <= b) return x + (y - x) * (s - a) / (b - a);
+  }
+  return k[k.length - 1][1];
+}
+function regionIndexOf(stage) { return Math.min(2, Math.max(0, Math.ceil(Math.max(1, stage||1) / 20) - 1)); }
+function mobKindMul(kind, stage) {
   if (kind === 'mini') return MOB_MINI_MUL;
   if (kind === 'stage') return MOB_STAGE_MUL;
-  if (kind === 'king' || kind === 'region') return MOB_REGION_MUL;
+  if (kind === 'king' || kind === 'region') return REGION_BOSS_HP_MUL[regionIndexOf(stage)];
   return 1;
 }
 function mobHp(type, elite, kind, stage, step) {
-  let hp = MOB_HP_BASE * mobScale(stage, step) * mobKindMul(kind);
+  let hp = MOB_HP_BASE * mobScale(stage, step) * mobKindMul(kind, stage);
+  if (kind === 'normal') hp *= waveHpMul(stage);
   if (type === 'mushroom') hp *= 0.9;
   if (type === 'wolf') hp *= 1.25;
   if (elite) hp *= 2.3;
@@ -352,7 +372,10 @@ function bossHpAt(stage, step) {
   const kind = bossKindAt(stage, step), type = bossTypeAt(stage, step);
   return mobHp(type === 'kingslime' ? 'slime' : type, false, kind, stage, step);
 }
-const BOSS_TIME_LIMIT = 30; // campaign boss timer, seconds
+const BOSS_TIME_LIMIT = 30; // campaign boss timer, seconds (mini and stage bosses; region bosses: REGION_BOSS_TIME)
+function bossTimeLimit(stage, step) {
+  return bossKindAt(stage, step) === 'king' ? REGION_BOSS_TIME[regionIndexOf(stage)] : BOSS_TIME_LIMIT;
+}
 // EXP: each campaign step clear gives 8 + stage; level L needs 20 x L to reach L + 1.
 function stepClearExp(stage) { return 8 + stage; }
 function expToNext(level) { return level * 20; }
@@ -681,7 +704,7 @@ export {
   trainRawOf, trainMilestonePctOf, trainTrackPctOf, trainBonusOf, playerStatsOf, heroStarMulOf, elCountOf, elemBonusOf,
   elAtkMulOf, heroCombatStatsOf, powerV1, powerCeiling, stageScoreOf, nicknameError,
   MOB_HP_BASE, MOB_ATK_BASE, MOB_STEP_K, MOB_WALL_21, MOB_WALL_41, MOB_MINI_MUL, MOB_STAGE_MUL, MOB_REGION_MUL,
-  BOSS_TIME_LIMIT, isRegionBossStage, mobGrowth, mobStepMul, mobScale, mobKindMul, mobHp, mobAtkValue,
+  BOSS_TIME_LIMIT, WAVE_HP_KNOTS, waveHpMul, REGION_BOSS_HP_MUL, REGION_BOSS_TIME, regionIndexOf, bossTimeLimit, isRegionBossStage, mobGrowth, mobStepMul, mobScale, mobKindMul, mobHp, mobAtkValue,
   stepClearExp, expToNext, miniBossType, bossKindAt, bossTypeAt, bossHpAt,
   SAVE_VER, MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
   KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, BOSS_REWARD, FIRST_CLEAR_GOLD_PER_STAGE, FIRST_CLEAR_STAR,
