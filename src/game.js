@@ -2453,7 +2453,7 @@ function renderSkinPanel() {
       const owned = ownsSkin(s.id);
       const on = S.skinEq[hero]===s.id;
       const cls = 'skin-chip'+(s.tier==='희귀'?' rare':'')+(s.tier==='한정'?' lim':'')+(owned?'':' locked')+(on?' on':'');
-      const st = owned ? (on ? '착용 중' : skinEffText(s)) : (s.star? '🔒 '+fmt(s.star)+'구슬' : '잠김');
+      const st = owned ? (on ? '착용 중' : skinEffText(s)) : (s.star? '<img class="lock-ico" src="'+(ART.iconLock||'')+'" alt="">'+fmt(s.star)+'구슬' : '잠김');
       return `<button type="button" class="${cls}" data-skin="${s.id}"><div class="tier">${s.tier}</div><div class="sn">${s.name}</div><div class="st">${st}</div></button>`;
     }).join('');
     return `<div class="skin-hero"><div class="sh-top"><img src="${ART[hero]||''}" alt="">
@@ -3048,7 +3048,7 @@ function renderSkills() {
   const cards = skillList().filter(s => s.kind !== 'party').map(s => {
     const cls = 'sk-tile '+s.size+(s.learned?'':' locked')+(s.kind==='ultimate'?' ultimate':'')+(s.kind==='signature'?' signature':'');
     return `<button type="button" class="${cls}" data-skid="${s.id}">
-      ${s.learned?'':'<span class="lock">🔒</span>'}
+      ${s.learned?'':'<img class="lock" src="'+(ART.iconLock||'')+'" alt="잠김">'}
       <div class="sk-kind">${s.kindKr}</div>
       <div class="sk-name">${s.name}</div>
       <div class="sk-meta">${s.learned ? ('Lv.'+s.level+' · '+s.cd+'초 · '+s.target) : ''}</div>

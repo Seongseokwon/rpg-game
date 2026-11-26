@@ -55,5 +55,8 @@
   "hudRank": "hud-rank.png",
   "shopProtect": "shop-protect.png",
   "shopPlus": "shop-plus.png",
+  "shopRestore": "shop-restore.png",
+  "shopSafeline": "shop-safeline.png",
+  "iconLock": "icon-lock.png",
   "dailyDungeon": "daily-dungeon.png"
 }
