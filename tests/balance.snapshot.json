@@ -12,6 +12,8 @@
     "boss": null,
     "bossHp": null,
     "bossSec": null,
+    "bossLimit": null,
+    "bossRatio": null,
     "hits": 24.8,
     "hitsEven": 24.8,
     "bossHitsEven": null
@@ -29,6 +31,8 @@
     "boss": "mini",
     "bossHp": 3528,
     "bossSec": 7.64,
+    "bossLimit": 30,
+    "bossRatio": 0.25,
     "hits": 14.1,
     "hitsEven": 45.2,
     "bossHitsEven": 20.2
@@ -46,6 +50,8 @@
     "boss": "king",
     "bossHp": 38179,
     "bossSec": 30.02,
+    "bossLimit": 30,
+    "bossRatio": 1,
     "hits": 4.7,
     "hitsEven": 27.8,
     "bossHitsEven": 10.6
@@ -63,6 +69,8 @@
     "boss": null,
     "bossHp": null,
     "bossSec": null,
+    "bossLimit": null,
+    "bossRatio": null,
     "hits": 5.9,
     "hitsEven": 34.5,
     "bossHitsEven": null
@@ -80,6 +88,8 @@
     "boss": "mini",
     "bossHp": 44965,
     "bossSec": 19.79,
+    "bossLimit": 30,
+    "bossRatio": 0.66,
     "hits": 3.3,
     "hitsEven": 25.5,
     "bossHitsEven": 11.5
@@ -95,8 +105,10 @@
     "dps": 3102.1,
     "waveSec": 3.72,
     "boss": "king",
-    "bossHp": 184823,
-    "bossSec": 59.58,
+    "bossHp": 144393,
+    "bossSec": 46.55,
+    "bossLimit": 40,
+    "bossRatio": 1.16,
     "hits": 1.8,
     "hitsEven": 14.7,
     "bossHitsEven": 5.6
@@ -114,6 +126,8 @@
     "boss": null,
     "bossHp": null,
     "bossSec": null,
+    "bossLimit": null,
+    "bossRatio": null,
     "hits": 2.2,
     "hitsEven": 18,
     "bossHitsEven": null
@@ -131,6 +145,8 @@
     "boss": "mini",
     "bossHp": 191473,
     "bossSec": 33.75,
+    "bossLimit": 30,
+    "bossRatio": 1.13,
     "hits": 1.3,
     "hitsEven": 14.6,
     "bossHitsEven": 6.6
@@ -146,8 +162,10 @@
     "dps": 7500.4,
     "waveSec": 5.69,
     "boss": "king",
-    "bossHp": 682475,
-    "bossSec": 90.99,
+    "bossHp": 447874,
+    "bossSec": 59.71,
+    "bossLimit": 48,
+    "bossRatio": 1.24,
     "hits": 0.7,
     "hitsEven": 9.4,
     "bossHitsEven": 3.6

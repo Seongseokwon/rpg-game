@@ -63,16 +63,32 @@ test('survival: with even gear Roro takes at least 5 hits from normals and bosse
   }
 });
 
+// #75 (F-2): the end-of-region wall used to grow 1.0x -> 2.0x -> 3.0x the timer. Region bosses now lose a
+// little HP and gain a little time each region, and their kill-time / timer ratios stay close together.
+test('region boss walls: less HP and more time each region, kill/timer ratios within 1.0-1.3 and close together', () => {
+  const H = R.REGION_BOSS_HP_MUL, T = R.REGION_BOSS_TIME;
+  assert.ok(H[0] > H[1] && H[1] > H[2], `region boss HP multipliers go down: ${H}`);
+  assert.ok(T[0] < T[1] && T[1] < T[2], `region boss timers go up: ${T}`);
+  assert.equal(T[0], R.BOSS_TIME_LIMIT, 'region 1 keeps the 30 s timer');
+  for (const st of [20, 40, 60]) assert.equal(R.bossTimeLimit(st, 20), T[R.regionIndexOf(st)]);
+  for (const [st, step] of [[10, 10], [30, 20], [50, 10], [40, 10]]) assert.equal(R.bossTimeLimit(st, step), R.BOSS_TIME_LIMIT, `stage ${st}-${step} keeps 30 s`);
+  const walls = balanceRows().filter(r => r.boss === 'king').map(r => r.bossRatio);
+  assert.equal(walls.length, 3);
+  for (const w of walls) assert.ok(w >= 1.0 && w <= 1.3, `region wall ratio ${w}`);
+  assert.ok(Math.max(...walls) / Math.min(...walls) <= 1.3, `region walls stay close: ${walls}`);
+});
+
 test('estimates match tests/balance.snapshot.json (after an intended change: npm run balance -- --write)', () => {
   const snap = JSON.parse(readFileSync(SNAPSHOT, 'utf8'));
   assert.deepEqual(balanceRows(), snap);
 });
 
-test('§13 region bosses use the x16 region multiplier; stage and mid bosses keep x11 / x7.5', () => {
-  for (const st of [20, 40, 60]) {
+test('§13 region bosses use the region multiplier (x16 on stage 20, lower later: #75); stage and mid bosses keep x11 / x7.5', () => {
+  [20, 40, 60].forEach((st, i) => {
     assert.equal(R.bossHpAt(st, 20), R.mobHp('slime', false, 'king', st, 20), `stage ${st} region boss HP`);
-    assert.equal(R.bossHpAt(st, 20), Math.floor(R.MOB_HP_BASE * R.mobScale(st, 20) * R.MOB_REGION_MUL));
-  }
+    assert.equal(R.bossHpAt(st, 20), Math.floor(R.MOB_HP_BASE * R.mobScale(st, 20) * R.REGION_BOSS_HP_MUL[i]));
+  });
+  assert.equal(R.REGION_BOSS_HP_MUL[0], R.MOB_REGION_MUL);
   assert.equal(R.bossHpAt(30, 20), R.mobHp('wolf', false, 'stage', 30, 20));
   assert.equal(R.bossHpAt(30, 10), R.mobHp('wolf', false, 'mini', 30, 10));
 });

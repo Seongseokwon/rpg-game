@@ -568,7 +568,7 @@ function spawnWave() {
       mobs.push(makeMob({ type:typ, elite:false, boss:false, name:'', hp:eh, maxhp:eh,
         homeX: ENGAGE_X + 8 + i*30, y: groundY(t), scale: depthScale(t), groundT: t, atkCd: 1+Math.random(), speed: 150 }));
     }
-    battle.bossTimer = BOSS_TIME_LIMIT;
+    battle.bossTimer = bossTimeLimit(stage, step);
     battle.bossActive = true;
     battle.bossTicking = false;
   } else {
@@ -2080,7 +2080,7 @@ function renderBattleStatus() {
     mode = 'boss';
     status = battle.bossTicking ? '보스전' : '보스 접근 중';
     goal = boss.name;
-    detail = '보스가 도착하면 제한 시간 30초가 시작됩니다.';
+    detail = '보스가 도착하면 제한 시간 ' + bossTimeLimit(S.stage, S.step) + '초가 시작됩니다.';
     if (battle.bossTicking) detail = '제한 시간 안에 보스를 쓰러뜨리세요.';
   }
   const battleStatus = document.getElementById('battle-status');
