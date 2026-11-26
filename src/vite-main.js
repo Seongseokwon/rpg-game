@@ -1,5 +1,6 @@
 import './game.css';
 import './cloud-start.css';
+import './sfx.js'; // #74: window.Sfx, before game.js
 import { createClient } from '@supabase/supabase-js';
 import { createCloudSync } from './cloud-sync.mjs';
 import { CloudEmail } from './cloud-email.mjs';

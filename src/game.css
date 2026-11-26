@@ -1707,3 +1707,7 @@ button:focus-visible, input:focus-visible {
 #btn-dungeon { display: inline-flex; align-items: center; gap: 4px; }
 #btn-dungeon .dg-ico { width: 26px; height: 26px; object-fit: contain; }
 .skin-chip .lock-ico { width: 11px; height: 11px; margin-right: 2px; vertical-align: -1px; object-fit: contain; }
+/* #74: the vibration switch is hidden where the device cannot vibrate. */
+#settings-pop label[hidden] { display: none; }
+/* The guide bubble waits while the settings menu is open, so it never covers the menu's buttons. */
+#phone.settings-open #tutor { display: none; }
