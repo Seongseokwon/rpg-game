@@ -52,6 +52,17 @@ test('§13 goals the current model meets: waves within 6.5s, stage 10 mid-boss w
   assert.ok(at(10).bossSec < R.BOSS_TIME_LIMIT, `10 mid-boss ${at(10).bossSec}s`);
 });
 
+// #59 A-4: survival is now measured. Lower bound only: with gear raised evenly, Roro must take at least
+// 5 hits from a normal enemy and from that stage's boss on every open stage. The issue's 5-8 band is not
+// held as an upper bound yet: today's even-gear numbers sit above it and the target is the owner's call.
+// The weapon-only column (§13 as written) is tracked by the snapshot only.
+test('survival: with even gear Roro takes at least 5 hits from normals and bosses on open stages', () => {
+  for (const r of balanceRows().filter(r => r.stage <= R.STAGE_OPEN)) {
+    assert.ok(r.hitsEven >= 5, `stage ${r.stage}: ${r.hitsEven} hits from a normal enemy`);
+    if (r.bossHitsEven != null) assert.ok(r.bossHitsEven >= 5, `stage ${r.stage}: ${r.bossHitsEven} hits from the ${r.boss} boss`);
+  }
+});
+
 test('estimates match tests/balance.snapshot.json (after an intended change: npm run balance -- --write)', () => {
   const snap = JSON.parse(readFileSync(SNAPSHOT, 'utf8'));
   assert.deepEqual(balanceRows(), snap);
