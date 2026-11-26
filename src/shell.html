@@ -107,24 +107,27 @@
         <p id="battle-detail">한 단계마다 웨이브가 세 번 이어집니다.</p>
 
       </section>
-      <section class="pane" id="pane-enhance" aria-labelledby="enh-title" tabindex="-1">
-        <div id="enh-title">장비 강화</div>
+      <section class="pane" id="pane-enhance" aria-labelledby="enh-heading" tabindex="-1">
+        <header class="enh-header">
+          <h2 id="enh-heading">장비 강화</h2>
+          <button type="button" id="btn-gear-bag" aria-haspopup="dialog" aria-controls="gear-bag"><img data-art="weapon" alt=""><span>장비 가방 0/60</span></button>
+        </header>
         <div id="enh-grid">
           <button type="button" class="gslot" data-slot="helm"><img alt=""><span>투구</span><span class="plus">+0</span></button>
-          <button type="button" class="gslot" data-slot="gloves"><img alt=""><span>장갑</span><span class="plus">+0</span></button>
+          <button type="button" class="gslot" data-slot="cape"><img alt=""><span>망토</span><span class="plus">+0</span></button>
           <button type="button" class="gslot" data-slot="armor"><img alt=""><span>갑옷</span><span class="plus">+0</span></button>
           <button type="button" class="gslot" data-slot="weapon"><img alt=""><span>무기</span><span class="plus">+0</span></button>
+          <button type="button" class="gslot" data-slot="gloves"><img alt=""><span>장갑</span><span class="plus">+0</span></button>
           <button type="button" class="gslot" data-slot="boots"><img alt=""><span>신발</span><span class="plus">+0</span></button>
-          <button type="button" class="gslot" data-slot="cape"><img alt=""><span>망토</span><span class="plus">+0</span></button>
-          <div id="enh-char"><img alt="로로"></div>
+          <div id="enh-char" aria-hidden="true"><img alt=""></div>
         </div>
         <div id="enh-item">
           <div class="enh-item-text"><b id="enh-item-name"></b><small id="enh-item-stat"></small></div>
-          <button type="button" id="btn-gear-bag" aria-haspopup="dialog" aria-controls="gear-bag"><img data-art="weapon" alt=""><span>장비 가방 0/60</span></button>
+          <div id="enh-title"></div>
         </div>
         <div id="enh-chance">성공 확률 100%</div>
-        <button id="btn-enh">강화</button>
         <div id="enh-cost"></div>
+        <button id="btn-enh">강화</button>
         <div id="enh-opts">
           <label><input type="checkbox" id="use-protect" checked> 보호 주문서 사용 (<span id="protect-n">0</span>)</label>
           <label><input type="checkbox" id="use-plus"> 강화 플러스권 사용 (<span id="plus-n">0</span>)</label>
