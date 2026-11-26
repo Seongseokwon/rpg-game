@@ -78,12 +78,11 @@ function rollOutcome(o, r = Math.random()*100) {
 function plusGain(slot, from, to) { return PLUS_BONUS * (slotStat(slot, to) - slotStat(slot, from)); }
 // Per-sprite horizontal flip so the party looks right (toward monsters)
 // and monsters look left (toward the party).
-// roro: source art faces slightly left / toward the camera; flip so he faces right.
-// miri, tani, haneul: keep the original orientation.
+// Roro, Miri, Tani, and Haneul already face the party's attack direction.
 // slime, mushroom, kingslime: frontal. No flip.
 // wolf: already faces left toward the party. No flip.
 const SPRITE_FLIP = {
-  roro: true,
+  roro: false,
   miri: false,
   tani: false,
   haneul: false,
