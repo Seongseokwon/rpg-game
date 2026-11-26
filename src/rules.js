@@ -319,6 +319,19 @@ function mobStepMul(step) {
 function mobScale(stage, step) {
   return mobGrowth(stage) * mobStepMul(step);
 }
+// #75 follow-up (owner, 2026-11-26: "raise monster HP"): normal waves ran 1-4 s against the 3-6 s goal because
+// players outgrow the §13 table early on. Wave monsters (normal and elite, kind 'normal') get extra HP by
+// stage, read off these [stage, multiplier] points with straight lines between them; bosses do not.
+// Stage 1 and stage 60 stay at the §13 values.
+const WAVE_HP_KNOTS = [[1, 1.0], [10, 2.7], [20, 1.9], [21, 2.0], [30, 1.65], [40, 1.25], [50, 1.2], [60, 1.0]];
+function waveHpMul(stage) {
+  const s = Math.max(1, stage || 1), k = WAVE_HP_KNOTS;
+  for (let i = 1; i < k.length; i++) {
+    const [a, x] = k[i - 1], [b, y] = k[i];
+    if (s <= b) return x + (y - x) * (s - a) / (b - a);
+  }
+  return k[k.length - 1][1];
+}
 function regionIndexOf(stage) { return Math.min(2, Math.max(0, Math.ceil(Math.max(1, stage||1) / 20) - 1)); }
 function mobKindMul(kind, stage) {
   if (kind === 'mini') return MOB_MINI_MUL;
@@ -328,6 +341,7 @@ function mobKindMul(kind, stage) {
 }
 function mobHp(type, elite, kind, stage, step) {
   let hp = MOB_HP_BASE * mobScale(stage, step) * mobKindMul(kind, stage);
+  if (kind === 'normal') hp *= waveHpMul(stage);
   if (type === 'mushroom') hp *= 0.9;
   if (type === 'wolf') hp *= 1.25;
   if (elite) hp *= 2.3;
@@ -690,7 +704,7 @@ export {
   trainRawOf, trainMilestonePctOf, trainTrackPctOf, trainBonusOf, playerStatsOf, heroStarMulOf, elCountOf, elemBonusOf,
   elAtkMulOf, heroCombatStatsOf, powerV1, powerCeiling, stageScoreOf, nicknameError,
   MOB_HP_BASE, MOB_ATK_BASE, MOB_STEP_K, MOB_WALL_21, MOB_WALL_41, MOB_MINI_MUL, MOB_STAGE_MUL, MOB_REGION_MUL,
-  BOSS_TIME_LIMIT, REGION_BOSS_HP_MUL, REGION_BOSS_TIME, regionIndexOf, bossTimeLimit, isRegionBossStage, mobGrowth, mobStepMul, mobScale, mobKindMul, mobHp, mobAtkValue,
+  BOSS_TIME_LIMIT, WAVE_HP_KNOTS, waveHpMul, REGION_BOSS_HP_MUL, REGION_BOSS_TIME, regionIndexOf, bossTimeLimit, isRegionBossStage, mobGrowth, mobStepMul, mobScale, mobKindMul, mobHp, mobAtkValue,
   stepClearExp, expToNext, miniBossType, bossKindAt, bossTypeAt, bossHpAt,
   SAVE_VER, MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
   KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, BOSS_REWARD, FIRST_CLEAR_GOLD_PER_STAGE, FIRST_CLEAR_STAR,
