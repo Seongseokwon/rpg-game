@@ -138,6 +138,25 @@ def main() -> int:
               return { t, scroll: m.scrollTop, top: Math.round(f.top), h: Math.round(f.height) }; })""")
             check(all(v["scroll"] == 0 for v in views) and len({(v["top"], v["h"]) for v in views}) == 1 and views[0]["h"] > 100,
                   "390 battle view pinned and same size on every tab", views)
+            pg.evaluate("__gs.tab('enhance')")
+            forge = pg.evaluate("""() => {
+              const portrait = document.querySelector('#enh-char img');
+              const center = portrait.getBoundingClientRect();
+              const slots = [...document.querySelectorAll('#enh-grid .gslot')].map(slot => {
+                const rect = slot.getBoundingClientRect();
+                return [slot.dataset.slot, rect.width, rect.height, rect.right <= center.left, rect.left >= center.right];
+              });
+              return { slots, portrait: portrait.naturalWidth > 0 && center.width > 0 && center.height > 0 };
+            }""")
+            check(forge["portrait"]
+                  and [name for name, _, _, left, _ in forge["slots"] if left] == ["helm", "armor", "gloves"]
+                  and [name for name, _, _, _, right in forge["slots"] if right] == ["cape", "weapon", "boots"]
+                  and all(w >= 44 and h >= 44 for _, w, h, _, _ in forge["slots"]),
+                  "390 forge slots flank the silhouette with 44px touch targets", forge)
+            pg.locator('.gslot[data-slot="armor"]').click()
+            check(pg.locator('.gslot[data-slot="armor"]').get_attribute("aria-pressed") == "true"
+                  and "갑옷" in pg.locator("#enh-item-name").inner_text(),
+                  "390 forge selection updates item details")
             pg.evaluate("() => __gs.tab('battle')")
             pg.wait_for_timeout(300)
             assert_ground(pg, "390 back to battle", errs)
