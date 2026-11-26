@@ -92,7 +92,7 @@ body:
     attributes:
       label: 관련 파일이나 화면
       description: 알고 있는 파일, 탭, 화면 이름을 적어 주세요. 모르면 비워 두어도 됩니다.
-      placeholder: 장비 탭의 강화 화면, src/game.js, src/game.css
+      placeholder: 장비 탭의 강화 화면, src/game/30-ui.js, src/game.css
     validations:
       required: false
   - type: textarea

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { gameSource } from '../src/game-source.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createCloudSync } from '../src/cloud-sync.mjs';
@@ -78,7 +79,7 @@ test('cloud reads send the shared SAVE_VER, never a copied number (#59)', async 
   const reads = runtime.match(/readServer\([^)]*\)/g);
   assert.ok(reads.length > 0);
   for (const read of reads) assert.equal(read, 'readServer(SAVE_VER)');
-  const game = readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  const game = gameSource();
   assert.doesNotMatch(game, /\b(const|let|var)\s+SAVE_VER\b/);
   let url;
   const { sync } = setup(async u => { url = u; return Response.json({ save: { revision: 1, save_ver: SAVE_VER, data: { ver: SAVE_VER } }, server_time: new Date().toISOString() }); });
