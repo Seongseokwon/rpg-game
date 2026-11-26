@@ -164,6 +164,58 @@ def main() -> int:
           return { from20: at(20), from40: at(40), c150: trainCost('atk', 150), c200: trainCost('atk', 200) }; }""")
         check(r["from20"] == [21, 1] and r["from40"] == [40, 19], "stage 20 advances to 21, stage 40 holds", r)
         check(r["c150"] == 2044827 and r["c200"] == 3362988, "atk training cost flattens after 150", r)
+
+        # The first five stages each load a location, and the new encounters use the regular campaign lifecycle.
+        pg, errs = page("?test")
+        pg.wait_for_function("imgs.bg && battle.mobs.length > 0")
+        forest = pg.evaluate("""() => {
+          const waves = (stage, step, wave) => {
+            __gs.go(stage, step, wave);
+            spawnWave();
+            return battle.mobs.map(m => m.type);
+          };
+          const opening = [1, 2, 3].map(wave => waves(1, 1, wave));
+          const lineups = [2, 3, 4, 5].map(stage => waves(stage, 1, 1));
+          const backgrounds = [1, 2, 3, 4, 5, 6].map(stage => {
+            __gs.go(stage, 1);
+            return [currentBgImg()?.src, document.getElementById('st-region').textContent];
+          });
+          const bosses = [2, 4].map(stage => {
+            waves(stage, 10, 3);
+            renderUI();
+            const mob = battle.mobs.find(m => m.boss);
+            return {
+              type: mob.type, label: document.getElementById('boss-name').textContent, kind: mob.kind,
+              loaded: !!imgs[mob.type], hp: mob.maxhp, expectedHp: bossHpAt(stage, 10), time: battle.bossTimer,
+            };
+          });
+          waves(2, 20, 3);
+          const stageBossType = battle.mobs.find(m => m.boss)?.type;
+          __gs.go(1, 20);
+          advanceStep();
+          return {
+            opening, lineups, backgrounds, bosses, stageBossType,
+            loaded: ['forest-acorn-imp', 'forest-creek-beetle', 'forest-leaf-spirit'].every(type => !!imgs[type]),
+            next: [S.stage, S.step, currentBgImg() === imgs['forest-bridge']],
+          };
+        }""")
+        check(forest["opening"][0] == ["slime", "slime"] and "mushroom" in forest["opening"][1]
+              and "forest-acorn-imp" in forest["opening"][2],
+              "stage 1 introduces mushrooms and the acorn imp in successive waves", forest["opening"])
+        check(forest["loaded"] and "forest-creek-beetle" in forest["lineups"][0]
+              and "forest-leaf-spirit" in forest["lineups"][1],
+              "all three new monsters load and appear in the opening stages", forest["lineups"])
+        bg_urls = [img for img, _ in forest["backgrounds"][:5]]
+        check(all(bg_urls) and len(set(bg_urls)) == 5 and forest["backgrounds"][5][0] == bg_urls[0]
+              and len(set(name for _, name in forest["backgrounds"][:5])) == 5
+              and forest["next"] == [2, 1, True],
+              "stages 1–5 show distinct backgrounds and locations, including after a stage clear")
+        check([(b["type"], b["label"]) for b in forest["bosses"]]
+              == [("forest-boss-stump", "이끼 그루터기"), ("forest-boss-thorn", "가시 파수꾼")]
+              and all(b["loaded"] and b["kind"] == "mini" and b["hp"] == b["expectedHp"] and b["time"] == 30
+                      for b in forest["bosses"]) and forest["stageBossType"] == "slime",
+              "new minibosses appear with existing HP and timers and leave the stage boss alone", forest["bosses"])
+        check(not errs, "no page errors in the early forest", errs)
         browser.close()
 
     print("---")

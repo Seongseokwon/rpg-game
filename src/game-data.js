@@ -60,10 +60,33 @@ const SHARD_NEED = {
 const ULT_GOLD_BASE = 8000;   // star-up gold from 5 stars: ULT_GOLD_BASE x (star - 4)^2
 
 // ---- Field waves. Each row covers steps up to `maxStep`. ----
-// Monster mix by stage; stages 3-5 ramp mushrooms from `base` by `gain` over `span` stages.
+// Early forest locations and repeating monster lineups for waves 1–3.
+const EARLY_FOREST_STAGES = {
+  1: {
+    name: '숲의 샘터', background: 'bg',
+    waves: [['slime'], ['slime', 'mushroom'], ['slime', 'forest-acorn-imp', 'mushroom']],
+  },
+  2: {
+    name: '개울 나무다리', background: 'forest-bridge',
+    waves: [['slime', 'forest-creek-beetle'], ['mushroom', 'wolf', 'forest-creek-beetle'], ['wolf', 'forest-creek-beetle', 'forest-acorn-imp']],
+    miniBoss: { type: 'forest-boss-stump', name: '이끼 그루터기' },
+  },
+  3: {
+    name: '버섯 군락', background: 'forest-mushrooms',
+    waves: [['mushroom', 'forest-leaf-spirit'], ['forest-acorn-imp', 'mushroom', 'forest-leaf-spirit'], ['forest-leaf-spirit', 'wolf', 'mushroom']],
+  },
+  4: {
+    name: '이끼 바위길', background: 'forest-stones',
+    waves: [['wolf', 'forest-creek-beetle'], ['forest-acorn-imp', 'wolf', 'forest-leaf-spirit'], ['forest-creek-beetle', 'wolf', 'forest-leaf-spirit']],
+    miniBoss: { type: 'forest-boss-thorn', name: '가시 파수꾼' },
+  },
+  5: {
+    name: '오래된 숲 관문', background: 'forest-gate',
+    waves: [['forest-leaf-spirit', 'forest-acorn-imp'], ['wolf', 'forest-creek-beetle', 'mushroom'], ['forest-leaf-spirit', 'forest-creek-beetle', 'wolf', 'forest-acorn-imp']],
+  },
+};
+// Weighted field encounters from stage 6 onward; idle drops consult the elite bonus here.
 const MOB_MIX = [
-  { maxStage: 2,  mix: { slime: 1 } },
-  { maxStage: 5,  ramp: { from: 3, span: 2, base: 0.30, gain: 0.15 } },
   { maxStage: 10, mix: { slime: 0.5, mushroom: 0.5 } },
   { maxStage: 14, mix: { slime: 0.35, mushroom: 0.35, wolf: 0.30 } },
   { maxStage: 17, mix: { slime: 0.25, mushroom: 0.30, wolf: 0.45 } },
@@ -111,7 +134,7 @@ const CHEST_TICK_CAP = 65000;
 export {
   ENHANCE, PITY_N, PLUS_ODDS_MUL, PLUS_BONUS, PLUS_PRICE, SHOP_PRICES,
   GACHA_RATE, PITY_SOFT, PITY_STEP, PITY_HARD, DUP_SHARDS, SHARD_NEED, ULT_GOLD_BASE,
-  MOB_MIX, WAVE_COUNTS, ELITE_FREE_STAGE, ELITE_CHANCE,
+  EARLY_FOREST_STAGES, MOB_MIX, WAVE_COUNTS, ELITE_FREE_STAGE, ELITE_CHANCE,
   ATK_PERIOD, ATK_RANGE, SKILL_LV_MAX, SKILL_LV_BONUS, TRAIN_MILE, TRAIN_TRACK,
   GEAR_GRADE_ODDS, GEAR_PITY, GEAR_OFFLINE_RATE, GEAR_MAIL_DAYS, OFFLINE_MIN_MS, CHEST_TICK_CAP,
 };
