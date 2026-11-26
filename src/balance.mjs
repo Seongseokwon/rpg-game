@@ -11,6 +11,11 @@
 // - Normal wave: basic waves pierce every enemy they cross at full damage (applyWaveHits), so the
 //   wave dies together: seconds = one normal enemy's HP / party DPS. Walking and wind-up are ignored.
 // - Boss: the boss's HP (same rule as spawnWave) / party DPS.
+// - Survival (#59 A-4): hits Roro takes before falling = Roro's HP / one hit after defense, with the
+//   game's own damage rule (max(1, floor(atk * 100 / (100 + def)))). Roro is the party's lowest HP in
+//   these scenarios (companions get her gear HP times stars, and nobody trains HP). Measured twice:
+//   as §13 builds the scenario (weapon only) and with all six slots at the weapon's level ("even").
+//   This only measures; no rule depends on it.
 // The owner's original sim is not in the repo, so absolute seconds will not equal §13's column;
 // the snapshot test pins this model's output so any rule change is visible in review.
 import { writeFileSync } from 'node:fs';
@@ -64,6 +69,19 @@ export function scenarioState(sc) {
   };
 }
 
+// The §13 scenario with every gear slot raised to the weapon's level.
+export function evenGearState(sc) {
+  const s = scenarioState(sc);
+  for (const k of R.SLOTS) s.gear[k].lv = sc.weapon;
+  return s;
+}
+
+// Hits Roro survives from one attack of the given raw strength (same rule as the game's monster hit).
+export function hitsToSurvive(s, rawAtk) {
+  const c = R.heroCombatStatsOf(s, 'roro');
+  return c.hp / Math.max(1, Math.floor(rawAtk * (100 / (100 + c.def))));
+}
+
 export function partyDps(s) {
   let dps = 0;
   for (const id of s.party) {
@@ -82,16 +100,23 @@ export function estimate(sc) {
   const dps = partyDps(s);
   const mobHp = R.mobHp('slime', false, 'normal', sc.stage, step);
   const bossHp = bossStep ? R.bossHpAt(sc.stage, bossStep) : null;
+  const mobAtk = R.mobAtkValue(false, false, 'normal', sc.stage, step);
+  const boss = bossStep ? R.bossKindAt(sc.stage, bossStep) : null;
+  const bossAtk = bossStep ? R.mobAtkValue(false, true, boss, sc.stage, bossStep) : null;
+  const even = evenGearState(sc);
   return {
     stage: sc.stage, step, level: s.level,
     power: R.powerV1(s),
     gearPct: round(100 * stats.gearAtk / stats.atk, 1),
-    mobHp, mobAtk: Math.round(R.mobAtkValue(false, false, 'normal', sc.stage, step)),
+    mobHp, mobAtk: Math.round(mobAtk),
     dps: round(dps, 1),
     waveSec: round(mobHp / dps),
-    boss: bossStep ? R.bossKindAt(sc.stage, bossStep) : null,
+    boss,
     bossHp,
     bossSec: bossHp ? round(bossHp / dps) : null,
+    hits: round(hitsToSurvive(s, mobAtk), 1),
+    hitsEven: round(hitsToSurvive(even, mobAtk), 1),
+    bossHitsEven: bossStep ? round(hitsToSurvive(even, bossAtk), 1) : null,
   };
 }
 
@@ -101,11 +126,11 @@ export const SNAPSHOT = new URL('../tests/balance.snapshot.json', import.meta.ur
 
 function printTable(rows) {
   const n = x => (x == null ? '—' : x.toLocaleString('en-US'));
-  const out = ['| 스테이지 | 레벨 | 일반 체력 / 공격 | 전투력 (기획서) | 로로 장비 비율 (기획서) | 웨이브 초 (기획서) | 보스 | 보스 초 (기획서, 제한 ' + R.BOSS_TIME_LIMIT + ') |',
-    '| ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |'];
+  const out = ['| 스테이지 | 레벨 | 일반 체력 / 공격 | 전투력 (기획서) | 로로 장비 비율 (기획서) | 웨이브 초 (기획서) | 보스 | 보스 초 (기획서, 제한 ' + R.BOSS_TIME_LIMIT + ') | 버티는 타수: 무기만 / 고르게 / 보스 |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |'];
   rows.forEach((r, i) => {
     const d = SCENARIOS[i].doc;
-    out.push(`| ${r.stage}-${r.step} | ${r.level} | ${n(r.mobHp)} / ${n(r.mobAtk)} | ${n(r.power)} (${n(d.power)}) | ${r.gearPct}% (${d.gearPct}%) | ${r.waveSec} (${d.waveSec}) | ${r.boss || '—'} | ${n(r.bossSec)} (${n(d.bossSec)}) |`);
+    out.push(`| ${r.stage}-${r.step} | ${r.level} | ${n(r.mobHp)} / ${n(r.mobAtk)} | ${n(r.power)} (${n(d.power)}) | ${r.gearPct}% (${d.gearPct}%) | ${r.waveSec} (${d.waveSec}) | ${r.boss || '—'} | ${n(r.bossSec)} (${n(d.bossSec)}) | ${r.hits} / ${r.hitsEven} / ${n(r.bossHitsEven)} |`);
   });
   console.log(out.join('\n'));
 }
