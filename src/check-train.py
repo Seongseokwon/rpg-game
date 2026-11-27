@@ -378,7 +378,7 @@ def main() -> int:
         # --- leaving the train tab must still switch tabs (regression: setTab threw) ---
         page.evaluate("() => window.__gs.tab('train')")
         for tab in ["battle", "enhance", "train", "party", "skill", "shop"]:
-            page.locator(f'.navbtn[data-tab="{tab}"]').click(timeout=3000)
+            page.locator(f'button[data-tab="{tab}"]:visible').click(timeout=3000)
             page.wait_for_timeout(80)
             now = page.evaluate("() => window.__gs.state().tab")
             check(now == tab, f"nav click switches to {tab}", f"tab={now}")

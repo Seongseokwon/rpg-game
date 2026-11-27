@@ -40,7 +40,7 @@ def main() -> int:
             pg.wait_for_timeout(300)
 
         state = """() => ({ tut: __gs.state().tutorial, tab: __gs.state().tab,
-          locked: [...document.querySelectorAll('.navbtn.locked')].map(b => b.dataset.tab),
+          locked: [...new Set([...document.querySelectorAll('button[data-tab].locked')].map(b => b.dataset.tab))],
           summon: !document.getElementById('btn-summon').hidden, guide: document.getElementById('tutor').hidden ? '' : document.getElementById('tutor-text').textContent })"""
 
         boot(None)
@@ -52,6 +52,9 @@ def main() -> int:
         check(sorted(r["locked"]) == ["party", "shop", "skill", "train"] and not r["summon"], "new player: only battle and enhance open", r)
         pg.evaluate("__gs.tab('train')")
         check(pg.evaluate("__gs.state().tab") == "battle", "locked tab does not open")
+        pg.locator("#btn-shop").click(force=True)
+        check(pg.evaluate("__gs.state().tab") == "battle" and pg.locator("#btn-shop").get_attribute("aria-disabled") == "true",
+              "mobile shop shortcut respects the stage unlock")
         check(r["guide"] == "강화 탭을 눌러 보세요.", "guide points at the enhance tab", r["guide"])
 
         pg.evaluate("__gs.tab('enhance'); __gs.state().gear.weapon.lv = 1; __gs.tab('battle')")

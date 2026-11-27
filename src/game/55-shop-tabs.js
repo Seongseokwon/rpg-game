@@ -50,7 +50,7 @@ function renderUnlocks() {
   const fresh = openTabs ? open.find(t => !openTabs.includes(t)) : null;
   if (fresh) toast(UNLOCKS[fresh].opened);
   openTabs = open;
-  document.querySelectorAll('.navbtn').forEach(b => {
+  document.querySelectorAll('button[data-tab]').forEach(b => {
     const on = tabOpen(b.dataset.tab);
     b.classList.toggle('locked', !on);
     if (on) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true');
@@ -77,7 +77,7 @@ function renderTutor() {
   if (moved) save();
   const step = S.tutorial >= 0 && TUTORIAL[S.tutorial];
   const away = step && step.tab && S.tab !== step.tab;
-  const sel = step && (away ? (step.wait ? null : '.navbtn[data-tab=' + step.tab + ']') : (typeof step.at === 'function' ? step.at() : step.at));
+  const sel = step && (away ? (step.wait ? null : '#nav [data-tab=' + step.tab + ']') : (typeof step.at === 'function' ? step.at() : step.at));
   const el = sel && document.querySelector(sel);
   const r = el && el.getBoundingClientRect();
   // Hide when the target is covered (another overlay, scrolled out of its pane) rather than pointing at nothing.
@@ -106,7 +106,7 @@ function setTab(tab, focusContent = false) {
     toast('전직 화면에서 로로의 다음 목표와 필요한 조건을 확인하세요.');
     save();
   }
-  document.querySelectorAll('.navbtn').forEach(b => {
+  document.querySelectorAll('button[data-tab]').forEach(b => {
     const selected = b.dataset.tab === tab;
     b.classList.toggle('on', selected);
     if (selected) b.setAttribute('aria-current', 'page');
@@ -120,9 +120,9 @@ function setTab(tab, focusContent = false) {
   panel.classList.toggle('battle-mode', battleTab);
   fw.classList.toggle('compact', !battleTab);
   if (tab==='skill' && skillSheetOpen) closeSkillSheet();
-  renderUI();
   const main = document.getElementById('game-main');
   main.classList.toggle('pane-mode', !battleTab);
+  renderUI();
   main.scrollTop = 0;
   if (pane) pane.scrollTop = 0;
   if (focusContent) (pane || fw).focus({ preventScroll: true });

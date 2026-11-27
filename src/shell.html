@@ -36,6 +36,7 @@
             <span id="mail-badge" hidden>0</span>
           </button>
           <button type="button" id="btn-rank" aria-label="랭킹" aria-expanded="false" aria-controls="rank-overlay" hidden><img class="hud-ico" data-art="hudRank" alt=""></button>
+          <button type="button" id="btn-shop" data-tab="shop" aria-label="상점" aria-controls="pane-shop"><img class="hud-ico" data-art="navShop" alt=""></button>
           <button type="button" id="btn-settings" aria-label="설정" aria-expanded="false" aria-controls="settings-pop"><img class="hud-ico" data-art="hudSettings" alt=""></button>
         </div>
       </div>
@@ -198,17 +199,18 @@
     </section>
 
     <nav id="nav" aria-label="게임 메뉴">
-      <button type="button" class="navbtn on" data-tab="battle" aria-controls="battle-strip" aria-current="page">
-        <img class="navico" data-art="navBattle" alt="">
-        전투
+      <button type="button" class="navbtn" data-tab="train" aria-controls="pane-train">
+        <img class="navico" data-art="navTrain" alt="">
+        훈련
       </button>
       <button type="button" class="navbtn" id="nav-enhance-btn" data-tab="enhance" aria-controls="pane-enhance">
         <img class="navico" data-art="navEnhance" alt="">
         강화
       </button>
-      <button type="button" class="navbtn" data-tab="train" aria-controls="pane-train">
-        <img class="navico" data-art="navTrain" alt="">
-        훈련
+      <button type="button" class="navbtn on" data-tab="battle" aria-controls="field-wrap" aria-current="page" aria-describedby="nav-battle-status">
+        <img class="navico" data-art="navBattle" alt="">
+        전투
+        <span id="nav-battle-status" hidden></span>
       </button>
       <button type="button" class="navbtn" data-tab="party" aria-controls="pane-party">
         <img class="navico" data-art="navParty" alt="">

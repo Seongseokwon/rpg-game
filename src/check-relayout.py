@@ -131,14 +131,39 @@ def main() -> int:
             assert_ground(pg, "390 bar shown again", errs)
             pg.evaluate("() => __gs.tab('train')")
             pg.wait_for_timeout(300)
-            assert_ground(pg, "390 train tab compact", errs)
-            # #59 C-1: every non-battle tab shows the same pinned battle view; only the pane scrolls
+            assert_ground(pg, "390 offscreen combat keeps ground coordinates", errs)
+            # Mobile tabs take the game area and keep the battle running offscreen.
             views = pg.evaluate("""() => ['enhance','train','party','skill','shop'].map(t => {
-              __gs.tab(t); const m = document.getElementById('game-main'), f = document.getElementById('field-wrap').getBoundingClientRect();
-              return { t, scroll: m.scrollTop, top: Math.round(f.top), h: Math.round(f.height) }; })""")
-            check(all(v["scroll"] == 0 for v in views) and len({(v["top"], v["h"]) for v in views}) == 1 and views[0]["h"] > 100,
-                  "390 battle view pinned and same size on every tab", views)
+              __gs.state().tutorial = -1;
+              __gs.tab(t);
+              const bounds = id => document.getElementById(id).getBoundingClientRect();
+              return { t, tab: __gs.state().tab, fills: Math.abs(bounds('panel').height - bounds('game-main').height) < 1,
+                field: bounds('field-wrap').height, skills: bounds('skills').height, bossAction: bounds('boss-action').height };
+            })""")
+            check(all(v["t"] == v["tab"] and v["fills"] and v["field"] == v["skills"] == v["bossAction"] == 0
+                      for v in views), "390 each mobile tab fills the area between the HUD and navigation", views)
+            order = pg.evaluate("""() => [...document.querySelectorAll('#nav button')]
+              .filter(btn => btn.offsetWidth > 0).map(btn => btn.dataset.tab)""")
+            check(order == ["train", "enhance", "battle", "party", "skill"], "390 battle is the center navigation button", order)
+            pg.locator("#btn-shop").click()
+            check(pg.locator("#btn-shop").get_attribute("aria-current") == "page"
+                  and pg.locator("#pane-shop").is_visible(), "390 shop opens from the HUD")
+            pg.locator('#nav [data-tab="battle"]').click()
+            pg.evaluate("""() => {
+              __gs.go(2, 10, 3);
+              spawnWave();
+              const boss = battle.mobs.find(m => m.boss);
+              boss.hp = boss.maxhp = 1e9;
+            }""")
+            pg.wait_for_function("battle.bossTicking && battle.bossTimer > 0")
+            healthy = pg.evaluate("[canvas().width, canvas().height]")
             pg.evaluate("__gs.tab('enhance')")
+            pg.wait_for_function("!document.getElementById('nav-battle-status').hidden")
+            remaining = pg.evaluate("battle.bossTimer")
+            pg.wait_for_function("t => battle.bossTimer < t", arg=remaining)
+            check(pg.locator("#nav-battle-status").inner_text() == "보스전 중"
+                  and pg.evaluate("[canvas().width, canvas().height]") == healthy,
+                  "390 boss timer advances offscreen and the battle button shows its status")
             forge = pg.evaluate("""() => {
               const portrait = document.querySelector('#enh-char img');
               const center = portrait.getBoundingClientRect();
@@ -157,9 +182,22 @@ def main() -> int:
             check(pg.locator('.gslot[data-slot="armor"]').get_attribute("aria-pressed") == "true"
                   and "갑옷" in pg.locator("#enh-item-name").inner_text(),
                   "390 forge selection updates item details")
-            pg.evaluate("() => __gs.tab('battle')")
+            pg.locator('#nav [data-tab="battle"]').click()
             pg.wait_for_timeout(300)
             assert_ground(pg, "390 back to battle", errs)
+            pg.context.close()
+
+            pg, errs = open_page(360, 640)
+            pg.locator('#nav [data-tab="enhance"]').click()
+            button = pg.locator("#btn-enh")
+            check(pg.evaluate("""() => {
+              const pane = document.getElementById('pane-enhance');
+              const action = document.getElementById('btn-enh').getBoundingClientRect();
+              return pane.scrollTop === 0 && pane.scrollHeight === pane.clientHeight
+                && action.bottom <= pane.getBoundingClientRect().bottom;
+            }"""), "360×640 basic reinforcement fits without scrolling")
+            button.click()
+            check(pg.locator("#enh-overlay").is_visible() and not errs, "360×640 reinforcement starts", errs)
             pg.context.close()
 
             # --- wide 1100x800, where #phone:has(#boss-action) shrinks the field ---
@@ -178,6 +216,8 @@ def main() -> int:
             pg.evaluate("() => __gs.tab('train')")
             pg.wait_for_timeout(300)
             assert_ground(pg, "wide train tab compact", errs)
+            check(pg.locator("#field-wrap").is_visible() and pg.locator('#nav [data-tab="shop"]').is_visible()
+                  and not pg.locator("#btn-shop").is_visible(), "wide view keeps the battle and the bottom shop tab")
             pg.evaluate("() => __gs.tab('battle')")
             pg.wait_for_timeout(300)
             assert_ground(pg, "wide back to battle", errs)

@@ -99,6 +99,10 @@ function renderBattleStatus() {
   const bossAction = document.getElementById('boss-action');
   const challengeReady = !battle.dungeon && (S.pendingStage || S.farmBoss);
   bossAction.hidden = !challengeReady;
+  const navStatus = document.getElementById('nav-battle-status');
+  const navMessage = S.tab === 'battle' ? '' : boss ? '보스전 중' : challengeReady ? '도전 가능' : '';
+  if (navStatus.textContent !== navMessage) navStatus.textContent = navMessage;
+  navStatus.hidden = !navMessage;
   if (challengeReady) {
     const target = S.pendingStage ? (S.stage === 20 ? '왕슬라임' : '스테이지 보스') : '중간 보스';
     const action = S.pendingStage ? '도전하기' : '재도전';
