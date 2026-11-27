@@ -68,6 +68,7 @@ CLI 배포가 다루지 않는 설정입니다. 처음 한 번, 주소가 바뀔
 - Authentication → URL Configuration: **Site URL** = 운영 주소, **Redirect URLs** = `https://pink-island-eight.vercel.app/**`와 `<고정 미리보기 주소>/**` 두 개만
 - Authentication → Providers: 익명, Google, Email(최소 비밀번호 8자)
 - 친구에게 메일(가입 확인, 비밀번호 재설정)을 보내려면 SMTP 설정
+- Google Cloud Console → OAuth 동의 화면: **개인정보처리방침 링크** = `https://pink-island-eight.vercel.app/privacy.html`(#90, `public/privacy.html`이 두 빌드에 그대로 들어갑니다)
 
 ## 환경 변수와 설정 한눈에
 

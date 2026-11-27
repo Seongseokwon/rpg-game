@@ -54,3 +54,6 @@
 #cloud-delete-confirm p { color: #6d2a1c; line-height: 1.45; }
 #cloud-account #cloud-delete-yes { background: #c4533a; border-color: #8f3522; color: #fff; }
 #cloud-link-form p { margin: 6px 0 0; color: #6a4a22; }
+/* #90 privacy policy link on the start screen and in the account panel */
+.cloud-privacy { display: block; width: fit-content; margin: 10px auto 0; padding: 8px 4px; font-size: 12px; color: #d5dfd1; }
+#cloud-account .cloud-privacy { color: #6d5434; }
