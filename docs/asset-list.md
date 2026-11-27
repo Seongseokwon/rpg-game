@@ -589,7 +589,7 @@ art/
 | 항목 | 크기 |
 | --- | --- |
 | 앱 아이콘(PWA) | 192, 512, maskable 512 |
-| 파비콘 | 32, 16 (지금은 비어 있음) |
+| 파비콘 | 32, 16 |
 | Apple 터치 아이콘 | 180 |
 | 공유 미리보기(OG) | 1200 × 630 |
 | 스토어 스크린샷(정식 런칭 때) | 세로 1080 × 1920, 5장 |
@@ -704,11 +704,12 @@ art/
 | --- | --- | --- | --- | --- |
 | 골드, 샘빛돌, 별 구슬, 경험치 | HUD, 보상, 우편, 방치 보상 | 있음 | `gold`·`stone`·`star`·`exp` → `art/cur-*.png` | `item/{gold,stone,star,exp}.png` |
 | 보호 주문서, 강화 플러스권, 복원석, 안전선 복구 | 상점, 강화 | 있음 | `shopProtect`·`shopPlus`·`shopRestore`·`shopSafeline` | `item/{itemId}.png` |
-| 동료 조각 | 동료, 던전 보상 | 없음 | 글자로만 표시 | `item/shard-g{n}.png` |
-| 던전 입장권 3종 | 일일 던전 | 대체 표현 | 숫자 글자(`.dg-ticket`) | `item/ticket-{type}.png` |
-| 미션 포인트 상자 | 미션 | 대체 표현 | CSS 버튼(`.m-chest`) | `item/chest-mission-{n}.png` |
-| 방치 상자 | 전투 화면 | 대체 표현 | CSS 상자 그림(`.chest-ico`) | `item/chest-idle-{0..4}.png` |
-| 출석 도장, 월간 상자 | 출석 | 대체 표현 | CSS·글자 | `item/stamp-*.png` |
+| 동료 조각 | 동료, 뽑기 결과, 던전 보상, 우편 칩 | 있음 | `shard-g{1..4}` | `item/shard-g{n}.png` |
+| 던전 입장권 3종 | 일일 던전 | 있음 | `ticket-{gold,stone,shard}` | `item/ticket-{type}.png` |
+| 미션 포인트 상자 3종 | 일일·주간 미션 | 있음 | `chest-mission-{1..3}` | `item/chest-mission-{n}.png` |
+| 방치 상자 5단계 | 전투 화면 | 있음 | `chest-idle-{0..4}` | `item/chest-idle-{0..4}.png` |
+| 월간 출석 상자 4종 | 출석 | 있음 | `chest-month-{1..4}` | `item/chest-month-{n}.png` |
+| 출석 도장 | 출석 | 대체 표현 | CSS·글자 | `item/stamp-*.png` |
 | 우편 봉투, 기한 시계 | 우편함 | 대체 표현 | 보상 아이콘과 글자만 씀 | `item/mail-*.png` |
 
 ### 15-6. UI 아이콘·부품·글꼴·소리·앱
@@ -723,14 +724,17 @@ art/
 | 잠금 | 스킬, 스킨 | 있음 | `iconLock` → `art/icon-lock.png` | `icon/lock.png` |
 | 랭킹 1·2·3위 메달 | 랭킹 | 대체 표현 | 1위만 `hudRank` 트로피, 2·3위는 숫자 | `icon/rank-{1,2,3}.png` |
 | 닫기, 뒤로, 정보 | 모달 | 대체 표현 | 글자 `✕` `‹` `ⓘ`(`src/shell.html`) | `icon/ui-{close,back,info}.png` |
-| 속성 아이콘 4종 | 뽑기 카드, 동료 | 대체 표현 | 이모지·기호 `✦ 🔥 ❄ ⚡`(`src/game/50-skills-summon.js` `elMark`) | `icon/el-*.png` |
-| 역할·능력치·시너지 아이콘 | 동료, 훈련, 강화 | 없음 | 글자로만 표시 | `icon/role-*`, `icon/stat-*` |
-| 성급 별 | 동료 | 대체 표현 | 글자 `★` + CSS 색(`src/game/00-core.js`, `.star-row .st.yl/.rd`) | `icon/star-{empty,yellow,red}.png` |
+| 속성 아이콘 4종 | 뽑기 카드, 동료 | 있음 | `el-{light,fire,ice,thunder}` | `icon/el-*.png` |
+| 역할 3종과 능력치 8종 | 뽑기 카드, 동료, 훈련, 강화 | 있음 | `role-*`, `stat-*` | `icon/role-*`, `icon/stat-*` |
+| 시너지 아이콘 | 동료 | 없음 | 텍스트로 표시 | `icon/` |
+| 성급 별 | 동료 | 있음 | `star-{empty,yellow,red}`, 미로딩 시 `★` | `icon/star-{empty,yellow,red}.png` |
 | 전투 HUD(AUTO, 배속, 도전 버튼, 타이머, 웨이브 점, 지역 아이콘) | 전투 | 대체 표현 | CSS·글자 | `icon/hud-*` |
 | 패널·버튼·탭·카드·진행 막대·말풍선·토스트 | 전체 | 대체 표현 | CSS(`src/game.css`) | `ui/frame-*`, `ui/btn-*` |
 | 전투·스킬·성장 이펙트 | 전투, 강화, 뽑기 | 대체 표현 | Canvas 입자(`src/game/20-render.js`), CSS 애니메이션 | `fx/{fxId}_{frames}f.png` |
 | 글꼴 Jua | 전체 | 있음 | `art/fonts/Jua-Regular.woff2`, `art/fonts/OFL-Jua.txt` | 그대로 |
 | 숫자 전용 글꼴·숫자 스프라이트 | 피해·재화 숫자 | 대체 표현 | Jua로 표시 | `ui/digits.png` |
 | BGM·효과음 | 전체 | 대체 표현 | WebAudio 합성음(`src/sfx.js`, 녹음 파일 자리 `Sfx.useFile`) | `audio/bgm-*`, `audio/sfx-*` |
-| 파비콘 | 브라우저 탭 | 없음 | `<link rel="icon" href="data:,">`(`src/shell.html`) | `app/favicon-{16,32}.png` |
-| PWA 아이콘, Apple 터치 아이콘, 공유 미리보기 | 홈 화면, 공유 | 없음 | — | `app/` |
+| 파비콘 | 브라우저 탭 | 있음 | `<link rel="icon">`(`src/shell.html`) | `app/favicon-{16,32}.png` |
+| Apple 터치 아이콘 | iOS 홈 화면 | 있음 | `<link rel="apple-touch-icon">`(`src/shell.html`) | `app/apple-touch-icon.png` |
+| PWA 앱 아이콘 3종 | 홈 화면 | 있음(미적용) | 파일만 보관 | `app/icon-{192,512,maskable-512}.png` |
+| 공유 미리보기 | 공유 | 없음 | — | `app/` |

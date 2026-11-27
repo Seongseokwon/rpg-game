@@ -46,12 +46,12 @@ function grantDungeonReward(r) {
 function dungeonRewardText(r) {
   if (r.gold) return '골드 ' + fmt(r.gold);
   if (r.stone) return '샘빛돌 ' + fmt(r.stone);
-  return r.shards.map(s => HEROES[s.id].name + '(' + RARE_KR[s.rare] + ') 조각 ' + s.n + '개').join(', ');
+  return r.shards.map(s => uiIcon('shard-g' + s.rare) + HEROES[s.id].name + '(' + RARE_KR[s.rare] + ') 조각 ' + s.n + '개').join(', ');
 }
 function diffRewardLabel(kind, diff) {
   if (kind === 'gold') return '골드 ' + fmt(diff.gold);
   if (kind === 'stone') return '샘빛돌 ' + fmt(diff.stone);
-  return diff.shard.map(([r, n]) => RARE_KR[r] + ' 조각 ' + n).join(', ') + (diff.legendChance ? ', 전설 조각 1 (' + Math.round(diff.legendChance*100) + '%)' : '');
+  return diff.shard.map(([r, n]) => uiIcon('shard-g' + r) + RARE_KR[r] + ' 조각 ' + n).join(', ') + (diff.legendChance ? ', ' + uiIcon('shard-g4') + '전설 조각 1 (' + Math.round(diff.legendChance*100) + '%)' : '');
 }
 function canEnterDungeon(kind, diffId, sweep) {
   const d = ensureDungeon(), diff = diffDef(diffId);
@@ -150,7 +150,7 @@ function dungeonHtml() {
     const t = d.tickets[x.id], cleared = d.cleared[x.id].includes(sel.id);
     const canGo = !busy && t > 0 && diffUnlocked(sel);
     return `<section class="dg-card" data-card="${x.id}">
-      <div class="dg-head"><h3>${x.name}</h3><span class="dg-ticket">입장권 ${t}/${DUNGEON_TICKETS}</span></div>
+      <div class="dg-head"><h3>${x.name}</h3><span class="dg-ticket">${uiIcon('ticket-' + x.id, '', 'ticket-icon')}입장권 ${t}/${DUNGEON_TICKETS}</span></div>
       <p class="dg-desc">${x.desc}</p>
       <div class="dg-diffs">${diffs}</div>
       <p class="dg-info">보스 체력 ${fmt(dungeonBossHp(sel))} · 제한 ${sel.time}초 · 보상 ${diffRewardLabel(x.id, sel)}</p>

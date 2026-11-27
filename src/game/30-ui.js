@@ -163,7 +163,8 @@ function renderEnhance() {
   const worn = equippedItem(S.selSlot);
   document.getElementById('enh-item-name').textContent = worn ? gearItemName(worn) : '무광의 기본 ' + SLOT_KR[S.selSlot];
   document.getElementById('enh-item-name').className = worn ? 'g' + worn.grade : '';
-  document.getElementById('enh-item-stat').textContent = worn ? SLOT_STAT_KR[S.selSlot] + ' +' + fmtGearItemStat(S.selSlot, itemStat(worn)) + ' (강화와 별도)' : '사냥하면 장비가 떨어집니다';
+  const itemStatLabel = worn ? slotStatLabel(S.selSlot) + ' +' + fmtGearItemStat(S.selSlot, itemStat(worn)) + ' (강화와 별도)' : '사냥하면 장비가 떨어집니다';
+  updatePaneMarkup(document.getElementById('enh-item-stat'), itemStatLabel);
   const bagBtn = document.getElementById('btn-gear-bag');
   bagBtn.querySelector('span').textContent = '장비 가방 ' + S.bag.length + '/' + GEAR_BAG_MAX;
   bagBtn.classList.toggle('dot', gearNewCount() > 0);
@@ -223,9 +224,9 @@ function partySlotHtml(id, locked) {
   return `<div class="party-slot${locked?' locked':''}" data-pid="${id}">
     <img src="${src}" alt="${h.name}">
     <div class="cn">${h.name}</div>
-    <div class="meta">${h.el} · ${h.role}</div>
+    <div class="meta">${elementLabel(h.el)} · ${roleLabel(h.role)}</div>
     ${starRowHtml(o.star||1)}
-    <div class="meta">공격 ${fmt(cs.atk)} · 체력 ${fmt(cs.hp)}</div>
+    <div class="meta">${uiIcon('stat-atk')}공격 ${fmt(cs.atk)} · ${uiIcon('stat-hp')}체력 ${fmt(cs.hp)}</div>
   </div>`;
 }
 function shardBarHtml(id) {
@@ -236,7 +237,7 @@ function shardBarHtml(id) {
   const pct = Math.min(100, 100*have/Math.max(1,need));
   const next = o.star+1;
   const lab = next<=5 ? (o.star+'→'+next+'성') : ('궁극 '+(next)+'성');
-  return `<div class="shard-bar"><div class="lab"><span>${lab}</span><span>${have} / ${need} 조각</span></div>
+  return `<div class="shard-bar"><div class="lab"><span>${lab}</span><span>${uiIcon('shard-g' + HEROES[id].rare)}${have} / ${need} 조각</span></div>
     <div class="bar"><i style="width:${pct}%"></i></div></div>`;
 }
 function starBtnHtml(id) {
@@ -316,9 +317,9 @@ function renderPartyPane() {
       return `<div class="roster-card${inP?' in':''}" data-rid="${id}">
         <img src="${spriteFor(id)||''}" alt="${h.name}">
         <div class="cn">${h.name}</div>
-        <div class="meta">${h.el} · ${h.role}${sk?' · '+sk.name:''}</div>
+        <div class="meta">${elementLabel(h.el)} · ${roleLabel(h.role)}${sk?' · '+sk.name:''}</div>
         ${starRowHtml(o.star||1)}
-        <div class="meta">공격 ${fmt(cs.atk)} · 체력 ${fmt(cs.hp)} · 보정 ${starMulLabel(o.star)}</div>
+        <div class="meta">${uiIcon('stat-atk')}공격 ${fmt(cs.atk)} · ${uiIcon('stat-hp')}체력 ${fmt(cs.hp)} · 보정 ${starMulLabel(o.star)}</div>
         ${shardBarHtml(id)}
         ${starBtnHtml(id)}
         <div class="meta">${inP?'파티에서 빼기':'파티에 넣기'}</div>
@@ -381,7 +382,7 @@ function renderTraining() {
   const prevTrk = [...TRAIN_TRACK].reverse().find(x => tot >= x) || 0;
   const span = Math.max(1, nextTrk - prevTrk);
   const tPct = tot >= TRAIN_TRACK[TRAIN_TRACK.length-1] ? 100 : Math.min(100, 100*(tot-prevTrk)/span);
-  pow.innerHTML = '<div class="lab">전투력</div><div class="num">'+fmt(pwr)+'</div>';
+  updatePaneMarkup(pow, '<div class="lab">'+uiIcon('stat-power')+'전투력</div><div class="num">'+fmt(pwr)+'</div>');
   track.innerHTML = '<div class="trk-lab"><span>훈련 합계 '+tot+'단계</span><span>전체 보정 '+fmtPct(trainTrackPct())+'</span></div>'+
     '<div class="bar"><i style="width:'+tPct+'%"></i></div>'+
     '<div class="marks">'+TRAIN_TRACK.map(x => '<span>'+x+'</span>').join('')+'</div>';
@@ -395,7 +396,7 @@ function renderTraining() {
   if (existing !== rowsNeeded) {
     list.innerHTML = TRAIN_KEYS.map(key =>
       `<div class="train-row" data-tk="${key}">
-        <div><div class="tn">${TRAIN_DEFS[key].name} <span class="meta lv"></span></div>
+        <div><div class="tn">${uiIcon('stat-' + key)}${TRAIN_DEFS[key].name} <span class="meta lv"></span></div>
           <div class="tv"></div>
           <div class="meta next"></div>
           <div class="badges"></div></div>
@@ -625,6 +626,10 @@ function doJob(job, branch) {
 }
 
 const SLOT_STAT_KR = {helm:'체력', armor:'방어', weapon:'공격력', gloves:'치명타', boots:'공격 속도', cape:'스킬 피해'};
+const SLOT_STAT_ART = {helm:'hp', armor:'def', weapon:'atk', gloves:'crit', boots:'aspd', cape:'skill'};
+function slotStatLabel(slot) {
+  return uiIcon('stat-' + SLOT_STAT_ART[slot]) + SLOT_STAT_KR[slot];
+}
 function fmtSlotStat(slot, v) {
   if (slot==='gloves' || slot==='boots' || slot==='cape') return (Math.round(v*10)/10) + '%';
   return String(Math.round(v));
@@ -745,7 +750,7 @@ function showEnhanceResult() {
   card.innerHTML =
     '<div style="font-weight:800;margin-bottom:6px">'+SLOT_KR[plan.slot]+'</div>' +
     '<div class="pair'+(down?' down':'')+'"><span>강화 단계</span><span>+'+plan.beforeLv+' → <b>+'+plan.afterLv+'</b></span></div>' +
-    '<div class="pair'+(down?' down':'')+'"><span>'+SLOT_STAT_KR[plan.slot]+'</span><span>'+fmtSlotStat(plan.slot, plan.beforeStat)+' → <b>'+fmtSlotStat(plan.slot, plan.afterStat)+'</b></span></div>' +
+    '<div class="pair'+(down?' down':'')+'"><span>'+slotStatLabel(plan.slot)+'</span><span>'+fmtSlotStat(plan.slot, plan.beforeStat)+' → <b>'+fmtSlotStat(plan.slot, plan.afterStat)+'</b></span></div>' +
     (plan.result === 'great' ? '<p>대성공: ' + (plan.afterLv - plan.beforeLv) + '단계 상승 · ' + SLOT_STAT_KR[plan.slot] + ' +' + fmtSlotStat(plan.slot, plan.afterStat - plan.beforeStat) + (MS_LV.some(lv => lv > plan.beforeLv && lv <= plan.afterLv) ? ' · 강화 마일스톤 달성!' : '') + '</p>' : '') +
     (plan.extra ? '<p>강화 플러스권 추가 ' + SLOT_STAT_KR[plan.slot] + ' +' + fmtSlotStat(plan.slot, plan.extra) + '</p>' : '') +
     (plan.result === 'break' ? '<p>장비가 파괴되어 +1로 돌아갔습니다. 플러스권 추가 능력치도 사라졌습니다. 장비의 등급과 기본 능력치는 유지됩니다.</p>' : '');

@@ -968,12 +968,12 @@ button:focus-visible, input:focus-visible {
 .party-slot.locked { cursor: default; }
 .party-slot.empty { background: #efe8d6; border-style: dashed; }
 .party-slot.empty .ph { font-size: 11px; font-weight: 800; color: #6a5335; line-height: 1.35; padding: 18px 4px; }
-.party-slot img, .roster-card img { height: 58px; width: auto; max-width: 64px; object-fit: contain; }
+.party-slot > img, .roster-card > img { height: 58px; width: auto; max-width: 64px; object-fit: contain; }
 .party-slot .cn, .roster-card .cn { font-weight: 800; font-size: 12px; }
 .party-slot .meta, .roster-card .meta, .party-slot .stars, .roster-card .stars { font-size: 10px; font-weight: 700; color: #6a5335; }
 .party-slot .stars, .roster-card .stars { color: #e09a22; letter-spacing: -1px; }
 .roster-card.sil { filter: grayscale(1) brightness(.75); opacity: .7; cursor: default; }
-.roster-card.sil img { filter: brightness(0.2); }
+.roster-card.sil > img { filter: brightness(0.2); }
 .roster-card.in { outline: 3px solid #e09a22; }
 #roster-list { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; margin: 0 0 10px; }
 
@@ -1138,6 +1138,12 @@ button:focus-visible, input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   #power-pop.show { animation: none; opacity: 1; }
 }
+
+.ui-icon { display: inline-block; width: 1.15em; height: 1.15em; object-fit: contain; vertical-align: -.2em; margin-inline-end: .2em; }
+.ui-icon.reward-icon { width: 28px; height: 28px; margin: 0; }
+.ui-icon.ticket-icon { width: 1.55em; }
+.star-row .ui-icon { width: 1em; height: 1em; margin: 0; vertical-align: top; }
+#gacha-result .elr { flex-wrap: wrap; }
 
 /* ===== 10-star row, shards, ceremony, nav badge ===== */
 .star-row { display: inline-flex; gap: 1px; letter-spacing: 0; line-height: 1; }
@@ -1434,7 +1440,8 @@ button:focus-visible, input:focus-visible {
 }
 #idle-chest::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: #14251ef0; }
 #idle-chest > * { position: relative; }
-.chest-ico { width: 24px; height: 18px; margin-top: -2px; border-radius: 4px 4px 3px 3px; background: linear-gradient(#b8742a 0 40%, #f2c14b 40% 52%, #8a5320 52%); box-shadow: inset 0 0 0 2px #5a3410; }
+.chest-ico { width: 24px; height: 18px; margin-top: -2px; border-radius: 4px 4px 3px 3px; background: linear-gradient(#b8742a 0 40%, #f2c14b 40% 52%, #8a5320 52%) center / contain no-repeat; box-shadow: inset 0 0 0 2px #5a3410; }
+.chest-ico.has-art { width: 28px; height: 28px; box-shadow: none; }
 #idle-chest-n { font-size: 11px; font-weight: 800; color: #f8f2dc; line-height: 1; margin-top: 2px; font-variant-numeric: tabular-nums; }
 #idle-chest.ready .chest-ico { animation: chest-bob 1.2s ease-in-out infinite; }
 #idle-chest.ready::after { content: ""; position: absolute; top: 0; right: 0; width: 12px; height: 12px; border-radius: 50%; background: #e4453a; box-shadow: 0 0 0 2px #14251e; }
@@ -1488,6 +1495,8 @@ button:focus-visible, input:focus-visible {
 .a-months { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; }
 .a-month { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 8px 10px; }
 .a-month div { display: flex; flex-direction: column; font-size: 12px; }
+.a-month .a-month-reward { flex-direction: row; align-items: center; gap: 6px; }
+.a-month-reward > .ui-icon { flex: 0 0 auto; }
 .a-month b { font-size: 14px; }
 .a-month.got { opacity: .6; }
 @media (prefers-reduced-motion: reduce) { .m-chest.ready { animation: none; } }
