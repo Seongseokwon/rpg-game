@@ -31,10 +31,11 @@ try:
             assert page.locator('#game-main').evaluate('(e) => e.scrollHeight <= e.clientHeight')
             page.locator('#battle-party summary').click()
         for name in ['enhance', 'train', 'party', 'skill', 'shop']:
-            page.locator(f'[data-tab="{name}"]').click()
-            page.locator(f'[data-tab="{name}"]').click()
+            tab = page.locator(f'button[data-tab="{name}"]:visible')
+            tab.click()
+            tab.click()
             assert page.evaluate('__gs.state().tab') == 'battle'
-        page.locator('[data-tab="shop"]').click()
+        page.locator('#btn-shop').click()
         page.locator('[data-shop-tab="skins"]').click()
         assert page.locator('#shop-skins').is_visible()
         assert page.locator('[data-buyskin="saebyeol-xmas"]').first.is_disabled()
