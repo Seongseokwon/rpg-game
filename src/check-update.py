@@ -169,7 +169,7 @@ with sync_playwright() as p:
     page.wait_for_function("document.getElementById('update-modal').open", timeout=5000)
     page.wait_for_function("document.getElementById('update-now').textContent === '다시 시도'", timeout=30000)
     assert len(loads) == 1 and ('unload',) not in events, 'reloaded without a confirmed server save'
-    assert cloud['writes'] and cloud['writes'][-1]['client_version'] == APP and cloud['writes'][-1]['save_ver'] == 4
+    assert cloud['writes'] and cloud['writes'][-1]['client_version'] == APP and cloud['writes'][-1]['save_ver'] == 5
     # Server back: the retry button saves to the server first, then reloads.
     cloud['write'] = 200
     page.locator('#update-now').click()

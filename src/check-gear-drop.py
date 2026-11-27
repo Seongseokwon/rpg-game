@@ -73,6 +73,26 @@ def main() -> int:
         counts = list(r.get("slots", {}).values())
         check(len(counts) == 6 and max(counts) / min(counts) < 1.15, "all six slots drop about equally", r.get("slots"))
 
+        r = js("""() => { const s = __gs.state(), rng = Math.random, pity = s.gearDropPity;
+          try {
+            const roll = (slot, quality) => {
+              s.gearDropPity = 0;
+              const rolls = [(SLOTS.indexOf(slot) + 0.5) / SLOTS.length, 0, quality];
+              Math.random = () => rolls.shift();
+              return __gs.rollKillDrop('king', 12, true);
+            };
+            return { weapons: [0, 0.549, 0.55, 0.849, 0.85, 0.969, 0.97, 0.999].map(u => roll('weapon', u)),
+              helm: roll('helm', 0.99),
+              icons: WEAPON_QUALITIES.slice(1).flatMap((_, q) => GEAR_GRADES.slice(1).map((_, g) => {
+                const im = imgs[gearItemArtKey({ slot: 'weapon', grade: g + 1, quality: q + 1 })];
+                return im && im.naturalWidth === 160 && im.naturalHeight === 160 ? im.src : null;
+              })) };
+          } finally { Math.random = rng; s.gearDropPity = pity; } }""")
+        check([it.get("quality") for it in r["weapons"]] == [1, 1, 2, 2, 3, 3, 4, 4]
+              and all(it["slot"] == "weapon" and it["grade"] == 2 for it in r["weapons"])
+              and r["helm"]["slot"] == "helm" and "quality" not in r["helm"], "weapon-only quality thresholds follow the declared odds", r)
+        check(None not in r["icons"] and len(set(r["icons"])) == 16, "all 16 weapon icons load at 160px", r["icons"])
+
         r = js("""() => { const s = __gs.state(); let low = 0; for (let i = 0; i < 2000; i++) { s.gearDropPity = 0; const d = __gs.rollKillDrop('king', 20, true); if (!d || d.grade < 2) low++; } return low; }""")
         check(r == 0, "first king kill always drops rare or better", r)
         r = js("""() => { const s = __gs.state(); let low = 0, reset = 0; for (let i = 0; i < 2000; i++) { s.gearDropPity = __gs.GEAR_PITY; const d = __gs.rollKillDrop('mini', 5, false) || (s.gearDropPity = __gs.GEAR_PITY, null);
@@ -106,7 +126,8 @@ def main() -> int:
           for (let i = 0; i < 60; i++) __gs.storeGear({ slot: 'helm', grade: 1, ilv: 1 });
           const g0 = s.gold, st0 = s.stone, m0 = s.mail.items.length;
           const a = __gs.storeGear({ slot: 'helm', grade: 2, ilv: 10 });
-          const b = __gs.storeGear({ slot: 'helm', grade: 3, ilv: 10 });
+          s.gearOpt.autoEquip = false;
+          const b = __gs.storeGear({ slot: 'weapon', grade: 3, ilv: 10, quality: 4 });
           const mail = s.mail.items[s.mail.items.length - 1];
           const blocked = claimMail(mail.id);
           const held = !mail.claimed && s.bag.length === 60;
@@ -116,8 +137,10 @@ def main() -> int:
             claimed: mail.claimed, bag: s.bag.length, last: s.bag[s.bag.length - 1] }; }""")
         check(r["a"] == 1 and r["b"] == 1 and r["mails"] == 1, "full bag: rare salvaged, hero mailed", r)
         check(r["gold"] == 30 * 10 + 10 * 1 and r["stone"] == 6 + 2, "salvage pays the table (rare Lv10 + one common Lv1)", r)
-        check(not r["blocked"] and r["held"] and r["ok"] and r["claimed"] and r["bag"] == 60 and r["last"]["grade"] == 3,
-              "gear mail waits while the bag is full, then lands in the bag", r)
+        check(not r["blocked"] and r["held"] and r["ok"] and r["claimed"] and r["bag"] == 60
+              and r["last"]["grade"] == 3 and r["last"]["quality"] == 4,
+              "gear mail waits while the bag is full, then lands in the bag with its quality", r)
+        js("__gs.equipFromBag(__gs.state().bag.at(-1).uid)")
 
         # --- locks and bulk salvage ---
         r = js("""() => { const s = __gs.state(); s.bag = []; s.gearOpt.autoEquip = false; for (const g of [1, 1, 2, 3]) __gs.storeGear({ slot: 'cape', grade: g, ilv: 5 });
@@ -131,6 +154,10 @@ def main() -> int:
         pg.reload(); pg.wait_for_function("window.__gs"); pg.wait_for_timeout(300)
         after = js("JSON.stringify({ bag: __gs.state().bag, gear: __gs.state().gear, opt: __gs.state().gearOpt, seq: __gs.state().gearSeq })")
         check(before == after, "bag, equipped items and options survive a reload")
+        js("__gs.tab('enhance')")
+        pg.locator('.gslot[data-slot="weapon"]').click()
+        check(js("document.querySelector('.gslot[data-slot=weapon] img').src.includes('weapon-g3-q4')")
+              and "최상급" in pg.locator("#enh-item-name").inner_text(), "forge shows the equipped weapon quality and icon")
 
         # --- bag dialog: equip, lock and salvage from the UI; NEW clears when closed ---
         js("""() => { const s = __gs.state(); s.bag = []; s.gearOpt.autoEquip = false; s.gear.boots.item = null;
@@ -190,6 +217,14 @@ def main() -> int:
         check(r["party"] == ["roro", "miri"] and r["lv"] == [7] * 6, "old save keeps companions and gear levels (?test refills currency)", r)
         check(r["items"] == [None] * 6 and r["bag"] == [] and r["pity"] == 0 and r["opt"] == {"autoEquip": True, "autoSalvage": 0} and r["stat"],
               "old save wears the starter piece everywhere with unchanged stats", r)
+        old["gear"]["weapon"]["item"] = {"grade": 2, "ilv": 10}
+        pg.evaluate(f"localStorage.setItem('{SAVE_KEY}', JSON.stringify({json.dumps(old)}))")
+        pg.reload(); pg.wait_for_function("window.__gs")
+        r = pg.evaluate("""() => { const s = __gs.state(); const item = equippedItem('weapon');
+          return { ver: s.ver, name: gearItemName(item), art: gearItemArtKey(item),
+            stat: gearStat('weapon') === slotStat('weapon', 7) + gearItemStat('weapon', 2, 10) }; }""")
+        check(r == {"ver": 5, "name": "희귀 하급 무기 Lv.10", "art": "weapon-g2-q1", "stat": True},
+              "v4 equipped weapon keeps its stat and gets the matching low-quality icon", r)
         check(not errs, "no page errors (old save)", errs)
         browser.close()
 

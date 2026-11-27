@@ -471,7 +471,7 @@ function drawGearLoot(ctx, l, X, Y, sx) {
   ctx.fillStyle = '#fff8e8'; ctx.fill();
   ctx.lineWidth = 3 * u; ctx.strokeStyle = col; ctx.stroke();
   ctx.restore();
-  const im = imgs[it.slot];
+  const im = imgs[gearItemArtKey(it)] || imgs[it.slot];
   if (im) ctx.drawImage(im, x - r * 0.8, y + bob - r * 0.8, r * 1.6, r * 1.6);
 }
 

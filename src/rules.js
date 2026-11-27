@@ -153,20 +153,29 @@ const GEAR_GRADES = [null,
   { name:'영웅', mul:2.0 },
   { name:'전설', mul:2.6 },
 ];
+const WEAPON_QUALITIES = [null,
+  { name:'하급', mul:1.00 },
+  { name:'중급', mul:1.02 },
+  { name:'상급', mul:1.04 },
+  { name:'최상급', mul:1.06 },
+];
 const GEAR_BASE_RATIO = 0.13;  // slot base = 13% of the +5 milestone stat
 const GEAR_ILV_GROWTH = 0.1;   // +10% of the base per item level above 1
 const GEAR_ILV_MAX = 60;       // item level is a stage number; 60 is the last planned stage
 const GEAR_BAG_MAX = 60;
-function validGearItem(it) {
+function validGearItem(it, slot = it?.slot) {
   return !!it && typeof it === 'object' && Number.isInteger(it.grade) && it.grade >= 1 && it.grade < GEAR_GRADES.length
-    && Number.isInteger(it.ilv) && it.ilv >= 1 && it.ilv <= GEAR_ILV_MAX;
+    && Number.isInteger(it.ilv) && it.ilv >= 1 && it.ilv <= GEAR_ILV_MAX
+    && (it.quality === undefined || (slot === 'weapon' && Number.isInteger(it.quality)
+      && it.quality >= 1 && it.quality < WEAPON_QUALITIES.length));
 }
-function gearItemStat(slot, grade, ilv) {
-  return MILE[slot][1] * GEAR_BASE_RATIO * (1 + GEAR_ILV_GROWTH * (ilv - 1)) * GEAR_GRADES[grade].mul;
+function gearItemStat(slot, grade, ilv, quality = 1) {
+  const qualityMul = slot === 'weapon' ? WEAPON_QUALITIES[quality].mul : 1;
+  return MILE[slot][1] * GEAR_BASE_RATIO * (1 + GEAR_ILV_GROWTH * (ilv - 1)) * GEAR_GRADES[grade].mul * qualityMul;
 }
 function equippedItemStatOf(s, slot) {
   const it = s.gear[slot] && s.gear[slot].item;
-  return validGearItem(it) ? gearItemStat(slot, it.grade, it.ilv) : 0;
+  return validGearItem(it, slot) ? gearItemStat(slot, it.grade, it.ilv, it.quality) : 0;
 }
 function gearStatOf(s, slot) {
   const g = s.gear[slot];
@@ -419,7 +428,11 @@ function powerV1(s) {
 // every skin, 10-star companions, any job branch) x1.5 margin. Brute force over parties; run once.
 function powerCeiling() {
   const ids = Object.keys(HEROES).filter(id => id !== 'roro');
-  const gear = Object.fromEntries(SLOTS.map(k => [k, { lv: 25, broken: false, extra: 0.5 * slotStat(k, 25), item: { grade: GEAR_GRADES.length - 1, ilv: GEAR_ILV_MAX } }]));
+  const gear = Object.fromEntries(SLOTS.map(k => {
+    const item = { grade: GEAR_GRADES.length - 1, ilv: GEAR_ILV_MAX };
+    if (k === 'weapon') item.quality = WEAPON_QUALITIES.length - 1;
+    return [k, { lv: 25, broken: false, extra: 0.5 * slotStat(k, 25), item }];
+  }));
   const train = Object.fromEntries(TRAIN_KEYS.map(k => [k, Math.min(trainCapLevel(k), 300)]));
   const owned = Object.fromEntries(['roro', ...ids].map(id => [id, { star: STAR_MAX }]));
   const skins = Object.fromEntries(SKINS.map(k => [k.id, true]));
@@ -433,7 +446,7 @@ function powerCeiling() {
 // Save format version. game.js stamps it on every save and the cloud runtime sends it on every read
 // (sync.readServer(SAVE_VER)), so raising it here moves both together (#59). Raise it only with a migration in
 // game.js; the server refuses reads from clients whose SAVE_VER is below the stored save_ver.
-const SAVE_VER = 4;
+const SAVE_VER = 5;
 
 // App version and update policy (#37). The app version itself is package.json "version" (injected at build).
 // SAVE_VER is a separate integer for the save format; never compare the two.
@@ -699,7 +712,7 @@ function economyViolation(prev, next, elapsedMs, nowMs) {
 export {
   SLOTS, HEROES, GRADE_STAT, STAR_ATK_HP, STAR_ULT_ATK_HP, STAR_MAX, TRAIN_SHARE, SKINS, SKIN_SET, MILE, MS_LV,
   TRAIN_DEFS, TRAIN_KNEE, TRAIN_KEYS, POWER_VER, STAGE_OPEN,
-  GEAR_GRADES, GEAR_BASE_RATIO, GEAR_ILV_GROWTH, GEAR_ILV_MAX, GEAR_BAG_MAX, validGearItem, gearItemStat, equippedItemStatOf,
+  GEAR_GRADES, WEAPON_QUALITIES, GEAR_BASE_RATIO, GEAR_ILV_GROWTH, GEAR_ILV_MAX, GEAR_BAG_MAX, validGearItem, gearItemStat, equippedItemStatOf,
   slotStat, trainCost, trainCapLevel, trainAtkGain, trainAtkValue, heroRareOf, hasSkinSetOf, skinBonusOf, gearStatOf,
   trainRawOf, trainMilestonePctOf, trainTrackPctOf, trainBonusOf, playerStatsOf, heroStarMulOf, elCountOf, elemBonusOf,
   elAtkMulOf, heroCombatStatsOf, powerV1, powerCeiling, stageScoreOf, nicknameError,

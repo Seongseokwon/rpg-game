@@ -50,7 +50,7 @@ function idleRewardHtml(r) {
   if (gear.length) {
     const best = gear.reduce((a, b) => b.grade > a.grade ? b : a);
     const counts = [4, 3, 2, 1].filter(g => gear.some(it => it.grade === g)).map(g => GEAR_GRADES[g].name + ' ' + gear.filter(it => it.grade === g).length).join(' · ');
-    gearRow = `<li class="idle-gear g${best.grade}"><img src="${ART[best.slot]||''}" alt=""><span>획득 장비<small>${counts}</small></span><b>${gear.length}개</b></li>`;
+    gearRow = `<li class="idle-gear g${best.grade}"><img src="${ART[gearItemArtKey(best)]||''}" alt=""><span>획득 장비<small>${counts}</small></span><b>${gear.length}개</b></li>`;
   }
   return `<ul class="idle-rewards">${row('gold','골드',r.gold)}${row('stone','샘빛돌',r.stone)}${row('star','별 구슬',r.star)}${row('exp','경험치',r.exp)}${gearRow}</ul>`;
 }
@@ -346,9 +346,9 @@ function renderMailList() {
     const cls = 'mail-row' + (m.claimed ? ' claimed' : '') + (expired ? ' expired' : '');
     const first = m.rewards && m.rewards[0];
     const primary = (first && first.typ) || 'gold';
-    const ico = ART[primary === 'gear' && first.item ? first.item.slot : primary] || '';
+    const ico = ART[primary === 'gear' && first.item ? gearItemArtKey(first.item) : primary] || '';
     const chips = (m.rewards||[]).map(r =>
-      `<span class="mail-chip${r.typ === 'gear' && r.item ? ' g' + r.item.grade : ''}"><img src="${ART[r.typ === 'gear' && r.item ? r.item.slot : r.typ]||''}" alt="">${mailRewardLabel(r)}</span>`
+      `<span class="mail-chip${r.typ === 'gear' && r.item ? ' g' + r.item.grade : ''}"><img src="${ART[r.typ === 'gear' && r.item ? gearItemArtKey(r.item) : r.typ]||''}" alt="">${mailRewardLabel(r)}</span>`
     ).join('');
     const btnLab = m.claimed ? '수령 완료' : (expired ? '기간 만료' : '받기');
     const dis = (m.claimed || expired) ? ' disabled' : '';
