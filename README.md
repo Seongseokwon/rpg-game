@@ -68,10 +68,10 @@ Chrome 경로가 다르면 `CHROME` 환경 변수로 지정합니다(`CHROME=pla
 | 단계 | 내용 |
 |---|---|
 | `test:cloud` | 클라우드 동기화, 저장 서버 핸들러(랭킹 포함) |
-| `test:rules` | 능력치·전투력·닉네임 규칙 |
+| `test:rules` | 능력치·전투력·닉네임 규칙, 무기 품질, 서버 재화 증가 상한(`economyViolation`), `src/game-data.js` 수치표 |
 | `test:balance` | 기획서 §13 밸런스 시나리오 |
-| `test:deploy` | 버전 올리기, `FORCE_UPDATE` 자동 끄기, 마이그레이션 기준선, 허용 주소 형식, 빌드 종류, Vercel 건너뛰기 |
-| `check-*.py` 17개 | 전투, 탭 순차 해금과 새 플레이어 안내, 강화(확률 10만 회 시뮬레이션), 장비 드롭(등급 분포 10만 회 시뮬레이션, 가방·분해·우편 보관), 소환, 던전, 훈련, 미션, 오프라인 보상, 반응형 레이아웃, UI 버그 수정. `check-vite`, `check-cloud-start`, `check-cloud-email`은 운영 빌드로 로그인·클라우드 저장·랭킹·계정 삭제·이메일 로그인을 가짜 서버로, `check-update`는 버전 확인과 강제 업데이트, 캐시 헤더를, `check-cloud-prep`은 저장 마이그레이션과 운영 빌드에 테스트 진입점이 없는지 확인합니다. |
+| `test:deploy` | 버전 올리기, `FORCE_UPDATE` 자동 끄기, 마이그레이션 기준선, 허용 주소 형식, 빌드 종류, Vercel 건너뛰기, `src/game/` 이어 붙이기 |
+| `check-*.py` 19개 | 전투, 공격 대상 규칙(평타 단일 대상, 다중 대상 최대 3마리), 탭 순차 해금과 새 플레이어 안내, 강화(확률 10만 회 시뮬레이션), 장비 드롭(등급 분포 10만 회 시뮬레이션, 무기 품질, 가방·분해·우편 보관), 소환, 던전, 훈련, 미션, 오프라인 보상, 효과음과 진동, 반응형 레이아웃과 모바일 탭 화면, 모바일 조작·스킨 보유 규칙, UI 버그 수정. `check-vite`, `check-cloud-start`, `check-cloud-email`은 운영 빌드로 로그인·클라우드 저장·랭킹·계정 삭제·이메일 로그인을 가짜 서버로, `check-update`는 버전 확인과 강제 업데이트, 캐시 헤더를, `check-cloud-prep`은 저장 마이그레이션과 운영 빌드에 테스트 진입점이 없는지 확인합니다. |
 
 검사 목록은 `scripts/check.mjs`의 `CHECKS`입니다. 새 검사를 만들면 여기에 추가해야 CI가 돌립니다.
 
@@ -108,19 +108,22 @@ rpg-game/
 │   │                    #   (규칙은 src/game-source.mjs 머리 주석). 00 상태·저장, 10 전투, 20 캔버스, 30 화면,
 │   │                    #   40 장비, 50 전직·소환, 55 상점·탭, 60 자리비움·우편·랭킹, 70 미션, 75 던전, 80 입력·루프, 90 업데이트·시작
 │   ├── game-source.mjs  # src/game/ 이어 붙이기 (빌드와 검사가 함께 씀)
-│   ├── game-data.js     # 게임이 읽는 수치표: 강화 확률·비용, 상점 가격, 소환 확률·천장, 웨이브 구성, 장비 드롭 등
+│   ├── game-data.js     # 게임이 읽는 수치표: 강화 확률·비용, 상점 가격, 소환 확률·천장, 초반 숲 스테이지·웨이브 구성,
+│   │                    #   장비 드롭·무기 품질 확률, 공격 대상 수 등
 │   ├── game.css         # 스타일
+│   ├── sfx.js           # 효과음(WebAudio 합성음)과 진동
 │   ├── shell.html       # HTML 템플릿 (빌드가 index.html 대신 씀)
 │   ├── art-map.json     # 아트 키 → art/ 파일 이름
 │   ├── vite-main.js     # 진입점: cloud 빌드
 │   ├── vite-device.js   # 진입점: device 빌드
-│   ├── cloud-*.js/.mjs  # 로그인 화면, 클라우드 저장·동기화, 랭킹 API
-│   ├── check-*.py       # Playwright 검사 (check_build.py: 빌드와 로컬 서버)
+│   ├── cloud-*.js/.mjs  # 로그인 화면, 클라우드 저장·동기화, 랭킹 API (cloud-*.html: 시작·계정·충돌 화면 조각)
+│   ├── vendor/          # Supabase JS (cloud 빌드가 씀)
+│   ├── check-*.py       # Playwright 검사 (check_build.py: 빌드와 로컬 서버, check_env.py: Chrome 경로)
 ├── scripts/             # check(검사), deploy-server(서버 배포), release(버전), vercel-ignore
 ├── supabase/            # 마이그레이션, Edge Function `save`, 서버 테스트
 ├── tests/               # Node 단위 테스트
-├── art/                 # 게임 아트 (스프라이트, 배경, UI)
-├── docs/                # 기획서, 강화 수치표
+├── art/                 # 게임 아트. 새 파일은 bg/ mob/ boss/ gear/ icon/ illust/ 같은 하위 폴더에 둡니다(docs/asset-list.md 0-2)
+├── docs/                # 기획서(design-v0.3), 강화 수치표, 필요 에셋 목록과 대조표(asset-list.md)
 ├── index.html           # Vite 진입용 빈 페이지 (내용은 src/shell.html)
 ├── DEPLOY.md            # 배포 절차
 └── README.md
@@ -130,7 +133,7 @@ rpg-game/
 
 ### 1. 아트 파일 준비
 
-PNG 파일을 `art/` 폴더에 추가합니다.
+PNG 파일을 `art/` 폴더에 추가합니다. 폴더와 파일 이름 규칙은 [docs/asset-list.md](docs/asset-list.md) 0-2를 따릅니다.
 - 동료 스프라이트: 투명 배경, 220px 높이 (하늘은 240px)
 - 스킨 스프라이트: 기본 동료와 동일한 규격
 
