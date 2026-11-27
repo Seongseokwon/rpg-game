@@ -789,6 +789,7 @@ button:focus-visible, input:focus-visible {
 .sk-tile .sk-name { font-size: 15px; font-weight: 800; line-height: 1.2; }
 .sk-tile .sk-meta, .sk-tile .sk-cond { font-size: 11px; color: #6a5335; margin-top: 3px; font-weight: 700; }
 .sk-tile.locked { filter: grayscale(1); background: #e5ddd0; }
+.sk-tile.meteor { background: linear-gradient(150deg, #fff2cf, #f6bf7d); border-color: #a75631; }
 .sk-tile .lock { position: absolute; top: 6px; right: 7px; width: 18px; height: 18px; object-fit: contain; }
 .sk-tile.ultimate { border-color: #c9a017; background: #fff4c8; }
 .sk-tile.signature { border-color: #7b5cff; background: #f3edff; }

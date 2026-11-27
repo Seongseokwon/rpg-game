@@ -32,6 +32,7 @@ HARNESS = """([hid, kind, xs, ys, party, star]) => {
   for (const pr of battle.parts) {
     if (pr.typ === 'slashwave' || pr.typ === 'shock') applyWaveHits(pr, pr.x - 40, pr.x + pr.vx * pr.life + 40);
     else if (pr.typ === 'mbolt' || pr.typ === 'arrow') applyShot(pr);
+    else if (pr.typ === 'meteor') impactMeteor(pr);
   }
   const hit = battle.mobs.map((m, i) => m.hp < 1e12 ? i : -1).filter(i => i >= 0);
   const atk = heroCombatStats(hid).atk;
@@ -109,10 +110,43 @@ def main() -> int:
             r = fire(hid, "skill", xs=cluster_x, star=10)
             check(1 <= len(r["hit"]) <= 3, f"{hid} skill hits at most 3", r["hit"])
 
+        meteor = pg.evaluate("""() => {
+          S.party = ['roro', 'miri']; S.owned.miri = {star:10,shards:0};
+          resetPartyCombat();
+          for (const p of battle.party) p.atkCd = p.skillCd = 99;
+          battle.phase = 'fight';
+          battle.parts = []; battle.hitstop = 0;
+          const enemy = makeMob({hp:1e9,maxhp:1e9,homeX:330,y:groundY(0.58),groundT:0.58,
+            atkCd:99,boss:false,scale:1});
+          enemy.x = 330; enemy.arrived = true;
+          battle.mobs = [enemy];
+          fireSkill(battle.party[1]);
+          const drop = battle.parts.find(p => p.typ === 'meteor');
+          updateBattle(METEOR_DROP - 0.01);
+          const before = enemy.hp;
+          updateBattle(0.02);
+          const after = enemy.hp;
+          const blast = battle.parts.find(p => p.typ === 'meteor-impact');
+          impactMeteor(drop);
+          const once = enemy.hp === after;
+          fireSkill(battle.party[1]);
+          beginAdvance(0.25);
+          return {
+            before, applied: before - after === drop.shots[0].dmg * drop.hits,
+            blast: !!blast, once, cleared: !battle.parts.some(p => p.typ === 'meteor'),
+          };
+        }""")
+        check(meteor == {"before": 1e9, "applied": True, "blast": True, "once": True, "cleared": True},
+              "meteor deals damage once on collision and a pending cast is cleared between waves", meteor)
+
         # Skill tab text follows the new rules.
         txt = pg.evaluate("Object.fromEntries(skillList().map(s => [s.id, [s.cd, s.target]]))")
         check(txt["roro-sig"] == [5, "가까운 적 3명"], "skill tab: Roro's skill 5 s, nearest 3", txt["roro-sig"])
         check(txt["haneul-spear"][1] == "무작위 최대 3명", "skill tab: archer skill hits up to 3 at random", txt["haneul-spear"])
+        pg.evaluate("delete S.owned.miri; S.party = ['roro']; S.tutorial = -1; __gs.tab('skill')")
+        pg.locator('[data-skid="miri-rain"]').click()
+        check(pg.locator('#sheet-name').inner_text() == '메테오' and pg.locator('#sheet-preview').is_visible(),
+              "meteor preview opens in the skill tab before recruiting Miri")
 
         check(not errs, "no page errors", errs)
         browser.close()

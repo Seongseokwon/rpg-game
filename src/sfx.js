@@ -25,6 +25,7 @@ const DEFAULT_GAP = 0.25;
 
 // Short patterns for the moments worth feeling in the hand.
 const VIBES = {
+  meteorImpact: [55, 35, 25],
   bossClear: [40, 50, 80], bossFail: [120],
   enhGreat: [40, 40, 100], enhSuccess: [30], enhBreak: [150, 60, 60],
   summon3: [60], summon4: [50, 40, 50, 40, 140],
@@ -87,6 +88,8 @@ const SYNTHS = {
   hurt()       { tone(160, 0.12, { type: 'sawtooth', to: 90, vol: 0.07 }); },
   kill()       { tone(520, 0.08, { type: 'triangle', to: 880, vol: 0.09 }); },
   skill()      { noise(0.25, { filter: 'bandpass', freq: 600, to: 3000, vol: 0.14 }); tone(440, 0.22, { type: 'triangle', to: 990, vol: 0.1 }); },
+  meteorCast() { noise(0.46, { filter: 'bandpass', freq: 850, to: 260, vol: 0.16 }); tone(390, 0.44, { type: 'triangle', to: 110, vol: 0.09 }); },
+  meteorImpact() { noise(0.46, { freq: 2400, to: 110, vol: 0.34 }); tone(118, 0.48, { to: 39, vol: 0.4 }); },
   bossAppear() { tone(110, 0.6, { type: 'sawtooth', to: 70, vol: 0.12, attack: 0.05 }); tone(165, 0.6, { type: 'sawtooth', to: 104, vol: 0.08, attack: 0.05 }); },
   bossClear()  { arp([523, 659, 784, 1047], 0.09, { type: 'triangle', vol: 0.16, dur: 0.3 }); },
   bossFail()   { arp([392, 330, 262], 0.14, { type: 'triangle', vol: 0.12, dur: 0.3 }); },
