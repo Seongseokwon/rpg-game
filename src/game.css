@@ -649,7 +649,7 @@ button:focus-visible, input:focus-visible {
 
 #btn-boss-challenge {
   position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
-  min-width: 80px; min-height: 44px; padding: 4px 10px;
+  min-width: 80px; min-height: 44px; padding: 4px 8px;
   border: 1px solid #986224; border-radius: 9px;
   background: var(--amber);
   color: #37280d;
@@ -658,6 +658,8 @@ button:focus-visible, input:focus-visible {
   box-shadow: 0 2px 8px #14251e88;
   cursor: pointer; pointer-events: auto;
 }
+#btn-boss-challenge:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+#btn-boss-challenge img { width: 21px; height: 21px; object-fit: contain; }
 #btn-boss-challenge:not([hidden]) + #gear-notes { top: 58px; }
 
 @media (max-width: 859px), (max-height: 599px) {

@@ -213,6 +213,7 @@ def main() -> int:
             }""") and not errs, "320×568 HUD with ranking and reinforcement action both fit", errs)
             pg.locator('#nav [data-tab="battle"]').click()
             challenge = pg.locator("#btn-boss-challenge")
+            pg.wait_for_function("document.querySelector('#btn-boss-challenge img').naturalWidth > 0")
             check(pg.evaluate("""() => {
               const r = id => document.getElementById(id).getBoundingClientRect();
               const field = r('battle-scene'), button = r('btn-boss-challenge'), wave = r('wave-tag');
@@ -223,6 +224,7 @@ def main() -> int:
             check(pg.evaluate("S.step === 20 && !S.pendingStage") and challenge.is_hidden(), "stage challenge starts from the field button")
             pg.evaluate("S.step = 9; S.farmBoss = true; renderUI()")
             check(challenge.inner_text() == "재도전", "retry label is shown for a mid-boss")
+            check(challenge.locator("img").is_visible(), "the boss icon stays visible on retry")
             challenge.click()
             check(pg.evaluate("S.step === 10 && !S.farmBoss"), "mid-boss retry starts from the field button")
             pg.context.close()

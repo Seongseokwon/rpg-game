@@ -106,7 +106,8 @@ function renderBattleStatus() {
   if (!challengeButton.hidden) {
     const target = S.pendingStage ? (S.stage === 20 ? '왕슬라임' : '스테이지 보스') : '중간 보스';
     const action = S.pendingStage ? '도전하기' : '재도전';
-    challengeButton.textContent = action;
+    const label = challengeButton.querySelector('span');
+    if (label.textContent !== action) label.textContent = action;
     challengeButton.setAttribute('aria-label', target + ' ' + action);
   }
 
