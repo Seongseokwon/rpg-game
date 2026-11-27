@@ -71,7 +71,12 @@ async function query(sql) {
 function supabase(args, { secret = [] } = {}) {
   const shown = args.map(a => secret.some(s => s && a.includes(s)) ? '***' : a).join(' ');
   console.log(`$ supabase ${shown}`);
-  const run = spawnSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['--no-install', 'supabase', ...args], { cwd: root, stdio: 'inherit' });
+  // Windows: npx.cmd cannot be spawned without a shell (CVE-2024-27980); run npm's npx-cli.js with this Node.
+  const [npx, ...npxPre] = process.platform === 'win32'
+    ? [process.execPath, join(process.env.npm_execpath ? dirname(process.env.npm_execpath) : join(dirname(process.execPath), 'node_modules/npm/bin'), 'npx-cli.js')]
+    : ['npx'];
+  const run = spawnSync(npx, [...npxPre, '--no-install', 'supabase', ...args], { cwd: root, stdio: 'inherit' });
+  if (run.error) console.error(`could not start ${npx}: ${run.error.message}`);
   if (run.status !== 0) throw new Error(`supabase ${args[0]} ${args[1] || ''} failed`);
 }
 
