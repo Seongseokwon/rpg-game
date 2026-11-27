@@ -755,8 +755,9 @@ function advanceStep() {
     S.farmBoss = false;
     stageFirstClearReward(S.stage);
     if (S.stage < STAGE_OPEN) {
+      const location = forestLocation(S.stage);
       S.stage++; S.step = 1; S.wave = 1;
-      if (EARLY_FOREST_STAGES[S.stage]) battle.bgx = 0;
+      if (forestLocation(S.stage) !== location) battle.bgx = 0;
     } else {
       S.step = 19; S.wave = 1; S.pendingStage = true;
       toast('열린 스테이지를 모두 클리어했습니다!');

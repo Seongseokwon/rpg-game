@@ -38,6 +38,28 @@ function world() {
   const yOff = Math.max(0, (c.height / sx) - 268);
   return { sx, yOff };
 }
+const LATE_FOREST_LOCATIONS = [
+  { lastStage: 10, name: '깊은 숲', background: 'forest-deep' },
+  { lastStage: 17, name: '뿌리 숲길', background: 'forest-roots' },
+  { lastStage: 20, name: '왕슬라임의 공터', background: 'forest-clearing' },
+];
+
+function forestLocation(stage) {
+  return EARLY_FOREST_STAGES[stage] ?? LATE_FOREST_LOCATIONS.find(location => stage <= location.lastStage);
+}
+
+const FOREST_BOSS_NAMES = {
+  slime: '큰 슬라임', mushroom: '우두머리 버섯', wolf: '우두머리 늑대',
+};
+
+function mobArtKey(mob) {
+  if (!battle.dungeon && S.stage <= 20 && Object.hasOwn(FOREST_BOSS_NAMES, mob.type)) {
+    const key = mob.boss ? `forest-boss-${mob.type}` : `forest-${mob.type}-elite`;
+    if ((mob.boss || mob.elite) && imgs[key]) return key;
+  }
+  return mob.type;
+}
+
 function currentBgImg() {
   const ov = battle.bgOverride;
   if (ov==='mine') return imgs.bgMine || imgs.bg;
@@ -45,7 +67,7 @@ function currentBgImg() {
   if (ov==='forest') return imgs.bg;
   const st = S.stage || 1;
   if (st <= 20) {
-    const location = battle.dungeon ? null : EARLY_FOREST_STAGES[st];
+    const location = battle.dungeon ? null : forestLocation(st);
     return (location && imgs[location.background]) || imgs.bg;
   }
   if (st <= 40) return imgs.bgMine || imgs.bg;
@@ -68,9 +90,9 @@ function draw() {
   const bg = currentBgImg();
   if (bg) {
     const bh = H, bw = bg.width * (bh / bg.height);
-    // Keep the landmarks in view when a narrow screen enters a new forest stage.
-    const earlyCampaign = EARLY_FOREST_STAGES[S.stage] && !battle.dungeon && !battle.bgOverride;
-    const startOffset = earlyCampaign ? Math.max(0, bw - W) / 3 : 0;
+    // Keep forest landmarks in view when the location changes on a narrow screen.
+    const forestCampaign = !battle.dungeon && !battle.bgOverride && forestLocation(S.stage);
+    const startOffset = forestCampaign ? Math.max(0, bw - W) / 3 : 0;
     function tileBg(scroll, y, tw, th, alpha) {
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -245,11 +267,12 @@ function draw() {
       }
     } else {
       const m = item.u, pose = item.pose;
-      const img = imgs[m.type] || imgs.slime;
+      const key = mobArtKey(m);
+      const img = imgs[key] || imgs.slime;
       const h = mobH(m);
       const a = m.hp<=0 ? Math.max(0, 1-m.dead*2.5) : 1;
       ctx.globalAlpha = a;
-      const laid = drawSprite(img, m.x, m.y, h, !!SPRITE_FLIP[m.type], m.hit>0, null, null, pose);
+      const laid = drawSprite(img, m.x, m.y, h, !!SPRITE_FLIP[key], m.hit>0, null, null, pose);
       ctx.globalAlpha = 1;
       if (m.hp>0 && laid) {
         const bw = (m.boss ? 90 : 48) * sx/2;
