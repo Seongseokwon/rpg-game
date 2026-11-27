@@ -43,7 +43,12 @@ def main() -> int:
         check(r["tap"], "button press asks for the tap sound", r)
         pg.click("#btn-settings")
 
-        pg.wait_for_timeout(4000)  # let the opening waves fight
+        # Let the opening waves fight until the first kill. Since #95 a new game's level-1 Roro hits one enemy
+        # at a time, so the first kill takes about 5 s (was about 3 s); wait for it instead of a fixed 4 s.
+        try:
+            pg.wait_for_function("() => Sfx.recent.includes('kill')", timeout=20000)
+        except Exception:
+            pass  # reported by the check below
         names = pg.evaluate("() => Sfx.recent.slice()")
         check(any(n in names for n in ("hit", "crit")), "battle hits ask for hit sounds", names[-12:])
         check("kill" in names, "kills ask for the kill sound", names[-12:])

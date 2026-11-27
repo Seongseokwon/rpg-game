@@ -92,7 +92,9 @@ try:
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.on('dialog', lambda d: d.accept())
             return ctx, page, errors
-        def ready(page): page.wait_for_function("!document.getElementById('cloud-email-submit').disabled")
+        # The form's buttons start enabled in the HTML while the panel is still the loading screen (cloud-restoring,
+        # inputs display:none) and cloud-start.js has not run yet; wait for the login form itself, not just the button.
+        def ready(page): page.wait_for_function("!document.getElementById('cloud-start').classList.contains('cloud-restoring') && !document.getElementById('cloud-email-submit').disabled")
         def in_game(page):
             try: page.wait_for_function("document.getElementById('cloud-start').hidden && !!window.__persistGame", timeout=10000)
             except Exception:
