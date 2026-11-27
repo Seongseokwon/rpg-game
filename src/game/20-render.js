@@ -458,11 +458,12 @@ function draw() {
       ctx.fillStyle = '#fff';
       ctx.fillText('치명타!', X(f.x), Y(f.y)-28);
     } else {
-      ctx.fillStyle = '#fff8d0';
+      const txt = f.text || (f.heal ? '+' : '') + fmt(f.n);   // #76: heals are green, buffs carry their own text
+      ctx.fillStyle = f.heal ? '#7dff8a' : f.text ? '#ffd36b' : '#fff8d0';
       ctx.font = '800 '+Math.round(16*sx)+'px '+GAME_FONT;
       ctx.strokeStyle = '#3a2a10'; ctx.lineWidth = 4;
-      ctx.strokeText(fmt(f.n), X(f.x), Y(f.y));
-      ctx.fillText(fmt(f.n), X(f.x), Y(f.y));
+      ctx.strokeText(txt, X(f.x), Y(f.y));
+      ctx.fillText(txt, X(f.x), Y(f.y));
     }
     ctx.globalAlpha = 1;
   }

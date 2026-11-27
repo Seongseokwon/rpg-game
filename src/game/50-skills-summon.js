@@ -7,12 +7,16 @@ function hasBatchim(word) {
 function josa(word, withBatchim, without) { return word + (hasBatchim(word) ? withBatchim : without); }
 // #95: what the skill tab says a skill hits.
 function skillTargetText(def, h) {
+  if (def.heal) return '체력이 가장 낮은 아군';
+  if (def.buff) return '아군 전체';
   if (!def.aoe) return TARGET_KR[h.target] || '전열';
   if (def.pick === 'random') return '무작위 최대 ' + MAX_TARGETS + '명';
   if (def.typ === 'mbolt') return '밀집 범위 · 최대 ' + MAX_TARGETS + '명';
   return '가까운 적 ' + MAX_TARGETS + '명';
 }
 function skillDamageText(def) {
+  if (def.heal) return '최대 체력 ' + Math.round(def.heal * 100) + '% 회복';
+  if (def.buff) return '공격력 +' + Math.round(def.buff * 100) + '% · ' + def.sec + '초';
   const multiplier = def.effect === 'meteor' ? def.mul * def.hits : def.mul;
   return '공격력 ' + Math.round(multiplier * 100) + '%';
 }
@@ -56,7 +60,11 @@ function skillList() {
       dmg:'공격력 240%', cd:8, target:'범위', desc:'불, 번개, 빛이 차례로 퍼집니다.' },
   ].map(s => {
     const hid = heroOfSkill(s.id);
-    if (hid) s.dmg = skillDamageText(skillDef(hid));
+    if (hid) {
+      const d = skillDef(hid);
+      s.dmg = skillDamageText(d);
+      if (d.heal || d.buff) s.dmgLabel = '효과';
+    }
     // job/ultimate skills are not cast in battle yet, so they cannot be levelled
     return Object.assign(s, { level: lv(s.id), cost: 600 * (lv(s.id) + 1), upgradable: !!hid });
   });
@@ -93,7 +101,7 @@ function openSkillSheet(id) {
   document.getElementById('sheet-tag').textContent = s.kindKr + (s.learned ? ' · 배움' : ' · 미습득');
   document.getElementById('sheet-ico').textContent = s.name[0];
   document.getElementById('sheet-stats').innerHTML =
-    `<li>피해량 ${s.dmg}</li><li>재사용 대기 ${s.cd}초</li>`+
+    `<li>${s.dmgLabel || '피해량'} ${s.dmg}</li><li>재사용 대기 ${s.cd}초</li>`+
     `<li>대상 ${s.target}</li><li>레벨 ${s.level}</li>`;
   const hid = s.heroId || (s.id.startsWith('miri')?'miri': s.id.startsWith('tani')?'tani': s.id.startsWith('haneul')?'haneul': null);
   let extra = '';
@@ -111,8 +119,8 @@ function openSkillSheet(id) {
   const def = hid ? skillDef(hid) : null;
   if (def && s.learned && hid && hid!=='roro') {
     document.getElementById('sheet-stats').innerHTML =
-      `<li>피해량 ${skillDamageText(def)}</li><li>재사용 대기 ${Math.round(def.cd*10)/10}초</li>`+
-      `<li>대상 ${s.target}</li><li>타격 ${def.effect === 'meteor' ? 1 : def.hits}회</li>`;
+      `<li>${def.heal || def.buff ? '효과' : '피해량'} ${skillDamageText(def)}</li><li>재사용 대기 ${Math.round(def.cd*10)/10}초</li>`+
+      `<li>대상 ${s.target}</li>` + (def.hits ? `<li>타격 ${def.effect === 'meteor' ? 1 : def.hits}회</li>` : '');
   }
   const up = document.getElementById('sheet-up');
   if (!s.learned) {

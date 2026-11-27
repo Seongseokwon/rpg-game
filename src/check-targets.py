@@ -106,9 +106,44 @@ def main() -> int:
         check(len(r["hit"]) == 1, "mage basic attack hits only the enemies that are there", r["hit"])
 
         # Every skill stops at 3 targets, at any star.
-        for hid in ["miri", "noel", "tani", "saebyeol", "hwasan", "toto", "danbi", "gureum", "iseul", "hari"]:
+        for hid in ["miri", "noel", "tani", "saebyeol", "hwasan", "toto", "iseul", "hari"]:
             r = fire(hid, "skill", xs=cluster_x, star=10)
             check(1 <= len(r["hit"]) <= 3, f"{hid} skill hits at most 3", r["hit"])
+
+        # #76 roles: supports heal or buff instead of attacking; monsters go for a living guard first.
+        roles = pg.evaluate("""() => {
+          S.party = ['roro', 'danbi', 'gureum', 'toto'];
+          for (const id of ['danbi', 'gureum', 'toto']) S.owned[id] = { star: 1, shards: 0 };
+          resetPartyCombat();
+          const [roro, danbi, gureum, toto] = battle.party;
+          const full = castSkill('danbi');                       // nobody hurt: the heal waits
+          roro.hp = Math.round(roro.maxhp * 0.2); toto.hp = Math.round(toto.maxhp * 0.5);
+          const before = roro.hp;
+          fireSkill(danbi);
+          const healed = roro.hp - before, want = Math.round(roro.maxhp * SUPPORT_HEAL.base);
+          battle.buff = null;
+          const rnd = Math.random; Math.random = () => 0.5;   // no damage spread
+          const plain = dmgToMob(1000, false, false, 'roro');
+          fireSkill(gureum);
+          const buffed = battle.buff && battle.buff.pct;
+          const hitBuffed = dmgToMob(1000, false, false, 'roro');
+          Math.random = rnd;
+          battle.buff = null;
+          const tpl = battle.mobs[0];
+          const mob = Object.assign({}, tpl, { hp: 1e12, maxhp: 1e12, arrived: true, mot: null, atkCd: 0, atk: 1, boss: false });
+          battle.mobs = [mob];
+          for (const p of battle.party) { p.hp = p.maxhp; p.atkCd = p.skillCd = 99; }
+          battle.phase = 'fight'; battle.hitstop = 0;
+          let onGuard = 0;
+          for (let i = 0; i < 200; i++) { mob.mot = null; mob.atkCd = 0; battle.hitstop = 0; updateBattle(0.001); if (mob.mot && mob.mot.tgt === toto) onGuard++; }
+          battle.mobs = [];
+          return { full, healed, want, buffed, ratio: hitBuffed / plain, onGuard };
+        }""")
+        check(roles["full"] is False, "a heal is held while nobody is hurt", roles)
+        check(roles["healed"] == roles["want"], "the heal goes to the lowest HP ratio ally for 25% of max HP", roles)
+        check(abs((roles["buffed"] or 0) - 0.15) < 1e-9 and abs(roles["ratio"] - 1.15) < 0.01,
+              "the attack buff raises damage by 15%", roles)
+        check(120 <= roles["onGuard"] <= 180, "monsters attack the guard about 70% + 30%/4 of the time", roles)
 
         meteor = pg.evaluate("""() => {
           S.party = ['roro', 'miri']; S.owned.miri = {star:10,shards:0};
