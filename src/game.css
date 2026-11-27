@@ -494,14 +494,17 @@ button:focus-visible, input:focus-visible {
 .cur small { color: #b9c9bc; font-size: 11px; }
 .cur span { font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 #hud-actions { grid-column: 3; grid-row: 1; display: flex; align-items: center; gap: 6px; }
-#btn-summon, #btn-mission, #btn-mail, #btn-rank, #btn-settings {
+#btn-summon, #btn-mission, #btn-mail, #btn-rank, #btn-shop, #btn-settings {
   position: relative;
   width: 44px; height: 44px; margin: 0; padding: 0;
   border: 1px solid var(--forest-line); border-radius: 10px;
   background: var(--forest); box-shadow: none;
   color: #f4e7c2; font-size: 20px; line-height: 1; cursor: pointer; flex: none;
 }
-#btn-mail .mail-glyph, #btn-rank .hud-ico, #btn-settings .hud-ico, #btn-summon .hud-ico, #btn-mission .hud-ico { display: block; width: 28px; height: 28px; margin: auto; object-fit: contain; }
+#hud-actions img, #hud-actions .hud-ico { display: block; width: 28px; height: 28px; margin: auto; object-fit: contain; }
+#btn-shop, #nav-battle-status { display: none; }
+#btn-shop.on { border-color: var(--amber); background: #32503d; }
+#btn-shop.locked { opacity: .45; filter: grayscale(1); }
 #mail-badge {
   position: absolute; top: -5px; right: -5px;
   min-width: 18px; height: 18px; padding: 0 5px;
@@ -644,34 +647,20 @@ button:focus-visible, input:focus-visible {
 .navbtn.on { background: #32503d; color: #ffe5a8; }
 .navbtn.on::before { top: auto; bottom: 0; left: 35%; right: 35%; height: 2px; }
 
-#boss-action:not([hidden]) {
-  grid-area: action;
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 5px 10px;
-  padding: 5px 6px 5px 10px;
-  border: 1px solid #9a7950;
-  border-radius: 10px;
-  background: #362a1a;
-  color: #fff0cf;
-}
-#boss-action-title, #boss-action-detail { display: block; }
-#boss-action-title { font-size: 13px; }
-#boss-action-detail { color: #e3cdaa; font-size: 11px; margin-top: 2px; }
 #btn-boss-challenge {
-  flex: none;
-  min-height: 44px;
-  padding: 4px 12px;
-  border: 0;
-  border-radius: 7px;
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+  min-width: 80px; min-height: 44px; padding: 4px 8px;
+  border: 1px solid #986224; border-radius: 9px;
   background: var(--amber);
   color: #37280d;
   font-size: 13px;
   font-weight: 800;
-  cursor: pointer;
+  box-shadow: 0 2px 8px #14251e88;
+  cursor: pointer; pointer-events: auto;
 }
+#btn-boss-challenge:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+#btn-boss-challenge img { width: 21px; height: 21px; object-fit: contain; }
+#btn-boss-challenge:not([hidden]) + #gear-notes { top: 58px; }
 
 @media (max-width: 859px), (max-height: 599px) {
   #page {
@@ -702,12 +691,21 @@ button:focus-visible, input:focus-visible {
   #panel.battle-mode #battle-strip { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 9px 13px; }
   #battle-party { order: -1; margin: 0 0 8px; padding: 0 0 8px; border-top: 0; border-bottom: 1px solid #d9c6a5; }
   #battle-goal { margin-top: 4px; }
-  /* Non-battle tabs: the small battle view stays pinned on top and only the pane scrolls, so every tab looks the same (#59 C-1). */
+  /* The HUD and navigation surround a single active screen on phones. */
   #game-main.pane-mode { overflow: hidden; }
-  #game-main.pane-mode #stagebar { display: none; }
-  #game-main.pane-mode #field-wrap.compact #battle-scene { min-height: clamp(130px, 38vw, 190px); }
-  #game-main.pane-mode #panel { flex: 1 1 auto; min-height: 0; }
+  #game-main.pane-mode #field-wrap, #game-main.pane-mode #skills { display: none; }
+  #game-main.pane-mode #panel { flex: 1 1 0; min-height: 0; }
   #game-main.pane-mode #panel .pane.on { height: 100%; overflow: auto; overscroll-behavior-y: contain; }
+  #btn-shop { display: block; }
+  #nav [data-tab="shop"] { display: none; }
+  #nav [data-tab="battle"] { background: #423d25; border: 1px solid #9f854d; color: #ffe5a8; }
+  #nav [data-tab="battle"].on { background: #32503d; border-color: #c9a36a; }
+  #nav-battle-status:not([hidden]) {
+    display: block; position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+    padding: 1px 4px; border: 1px solid #d5ad68; border-radius: 5px;
+    color: #fff3d6; background: #633719; font-size: 10px; white-space: nowrap;
+    pointer-events: none;
+  }
 }
 @media (max-height: 640px) {
   #stagebar { padding: 7px 10px; }
@@ -746,7 +744,6 @@ button:focus-visible, input:focus-visible {
     padding: 16px;
     gap: 12px;
   }
-  #phone:has(#boss-action:not([hidden])) { grid-template-areas: "hud hud" "field skills" "field panel" "action nav"; }
   #hud { grid-area: hud; }
   #hud-top { grid-template-columns: auto minmax(0, 1fr) auto auto; }
   #currencies { grid-column: 3; grid-row: 1; grid-template-columns: repeat(3, minmax(96px, auto)); gap: 8px; }
@@ -1377,7 +1374,7 @@ button:focus-visible, input:focus-visible {
 #panel .pane { scroll-padding-bottom: 72px; }
 .train-row, .train-row .buy { scroll-margin-bottom: 72px; }
 @media (max-width: 859px) {
-  #panel .pane.on { padding-bottom: 72px; }
+  #game-main.pane-mode #panel .pane.on { scroll-padding-bottom: 10px; }
 }
 
 /* ===== summon screen (issue #11): covers the phone incl. HUD and nav ===== */
@@ -1576,11 +1573,22 @@ button:focus-visible, input:focus-visible {
 #rank-me form button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--amber); color: #37280d; font: inherit; font-weight: 800; cursor: pointer; }
 #rank-me .err { color: #ffc2b0; margin-top: 4px; font-size: 12px; }
 
-/* Five HUD buttons on phones: 40px (WCAG 2.5.8 minimum is 24px) keeps the title on one line at 390px. */
 @media (max-width: 420px) {
+  #hud-top { column-gap: 7px; }
   #hud-actions { gap: 4px; }
-  #btn-summon, #btn-mission, #btn-mail, #btn-rank, #btn-settings { width: 40px; height: 40px; }
-  #btn-mail .mail-glyph, #btn-rank .hud-ico, #btn-settings .hud-ico, #btn-summon .hud-ico, #btn-mission .hud-ico { width: 26px; height: 26px; }
+  #hud-actions button { width: 35px; height: 40px; }
+  #hud-actions img, #hud-actions .hud-ico { width: 23px; height: 23px; }
+}
+@media (max-width: 360px) {
+  #avatar-wrap { width: 34px; height: 34px; }
+  #nameplate h1 { font-size: 15px; }
+  #hud-actions { gap: 3px; }
+  #hud-actions button { width: 32px; }
+}
+@media (max-width: 340px) {
+  #hud-top:has(#btn-rank:not([hidden])) #nameplate h1 {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
 }
 
 /* Author display rules beat the [hidden] attribute; these are toggled with .hidden in game.js (#31). */
@@ -1628,6 +1636,13 @@ button:focus-visible, input:focus-visible {
   color: #563610; font: 800 12px var(--ui-font); cursor: pointer;
 }
 #btn-gear-bag img { width: 22px; height: 22px; object-fit: contain; }
+
+@media (max-width: 340px) and (max-height: 600px) {
+  #pane-enhance .enh-header { margin-bottom: 5px; }
+  #enh-grid { gap: 4px; padding: 5px; }
+  #enh-item { margin-top: 5px; }
+  #enh-chance { margin-top: 6px; }
+}
 
 #gear-notes { position: absolute; left: 50%; top: 42px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 3; width: max-content; max-width: calc(100% - 20px); }
 .gear-note {

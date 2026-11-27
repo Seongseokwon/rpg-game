@@ -47,6 +47,8 @@ def main() -> int:
         pg.wait_for_function("window.__gs")
         pg.wait_for_timeout(300)
         js = pg.evaluate
+        # Kill and step events are injected below. Keep live combat rewards out of the balance assertions.
+        js("battle.hitstop = 3600")
         js("(() => { const s=__gs.state(); s.pendingOffline=null; document.getElementById('offline-modal').open && document.getElementById('offline-modal').close(); })()")
         M = "(() => { ensureMissions(); return JSON.parse(JSON.stringify({ m: __gs.state().mission, a: __gs.state().attend })); })()"
         W = "(() => { const s=__gs.state(); return { gold:s.gold, stone:s.stone, star:s.star, protect:s.protect, restore:s.restore }; })()"

@@ -19,15 +19,18 @@ function relayoutCombat() {
 function resizeCanvas() {
   const fw = document.getElementById('battle-scene') || document.getElementById('field-wrap');
   const c = canvas();
-  if (!fw || !c) return;
+  if (!fw || !c) return false;
   const dpr = 2;
-  const w = Math.max(1, fw.clientWidth), h = Math.max(1, fw.clientHeight);
+  const w = fw.clientWidth, h = fw.clientHeight;
+  // Offscreen battles keep their last dimensions for combat positioning.
+  if (!w || !h) return false;
   const changed = c.width !== w*dpr || c.height !== h*dpr;
   if (changed) {
     c.width = w * dpr; c.height = h * dpr;
   }
   battle.viewW = w; battle.viewH = h;
   if (changed) relayoutCombat();
+  return true;
 }
 function world() {
   const c = canvas();
@@ -50,7 +53,7 @@ function currentBgImg() {
 }
 
 function draw() {
-  resizeCanvas();
+  if (!resizeCanvas()) return;
   const c = canvas();
   const ctx = c.getContext('2d');
   const W = c.width, H = c.height;

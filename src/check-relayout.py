@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regression: ally feet stay on groundY after the field resizes.
 
-Shows or hides the boss-challenge bar and switches tabs at 390x844 and
+Shows or hides the boss challenge button and switches tabs at 390x844 and
 1100x800. The device Vite build is copied and a temporary __unitPos probe is
 injected for the check only; it is not part of the game source.
 """
@@ -37,7 +37,7 @@ PROBE = """
         feetCss, expectedCss, dyCss: feetCss - expectedCss};
     });
     return {viewW:vw, viewH:vh, yOff:w.yOff, sx:w.sx, compact: !!(document.getElementById('field-wrap')&&document.getElementById('field-wrap').classList.contains('compact')),
-      bossActionHidden: !!(document.getElementById('boss-action')&&document.getElementById('boss-action').hidden), party};
+      challengeHidden: document.getElementById('btn-boss-challenge').hidden, party};
   },
   layout: partyLayout,"""
 
@@ -114,31 +114,57 @@ def main() -> int:
                 check(len(s.get("party") or []) == 4, name + " party of 4", [p.get("id") for p in (s.get("party") or [])])
                 check(dy <= TOL_PX, name + " feet within 2px of groundY",
                       {"maxDyCss": round(dy, 3), "view": [s.get("viewW"), s.get("viewH")],
-                       "compact": s.get("compact"), "barHidden": s.get("bossActionHidden"),
+                       "compact": s.get("compact"), "challengeHidden": s.get("challengeHidden"),
                        "party": s.get("party")})
                 return s
 
             # --- 390x844 ---
             pg, errs = open_page(390, 844)
-            s0 = assert_ground(pg, "390 bar shown (farmStage)", errs)
-            # hide the bar
+            s0 = assert_ground(pg, "390 challenge shown (farmStage)", errs)
             pg.evaluate("() => { const S=__gs.state(); S.pendingStage=false; S.farmBoss=false; __gs.tab('battle'); }")
             pg.wait_for_timeout(300)
-            assert_ground(pg, "390 bar hidden", errs)
+            s1 = assert_ground(pg, "390 challenge hidden", errs)
+            check(s0["viewH"] == s1["viewH"], "390 challenge visibility does not resize the field")
             # show again
             pg.evaluate("() => { const S=__gs.state(); S.pendingStage=true; S.step=19; __gs.tab('battle'); }")
             pg.wait_for_timeout(300)
-            assert_ground(pg, "390 bar shown again", errs)
+            assert_ground(pg, "390 challenge shown again", errs)
             pg.evaluate("() => __gs.tab('train')")
             pg.wait_for_timeout(300)
-            assert_ground(pg, "390 train tab compact", errs)
-            # #59 C-1: every non-battle tab shows the same pinned battle view; only the pane scrolls
+            assert_ground(pg, "390 offscreen combat keeps ground coordinates", errs)
+            # Mobile tabs take the game area and keep the battle running offscreen.
             views = pg.evaluate("""() => ['enhance','train','party','skill','shop'].map(t => {
-              __gs.tab(t); const m = document.getElementById('game-main'), f = document.getElementById('field-wrap').getBoundingClientRect();
-              return { t, scroll: m.scrollTop, top: Math.round(f.top), h: Math.round(f.height) }; })""")
-            check(all(v["scroll"] == 0 for v in views) and len({(v["top"], v["h"]) for v in views}) == 1 and views[0]["h"] > 100,
-                  "390 battle view pinned and same size on every tab", views)
+              __gs.state().tutorial = -1;
+              __gs.tab(t);
+              const bounds = id => document.getElementById(id).getBoundingClientRect();
+              return { t, tab: __gs.state().tab, fills: Math.abs(bounds('panel').height - bounds('game-main').height) < 1,
+                field: bounds('field-wrap').height, skills: bounds('skills').height, challenge: bounds('btn-boss-challenge').height };
+            })""")
+            check(all(v["t"] == v["tab"] and v["fills"] and v["field"] == v["skills"] == v["challenge"] == 0
+                      for v in views), "390 each mobile tab fills the area between the HUD and navigation", views)
+            order = pg.evaluate("""() => [...document.querySelectorAll('#nav button')]
+              .filter(btn => btn.offsetWidth > 0).map(btn => btn.dataset.tab)""")
+            check(order == ["train", "enhance", "battle", "party", "skill"], "390 battle is the center navigation button", order)
+            pg.locator('#nav [data-tab="battle"]').click()
+            pg.locator("#btn-shop").click()
+            check(pg.locator("#btn-shop").get_attribute("aria-current") == "page"
+                  and pg.locator("#pane-shop").is_visible(), "390 shop opens from the HUD")
+            pg.locator('#nav [data-tab="battle"]').click()
+            pg.evaluate("""() => {
+              __gs.go(2, 10, 3);
+              spawnWave();
+              const boss = battle.mobs.find(m => m.boss);
+              boss.hp = boss.maxhp = 1e9;
+            }""")
+            pg.wait_for_function("battle.bossTicking && battle.bossTimer > 0")
+            healthy = pg.evaluate("[canvas().width, canvas().height]")
             pg.evaluate("__gs.tab('enhance')")
+            pg.wait_for_function("!document.getElementById('nav-battle-status').hidden")
+            remaining = pg.evaluate("battle.bossTimer")
+            pg.wait_for_function("t => battle.bossTimer < t", arg=remaining)
+            check(pg.locator("#nav-battle-status").inner_text() == "보스전 중"
+                  and pg.evaluate("[canvas().width, canvas().height]") == healthy,
+                  "390 boss timer advances offscreen and the battle button shows its status")
             forge = pg.evaluate("""() => {
               const portrait = document.querySelector('#enh-char img');
               const center = portrait.getBoundingClientRect();
@@ -157,27 +183,69 @@ def main() -> int:
             check(pg.locator('.gslot[data-slot="armor"]').get_attribute("aria-pressed") == "true"
                   and "갑옷" in pg.locator("#enh-item-name").inner_text(),
                   "390 forge selection updates item details")
-            pg.evaluate("() => __gs.tab('battle')")
+            pg.locator('#nav [data-tab="battle"]').click()
             pg.wait_for_timeout(300)
             assert_ground(pg, "390 back to battle", errs)
             pg.context.close()
 
-            # --- wide 1100x800, where #phone:has(#boss-action) shrinks the field ---
+            pg, errs = open_page(360, 640)
+            pg.locator('#nav [data-tab="enhance"]').click()
+            button = pg.locator("#btn-enh")
+            check(pg.evaluate("""() => {
+              const pane = document.getElementById('pane-enhance');
+              const action = document.getElementById('btn-enh').getBoundingClientRect();
+              return pane.scrollTop === 0 && pane.scrollHeight === pane.clientHeight
+                && action.bottom <= pane.getBoundingClientRect().bottom;
+            }"""), "360×640 basic reinforcement fits without scrolling")
+            button.click()
+            check(pg.locator("#enh-overlay").is_visible() and not errs, "360×640 reinforcement starts", errs)
+            pg.context.close()
+
+            pg, errs = open_page(320, 568)
+            pg.evaluate("document.getElementById('btn-rank').hidden = false")
+            pg.locator('#nav [data-tab="enhance"]').click()
+            check(pg.evaluate("""() => {
+              const hud = document.getElementById('hud');
+              const pane = document.getElementById('pane-enhance');
+              const action = document.getElementById('btn-enh');
+              return hud.scrollWidth <= hud.clientWidth && pane.scrollTop === 0
+                && action.getBoundingClientRect().bottom <= pane.getBoundingClientRect().bottom;
+            }""") and not errs, "320×568 HUD with ranking and reinforcement action both fit", errs)
+            pg.locator('#nav [data-tab="battle"]').click()
+            challenge = pg.locator("#btn-boss-challenge")
+            pg.wait_for_function("document.querySelector('#btn-boss-challenge img').naturalWidth > 0")
+            check(pg.evaluate("""() => {
+              const r = id => document.getElementById(id).getBoundingClientRect();
+              const field = r('battle-scene'), button = r('btn-boss-challenge'), wave = r('wave-tag');
+              return Math.abs((button.left + button.right) - (field.left + field.right)) < 2
+                && button.top - field.top < 16 && button.height >= 44 && button.right <= wave.left;
+            }"""), "320×568 challenge is centered above the field and clear of the wave tag")
+            challenge.click()
+            check(pg.evaluate("S.step === 20 && !S.pendingStage") and challenge.is_hidden(), "stage challenge starts from the field button")
+            pg.evaluate("S.step = 9; S.farmBoss = true; renderUI()")
+            check(challenge.inner_text() == "재도전", "retry label is shown for a mid-boss")
+            check(challenge.locator("img").is_visible(), "the boss icon stays visible on retry")
+            challenge.click()
+            check(pg.evaluate("S.step === 10 && !S.farmBoss"), "mid-boss retry starts from the field button")
+            pg.context.close()
+
+            # --- wide 1100x800 ---
             pg, errs = open_page(1100, 800)
-            s1 = assert_ground(pg, "wide bar shown (farmStage)", errs)
-            check(s1.get("bossActionHidden") is False, "wide boss-action visible", s1.get("bossActionHidden"))
-            # field should actually have shrunk vs a hidden-bar size
+            s1 = assert_ground(pg, "wide challenge shown (farmStage)", errs)
+            check(s1["challengeHidden"] is False, "wide challenge button visible")
             pg.evaluate("() => { const S=__gs.state(); S.pendingStage=false; S.farmBoss=false; __gs.tab('battle'); }")
             pg.wait_for_timeout(300)
-            s2 = assert_ground(pg, "wide bar hidden", errs)
-            check((s2.get("viewH") or 0) > (s1.get("viewH") or 0), "wide field grows when bar hides",
-                  {"barOn": s1.get("viewH"), "barOff": s2.get("viewH")})
+            s2 = assert_ground(pg, "wide challenge hidden", errs)
+            check(s2["viewH"] == s1["viewH"], "wide challenge visibility does not resize the field")
             pg.evaluate("() => { const S=__gs.state(); S.pendingStage=true; S.step=19; __gs.tab('battle'); }")
             pg.wait_for_timeout(300)
-            assert_ground(pg, "wide bar shown again", errs)
+            assert_ground(pg, "wide challenge shown again", errs)
             pg.evaluate("() => __gs.tab('train')")
             pg.wait_for_timeout(300)
             assert_ground(pg, "wide train tab compact", errs)
+            check(pg.locator("#field-wrap").is_visible() and pg.locator('#nav [data-tab="shop"]').is_visible()
+                  and not pg.locator("#btn-shop").is_visible() and pg.locator("#btn-boss-challenge").is_hidden(),
+                  "wide view keeps the battle and bottom shop but hides the challenge on a growth tab")
             pg.evaluate("() => __gs.tab('battle')")
             pg.wait_for_timeout(300)
             assert_ground(pg, "wide back to battle", errs)
