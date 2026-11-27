@@ -74,7 +74,7 @@ const k = Object.keys(localStorage).find(k => /^sb-.*-auth-token$/.test(k));
 const token = JSON.parse(localStorage.getItem(k)).access_token;
 const r = await fetch(__CLOUD_CONFIG.url + '/functions/v1/save', { method: 'POST',
   headers: { Authorization: 'Bearer ' + token, apikey: __CLOUD_CONFIG.key, 'Content-Type': 'application/json' },
-  body: JSON.stringify({ base_revision: 0, save_ver: 4, data: { ver: 4, gold: -1 } }) });
+  body: JSON.stringify({ base_revision: 0, save_ver: 5, data: { ver: 5, gold: -1 } }) });
 console.log(r.status, await r.json());   // 422 invalid_game_data
 ```
 
@@ -89,14 +89,13 @@ console.log(r.status, await r.json());   // 422 invalid_game_data
 `npm run check -- --node`가 아래 Node 테스트를 모두 돌립니다.
 
 - `npm run test:cloud`: 클라우드 동기화와 `save` 핸들러(랭킹 포함)
-- `npm run test:rules`: 능력치·전투력·닉네임 규칙
+- `npm run test:rules`: 능력치·전투력·닉네임 규칙, 재화 증가 상한(`economyViolation`), 수치표
 - `npm run test:balance`: 몬스터 스케일링과 기획서 §13 밸런스 시나리오
-- SQL 테스트는 Docker Postgres에 최소 `auth` 스키마(`auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`, `anon`·`authenticated`·`service_role` 역할)를 만든 뒤 마이그레이션을 순서대로 적용하고 `tests/*.sql`을 실행합니다. `save_history.sql`, `activity_days.sql`, `leaderboard.sql`이 현재 기준입니다. `cloud_save.sql`과 `active_session.sql`은 세션 도입 전 함수 시그니처를 써서 고쳐야 합니다.
+- SQL 테스트는 Docker Postgres에 최소 `auth` 스키마(`auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`, `anon`·`authenticated`·`service_role` 역할)를 만든 뒤 마이그레이션을 순서대로 적용하고 `tests/*.sql`을 실행합니다. 그대로 실행할 수 있는 파일은 `active_session.sql`, `activity_days.sql`, `economy_flag.sql`, `leaderboard.sql`, `save_history.sql`입니다. `cloud_save.sql`만 세션 도입 전에 지워진 5인자 `write_game_save`를 호출해서, 전체 마이그레이션 뒤에는 `ON_ERROR_STOP`으로 중단됩니다(고쳐야 함).
 
 ## 남은 일
 
-- 치팅 기준 추가: 계정 나이별 전투력 상한, 저장 간 급등 (새 밸런스로 시뮬레이션 후), 서버 검증 2단계(재화 증가량 상한)
-- 요청 제한, 익명 가입 CAPTCHA
-- 개인정보 처리방침 (Google OAuth 정식 전환 전 필요). 계정 삭제는 설정 → 계정 삭제로 동작합니다.
-- 저장 기록 복구 화면, 이전 기기의 미동기화 진행을 서버에 보류 저장하는 흐름
+- 치팅 방지 강화: 진행 속도 검사, 랭킹 캐시, 메달, 시즌, 요청 제한·익명 가입 CAPTCHA (#92). 재화 증가 상한(`economyViolation`, #67)은 들어가 있습니다.
+- 개인정보 처리방침 (Google OAuth 정식 전환 전 필요, #90). 계정 삭제는 설정 → 계정 삭제로 동작합니다.
+- 저장 기록 복구 화면과 게스트 계정 연결 권유 (#91), 이전 기기의 미동기화 진행을 서버에 보류 저장하는 흐름
 - Apple 로그인, 유료 재화의 서버 권위 처리(결제 도입 시)

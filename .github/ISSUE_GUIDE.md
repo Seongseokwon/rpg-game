@@ -2,8 +2,6 @@
 
 이 문서는 여신의 샘 저장소에서 이슈를 작성하고, Codex나 Claude가 그 이슈를 읽고 작업하게 하는 방법을 안내합니다. 휴대폰에서도 그대로 따라 할 수 있습니다.
 
-양식은 이 가이드가 `main`에 합쳐진 뒤에 GitHub의 이슈 작성 화면에 나타납니다.
-
 ## 양식 고르기
 
 새 이슈를 만들 때 아래 양식 가운데 하나를 고릅니다.
@@ -74,8 +72,9 @@ Copilot Pro+ 또는 Enterprise를 쓰고, 설정에서 Claude나 Codex 파트너
 
 - 변경은 기능 브랜치와 Pull Request로만 올립니다. `main`에는 직접 푸시하지 않습니다.
 - PR을 병합하지 않습니다. 병합은 저장소 주인이 합니다.
-- 빌드는 Vite 하나입니다. `index.html`을 다시 만들어 커밋하는 단계는 없습니다(#55).
-- `npm run check`로 Node 테스트, 두 가지 Vite 빌드, Playwright 검사(`src/check-*.py`) 전체를 돌리고 결과를 PR에 적습니다. 일부만 돌리려면 `npm run check -- idle train`처럼 이름을 붙입니다. 검사 목록은 `scripts/check.mjs`의 `CHECKS`에 있습니다.
+- 빌드는 Vite 하나입니다(`npm run build`, 검사·PR 미리보기용 `npm run build:device`). 빌드 결과를 커밋하지 않습니다.
+- `npm run check`로 Node 테스트, 두 가지 Vite 빌드, Playwright 검사(`src/check-*.py`) 전체를 돌리고 결과를 PR에 적습니다. 일부만 돌리려면 `npm run check -- idle train`처럼 이름을 붙입니다. 검사 목록은 `scripts/check.mjs`의 `CHECKS`에 있고, 새 검사를 만들면 여기에 추가합니다. 밸런스 수치를 바꾸면 `npm run balance -- --write`로 스냅숏을 갱신하고 바뀐 표를 PR에 적습니다.
+- `src/rules.js`나 `supabase/`를 바꾸면 PR에 서버 변경이 있다고 적습니다. 서버가 같은 파일을 쓰고, 병합되면 함수가 클라이언트보다 먼저 배포됩니다.
 - 앱 버전(`package.json`)은 main에 병합될 때 자동으로 올라가므로 PR에서 직접 바꾸지 않습니다. 정식 런칭 전이라 `0.x`이며, 큰 콘텐츠는 PR에 `release:minor` 라벨을 붙입니다. `release:major`는 정식 런칭(1.0.0) 때만 씁니다.
 - 요청하지 않은 기능은 넣지 않습니다.
 - 저장 데이터 형식을 함부로 바꾸거나, 기존 진행 상황을 지워서는 안 됩니다.
