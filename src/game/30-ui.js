@@ -7,18 +7,24 @@ function renderCurrencies() {
     el.textContent = fmt(anim ? anim.shown : S[k]);
   }
 }
+function renderStageHeading() {
+  const fromStage = battle.stageClear?.fromStage;
+  const stage = fromStage ?? S.stage;
+  const step = fromStage == null ? S.step : 20;
+  const regionEl = document.getElementById('st-region');
+  if (regionEl) {
+    const location = battle.dungeon ? null : forestLocation(stage);
+    regionEl.textContent = location?.name ?? regionName(stage);
+  }
+  document.getElementById('st-name').textContent = stage + '스테이지';
+  document.getElementById('stage-count').textContent = step + ' / 20 단계';
+  document.getElementById('st-fill').value = fromStage == null ? (step-1)*3 + S.wave-1 : 60;
+}
 function renderUI() {
   renderCurrencies();
   if (typeof renderMailBadge === 'function') renderMailBadge();
   document.getElementById('lv-text').textContent = 'Lv.' + S.level;
-  const regionEl = document.getElementById('st-region');
-  if (regionEl) {
-    const location = battle.dungeon ? null : forestLocation(S.stage);
-    regionEl.textContent = location?.name ?? regionName(S.stage);
-  }
-  document.getElementById('st-name').textContent = S.stage + '스테이지';
-  document.getElementById('stage-count').textContent = S.step + ' / 20 단계';
-  document.getElementById('st-fill').value = (S.step-1)*3 + S.wave-1;
+  renderStageHeading();
   renderBattleStatus();
 
   const auto = document.getElementById('btn-auto');
@@ -85,7 +91,7 @@ function renderBattleStatus() {
   const bossBanner = document.getElementById('boss-banner');
   const waveTag = document.getElementById('wave-tag');
   bossBanner.hidden = !boss;
-  waveTag.hidden = !!boss;
+  waveTag.hidden = !!boss || battle.stageClear?.fromStage != null;
   if (boss) {
     const sec = Math.max(0, Math.ceil(battle.bossTimer));
     document.getElementById('boss-name').textContent = mobArtKey(boss) === boss.type

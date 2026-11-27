@@ -60,17 +60,16 @@ function mobArtKey(mob) {
   return mob.type;
 }
 
-function currentBgImg() {
+function currentBgImg(stage = battle.stageClear?.fromStage ?? S.stage ?? 1) {
   const ov = battle.bgOverride;
   if (ov==='mine') return imgs.bgMine || imgs.bg;
   if (ov==='sky') return imgs.bgSky || imgs.bg;
   if (ov==='forest') return imgs.bg;
-  const st = S.stage || 1;
-  if (st <= 20) {
-    const location = battle.dungeon ? null : forestLocation(st);
+  if (stage <= 20) {
+    const location = battle.dungeon ? null : forestLocation(stage);
     return (location && imgs[location.background]) || imgs.bg;
   }
-  if (st <= 40) return imgs.bgMine || imgs.bg;
+  if (stage <= 40) return imgs.bgMine || imgs.bg;
   return imgs.bgSky || imgs.bg;
 }
 
@@ -87,11 +86,14 @@ function draw() {
     ctx.translate((Math.random()-.5)*10*sx/2, (Math.random()-.5)*8*sx/2);
   }
   // background: mirror-tiled so left/right edges never show a seam
-  const bg = currentBgImg();
+  const fromStage = battle.stageClear?.fromStage;
+  const stage = fromStage ?? S.stage;
+  const scroll = fromStage == null ? battle.bgx : battle.stageClear.fromScroll;
+  const bg = currentBgImg(stage);
   if (bg) {
     const bh = H, bw = bg.width * (bh / bg.height);
     // Keep forest landmarks in view when the location changes on a narrow screen.
-    const forestCampaign = !battle.dungeon && !battle.bgOverride && forestLocation(S.stage);
+    const forestCampaign = !battle.dungeon && !battle.bgOverride && forestLocation(stage);
     const startOffset = forestCampaign ? Math.max(0, bw - W) / 3 : 0;
     function tileBg(scroll, y, tw, th, alpha) {
       ctx.save();
@@ -112,8 +114,8 @@ function draw() {
       }
       ctx.restore();
     }
-    tileBg(startOffset + battle.bgx * 0.4, 0, bw, bh, 0.55);
-    tileBg(startOffset + battle.bgx, 0, bw, bh, 1);
+    tileBg(startOffset + scroll * 0.4, 0, bw, bh, 0.55);
+    tileBg(startOffset + scroll, 0, bw, bh, 1);
   } else {
     ctx.fillStyle = '#4a8a4a'; ctx.fillRect(0,0,W,H);
   }

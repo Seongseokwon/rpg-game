@@ -747,6 +747,8 @@ function markHighest() {
 }
 
 function advanceStep() {
+  const previousStage = S.stage;
+  const previousScroll = battle.bgx;
   stepClearReward();
   const wasBoss = S.step===10 || S.step===20;
   if (wasBoss) { bossClearReward(); sfx('bossClear'); }
@@ -776,8 +778,9 @@ function advanceStep() {
   }
   markHighest();
   save(wasBoss);
-  beginAdvance(0.75);
-  battle.bossActive = false;
+  const changedStage = previousStage !== S.stage;
+  beginAdvance(changedStage ? 0.25 : 0.75);
+  if (changedStage) startStageClear(previousStage, previousScroll);
 }
 
 function failBoss() {
@@ -832,13 +835,62 @@ function wipeOrTimer() {
 }
 
 function beginAdvance(sec) {
+  if (battle.stageClear) finishStageClear();
   battle.phase = 'advance';
   battle.advanceT = sec;
   battle.mobs = [];
   battle.bossActive = battle.bossActive && false;
 }
 
+const STAGE_CLEAR_HOLD = 0.45;
+const STAGE_CLEAR_DARK = 0.7;
+const STAGE_CLEAR_END = 1.12;
+
+function startStageClear(fromStage, fromScroll) {
+  const overlay = document.getElementById('stage-clear');
+  const label = document.getElementById('stage-clear-label');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  battle.stageClear = {fromStage, fromScroll, elapsed:0, reduced, overlay, label};
+  overlay.style.setProperty('--stage-dark', '.18');
+  label.hidden = false;
+  overlay.hidden = false;
+}
+
+function finishStageClear() {
+  battle.stageClear.overlay.hidden = true;
+  battle.stageClear = null;
+  renderStageHeading();
+}
+
+function tickStageClear(dt) {
+  const fx = battle.stageClear;
+  fx.elapsed += dt;
+  if (fx.elapsed >= (fx.reduced ? STAGE_CLEAR_HOLD : STAGE_CLEAR_END)) {
+    finishStageClear();
+    return;
+  }
+  if (fx.reduced || fx.elapsed < STAGE_CLEAR_HOLD) return;
+  if (fx.elapsed < STAGE_CLEAR_DARK) {
+    const progress = (fx.elapsed - STAGE_CLEAR_HOLD) / (STAGE_CLEAR_DARK - STAGE_CLEAR_HOLD);
+    fx.overlay.style.setProperty('--stage-dark', 0.18 + 0.82 * progress);
+    return;
+  }
+  if (fx.fromStage !== null) {
+    // Switch the location and HUD while the field is fully covered.
+    fx.fromStage = null;
+    fx.label.hidden = true;
+    fx.overlay.style.setProperty('--stage-dark', '1');
+    renderStageHeading();
+    return;
+  }
+  fx.overlay.style.setProperty('--stage-dark', 1 - (fx.elapsed - STAGE_CLEAR_DARK) / (STAGE_CLEAR_END - STAGE_CLEAR_DARK));
+}
+
 function updateBattle(dt) {
+  if (battle.stageClear) {
+    tickStageClear(dt);
+    return;
+  }
   const raw = dt;
   if (battle.shake > 0) battle.shake -= raw;
   if (battle.hitstop > 0) {
