@@ -55,8 +55,8 @@ def main() -> int:
         def wait_done():
             pg.wait_for_function("!battle.dungeon", timeout=15000)
 
-        # entry from the mission screen
-        js("__gs.openMission()")
+        # A dungeon started from a different tab needs to bring the player back to the field.
+        js("__gs.tab('enhance'); __gs.openMission()")
         pg.click("#btn-dungeon")
         r = js("({ open: !document.getElementById('dungeon-overlay').hidden, cards: document.querySelectorAll('.dg-card').length, tickets: [...document.querySelectorAll('.dg-ticket')].map(e=>e.textContent) })")
         check(r == {"open": True, "cards": 3, "tickets": ["입장권 2/2"] * 3}, "dungeon screen: 3 cards with 2 tickets each", r)
@@ -74,7 +74,8 @@ def main() -> int:
         # win easy gold
         w0 = js(W)
         pg.click(".dg-card[data-card=gold] .dg-go")
-        check(js("S.dungeon.tickets.gold") == 1 and js("document.getElementById('dungeon-overlay').hidden"), "challenge spends a ticket at start and shows the field")
+        check(js("S.dungeon.tickets.gold") == 1 and js("document.getElementById('dungeon-overlay').hidden && S.tab === 'battle'")
+              and pg.locator("#field-wrap").is_visible(), "challenge spends a ticket and switches to the field")
         wait_boss()
         r = js("(() => { const b = battle.mobs.find(m => m.boss); return { hp: b.maxhp, expect: mobHp('kingslime', false, 'stage', 5, 20), timer: battle.bossTimer, camp: [S.stage, S.step, S.wave, S.farmBoss, S.pendingStage] }; })()")
         check(r["hp"] == r["expect"] and r["timer"] == 45 and r["camp"] == camp0, "easy boss HP = mobHp('kingslime',false,'stage',5,20), 45 s, campaign untouched", r)

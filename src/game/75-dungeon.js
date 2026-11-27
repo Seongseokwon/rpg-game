@@ -72,7 +72,7 @@ function startDungeon(kind, diffId) {
   resetPartyCombat();
   battle.bossActive = false;
   beginAdvance(0.4);
-  renderUI();
+  setTab('battle');
   return true;
 }
 function spawnDungeonBoss() {
