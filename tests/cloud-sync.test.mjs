@@ -3,7 +3,7 @@ import { gameSource } from '../src/game-source.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createCloudSync } from '../src/cloud-sync.mjs';
-import { SAVE_VER } from '../src/rules.js';
+import { SAVE_VER, SAVE_MIN_INTERVAL_MS } from '../src/rules.js';
 function setup(fetcher) {
   const map = new Map();
   const storage = { getItem: k => map.get(k) ?? null, setItem: (k,v) => map.set(k,v), removeItem: k => map.delete(k) };
@@ -193,4 +193,30 @@ test('#34: account deletion forgets this account queue only after the server con
   assert.equal(sync.pending(), null);
   assert.equal(sync.revision(), 0);
   assert.equal(storage.getItem('goddess-spring-cloud-v1:' + encodeURIComponent('https://example.test/save') + ':user-a:meta'), null);
+});
+test('#92: a 429 waits the time the server gives, sends once more and keeps the snapshot if refused again', async () => {
+  const waits = [];
+  const map = new Map();
+  const storage = { getItem: k => map.get(k) ?? null, setItem: (k,v) => map.set(k,v), removeItem: k => map.delete(k) };
+  let replies = [];
+  const fetcher = async () => replies.shift();
+  const sync = createCloudSync({ endpoint:'https://example.test/save', apiKey:'public', accountId:'user-a', accessToken:async () => 'token', storage, fetcher, wait: async ms => { waits.push(ms); } });
+  sync.stage({ ver:4, gold:20 });
+  replies = [Response.json({ error:'rate_limited', retry_after_ms:700 }, { status:429 }), Response.json({ revision:1 })];
+  assert.equal((await sync.flush()).status, 'synced');
+  assert.deepEqual(waits, [700]);
+  sync.stage({ ver:4, gold:30 });
+  replies = [Response.json({ error:'rate_limited', retry_after_ms:99999 }, { status:429 }), Response.json({ error:'rate_limited' }, { status:429 })];
+  await assert.rejects(sync.flush(), /cloud_write_429/);
+  assert.deepEqual(waits, [700, SAVE_MIN_INTERVAL_MS], 'the wait never exceeds the server interval');
+  assert.equal(sync.pending().data.gold, 30);
+  assert.equal(sync.revision(), 1);
+});
+test('#92: the save interval in src/rules.js matches the database function and stays under the 3 s debounce', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261128000000_save_rate_limit.sql', import.meta.url), 'utf8');
+  const ms = [...sql.matchAll(/interval '(\d+) milliseconds'/g)].map(m => Number(m[1]));
+  assert.ok(ms.length >= 2 && ms.every(v => v === SAVE_MIN_INTERVAL_MS), `migration intervals ${ms}`);
+  const runtime = readFileSync(new URL('../src/cloud-runtime.js', import.meta.url), 'utf8');
+  const debounce = Number(runtime.match(/function schedule\(\) \{ clearTimeout\(timer\); timer = setTimeout\(flush, (\d+)\)/)[1]);
+  assert.ok(SAVE_MIN_INTERVAL_MS < debounce, `debounce ${debounce} ms`);
 });

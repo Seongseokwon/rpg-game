@@ -1,5 +1,6 @@
+import { SAVE_MIN_INTERVAL_MS } from './rules.js';
 /** Conflict-safe storage transport. The caller owns authentication and conflict UI. */
-export function createCloudSync({ endpoint, apiKey, accountId, accessToken, storage, fetcher = fetch, prefix = 'goddess-spring-cloud-v1', clientVersion = null }) {
+export function createCloudSync({ endpoint, apiKey, accountId, accessToken, storage, fetcher = fetch, prefix = 'goddess-spring-cloud-v1', clientVersion = null, wait = ms => new Promise(r => setTimeout(r, ms)) }) {
   if (!endpoint || !apiKey || !accountId || !accessToken || !storage) throw new TypeError('missing cloud configuration');
   // Never share pending state or revision between accounts or projects.
   const namespace = `${prefix}:${encodeURIComponent(endpoint)}:${encodeURIComponent(accountId)}`;
@@ -61,7 +62,15 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     inFlight = (async () => {
       const init = { method: 'POST', headers: await headers(), body: payload, keepalive };
       try { storage.setItem(sentKey, payload); } catch { /* Recognition is best effort; the upload still proceeds. */ }
-      const r = await fetcher(endpoint, init);
+      let r = await fetcher(endpoint, init);
+      if (r.status === 429) {
+        // #92: too soon after the last save. Wait out what the server says is left, then send once more; a second
+        // refusal throws below and the snapshot stays queued for the next attempt.
+        const limited = await r.json().catch(() => ({}));
+        const ms = Number(limited.retry_after_ms);
+        await wait(Number.isFinite(ms) && ms >= 0 ? Math.min(ms, SAVE_MIN_INTERVAL_MS) : SAVE_MIN_INTERVAL_MS);
+        r = await fetcher(endpoint, { ...init, headers: await headers() });
+      }
       if (storage.getItem(sentKey) === payload) storage.removeItem(sentKey);
       if (r.status === 409) { const result = await r.json(); return { ...result, status: result.error === 'session_replaced' ? 'session_replaced' : 'conflict' }; }
       if (r.status === 426) {

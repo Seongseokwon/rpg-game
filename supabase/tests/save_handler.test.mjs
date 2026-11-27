@@ -294,3 +294,12 @@ test('#34: account deletion removes the auth user with the service key after an 
   assert.equal(opts.method, 'DELETE');
   assert.equal(opts.headers.Authorization, 'Bearer private-key');
 });
+
+test('#92: a save too soon after the last one is answered 429 with the wait, and nothing after the write runs', async () => {
+  const m = mock({ error:'rate_limited', retry_after_ms:1200, server_time:'2026-11-28T00:00:00Z' });
+  const r = await handleSave(new Request('https://api.test/save', { method:'POST', headers:auth, body:JSON.stringify({ base_revision:1, save_ver:4, data:{ ver:4, gold:1 } }) }), env, m.fetcher);
+  assert.equal(r.status, 429);
+  assert.deepEqual(await r.json(), { error:'rate_limited', retry_after_ms:1200, server_time:'2026-11-28T00:00:00Z' });
+  const after = m.calls.map(([url]) => url).filter(url => url.includes('save_backups') || /record_(scores|cheat_flag)/.test(url));
+  assert.deepEqual(after, [], 'no currency check, cheat flag or score write for a refused save');
+});
