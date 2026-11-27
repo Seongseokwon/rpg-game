@@ -13,7 +13,7 @@ function renderUI() {
   document.getElementById('lv-text').textContent = 'Lv.' + S.level;
   const regionEl = document.getElementById('st-region');
   if (regionEl) {
-    const location = battle.dungeon ? null : EARLY_FOREST_STAGES[S.stage];
+    const location = battle.dungeon ? null : forestLocation(S.stage);
     regionEl.textContent = location?.name ?? regionName(S.stage);
   }
   document.getElementById('st-name').textContent = S.stage + '스테이지';
@@ -88,7 +88,8 @@ function renderBattleStatus() {
   waveTag.hidden = !!boss;
   if (boss) {
     const sec = Math.max(0, Math.ceil(battle.bossTimer));
-    document.getElementById('boss-name').textContent = boss.name;
+    document.getElementById('boss-name').textContent = mobArtKey(boss) === boss.type
+      ? boss.name : FOREST_BOSS_NAMES[boss.type];
     document.getElementById('boss-time').textContent = battle.bossTicking ? '남은 시간 ' + sec + '초' : '접근 중';
     document.getElementById('boss-hp').value = Math.max(0, Math.ceil(100 * boss.hp / boss.maxhp));
     bossBanner.classList.toggle('urgent', battle.bossTicking && sec <= 10);

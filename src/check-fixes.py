@@ -176,7 +176,7 @@ def main() -> int:
           };
           const opening = [1, 2, 3].map(wave => waves(1, 1, wave));
           const lineups = [2, 3, 4, 5].map(stage => waves(stage, 1, 1));
-          const backgrounds = [1, 2, 3, 4, 5, 6].map(stage => {
+          const backgrounds = [1, 2, 3, 4, 5].map(stage => {
             __gs.go(stage, 1);
             return [currentBgImg()?.src, document.getElementById('st-region').textContent];
           });
@@ -205,9 +205,9 @@ def main() -> int:
         check(forest["loaded"] and "forest-creek-beetle" in forest["lineups"][0]
               and "forest-leaf-spirit" in forest["lineups"][1],
               "all three new monsters load and appear in the opening stages", forest["lineups"])
-        bg_urls = [img for img, _ in forest["backgrounds"][:5]]
-        check(all(bg_urls) and len(set(bg_urls)) == 5 and forest["backgrounds"][5][0] == bg_urls[0]
-              and len(set(name for _, name in forest["backgrounds"][:5])) == 5
+        bg_urls = [img for img, _ in forest["backgrounds"]]
+        check(all(bg_urls) and len(set(bg_urls)) == 5
+              and len(set(name for _, name in forest["backgrounds"])) == 5
               and forest["next"] == [2, 1, True],
               "stages 1–5 show distinct backgrounds and locations, including after a stage clear")
         check([(b["type"], b["label"]) for b in forest["bosses"]]
@@ -216,6 +216,49 @@ def main() -> int:
                       for b in forest["bosses"]) and forest["stageBossType"] == "slime",
               "new minibosses appear with existing HP and timers and leave the stage boss alone", forest["bosses"])
         check(not errs, "no page errors in the early forest", errs)
+
+        late_forest = pg.evaluate("""() => {
+          const backgrounds = [
+            [6, 'forest-deep'], [10, 'forest-deep'], [11, 'forest-roots'],
+            [17, 'forest-roots'], [18, 'forest-clearing'], [20, 'forest-clearing'], [21, 'bgMine'],
+          ].map(([stage, key]) => {
+            __gs.go(stage, 1);
+            return !!imgs[key] && currentBgImg() === imgs[key];
+          });
+          __gs.go(10, 20);
+          battle.bgx = 300;
+          advanceStep();
+          const transition = [S.stage, battle.bgx, document.getElementById('st-region').textContent];
+          const bosses = [[7, 10], [8, 10], [15, 10], [20, 10], [20, 20], [21, 10]].map(([stage, step]) => {
+            __gs.go(stage, step, 3);
+            spawnWave();
+            renderUI();
+            const boss = battle.mobs.find(m => m.boss);
+            return [boss.type, mobArtKey(boss), boss.maxhp === bossHpAt(stage, step)];
+          });
+          __gs.go(18, 1);
+          const elites = ['slime', 'mushroom', 'wolf'].map(type => mobArtKey({type, elite: true}));
+          const missingKey = 'forest-slime-elite';
+          const original = imgs[missingKey];
+          delete imgs[missingKey];
+          const fallback = mobArtKey({type: 'slime', elite: true});
+          imgs[missingKey] = original;
+          battle.dungeon = {};
+          const dungeon = [currentBgImg() === imgs.bg, mobArtKey({type: 'kingslime', boss: true})];
+          battle.dungeon = null;
+          return {backgrounds, transition, bosses, elites, fallback, dungeon};
+        }""")
+        check(all(late_forest["backgrounds"]) and late_forest["transition"] == [11, 0, "뿌리 숲길"],
+              "late forest backgrounds switch at the campaign boundaries", late_forest["transition"])
+        check(late_forest["bosses"] == [
+            ["slime", "forest-boss-slime", True], ["mushroom", "forest-boss-mushroom", True],
+            ["wolf", "forest-boss-wolf", True], ["wolf", "forest-boss-wolf", True],
+            ["kingslime", "kingslime", True], ["wolf", "wolf", True],
+        ], "forest bosses use their art with the existing combat types and HP", late_forest["bosses"])
+        check(late_forest["elites"] == ["forest-slime-elite", "forest-mushroom-elite", "forest-wolf-elite"]
+              and late_forest["fallback"] == "slime" and late_forest["dungeon"] == [True, "kingslime"],
+              "forest elites use their sprites and missing art falls back; dungeon art still resolves", late_forest)
+        check(not errs, "no page errors in the late forest", errs)
         browser.close()
 
     print("---")

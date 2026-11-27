@@ -343,8 +343,8 @@ art/
 | 숲 1~20 | `wolf` | 늑대 | `forest-wolf` | `forest-wolf-elite` |
 | 숲 중간 보스 1~7 · 스테이지 보스 1~14 | `slime` (보스) | 큰 슬라임 | `forest-boss-slime` | — |
 | 숲 중간 보스 8~14 | `mushroom` (보스) | 우두머리 버섯 | `forest-boss-mushroom` | — |
-| 숲 중간 보스 15~19 · 스테이지 보스 15~19 | `wolf` (보스) | 우두머리 늑대 | `forest-boss-wolf` | — |
-| 숲 20 | `kingslime` | 왕슬라임 | `forest-king` | — |
+| 숲 중간 보스 15~20 · 스테이지 보스 15~19 | `wolf` (보스) | 우두머리 늑대 | `forest-boss-wolf` | — |
+| 숲 20 스텝 20 | `kingslime` | 왕슬라임 | `forest-king` | — |
 | 광산 21~40 | `slime` | 박쥐 | `mine-bat` | 없음 → 지금 방식(확대 + '엘리트') |
 | 광산 21~40 | `mushroom` | 고블린 | `mine-goblin` | `mine-goblin-elite` |
 | 광산 21~40 | `wolf` | 돌 골렘 | `mine-golem` | `mine-golem-elite` |
@@ -658,8 +658,8 @@ art/
 | 숲 슬라임·버섯·늑대 | 전투 1~20 | 있음 | `slime`·`mushroom`·`wolf` → `art/*.png` | `mob/forest-{slime,mushroom,wolf}.png` |
 | 숲 도토리 임프·개울 딱정벌레·잎사귀 정령 | 전투 1~5 | 있음 | `EARLY_FOREST_STAGES` → `forest-acorn-imp`·`forest-creek-beetle`·`forest-leaf-spirit` | `mob/forest-{acorn-imp,creek-beetle,leaf-spirit}.png` |
 | 이끼 그루터기·가시 파수꾼 | 2·4스테이지 스텝 10 | 있음 | `EARLY_FOREST_STAGES` → `forest-boss-stump`·`forest-boss-thorn` | `boss/forest-boss-{stump,thorn}.png` |
-| 숲 엘리트 3종 | 전투 1~20 | 대체 표현 | 같은 그림 확대 + 머리 위 '엘리트' 글자(`src/game/20-render.js`) | `mob/forest-*-elite.png` |
-| 숲 중간 보스 3종(큰 슬라임, 우두머리 버섯·늑대) | 전투 1~19 | 대체 표현 | 일반 그림을 키워 씀(`imgs[m.type]`, `mobH`) | `boss/forest-boss-{slime,mushroom,wolf}.png` |
+| 숲 엘리트 3종 | 전투 1~20 | 있음 | `forest-{slime,mushroom,wolf}-elite` (`mobArtKey`) | `mob/forest-*-elite.png` |
+| 숲 중간·스테이지 보스 3종(큰 슬라임, 우두머리 버섯·늑대) | 전투 1~20, 스텝 10·20 | 있음 | `forest-boss-{slime,mushroom,wolf}` (`mobArtKey`) | `boss/forest-boss-{slime,mushroom,wolf}.png` |
 | 왕슬라임 | 숲 20, 일일 던전 | 있음 | `kingslime` → `art/kingslime.png` | `boss/forest-king.png` |
 | 광산 박쥐·고블린·돌 골렘 | 전투 21~40 | 대체 표현 | 숲 `slime`·`mushroom`·`wolf`를 씀. 그림은 #80에서 제작 중 | `mob/mine-{bat,goblin,golem}.png` |
 | 광산 엘리트 2종 | 전투 21~40 | 대체 표현 | 숲 그림 확대 + '엘리트'. #80 | `mob/mine-{goblin,golem}-elite.png` |
@@ -674,8 +674,9 @@ art/
 
 | 에셋 | 사용 화면 | 상태 | 현재 키·경로 또는 CSS/Canvas 위치 | 새 규격 파일명 |
 | --- | --- | --- | --- | --- |
-| 숲의 샘터·기본 숲 전투 배경 | 전투 1, 6~20 | 있음 | `bg` → `art/bg-forest.jpg`(`currentBgImg`) | `bg/bg-forest.webp` |
+| 숲의 샘터·기본 숲 전투 배경 | 전투 1, 숲 배경 대체 이미지 | 있음 | `bg` → `art/bg-forest.jpg`(`currentBgImg`) | `bg/bg-forest.webp` |
 | 초반 숲 배경 4종(나무다리·버섯 군락·바위길·관문) | 전투 2~5 | 있음 | `EARLY_FOREST_STAGES` → `forest-bridge`·`forest-mushrooms`·`forest-stones`·`forest-gate` | `bg/bg-forest-{bridge,mushrooms,stones,gate}.webp` |
+| 후반 숲 배경 3종(깊은 숲·뿌리 숲길·왕슬라임의 공터) | 전투 6~10, 11~17, 18~20 | 있음 | `LATE_FOREST_LOCATIONS` → `forest-deep`·`forest-roots`·`forest-clearing` | `bg/bg-forest-{deep,roots,clearing}.webp` |
 | 광산 전투 배경 | 전투 21~40 | 있음 | `bgMine` → `art/bg-mine.jpg` | `bg/bg-mine.webp` |
 | 하늘 전투 배경 | 전투 41~60 | 있음(미적용) | `bgSky` → `art/bg-sky.jpg`, 41이 열리면 나옴 | `bg/bg-sky.webp` |
 | 보스 변형, 원경 레이어 | 전투 | 없음 | — | `bg/bg-{region}-boss.webp` |
