@@ -228,6 +228,7 @@ def main() -> int:
           __gs.go(10, 20);
           battle.bgx = 300;
           advanceStep();
+          renderUI();
           const transition = [S.stage, battle.bgx, document.getElementById('st-region').textContent];
           const bosses = [[7, 10], [8, 10], [15, 10], [20, 10], [20, 20], [21, 10]].map(([stage, step]) => {
             __gs.go(stage, step, 3);
