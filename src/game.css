@@ -647,34 +647,18 @@ button:focus-visible, input:focus-visible {
 .navbtn.on { background: #32503d; color: #ffe5a8; }
 .navbtn.on::before { top: auto; bottom: 0; left: 35%; right: 35%; height: 2px; }
 
-#boss-action:not([hidden]) {
-  grid-area: action;
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 5px 10px;
-  padding: 5px 6px 5px 10px;
-  border: 1px solid #9a7950;
-  border-radius: 10px;
-  background: #362a1a;
-  color: #fff0cf;
-}
-#boss-action-title, #boss-action-detail { display: block; }
-#boss-action-title { font-size: 13px; }
-#boss-action-detail { color: #e3cdaa; font-size: 11px; margin-top: 2px; }
 #btn-boss-challenge {
-  flex: none;
-  min-height: 44px;
-  padding: 4px 12px;
-  border: 0;
-  border-radius: 7px;
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+  min-width: 80px; min-height: 44px; padding: 4px 10px;
+  border: 1px solid #986224; border-radius: 9px;
   background: var(--amber);
   color: #37280d;
   font-size: 13px;
   font-weight: 800;
-  cursor: pointer;
+  box-shadow: 0 2px 8px #14251e88;
+  cursor: pointer; pointer-events: auto;
 }
+#btn-boss-challenge:not([hidden]) + #gear-notes { top: 58px; }
 
 @media (max-width: 859px), (max-height: 599px) {
   #page {
@@ -707,8 +691,7 @@ button:focus-visible, input:focus-visible {
   #battle-goal { margin-top: 4px; }
   /* The HUD and navigation surround a single active screen on phones. */
   #game-main.pane-mode { overflow: hidden; }
-  #game-main.pane-mode #field-wrap, #game-main.pane-mode #skills,
-  #game-main.pane-mode + #boss-action:not([hidden]) { display: none; }
+  #game-main.pane-mode #field-wrap, #game-main.pane-mode #skills { display: none; }
   #game-main.pane-mode #panel { flex: 1 1 0; min-height: 0; }
   #game-main.pane-mode #panel .pane.on { height: 100%; overflow: auto; overscroll-behavior-y: contain; }
   #btn-shop { display: block; }
@@ -759,7 +742,6 @@ button:focus-visible, input:focus-visible {
     padding: 16px;
     gap: 12px;
   }
-  #phone:has(#boss-action:not([hidden])) { grid-template-areas: "hud hud" "field skills" "field panel" "action nav"; }
   #hud { grid-area: hud; }
   #hud-top { grid-template-columns: auto minmax(0, 1fr) auto auto; }
   #currencies { grid-column: 3; grid-row: 1; grid-template-columns: repeat(3, minmax(96px, auto)); gap: 8px; }

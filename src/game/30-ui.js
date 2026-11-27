@@ -96,21 +96,18 @@ function renderBattleStatus() {
     waveTag.textContent = '웨이브 ' + S.wave + ' / 3';
   }
 
-  const bossAction = document.getElementById('boss-action');
+  const challengeButton = document.getElementById('btn-boss-challenge');
   const challengeReady = !battle.dungeon && (S.pendingStage || S.farmBoss);
-  bossAction.hidden = !challengeReady;
+  challengeButton.hidden = !challengeReady || S.tab !== 'battle';
   const navStatus = document.getElementById('nav-battle-status');
   const navMessage = S.tab === 'battle' ? '' : boss ? '보스전 중' : challengeReady ? '도전 가능' : '';
   if (navStatus.textContent !== navMessage) navStatus.textContent = navMessage;
   navStatus.hidden = !navMessage;
-  if (challengeReady) {
+  if (!challengeButton.hidden) {
     const target = S.pendingStage ? (S.stage === 20 ? '왕슬라임' : '스테이지 보스') : '중간 보스';
     const action = S.pendingStage ? '도전하기' : '재도전';
-    document.getElementById('boss-action-title').textContent = target;
-    document.getElementById('boss-action-detail').textContent = S.step + '단계 반복 사냥 중';
-    const btn = document.getElementById('btn-boss-challenge');
-    btn.textContent = action;
-    btn.setAttribute('aria-label', target + ' ' + action);
+    challengeButton.textContent = action;
+    challengeButton.setAttribute('aria-label', target + ' ' + action);
   }
 
   const approaching = battle.phase === 'advance' || battle.mobs.some(m => m.hp>0 && !m.arrived);
