@@ -126,6 +126,13 @@ const GEAR_PITY = 40;            // after 40 drops below hero in a row, the next
 const GEAR_OFFLINE_RATE = 0.5;   // idle reward and chest: half the field rate of normal and elite kills, no bosses
 const GEAR_MAIL_DAYS = 30;
 
+// ---- Targeting (#95) ----
+// Basic attacks hit only their own targets; no wave or bolt hits anything else on its way.
+const MAX_TARGETS = 3;                      // any multi-target attack or skill hits at most this many enemies
+const RANGED_BASIC_TARGETS = { 5: 2, 8: 3 }; // archer basic: star -> enemies hit (1 below 5 stars), picked at random
+const CASTER_BASIC_MUL = 0.6;               // mage basic: each of up to MAX_TARGETS takes this share of a single hit
+const CASTER_BASIC_RADIUS = 70;             // px around the mage's main target the other basic targets come from
+
 // ---- Idle ----
 const OFFLINE_MIN_MS = 2 * 60000;   // shorter absences pay no offline reward
 // Idle chest: each tick adds at most this, so time spent frozen/closed is paid only by the offline popup, never twice.
@@ -137,4 +144,5 @@ export {
   EARLY_FOREST_STAGES, MOB_MIX, WAVE_COUNTS, ELITE_FREE_STAGE, ELITE_CHANCE,
   ATK_PERIOD, ATK_RANGE, SKILL_LV_MAX, SKILL_LV_BONUS, TRAIN_MILE, TRAIN_TRACK,
   GEAR_GRADE_ODDS, GEAR_PITY, GEAR_OFFLINE_RATE, GEAR_MAIL_DAYS, OFFLINE_MIN_MS, CHEST_TICK_CAP,
+  MAX_TARGETS, RANGED_BASIC_TARGETS, CASTER_BASIC_MUL, CASTER_BASIC_RADIUS,
 };

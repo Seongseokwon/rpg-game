@@ -8,8 +8,11 @@
 // - Level: EXP from first-time campaign step clears only (no offline, no farming) on arrival at the stage.
 // - Party damage per second against one target = sum over heroes of
 //   atk / period x crit factor x attack-speed factor. Basic attacks only; skills are left out.
-// - Normal wave: basic waves pierce every enemy they cross at full damage (applyWaveHits), so the
-//   wave dies together: seconds = one normal enemy's HP / party DPS. Walking and wind-up are ignored.
+// - Normal wave (#95): basic attacks hit only their own targets. A warrior (and Roro) hits 1 enemy, an archer
+//   1-3 by star (RANGED_BASIC_TARGETS), a mage up to MAX_TARGETS for CASTER_BASIC_MUL each. With k enemies of
+//   equal HP in the wave: seconds = k x one enemy's HP / sum of (hero DPS x min(targets, k) x share).
+//   k is the average wave size at the sampled step (WAVE_COUNTS, rolls averaged). Walking, wind-up,
+//   overkill and enemies dying unevenly are ignored.
 // - Boss: the boss's HP (same rule as spawnWave) / party DPS.
 // - Survival (#59 A-4): hits Roro takes before falling = Roro's HP / one hit after defense, with the
 //   game's own damage rule (max(1, floor(atk * 100 / (100 + def)))). Roro is the party's lowest HP in
@@ -21,6 +24,7 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as R from './rules.js';
+import * as D from './game-data.js';
 
 // Three rarity-2 companions (grade x1.00) with different elements, none Light like Roro: no synergy.
 // The first gets the highest star count; §13 does not name companions.
@@ -91,6 +95,37 @@ export function partyDps(s) {
   return dps;
 }
 
+// #95: enemies one basic attack hits (capped by the wave size k) and the damage share each takes.
+export function basicReach(s, id, k) {
+  const mot = R.HEROES[id].motion;
+  if (mot === 'caster') return Math.min(D.MAX_TARGETS, k) * D.CASTER_BASIC_MUL;
+  if (mot === 'ranged') {
+    const star = (s.owned[id] && s.owned[id].star) || 1;
+    let n = 1;
+    for (const [at, cnt] of Object.entries(D.RANGED_BASIC_TARGETS)) if (star >= Number(at)) n = Math.max(n, cnt);
+    return Math.min(D.MAX_TARGETS, n, k);
+  }
+  return 1;
+}
+// Average enemies per normal wave at a step (boss waves, count 0, are left out).
+export function waveSize(step) {
+  const row = D.WAVE_COUNTS.find(r => step <= r.maxStep);
+  const sizes = row.base.map((n, i) => {
+    const roll = row.roll && row.roll[i + 1];
+    return roll ? (roll[0] + roll[1]) / 2 : n;
+  }).filter(n => n > 0);
+  return sizes.reduce((a, b) => a + b, 0) / sizes.length;
+}
+// Party damage per second against a wave of k equal enemies, all of them counted.
+export function partyWaveDps(s, k) {
+  let dps = 0;
+  for (const id of s.party) {
+    const c = R.heroCombatStatsOf(s, id);
+    dps += c.atk / (R.HEROES[id].period || 1) * (1 + c.crit * (c.cdmg - 1)) / Math.max(0.3, 1 - c.aspd) * basicReach(s, id, k);
+  }
+  return dps;
+}
+
 const round = (x, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
 
 export function estimate(sc) {
@@ -110,7 +145,8 @@ export function estimate(sc) {
     gearPct: round(100 * stats.gearAtk / stats.atk, 1),
     mobHp, mobAtk: Math.round(mobAtk),
     dps: round(dps, 1),
-    waveSec: round(mobHp / dps),
+    waveSize: round(waveSize(step), 1),
+    waveSec: round(waveSize(step) * mobHp / partyWaveDps(s, waveSize(step))),
     boss,
     bossHp,
     bossSec: bossHp ? round(bossHp / dps) : null,

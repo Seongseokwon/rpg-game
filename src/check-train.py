@@ -289,6 +289,11 @@ def main() -> int:
         check(intercept.get("isBuy") and not intercept.get("isNav"), "x10 atk not covered by nav")
 
         # --- MAX with a tight gold budget ---
+        # The battle keeps running behind the tab: a kill between setting the budget and the buy adds kill gold
+        # and leaves change. Hold the enemies on the field unkillable for this block, then give their HP back.
+        # (wait for a wave on the field first: while one stands unkillable, no wave clears and no new one comes)
+        page.wait_for_function("battle.mobs.some(m => m.hp > 0)", timeout=15000)
+        page.evaluate("() => { for (const m of battle.mobs) { m._heldHp = m.hp; if (m.hp > 0) m.hp = 1e15; } }")
         before = snapshot("hp")
         n_max = 7
         budget = cost_range("hp", before["lv"], n_max)
@@ -297,6 +302,7 @@ def main() -> int:
         before = snapshot("hp")
         click_buy("hp")
         after = snapshot("hp")
+        page.evaluate("() => { for (const m of battle.mobs) if (m._heldHp != null) { if (m.hp > 0) m.hp = Math.min(m.hp, m._heldHp); delete m._heldHp; } }")
         check(after["lv"] == before["lv"] + n_max, "MAX hp buys only what gold allows",
               f"{before['lv']} -> {after['lv']} gold {before['gold']} -> {after['gold']}")
         buys = drain_log()
