@@ -200,6 +200,18 @@ def main() -> int:
             check(pg.locator("#enh-overlay").is_visible() and not errs, "360×640 reinforcement starts", errs)
             pg.context.close()
 
+            pg, errs = open_page(320, 568)
+            pg.evaluate("document.getElementById('btn-rank').hidden = false")
+            pg.locator('#nav [data-tab="enhance"]').click()
+            check(pg.evaluate("""() => {
+              const hud = document.getElementById('hud');
+              const pane = document.getElementById('pane-enhance');
+              const action = document.getElementById('btn-enh');
+              return hud.scrollWidth <= hud.clientWidth && pane.scrollTop === 0
+                && action.getBoundingClientRect().bottom <= pane.getBoundingClientRect().bottom;
+            }""") and not errs, "320×568 HUD with ranking and reinforcement action both fit", errs)
+            pg.context.close()
+
             # --- wide 1100x800, where #phone:has(#boss-action) shrinks the field ---
             pg, errs = open_page(1100, 800)
             s1 = assert_ground(pg, "wide bar shown (farmStage)", errs)

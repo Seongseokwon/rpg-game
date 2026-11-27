@@ -1601,6 +1601,11 @@ button:focus-visible, input:focus-visible {
   #hud-actions { gap: 3px; }
   #hud-actions button { width: 32px; }
 }
+@media (max-width: 340px) {
+  #hud-top:has(#btn-rank:not([hidden])) #nameplate h1 {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+}
 
 /* Author display rules beat the [hidden] attribute; these are toggled with .hidden in game.js (#31). */
 .shop-item[hidden], #btn-restore[hidden], #btn-rank[hidden] { display: none; }
