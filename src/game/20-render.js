@@ -52,25 +52,30 @@ const FOREST_BOSS_NAMES = {
   slime: '큰 슬라임', mushroom: '우두머리 버섯', wolf: '우두머리 늑대',
 };
 
-function mobArtKey(mob) {
+function preferredMobArtKey(mob) {
   if (!battle.dungeon && S.stage <= 20 && Object.hasOwn(FOREST_BOSS_NAMES, mob.type)) {
     const key = mob.boss ? `forest-boss-${mob.type}` : `forest-${mob.type}-elite`;
-    if ((mob.boss || mob.elite) && imgs[key]) return key;
+    if ((mob.boss || mob.elite) && Object.hasOwn(ART, key)) return key;
   }
   return mob.type;
 }
 
-function currentBgImg(stage = battle.stageClear?.fromStage ?? S.stage ?? 1) {
+function mobArtKey(mob) {
+  const key = preferredMobArtKey(mob);
+  return getArt(key) ? key : mob.type;
+}
+
+function backgroundArtKey(stage) {
   const ov = battle.bgOverride;
-  if (ov==='mine') return imgs.bgMine || imgs.bg;
-  if (ov==='sky') return imgs.bgSky || imgs.bg;
-  if (ov==='forest') return imgs.bg;
-  if (stage <= 20) {
-    const location = battle.dungeon ? null : forestLocation(stage);
-    return (location && imgs[location.background]) || imgs.bg;
-  }
-  if (stage <= 40) return imgs.bgMine || imgs.bg;
-  return imgs.bgSky || imgs.bg;
+  if (ov==='mine') return 'bgMine';
+  if (ov==='sky') return 'bgSky';
+  if (ov==='forest') return 'bg';
+  if (stage <= 20) return (!battle.dungeon && forestLocation(stage)?.background) || 'bg';
+  return stage <= 40 ? 'bgMine' : 'bgSky';
+}
+
+function currentBgImg(stage = battle.stageClear?.fromStage ?? S.stage ?? 1) {
+  return getArt(backgroundArtKey(stage)) || imgs.bg;
 }
 
 function draw() {
@@ -122,7 +127,8 @@ function draw() {
     tileBg(startOffset + scroll * 0.4, 0, bw, bh, 0.55);
     tileBg(startOffset + scroll, 0, bw, bh, 1);
   } else {
-    ctx.fillStyle = '#4a8a4a'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#426c48'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#718554'; ctx.fillRect(0,H*GROUND_TOP,W,H*(GROUND_BOT-GROUND_TOP));
   }
   // soft vignette bottom
   const g = ctx.createLinearGradient(0,H*0.7,0,H);
@@ -142,12 +148,11 @@ function draw() {
     ctx.beginPath(); ctx.ellipse(x, y, Math.max(10, w*0.28*ss), 6*(0.8+0.2*ss), 0, 0, Math.PI*2); ctx.fill();
     ctx.restore();
   }
-  function drawSprite(img, x, y, h, flip, hit, tint, acc, pose) {
-    if (!img) return;
+  function drawSprite(img, x, y, h, flip, hit, tint, acc, pose, fallbackColor) {
     pose = pose || { sx:1, sy:1, rot:0, ox:0, oy:0, shadow:1 };
     const dscale = pose.scale || 1;
     h = h * sx / 2 * dscale;
-    const w = img.width * (h/img.height);
+    const w = img ? img.width * (h/img.height) : h * 0.72;
     const feetX = X(x + (pose.ox||0));
     const feetY = Y(y);
     const hover = (pose.hover||0) * sx;
@@ -159,7 +164,14 @@ function draw() {
     ctx.rotate(pose.rot||0);
     ctx.scale((flip?-1:1)*(pose.sx||1), pose.sy||1);
     if (hit || pose.flash) ctx.filter = 'brightness(2)';
-    if (tint) {
+    if (!img) {
+      ctx.fillStyle = fallbackColor;
+      ctx.strokeStyle = '#273526';
+      ctx.lineWidth = Math.max(2, sx * 1.2);
+      roundRect(ctx, -w/2, -h*0.92, w, h*0.9, w*0.28);
+      ctx.fill();
+      ctx.stroke();
+    } else if (tint) {
       const tw = Math.max(2, Math.ceil(w)), th = Math.max(2, Math.ceil(h));
       const oc = drawSprite._cv || (drawSprite._cv = document.createElement('canvas'));
       if (oc.width !== tw) oc.width = tw;
@@ -253,11 +265,11 @@ function draw() {
     if (item.kind==='hero') {
       const p = item.u, pose = item.pose;
       const sprKey = spriteKeyFor(p.id);
-      const img = imgs[sprKey];
+      const img = getArt(sprKey) || getArt(p.id);
       ctx.globalAlpha = p.down>0 ? 0.4 : 1;
       const sk = (p.id==='roro') ? null : equippedSkin(p.id);
       const sprH = (p.id==='tani' || (HEROES[p.id]&&HEROES[p.id].role==='방어')) ? 118 : 112;
-      const laid = drawSprite(img, p.x, p.y, sprH, !!SPRITE_FLIP[p.id], !!pose.flash, sk && sk.tint, sk && sk.acc, pose);
+      const laid = drawSprite(img, p.x, p.y, sprH, !!SPRITE_FLIP[p.id], !!pose.flash, sk && sk.tint, sk && sk.acc, pose, '#cdaa60');
       ctx.globalAlpha = 1;
       if (!laid) continue;
       const nx = laid.feetX;
@@ -279,11 +291,11 @@ function draw() {
     } else {
       const m = item.u, pose = item.pose;
       const key = mobArtKey(m);
-      const img = imgs[key] || imgs.slime;
+      const img = getArt(key) || getArt('slime');
       const h = mobH(m);
       const a = m.hp<=0 ? Math.max(0, 1-m.dead*2.5) : 1;
       ctx.globalAlpha = a;
-      const laid = drawSprite(img, m.x, m.y, h, !!SPRITE_FLIP[key], m.hit>0, null, null, pose);
+      const laid = drawSprite(img, m.x, m.y, h, !!SPRITE_FLIP[key], m.hit>0, null, null, pose, '#925457');
       ctx.globalAlpha = 1;
       if (m.hp>0 && laid) {
         const bw = (m.boss ? 90 : 48) * sx/2;
@@ -509,7 +521,7 @@ function drawGearLoot(ctx, l, X, Y, sx) {
   ctx.fillStyle = '#fff8e8'; ctx.fill();
   ctx.lineWidth = 3 * u; ctx.strokeStyle = col; ctx.stroke();
   ctx.restore();
-  const im = imgs[gearItemArtKey(it)] || imgs[it.slot];
+  const im = getArt(gearItemArtKey(it)) || getArt(it.slot);
   if (im) ctx.drawImage(im, x - r * 0.8, y + bob - r * 0.8, r * 1.6, r * 1.6);
 }
 

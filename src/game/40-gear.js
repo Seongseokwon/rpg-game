@@ -160,7 +160,7 @@ function gearNote(drop, res) {
   const el = document.createElement('div');
   el.className = 'gear-note g' + drop.grade;
   const tail = res.equipped ? '자동 장착' : res.salvaged ? '분해됨' : res.mailed ? '우편 보관' : '획득';
-  el.innerHTML = `<img src="${ART[gearItemArtKey(drop)] || ''}" alt=""><span>${gearItemName(drop)}</span><b>${tail}</b>`;
+  el.innerHTML = `<img ${artAttrs(gearItemArtKey(drop))} alt=""><span>${gearItemName(drop)}</span><b>${tail}</b>`;
   box.appendChild(el);
   while (box.childElementCount > 3) box.firstElementChild.remove();
   setTimeout(() => el.classList.add('out'), drop.grade >= 3 ? 3600 : 2200);
@@ -223,7 +223,7 @@ function gearCardHtml(it, equipped) {
     ? `<button type="button" data-unequip="${it.slot}">해제</button>`
     : `<button type="button" class="eq" data-equip="${it.uid}">장착</button><button type="button" data-lock="${it.uid}" aria-pressed="${it.locked}">${it.locked ? '잠금 해제' : '잠금'}</button><button type="button" data-salvage="${it.uid}"${it.locked ? ' disabled' : ''}>분해</button>`;
   return `<li class="gear-card g${it.grade}${equipped ? ' worn' : ''}">
-    <span class="gico"><img src="${ART[gearItemArtKey(it)] || ''}" alt="">${it.isNew && !equipped ? '<i class="gnew">NEW</i>' : ''}${it.locked ? '<i class="glock" aria-label="잠김"></i>' : ''}</span>
+    <span class="gico"><img ${artAttrs(gearItemArtKey(it))} alt="">${it.isNew && !equipped ? '<i class="gnew">NEW</i>' : ''}${it.locked ? '<i class="glock" aria-label="잠김"></i>' : ''}</span>
     <span class="ginfo"><b>${equipped ? '장착 중 · ' : ''}${gearItemName(it)}</b><small>${slotStatLabel(it.slot)} +${fmtGearItemStat(it.slot, stat)} ${equipped ? '' : fmtGearDelta(it.slot, d)}</small></span>
     <span class="gbtn">${btns}</span>
   </li>`;
@@ -241,7 +241,7 @@ function renderGearBag() {
   const worn = equippedItem(slot);
   const items = S.bag.filter(it => it.slot === slot).sort((a, b) => itemStat(b) - itemStat(a) || b.uid - a.uid);
   const list = document.getElementById('gear-bag-list');
-  list.innerHTML = (worn ? gearCardHtml(worn, true) : `<li class="gear-card worn base"><span class="gico"><img src="${ART[slot] || ''}" alt=""></span><span class="ginfo"><b>장착 중 · 무광의 기본 ${SLOT_KR[slot]}</b><small>기본 능력치 없음</small></span></li>`)
+  list.innerHTML = (worn ? gearCardHtml(worn, true) : `<li class="gear-card worn base"><span class="gico"><img ${artAttrs(slot)} alt=""></span><span class="ginfo"><b>장착 중 · 무광의 기본 ${SLOT_KR[slot]}</b><small>기본 능력치 없음</small></span></li>`)
     + (items.length ? items.map(it => gearCardHtml(it, false)).join('') : `<li class="gear-empty">보유한 ${josa(SLOT_KR[slot], '이', '가')} 없습니다. 사냥하면 떨어집니다.</li>`);
   list.querySelectorAll('[data-equip]').forEach(b => b.onclick = () => equipFromBag(+b.dataset.equip));
   list.querySelectorAll('[data-unequip]').forEach(b => b.onclick = () => unequipGear(b.dataset.unequip));

@@ -73,6 +73,7 @@ def main() -> int:
         counts = list(r.get("slots", {}).values())
         check(len(counts) == 6 and max(counts) / min(counts) < 1.15, "all six slots drop about equally", r.get("slots"))
 
+        js("""() => Promise.all(Object.keys(ART).filter(key => /^weapon-g\d-q\d$/.test(key)).map(key => loadArt(key)))""")
         r = js("""() => { const s = __gs.state(), rng = Math.random, pity = s.gearDropPity;
           try {
             const roll = (slot, quality) => {

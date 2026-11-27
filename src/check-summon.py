@@ -65,6 +65,7 @@ def main() -> int:
         check(all(v for k, v in r.items() if k != "showcaseH") and r["showcaseH"] >= 150, "tabs, showcase, odds, free/1/10 all fit on screen", r)
 
         # showcase: background image visible and loaded
+        pg.wait_for_function("document.querySelector('.summon-bg')?.naturalWidth > 0")
         r = js("""(() => {
           const bg = document.querySelector('#summon-showcase .summon-bg');
           if (!bg) return { found: false, loaded: false, visible: false };

@@ -206,9 +206,10 @@ function initializeStoredGame() {
   ensureMail();
   applyTestWealth(false);
 }
-if (!window.__startGate) initializeStoredGame();
-Promise.all([loadImages(), window.__startGate || Promise.resolve()]).then(() => {
-  if (window.__startGate) initializeStoredGame();
+async function startGame() {
+  await window.__startGate;
+  initializeStoredGame();
+  await loadInitialArt();
   if (window.__startGate) window.__persistGame = save;
   window.__haltGameSaves = () => { savesHalted = true; };
   applyArt();
@@ -222,6 +223,9 @@ Promise.all([loadImages(), window.__startGate || Promise.resolve()]).then(() => 
   else if (loadFailed) toast('저장 데이터를 백업하지 못해 저장이 중지되었습니다.');
   renderUI();
   resizeCanvas();
+  draw();
+  const startPanel = document.getElementById('cloud-start');
+  if (startPanel) startPanel.hidden = true;
   window.addEventListener('resize', resizeCanvas);
   loop(performance.now());
   setInterval(() => save(false), 5000);
@@ -230,4 +234,6 @@ Promise.all([loadImages(), window.__startGate || Promise.resolve()]).then(() => 
   // Returning to a tab the browser froze: settle the gap like a fresh boot.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { chestLastTick = Date.now(); grantOffline(); } });
   startUpdateWatch();
-});
+  requestAnimationFrame(() => requestAnimationFrame(loadBackgroundArt));
+}
+startGame();

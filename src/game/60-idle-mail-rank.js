@@ -44,13 +44,13 @@ function grantOffline() {
   showOfflineModal();
 }
 function idleRewardHtml(r) {
-  const row = (art, label, v) => `<li><img src="${ART[art]||''}" alt=""><span>${label}</span><b>${fmt(v)}</b></li>`;
+  const row = (art, label, v) => `<li><img ${artAttrs(art)} alt=""><span>${label}</span><b>${fmt(v)}</b></li>`;
   const gear = Array.isArray(r.gear) ? r.gear : [];
   let gearRow = '';
   if (gear.length) {
     const best = gear.reduce((a, b) => b.grade > a.grade ? b : a);
     const counts = [4, 3, 2, 1].filter(g => gear.some(it => it.grade === g)).map(g => GEAR_GRADES[g].name + ' ' + gear.filter(it => it.grade === g).length).join(' · ');
-    gearRow = `<li class="idle-gear g${best.grade}"><img src="${ART[gearItemArtKey(best)]||''}" alt=""><span>획득 장비<small>${counts}</small></span><b>${gear.length}개</b></li>`;
+    gearRow = `<li class="idle-gear g${best.grade}"><img ${artAttrs(gearItemArtKey(best))} alt=""><span>획득 장비<small>${counts}</small></span><b>${gear.length}개</b></li>`;
   }
   return `<ul class="idle-rewards">${row('gold','골드',r.gold)}${row('stone','샘빛돌',r.stone)}${row('star','별 구슬',r.star)}${row('exp','경험치',r.exp)}${gearRow}</ul>`;
 }
@@ -289,7 +289,7 @@ function rankRow(row, mine) {
   const li = document.createElement('li');
   li.className = 'rank-row' + (row.rank <= 3 ? ' r' + row.rank : '') + (mine ? ' mine' : '');
   const no = document.createElement('span'); no.className = 'rank-no';
-  if (row.rank === 1 && ART.hudRank) { const img = document.createElement('img'); img.src = ART.hudRank; img.alt = '1위'; no.append(img); }
+  if (row.rank === 1 && ART.hudRank) { const img = document.createElement('img'); setArt(img, 'hudRank'); img.alt = '1위'; no.append(img); }
   else no.textContent = row.rank;
   const name = document.createElement('span'); name.className = 'rank-name'; name.textContent = row.nickname;
   const score = document.createElement('span'); score.className = 'rank-score'; score.textContent = rankScoreText(row);
@@ -407,7 +407,8 @@ function flyIcons(typ, fromRect, count) {
   if (!phone || !dest || !fromRect) return;
   const pr = phone.getBoundingClientRect();
   const dr = dest.getBoundingClientRect();
-  const src = ART[typ] || '';
+  const src = getArt(typ)?.src;
+  if (!src) return;
   const x1 = fromRect.left + fromRect.width/2 - pr.left;
   const y1 = fromRect.top + fromRect.height/2 - pr.top;
   const x2 = dr.left + 14 - pr.left;

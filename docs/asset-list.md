@@ -12,21 +12,30 @@
 
 화면 기준은 세로 720 × 1280(논리 360 × 640의 2배)입니다. 원본은 **게임 사용 크기의 2배 이상**으로 그려 보관하고, 게임에는 축소본을 넣습니다.
 
+`src/art-map.json`에 연결하는 게임용 이미지는 투명도를 유지하는 WebP로 내보냅니다. 아래 파일명에 적힌 PNG는 제작 원본에 쓸 수 있습니다. 파비콘과 Apple 터치 아이콘은 PNG로 제공하고, `art/raw-new/`의 원본 파일은 작업용으로 보관합니다.
+
+변환은 ImageMagick을 기준으로 합니다. 캐릭터·몬스터·아이콘은 기존 크기에서 색상 품질 85, 알파 품질 100을 사용합니다. 기존 전투·소환·시작 배경은 가로·세로 95%와 품질 65를 적용했습니다. 변환 전후를 실제 화면 크기에서 비교해 작은 아이콘의 윤곽, 투명 가장자리와 배경의 명암을 확인합니다.
+
+```sh
+magick sprite.png -strip -define webp:method=6 -define webp:alpha-quality=100 -quality 85 sprite.webp
+magick background.jpg -resize 95% -strip -define webp:method=6 -quality 65 background.webp
+```
+
 | 종류 | 게임용 크기(권장) | 원본 | 형식 | 비고 |
 | --- | --- | --- | --- | --- |
-| 전투 캐릭터(로로·동료) | 높이 240px 안팎, 발끝이 이미지 맨 아래 | 2배 | PNG(투명) | 오른쪽을 바라보게, 발 그림자는 코드가 그림 |
-| 일반 몬스터 | 높이 160~200px | 2배 | PNG(투명) | 왼쪽을 바라보게 |
-| 엘리트 몬스터 | 일반의 1.15배 | 2배 | PNG(투명) | 색 변형만으로 부족하면 장식 추가 |
-| 중간·스테이지 보스 | 높이 260~300px | 2배 | PNG(투명) | |
-| 지역 보스 | 높이 320~380px | 2배 | PNG(투명) | 필드 오른쪽 절반을 채울 정도 |
-| 전투 배경 | 1280 × 720 | 2배 | JPG 또는 WebP | 좌우 거울 이음이 보이지 않게, 아래쪽 가운데에 넓은 바닥 |
+| 전투 캐릭터(로로·동료) | 높이 240px 안팎, 발끝이 이미지 맨 아래 | 2배 | WebP(투명) | 오른쪽을 바라보게, 발 그림자는 코드가 그림 |
+| 일반 몬스터 | 높이 160~200px | 2배 | WebP(투명) | 왼쪽을 바라보게 |
+| 엘리트 몬스터 | 일반의 1.15배 | 2배 | WebP(투명) | 색 변형만으로 부족하면 장식 추가 |
+| 중간·스테이지 보스 | 높이 260~300px | 2배 | WebP(투명) | |
+| 지역 보스 | 높이 320~380px | 2배 | WebP(투명) | 필드 오른쪽 절반을 채울 정도 |
+| 전투 배경 | 1280 × 720 안팎 | 2배 | WebP | 좌우 거울 이음이 보이지 않게, 아래쪽 가운데에 넓은 바닥 |
 | 세로 전체 일러스트(스플래시·소환·스킨) | 720 × 1280 | 1440 × 2560 | WebP | 위아래 안전 여백 각 120px |
-| 동료 초상(아바타) | 96 × 96 | 256 × 256 | PNG(투명) | 원 또는 둥근 사각 마스크를 코드로 씌움 |
-| 재화·아이템 아이콘 | 128 × 128 | 256 × 256 | PNG(투명) | 작은 크기(24px)에서도 실루엣이 읽혀야 함 |
-| 장비 아이콘 | 160 × 160 | 320 × 320 | PNG(투명) | |
-| 내비·HUD 아이콘 | 96 × 96 | 192 × 192 | PNG(투명) | |
-| 스킬 아이콘 | 128 × 128 | 256 × 256 | PNG(투명) | 벤토 큰 칸은 같은 그림을 확대 |
-| 상태·능력치 소형 아이콘 | 48 × 48 | 96 × 96 | PNG(투명) 또는 SVG | |
+| 동료 초상(아바타) | 96 × 96 | 256 × 256 | WebP(투명) | 원 또는 둥근 사각 마스크를 코드로 씌움 |
+| 재화·아이템 아이콘 | 128 × 128 | 256 × 256 | WebP(투명) | 작은 크기(24px)에서도 실루엣이 읽혀야 함 |
+| 장비 아이콘 | 160 × 160 | 320 × 320 | WebP(투명) | |
+| 내비·HUD 아이콘 | 96 × 96 | 192 × 192 | WebP(투명) | |
+| 스킬 아이콘 | 128 × 128 | 256 × 256 | WebP(투명) | 벤토 큰 칸은 같은 그림을 확대 |
+| 상태·능력치 소형 아이콘 | 48 × 48 | 96 × 96 | WebP(투명) 또는 SVG | |
 | 이펙트 스프라이트 시트 | 프레임당 128~256px | 2배 | PNG(투명) | 가로 1줄 시트, 프레임 수를 파일명에 표기 |
 | UI 프레임(9-slice) | 모서리 24px 기준 | 2배 | PNG(투명) | 늘어나는 가운데가 단색 또는 반복 무늬 |
 
@@ -638,10 +647,10 @@ art/
 
 | 에셋 | 사용 화면 | 상태 | 현재 키·경로 또는 CSS/Canvas 위치 | 새 규격 파일명 |
 | --- | --- | --- | --- | --- |
-| 로로 전투 스프라이트(샘의 견습) | 전투, 강화 화면 인물 | 있음 | `roro` → `art/roro.png` | `char/roro-{job}.png` |
+| 로로 전투 스프라이트(샘의 견습) | 전투, 강화 화면 인물 | 있음 | `roro` → `art/roro.webp` | `char/roro-{job}.png` |
 | 로로 전직 외형(2차 이후) | 전투 | 대체 표현 | 모든 전직이 `roro` 한 장을 씀 | `char/roro-{job}.png` |
-| 로로 초상 | HUD 아바타 | 있음 | `avatar` → `art/avatar-roro.png` | `portrait/roro.png` |
-| 동료 전투 스프라이트 20명 | 전투, 파티, 로스터, 스킨, 뽑기 카드 | 있음 | `{heroId}` → `art/{heroId}.png`(20개) | `char/{heroId}.png` |
+| 로로 초상 | HUD 아바타 | 있음 | `avatar` → `art/avatar-roro.webp` | `portrait/roro.png` |
+| 동료 전투 스프라이트 20명 | 전투, 파티, 로스터, 스킨, 뽑기 카드 | 있음 | `{heroId}` → `art/{heroId}.webp`(20개) | `char/{heroId}.png` |
 | 동료 초상 20명 | 파티 칸, 로스터, 스킨 화면 | 대체 표현 | 전투 스프라이트를 줄여 씀(`ART[id]`, `src/game/30-ui.js`) | `portrait/{heroId}.png` |
 | 동료 세로 일러스트 20명 | 뽑기 결과, 동료 상세 | 대체 표현 | 뽑기 카드가 전투 스프라이트를 씀(`spriteFor`, `src/game/50-skills-summon.js`) | `illust/illust-{heroId}.webp` |
 | 동료 원본 사진 17장 | — | 있음(미적용) | `art/raw-new/*.jpg`, 맵 키 없음(빌드에 들어가지 않음) | 원본 보관용, 규격 대상 아님 |
@@ -655,12 +664,12 @@ art/
 
 | 에셋 | 사용 화면 | 상태 | 현재 키·경로 또는 CSS/Canvas 위치 | 새 규격 파일명 |
 | --- | --- | --- | --- | --- |
-| 숲 슬라임·버섯·늑대 | 전투 1~20 | 있음 | `slime`·`mushroom`·`wolf` → `art/*.png` | `mob/forest-{slime,mushroom,wolf}.png` |
+| 숲 슬라임·버섯·늑대 | 전투 1~20 | 있음 | `slime`·`mushroom`·`wolf` → `art/*.webp` | `mob/forest-{slime,mushroom,wolf}.png` |
 | 숲 도토리 임프·개울 딱정벌레·잎사귀 정령 | 전투 1~5 | 있음 | `EARLY_FOREST_STAGES` → `forest-acorn-imp`·`forest-creek-beetle`·`forest-leaf-spirit` | `mob/forest-{acorn-imp,creek-beetle,leaf-spirit}.png` |
 | 이끼 그루터기·가시 파수꾼 | 2·4스테이지 스텝 10 | 있음 | `EARLY_FOREST_STAGES` → `forest-boss-stump`·`forest-boss-thorn` | `boss/forest-boss-{stump,thorn}.png` |
 | 숲 엘리트 3종 | 전투 1~20 | 있음 | `forest-{slime,mushroom,wolf}-elite` (`mobArtKey`) | `mob/forest-*-elite.png` |
 | 숲 중간·스테이지 보스 3종(큰 슬라임, 우두머리 버섯·늑대) | 전투 1~20, 스텝 10·20 | 있음 | `forest-boss-{slime,mushroom,wolf}` (`mobArtKey`) | `boss/forest-boss-{slime,mushroom,wolf}.png` |
-| 왕슬라임 | 숲 20, 일일 던전 | 있음 | `kingslime` → `art/kingslime.png` | `boss/forest-king.png` |
+| 왕슬라임 | 숲 20, 일일 던전 | 있음 | `kingslime` → `art/kingslime.webp` | `boss/forest-king.png` |
 | 광산 박쥐·고블린·돌 골렘 | 전투 21~40 | 대체 표현 | 숲 `slime`·`mushroom`·`wolf`를 씀. 그림은 #80에서 제작 중 | `mob/mine-{bat,goblin,golem}.png` |
 | 광산 엘리트 2종 | 전투 21~40 | 대체 표현 | 숲 그림 확대 + '엘리트'. #80 | `mob/mine-{goblin,golem}-elite.png` |
 | 큰 골렘(광산 중간·스테이지 보스) | 전투 21~39 | 대체 표현 | 숲 `wolf`를 보스 크기로. #80 | `boss/mine-boss-golem.png` |
@@ -674,11 +683,11 @@ art/
 
 | 에셋 | 사용 화면 | 상태 | 현재 키·경로 또는 CSS/Canvas 위치 | 새 규격 파일명 |
 | --- | --- | --- | --- | --- |
-| 숲의 샘터·기본 숲 전투 배경 | 전투 1, 숲 배경 대체 이미지 | 있음 | `bg` → `art/bg-forest.jpg`(`currentBgImg`) | `bg/bg-forest.webp` |
+| 숲의 샘터·기본 숲 전투 배경 | 전투 1, 숲 배경 대체 이미지 | 있음 | `bg` → `art/bg-forest.webp`(`currentBgImg`) | `bg/bg-forest.webp` |
 | 초반 숲 배경 4종(나무다리·버섯 군락·바위길·관문) | 전투 2~5 | 있음 | `EARLY_FOREST_STAGES` → `forest-bridge`·`forest-mushrooms`·`forest-stones`·`forest-gate` | `bg/bg-forest-{bridge,mushrooms,stones,gate}.webp` |
 | 후반 숲 배경 3종(깊은 숲·뿌리 숲길·왕슬라임의 공터) | 전투 6~10, 11~17, 18~20 | 있음 | `LATE_FOREST_LOCATIONS` → `forest-deep`·`forest-roots`·`forest-clearing` | `bg/bg-forest-{deep,roots,clearing}.webp` |
-| 광산 전투 배경 | 전투 21~40 | 있음 | `bgMine` → `art/bg-mine.jpg` | `bg/bg-mine.webp` |
-| 하늘 전투 배경 | 전투 41~60 | 있음(미적용) | `bgSky` → `art/bg-sky.jpg`, 41이 열리면 나옴 | `bg/bg-sky.webp` |
+| 광산 전투 배경 | 전투 21~40 | 있음 | `bgMine` → `art/bg-mine.webp` | `bg/bg-mine.webp` |
+| 하늘 전투 배경 | 전투 41~60 | 있음(미적용) | `bgSky` → `art/bg-sky.webp`, 41이 열리면 나옴 | `bg/bg-sky.webp` |
 | 보스 변형, 원경 레이어 | 전투 | 없음 | — | `bg/bg-{region}-boss.webp` |
 | 스플래시 | cloud 빌드 시작·로딩 화면 | 있음 | `art/splash-well.webp`(맵 키 없음, `src/vite-main.js`에서 직접 import) | `bg/bg-splash.webp` |
 | 소환 배경(세로·가로) | 소원 우물 | 있음 | `summonBgPortrait`·`summonBgWide` | `bg/bg-summon-{portrait,wide}.webp` |
@@ -688,9 +697,9 @@ art/
 
 | 에셋 | 사용 화면 | 상태 | 현재 키·경로 또는 CSS/Canvas 위치 | 새 규격 파일명 |
 | --- | --- | --- | --- | --- |
-| 부위 기본 그림 6장 | 대장간, 장비 가방, 드롭 알림, 우편, 방치 보상 | 있음 | `helm`·`armor`·`weapon`·`gloves`·`boots`·`cape` → `art/gear-*.png` | `gear/{slot}.png` |
+| 부위 기본 그림 6장 | 대장간, 장비 가방, 드롭 알림, 우편, 방치 보상 | 있음 | `helm`·`armor`·`weapon`·`gloves`·`boots`·`cape` → `art/gear-*.webp` | `gear/{slot}.png` |
 | 부위 × 등급 변형 24장 | 같은 화면 | 대체 표현 | 부위 기본 그림 + 등급 테두리 CSS(`.gslot.g1..g4`, `src/game.css`) | `gear/{slot}-g{n}.png` |
-| 검 등급 × 품질 16장 | 대장간, 장비 가방, 전투 드롭, 우편, 방치 보상 | 적용 | `weapon-g{1..4}-q{1..4}` → `art/gear/weapon-g{1..4}-q{1..4}.png` | — |
+| 검 등급 × 품질 16장 | 대장간, 장비 가방, 전투 드롭, 우편, 방치 보상 | 적용 | `weapon-g{1..4}-q{1..4}` → `art/gear/weapon-g{1..4}-q{1..4}.webp` | — |
 | 강화 외형 오버레이 5장 | 대장간 | 없음 | — | `gear/overlay-{5,10,15,20,25}.png` |
 | 파손 오버레이 | 대장간 | 대체 표현 | CSS 흑백 필터(`.gslot.broken`) | `gear/_broken.png` |
 | 잠금·NEW 표시 | 장비 가방 | 대체 표현 | CSS(`.glock` 인라인 SVG, `.gnew` 글자) | `icon/`, `ui/` |
@@ -702,7 +711,7 @@ art/
 
 | 에셋 | 사용 화면 | 상태 | 현재 키·경로 또는 CSS/Canvas 위치 | 새 규격 파일명 |
 | --- | --- | --- | --- | --- |
-| 골드, 샘빛돌, 별 구슬, 경험치 | HUD, 보상, 우편, 방치 보상 | 있음 | `gold`·`stone`·`star`·`exp` → `art/cur-*.png` | `item/{gold,stone,star,exp}.png` |
+| 골드, 샘빛돌, 별 구슬, 경험치 | HUD, 보상, 우편, 방치 보상 | 있음 | `gold`·`stone`·`star`·`exp` → `art/cur-*.webp` | `item/{gold,stone,star,exp}.png` |
 | 보호 주문서, 강화 플러스권, 복원석, 안전선 복구 | 상점, 강화 | 있음 | `shopProtect`·`shopPlus`·`shopRestore`·`shopSafeline` | `item/{itemId}.png` |
 | 동료 조각 | 동료, 뽑기 결과, 던전 보상, 우편 칩 | 있음 | `shard-g{1..4}` | `item/shard-g{n}.png` |
 | 던전 입장권 3종 | 일일 던전 | 있음 | `ticket-{gold,stone,shard}` | `item/ticket-{type}.png` |
@@ -720,8 +729,8 @@ art/
 | HUD 우편·랭킹·설정 | 상단 HUD | 있음 | `hudMail`·`hudRank`·`hudSettings` | `icon/hud-*.png` |
 | HUD 소환 | 상단 HUD | 대체 표현 | 별 구슬 아이콘을 빌려 씀(`data-art="star"`) | `icon/hud-summon.png` |
 | HUD 미션 | 상단 HUD | 대체 표현 | 인라인 SVG(`src/shell.html`) | `icon/hud-mission.png` |
-| 일일 던전 진입 | 미션 화면 | 있음 | `dailyDungeon` → `art/daily-dungeon.png` | `icon/hud-dungeon.png` |
-| 잠금 | 스킬, 스킨 | 있음 | `iconLock` → `art/icon-lock.png` | `icon/lock.png` |
+| 일일 던전 진입 | 미션 화면 | 있음 | `dailyDungeon` → `art/daily-dungeon.webp` | `icon/hud-dungeon.png` |
+| 잠금 | 스킬, 스킨 | 있음 | `iconLock` → `art/icon-lock.webp` | `icon/lock.png` |
 | 랭킹 1·2·3위 메달 | 랭킹 | 대체 표현 | 1위만 `hudRank` 트로피, 2·3위는 숫자 | `icon/rank-{1,2,3}.png` |
 | 닫기, 뒤로, 정보 | 모달 | 대체 표현 | 글자 `✕` `‹` `ⓘ`(`src/shell.html`) | `icon/ui-{close,back,info}.png` |
 | 속성 아이콘 4종 | 뽑기 카드, 동료 | 있음 | `el-{light,fire,ice,thunder}` | `icon/el-*.png` |
