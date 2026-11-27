@@ -71,7 +71,7 @@ Chrome 경로가 다르면 `CHROME` 환경 변수로 지정합니다(`CHROME=pla
 | `test:rules` | 능력치·전투력·닉네임 규칙, 무기 품질, 서버 재화 증가 상한(`economyViolation`), `src/game-data.js` 수치표 |
 | `test:balance` | 기획서 §13 밸런스 시나리오 |
 | `test:deploy` | 버전 올리기, `FORCE_UPDATE` 자동 끄기, 마이그레이션 기준선, 허용 주소 형식, 빌드 종류, Vercel 건너뛰기, `src/game/` 이어 붙이기 |
-| `check-*.py` 19개 | 전투, 공격 대상 규칙(평타 단일 대상, 다중 대상 최대 3마리), 탭 순차 해금과 새 플레이어 안내, 강화(확률 10만 회 시뮬레이션), 장비 드롭(등급 분포 10만 회 시뮬레이션, 무기 품질, 가방·분해·우편 보관), 소환, 던전, 훈련, 미션, 오프라인 보상, 효과음과 진동, 반응형 레이아웃과 모바일 탭 화면, 모바일 조작·스킨 보유 규칙, UI 버그 수정. `check-vite`, `check-cloud-start`, `check-cloud-email`은 운영 빌드로 로그인·클라우드 저장·랭킹·계정 삭제·이메일 로그인을 가짜 서버로, `check-update`는 버전 확인과 강제 업데이트, 캐시 헤더를, `check-cloud-prep`은 저장 마이그레이션과 운영 빌드에 테스트 진입점이 없는지 확인합니다. |
+| `check-*.py` 19개 | 전투, 공격 대상 규칙(로로·전사 평타 1마리, 궁수 평타 별 등급에 따라 1·2·3마리, 마법사 평타 최대 3마리, 스킬 최대 3마리), 탭 순차 해금과 새 플레이어 안내, 강화(확률 10만 회 시뮬레이션), 장비 드롭(등급 분포 10만 회 시뮬레이션, 무기 품질, 가방·분해·우편 보관), 소환, 던전, 훈련, 미션, 오프라인 보상, 효과음과 진동, 반응형 레이아웃과 모바일 탭 화면, 모바일 조작·스킨 보유 규칙, UI 버그 수정. `check-vite`, `check-cloud-start`, `check-cloud-email`은 운영 빌드로 로그인·클라우드 저장·랭킹·계정 삭제·이메일 로그인을 가짜 서버로, `check-update`는 버전 확인과 강제 업데이트, 캐시 헤더를, `check-cloud-prep`은 저장 마이그레이션과 운영 빌드에 테스트 진입점이 없는지 확인합니다. |
 
 검사 목록은 `scripts/check.mjs`의 `CHECKS`입니다. 새 검사를 만들면 여기에 추가해야 CI가 돌립니다.
 
@@ -133,17 +133,17 @@ rpg-game/
 
 ### 1. 아트 파일 준비
 
-PNG 파일을 `art/` 폴더에 추가합니다. 폴더와 파일 이름 규칙은 [docs/asset-list.md](docs/asset-list.md) 0-2를 따릅니다.
+PNG 파일을 `art/char/` 폴더에 추가합니다. 폴더와 파일 이름 규칙은 [docs/asset-list.md](docs/asset-list.md) 0-2를 따릅니다. 기존 동료 그림은 `art/` 바로 아래에 있으며 옮기지 않습니다.
 - 동료 스프라이트: 투명 배경, 220px 높이 (하늘은 240px)
 - 스킨 스프라이트: 기본 동료와 동일한 규격
 
 ### 2. `src/art-map.json` 수정
 
-키와 파일 이름을 추가합니다. Vite 빌드가 이 파일을 읽습니다.
+키와 `art/` 기준 경로(`char/<파일명>.png`)를 추가합니다. Vite 빌드가 이 파일을 읽습니다.
 
 ```json
-"newHero": "new-hero.png",
-"newHeroXmas": "new-hero-xmas.png"
+"newHero": "char/new-hero.png",
+"newHeroXmas": "char/new-hero-xmas.png"
 ```
 
 ### 3. `src/rules.js` 수정
