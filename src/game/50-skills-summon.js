@@ -5,6 +5,13 @@ function hasBatchim(word) {
 }
 // josa('미리','이','가') -> '미리가'
 function josa(word, withBatchim, without) { return word + (hasBatchim(word) ? withBatchim : without); }
+// #95: what the skill tab says a skill hits.
+function skillTargetText(def, h) {
+  if (!def.aoe) return TARGET_KR[h.target] || '전열';
+  if (def.pick === 'random') return '무작위 최대 ' + MAX_TARGETS + '명';
+  if (def.typ === 'mbolt') return '밀집 범위 · 최대 ' + MAX_TARGETS + '명';
+  return '가까운 적 ' + MAX_TARGETS + '명';
+}
 function skillList() {
   const lv = (id) => S.skillLv[id] || 1;
   return [
@@ -13,23 +20,23 @@ function skillList() {
       dmg:'공격력 420%', cd:18, target:'전방 전체', desc:'여신의 빛을 모아 전방을 가르는 큰 일격입니다.' },
     { id:'roro-sig', name:'빛의 베기', size:'large', kind:'signature', kindKr:'전직 대표',
       learned: true, unlock:'기본으로 배웁니다.',
-      dmg:'공격력 190%', cd:3.2, target:'전방 파동', desc:'검이 길게 빛나며 전방을 가로로 벱니다.' },
+      dmg:'공격력 190%', cd:HEROES.roro.cd, target:'가까운 적 3명', desc:'검이 길게 빛나며 가장 가까운 적 3명을 벱니다.' },
     { id:'miri-rain', name:'불꽃 비', size:'small', kind:'party', kindKr:'동료 스킬',
       learned: !!S.owned.miri, unlock:'미리가 파티에 합류하면 배웁니다.',
-      dmg:'공격력 150%', cd:6.5, target:'밀집 범위', desc:'불꽃 탄환을 여럿 떨어뜨립니다.', heroId:'miri' },
+      dmg:'공격력 150%', cd:6.5, target:'밀집 범위 · 최대 3명', desc:'불꽃 탄환을 여럿 떨어뜨립니다.', heroId:'miri' },
     { id:'tani-hammer', name:'불꽃 망치', size:'small', kind:'party', kindKr:'동료 스킬',
       learned: !!S.owned.tani, unlock:'탄이가 파티에 합류하면 배웁니다.',
       dmg:'공격력 230%', cd:5.5, target:'전열 충격파', desc:'지면을 타고 가는 충격파를 보냅니다.', heroId:'tani' },
     { id:'haneul-spear', name:'번개 창', size:'small', kind:'party', kindKr:'동료 스킬',
       learned: !!S.owned.haneul, unlock:'하늘이 파티에 합류하면 배웁니다.',
-      dmg:'공격력 280%', cd:8.1, target:'체력이 낮은 적', desc:'번개가 실린 화살로 약해진 적을 노립니다.', heroId:'haneul' },
+      dmg:'공격력 280%', cd:8.1, target:'무작위 최대 3명', desc:'번개가 실린 화살을 적 여럿에게 던집니다.', heroId:'haneul' },
     ...GACHA_POOL.filter(g => !['miri','tani','haneul'].includes(g.id)).map(g => {
       const h = HEROES[g.id];
       const def = skillDef(g.id);
       return {
         id: g.id+'-sig', name: h.skill, size:'small', kind:'party', kindKr:'동료 스킬',
         learned: !!S.owned[g.id], unlock: h.name+(hasBatchim(h.name)?'이':'가')+' 파티에 합류하면 배웁니다.',
-        dmg:'공격력 '+Math.round(def.mul*100)+'%', cd: h.cd, target: TARGET_KR[h.target]||'전열',
+        dmg:'공격력 '+Math.round(def.mul*100)+'%', cd: h.cd, target: skillTargetText(def, h),
         desc: (h.concept||h.name)+'의 대표 기술입니다. 속성은 '+h.el+'입니다.',
         heroId: g.id
       };

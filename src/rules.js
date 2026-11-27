@@ -6,7 +6,7 @@
 const SLOTS = ['helm','armor','weapon','gloves','boots','cape'];
 
 const HEROES = {
-  roro:     { name:'로로', role:'공격', el:'빛',  skill:'빛의 베기', cd:3.2, rare:4, motion:'melee',  target:'nearest', period:1.0, range:365, fly:false, concept:'여신의 축복을 받은 검의 아이' },
+  roro:     { name:'로로', role:'공격', el:'빛',  skill:'빛의 베기', cd:5, rare:4, motion:'melee',  target:'nearest', period:1.0, range:365, fly:false, concept:'여신의 축복을 받은 검의 아이' },
   danbi:    { name:'단비', role:'지원', el:'빛',  skill:'샘물 치유', cd:6.8, rare:2, motion:'caster', target:'cluster', period:1.5, range:400, fly:false, concept:'숲 샘물을 다루는 어린 치유사' },
   toto:     { name:'토토', role:'방어', el:'빛',  skill:'빛의 방패', cd:5.8, rare:3, motion:'melee',  target:'front',   period:1.6, range:350, fly:false, concept:'태양 문장의 작은 숲 수호자' },
   saebyeol: { name:'새별', role:'공격', el:'빛',  skill:'별빛 검무', cd:7.4, rare:4, motion:'melee',  target:'nearest', period:1.0, range:365, fly:false, concept:'별이 깃든 검의 전설 검사' },

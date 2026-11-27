@@ -238,12 +238,13 @@ function baseSkillDef(id) {
   const mot = h.motion || motionRoleOf(id);
   const name = h.skill || '특기';
   const cd = h.cd || 6;
-  if (id==='roro') return { name:'빛의 베기', cd:3.2, mul:1.9, aoe:true, hits:1, splash:0, typ:'slashwave' };
+  // #95: Roro's skill hits the nearest MAX_TARGETS enemies; HEROES.roro.cd (5s) leaves room for basic attacks.
+  if (id==='roro') return { name:'빛의 베기', cd, mul:1.9, aoe:true, hits:1, splash:0, typ:'slashwave', pick:'nearest' };
   if (id==='miri') return { name:'불꽃 비', cd:6.5, mul:1.5+0.2*r, aoe:true, hits:1+r, splash:38+10*r, typ:'mbolt' };
   if (id==='tani') return { name:'불꽃 망치', cd:5.5, mul:2.3+0.25*r, aoe:r>=2, hits: r>=4?2:1, splash:0, wave:280+30*r, typ:'shock' };
-  if (id==='haneul') return { name:'번개 창', cd:8.1, mul:2.8+0.25*r, aoe:true, hits:1+Math.floor((r+1)/2), splash:0, typ:'arrow' };
+  if (id==='haneul') return { name:'번개 창', cd:8.1, mul:2.8+0.25*r, aoe:true, hits:1+Math.floor((r+1)/2), splash:0, typ:'arrow', pick:'random' };
   if (mot==='caster') return { name, cd, mul:1.5+0.2*r, aoe:true, hits:1+r, splash:38+10*r, typ:'mbolt' };
-  if (mot==='ranged') return { name, cd, mul:2.4+0.25*r, aoe:true, hits:1+Math.floor((r+1)/2), splash:0, typ:'arrow' };
+  if (mot==='ranged') return { name, cd, mul:2.4+0.25*r, aoe:true, hits:1+Math.floor((r+1)/2), splash:0, typ:'arrow', pick:'random' };
   if (h.role==='방어') return { name, cd, mul:2.2+0.25*r, aoe:r>=2, hits:r>=4?2:1, typ:'shock', wave:280+30*r };
   return { name, cd, mul:1.9+0.2*r, aoe:true, hits:1, typ:'slashwave' };
 }
@@ -554,6 +555,34 @@ function pickTarget(p) {
   return mobs.reduce((a,b) => a.x <= b.x ? a : b);
 }
 
+// ---- #95 target picking: every multi-target attack stops at MAX_TARGETS ----
+function distSq(a, b) { const dx = a.x - b.x, dy = a.y - b.y; return dx*dx + dy*dy; }
+// The n enemies closest to `from` (nearest first).
+function nearestMobs(from, mobs, n) {
+  return mobs.slice().sort((a, b) => distSq(a, from) - distSq(b, from)).slice(0, n);
+}
+// `main` plus the enemies closest to it inside `radius`, n in all.
+function mobsAround(main, mobs, n, radius) {
+  const near = mobs.filter(m => m !== main && distSq(m, main) <= radius * radius);
+  return [main, ...nearestMobs(main, near, n - 1)];
+}
+// n different enemies picked at random.
+function randomMobs(mobs, n) {
+  const pool = mobs.slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, n);
+}
+// Archer basic attack: 1 enemy below 5 stars, more at the RANGED_BASIC_TARGETS thresholds.
+function rangedBasicTargets(id) {
+  const star = (S.owned[id] && S.owned[id].star) || 1;
+  let n = 1;
+  for (const k of Object.keys(RANGED_BASIC_TARGETS)) if (star >= Number(k)) n = Math.max(n, RANGED_BASIC_TARGETS[k]);
+  return Math.min(MAX_TARGETS, n);
+}
+
 function launchAimed(typ, from, to, dmg, crit, life, extra) {
   addPart(Object.assign({
     typ, x0: from.x + 18, y0: from.y - 36, x1: to.x, y1: to.y - 18,
@@ -574,32 +603,19 @@ function launchWave(typ, from, y, vx, life, shots) {
 function applyShot(shot) {
   if (shot.hitDone) return;
   const m = shot.target;
-  if (m && m.hp > 0) {
-    hitMob(m, shot.dmg, shot.crit);
-    if (shot.splash) {
-      for (const o of battle.mobs) {
-        if (o.hp <= 0 || o === m) continue;
-        const dx = o.x - m.x, dy = o.y - m.y;
-        if (dx*dx + dy*dy <= shot.splash * shot.splash) {
-          hitMob(o, Math.max(1, Math.floor(shot.dmg * 0.45)), false);
-        }
-      }
-    }
-  }
+  if (m && m.hp > 0) hitMob(m, shot.dmg, shot.crit);
   shot.hitDone = true;
 }
 
+// #95: a wave hits only the enemies it was aimed at (wave.shots), once each, when it reaches them.
+// Anything else on its way is left alone, so a basic attack is single-target and a skill stops at MAX_TARGETS.
 function applyWaveHits(wave, prevX, curX) {
-  for (const m of battle.mobs) {
-    if (m.hp <= 0 || wave.hitIds[m._id]) continue;
+  for (const shot of wave.shots) {
+    const m = shot.target;
+    if (!m || m.hp <= 0 || wave.hitIds[m._id]) continue;
     const crossed = (prevX <= m.x && curX >= m.x - 8) || (curX > m.x - 20 && curX < m.x + 24);
     if (!crossed) continue;
-    if (wave.typ === 'shock' && Math.abs(m.y - wave.y) > 70 && wave.shots.length === 0) {
-      // ground wave still hits, slightly weaker if far in y — keep full for readability
-    }
-    const shot = wave.shots.find(s => s.target === m) || wave.shots[0];
-    if (shot) { hitMob(m, shot.dmg, shot.crit); }
-    else { hitMob(m, 1, false); }
+    hitMob(m, shot.dmg, shot.crit);
     wave.hitIds[m._id] = true;
   }
 }
@@ -616,6 +632,14 @@ function castSkill(hid) {
   startAttackMotion(caster, 'skill');
   return true;
 }
+// #95: who a skill hits. Single-target skills hit the main target; every multi-target skill stops at MAX_TARGETS.
+function skillTargets(caster, def, main) {
+  if (!def.aoe) return [main];
+  const inR = mobsInRange(caster);
+  if (def.pick === 'random') return randomMobs(inR, MAX_TARGETS);      // archers: random, no repeats
+  if (def.typ === 'mbolt') return mobsAround(main, inR, MAX_TARGETS, Math.max(70, def.splash || 0)); // mages: around the main target
+  return nearestMobs(caster, inR, MAX_TARGETS);                        // Roro and warriors: the nearest
+}
 function fireSkill(caster) {
   sfx('skill');
   const hid = caster.id;
@@ -623,12 +647,7 @@ function fireSkill(caster) {
   const def = skillDef(hid);
   const main = pickTarget(caster);
   if (!main) return false;
-  const inR = mobsInRange(caster);
-  const targets = def.aoe ? (hid==='miri' ? inR.filter(m => {
-    const dx = m.x - main.x, dy = m.y - main.y;
-    return dx*dx + dy*dy < 70*70;
-  }) : inR) : [main];
-  const shots = targets.map(m => {
+  const shots = skillTargets(caster, def, main).map(m => {
     const crit = Math.random() < st.crit;
     return { target: m, dmg: dmgToMob(st.atk * def.mul, true, crit, hid), crit };
   });
@@ -642,17 +661,17 @@ function fireSkill(caster) {
     const hits = def.hits || 1;
     for (let i=0;i<hits;i++) {
       for (const s of shots) {
-        launchAimed('mbolt', caster, s.target, s.dmg, s.crit, 0.42 + i*0.08 + Math.random()*0.06, { splash: def.splash||42 });
+        launchAimed('mbolt', caster, s.target, s.dmg, s.crit, 0.42 + i*0.08 + Math.random()*0.06);
       }
     }
   } else if (def.typ==='slashwave') {
     launchWave('slashwave', caster, caster.y - 8, 260, 0.55, shots);
   } else {
-    const hits = def.hits || 1;
-    const pool = shots.length ? shots : [{target:main, dmg:shots[0]&&shots[0].dmg, crit:false}];
+    // archers: every picked target takes at least one arrow; extra arrows from star rank go round again
+    const hits = Math.max(def.hits || 1, shots.length);
     for (let i=0;i<hits;i++) {
-      const s = pool[i % pool.length];
-      launchAimed(def.typ||'arrow', caster, s.target||main, s.dmg, s.crit, 0.36 + i*0.08);
+      const s = shots[i % shots.length];
+      launchAimed(def.typ||'arrow', caster, s.target, s.dmg, s.crit, 0.36 + i*0.08);
     }
   }
   battle.shake = Math.max(battle.shake, 0.22);
@@ -666,19 +685,32 @@ function basicAttack(p) {
   startAttackMotion(p, 'basic');
   return true;
 }
+// #95: warriors (and Roro) hit one enemy; archers hit 1-3 random enemies by star; mages hit up to
+// MAX_TARGETS around their target for CASTER_BASIC_MUL of a single hit each.
 function fireBasic(p) {
   const st = heroCombatStats(p.id);
   const m = pickTarget(p);
   if (!m) return false;
   p.target = m;
-  const crit = Math.random() < st.crit;
-  const dmg = dmgToMob(st.atk * (p.id==='tani'?0.85:1), false, crit, p.id);
   const typ = (skillDef(p.id).typ) || 'arrow';
-  if (p.id==='roro' || typ==='slashwave') launchWave('slashwave', p, p.y - 8, 260, 0.55, [{target:m, dmg, crit}]);
-  else if (p.id==='tani' || typ==='shock') launchWave('shock', p, p.y, 280, 0.55, [{target:m, dmg, crit}]);
-  else if (p.id==='miri' || typ==='mbolt') launchAimed('mbolt', p, m, dmg, crit, 0.45, { splash: 38 });
-  else launchAimed(typ, p, m, dmg, crit, 0.38);
-  if (crit) battle.shake = Math.max(battle.shake, 0.16);
+  const base = st.atk * (p.id==='tani'?0.85:1);
+  const shotAt = (t, mul) => { const crit = Math.random() < st.crit; return { target: t, dmg: dmgToMob(base * mul, false, crit, p.id), crit }; };
+  let shots;
+  if (p.id==='roro' || typ==='slashwave') {
+    shots = [shotAt(m, 1)];
+    launchWave('slashwave', p, p.y - 8, 260, 0.55, shots);
+  } else if (p.id==='tani' || typ==='shock') {
+    shots = [shotAt(m, 1)];
+    launchWave('shock', p, p.y, 280, 0.55, shots);
+  } else if (p.id==='miri' || typ==='mbolt') {
+    shots = mobsAround(m, mobsInRange(p), MAX_TARGETS, CASTER_BASIC_RADIUS).map(t => shotAt(t, CASTER_BASIC_MUL));
+    shots.forEach((s, i) => launchAimed('mbolt', p, s.target, s.dmg, s.crit, 0.45 + i*0.04));
+  } else {
+    const n = rangedBasicTargets(p.id);
+    shots = (n > 1 ? randomMobs(mobsInRange(p), n) : [m]).map(t => shotAt(t, 1));
+    shots.forEach((s, i) => launchAimed(typ, p, s.target, s.dmg, s.crit, 0.38 + i*0.04));
+  }
+  if (shots.some(s => s.crit)) battle.shake = Math.max(battle.shake, 0.16);
   return true;
 }
 
