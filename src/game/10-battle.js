@@ -168,6 +168,7 @@ function dmgToMob(base, isSkill, isCrit, hid) {
   const st = hid ? heroCombatStats(hid) : playerStats();
   let d = base * (isSkill ? (1.35 + st.sk) : 1);
   if (isCrit) d *= (st.cdmg || 1.8);
+  if (battle.buff && battle.buff.t > 0) d *= 1 + battle.buff.pct;   // #76 support attack buff
   return Math.max(1, Math.floor(d * (0.9 + Math.random()*0.2)));
 }
 
@@ -228,7 +229,8 @@ function skillIdOf(hid) {
 }
 function skillDef(id) {
   const d = baseSkillDef(id);
-  d.mul *= 1 + SKILL_LV_BONUS * ((S.skillLv[skillIdOf(id)] || 1) - 1);
+  const lvMul = 1 + SKILL_LV_BONUS * ((S.skillLv[skillIdOf(id)] || 1) - 1);
+  for (const k of ['mul', 'heal', 'buff']) if (d[k]) d[k] *= lvMul;
   if (S.branch==='light') d.cd *= 0.85;
   return d;
 }
@@ -243,6 +245,10 @@ function baseSkillDef(id) {
   if (id==='miri') return { name:'메테오', cd:6.5, mul:1.5+0.2*r, aoe:true, hits:1+r, splash:38+10*r, typ:'mbolt', effect:'meteor' };
   if (id==='tani') return { name:'불꽃 망치', cd:5.5, mul:2.3+0.25*r, aoe:r>=2, hits: r>=4?2:1, splash:0, wave:280+30*r, typ:'shock' };
   if (id==='haneul') return { name:'번개 창', cd:8.1, mul:2.8+0.25*r, aoe:true, hits:1+Math.floor((r+1)/2), splash:0, typ:'arrow', pick:'random' };
+  // #76: support role comes before motion, so supports no longer share the attack mage's skill (typ stays mbolt for their basic bolts).
+  const sup = SUPPORT_SKILL[id];
+  if (sup==='heal') return { name, cd, heal: SUPPORT_HEAL.base + SUPPORT_HEAL.perRank*r, typ:'mbolt' };
+  if (sup==='buff') return { name, cd, buff: SUPPORT_BUFF.base + SUPPORT_BUFF.perRank*r, sec: SUPPORT_BUFF.sec, typ:'mbolt' };
   if (mot==='caster') return { name, cd, mul:1.5+0.2*r, aoe:true, hits:1+r, splash:38+10*r, typ:'mbolt' };
   if (mot==='ranged') return { name, cd, mul:2.4+0.25*r, aoe:true, hits:1+Math.floor((r+1)/2), splash:0, typ:'arrow', pick:'random' };
   if (h.role==='방어') return { name, cd, mul:2.2+0.25*r, aoe:r>=2, hits:r>=4?2:1, typ:'shock', wave:280+30*r };
@@ -629,6 +635,7 @@ function castSkill(hid) {
   const caster = battle.party.find(p => p.id===hid && p.down<=0);
   if (!caster || caster.mot) return false;
   if (!pickTarget(caster)) return false;
+  if (skillDef(hid).heal && !healTarget()) return false;   // nobody hurt: hold the heal
   startAttackMotion(caster, 'skill');
   return true;
 }
@@ -640,10 +647,32 @@ function skillTargets(caster, def, main) {
   if (def.typ === 'mbolt') return mobsAround(main, inR, MAX_TARGETS, Math.max(70, def.splash || 0)); // mages: around the main target
   return nearestMobs(caster, inR, MAX_TARGETS);                        // Roro and warriors: the nearest
 }
+// #76: the standing, hurt ally with the lowest HP ratio.
+function healTarget() {
+  return battle.party.filter(p => p.down<=0 && p.hp < p.maxhp)
+    .reduce((a, b) => !a || b.hp/b.maxhp < a.hp/a.maxhp ? b : a, null);
+}
+function fireSupport(caster, def) {
+  sfx('skill');
+  if (def.heal) {
+    const t = healTarget();
+    if (!t) return false;
+    const n = Math.min(t.maxhp - t.hp, Math.round(t.maxhp * def.heal));
+    t.hp += n;
+    battle.floats.push({ x: t.x, y: t.y-30, n, heal: true, t: 0, vy: -28 });
+    return true;
+  }
+  const b = battle.buff;
+  const on = b && b.t > 0;
+  battle.buff = { pct: on ? Math.max(b.pct, def.buff) : def.buff, t: Math.max(on ? b.t : 0, def.sec) };
+  battle.floats.push({ x: caster.x, y: caster.y-40, text: '공격력 +'+Math.round(def.buff*100)+'%', t: 0, vy: -28 });
+  return true;
+}
 function fireSkill(caster) {
   const hid = caster.id;
   const st = heroCombatStats(hid);
   const def = skillDef(hid);
+  if (def.heal || def.buff) return fireSupport(caster, def);
   const main = pickTarget(caster);
   if (!main) return false;
   sfx(def.effect === 'meteor' ? 'meteorCast' : 'skill');
@@ -1018,7 +1047,9 @@ function updateBattle(dt) {
       if (!m.arrived) continue;
       m.atkCd -= dt;
       if (m.atkCd<=0 && aliveP.length) {
-        const tgt = aliveP[Math.floor(Math.random()*aliveP.length)];
+        const guards = aliveP.filter(p => HEROES[p.id] && HEROES[p.id].role==='방어');   // #76 taunt
+        const pool = guards.length && Math.random() < TAUNT_CHANCE ? guards : aliveP;
+        const tgt = pool[Math.floor(Math.random()*pool.length)];
         const kind = m.boss ? (isRegionBossStage(S.stage) && S.step===20 ? 'king' : (S.step===20 ? 'stage' : 'mini')) : 'normal';
         const rawD = m.atk != null ? m.atk : mobAtkValue(!!m.elite, !!m.boss, kind, S.stage, S.step);
         const stt = playerStats();
@@ -1051,6 +1082,7 @@ function updateBattle(dt) {
   }
 
   // particles / floats / loot
+  if (battle.buff) battle.buff.t -= dt;
   for (const f of battle.floats) { f.t += dt; f.y += f.vy * dt; f.vy += 40*dt; }
   battle.floats = battle.floats.filter(f => f.t < 0.9);
   // Effects spawned by an impact start on the next frame at t = 0.

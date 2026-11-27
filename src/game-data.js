@@ -134,6 +134,13 @@ const RANGED_BASIC_TARGETS = { 5: 2, 8: 3 }; // archer basic: star -> enemies hi
 const CASTER_BASIC_MUL = 0.6;               // mage basic: each of up to MAX_TARGETS takes this share of a single hit
 const CASTER_BASIC_RADIUS = 70;             // px around the mage's main target the other basic targets come from
 
+// ---- Party roles (#76) ----
+// Support skills: heal the ally with the lowest HP ratio, or raise the whole party's attack for a while.
+const SUPPORT_SKILL = { danbi:'heal', chani:'heal', eunbit:'heal', haram:'buff', bulssi:'buff', nunhwa:'buff', gureum:'buff' };
+const SUPPORT_HEAL = { base: 0.25, perRank: 0.05 };          // share of the target's max HP
+const SUPPORT_BUFF = { base: 0.15, perRank: 0.03, sec: 6 };  // party attack; buffs do not stack, a new one refreshes
+const TAUNT_CHANCE = 0.7;   // a monster attacks a living guard (role 방어) this often instead of a random hero
+
 // ---- Idle ----
 const OFFLINE_MIN_MS = 2 * 60000;   // shorter absences pay no offline reward
 // Idle chest: each tick adds at most this, so time spent frozen/closed is paid only by the offline popup, never twice.
@@ -146,4 +153,5 @@ export {
   ATK_PERIOD, ATK_RANGE, SKILL_LV_MAX, SKILL_LV_BONUS, TRAIN_MILE, TRAIN_TRACK,
   GEAR_GRADE_ODDS, WEAPON_QUALITY_ODDS, GEAR_PITY, GEAR_OFFLINE_RATE, GEAR_MAIL_DAYS, OFFLINE_MIN_MS, CHEST_TICK_CAP,
   MAX_TARGETS, RANGED_BASIC_TARGETS, CASTER_BASIC_MUL, CASTER_BASIC_RADIUS,
+  SUPPORT_SKILL, SUPPORT_HEAL, SUPPORT_BUFF, TAUNT_CHANCE,
 };
