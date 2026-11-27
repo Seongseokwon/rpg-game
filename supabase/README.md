@@ -91,10 +91,10 @@ console.log(r.status, await r.json());   // 422 invalid_game_data
 - `npm run test:cloud`: 클라우드 동기화와 `save` 핸들러(랭킹 포함)
 - `npm run test:rules`: 능력치·전투력·닉네임 규칙, 재화 증가 상한(`economyViolation`), 수치표
 - `npm run test:balance`: 몬스터 스케일링과 기획서 §13 밸런스 시나리오
-- SQL 테스트는 Docker Postgres에 최소 `auth` 스키마(`auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`, `anon`·`authenticated`·`service_role` 역할)를 만든 뒤 마이그레이션을 순서대로 적용하고 `tests/*.sql`을 실행합니다. 그대로 실행할 수 있는 파일은 `active_session.sql`, `activity_days.sql`, `economy_flag.sql`, `leaderboard.sql`, `save_history.sql`입니다. `cloud_save.sql`만 세션 도입 전에 지워진 5인자 `write_game_save`를 호출해서, 전체 마이그레이션 뒤에는 `ON_ERROR_STOP`으로 중단됩니다(고쳐야 함).
+- SQL 테스트는 Docker Postgres에 최소 `auth` 스키마(`auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`, `anon`·`authenticated`·`service_role` 역할)를 만든 뒤 마이그레이션을 순서대로 적용하고 `tests/*.sql`을 실행합니다. 그대로 실행할 수 있는 파일은 `active_session.sql`, `activity_days.sql`, `economy_flag.sql`, `leaderboard.sql`, `save_history.sql`, `save_rate_limit.sql`입니다. 같은 계정으로 연달아 저장하는 테스트는 저장 간격 제한(#92, 2초)을 넘기려고 `saves.server_saved_at`을 1분 앞당긴 뒤 다시 저장합니다. `cloud_save.sql`만 세션 도입 전에 지워진 5인자 `write_game_save`를 호출해서, 전체 마이그레이션 뒤에는 `ON_ERROR_STOP`으로 중단됩니다(고쳐야 함).
 
 ## 남은 일
 
-- 치팅 방지 강화: 진행 속도 검사, 랭킹 캐시, 메달, 시즌, 요청 제한·익명 가입 CAPTCHA (#92). 재화 증가 상한(`economyViolation`, #67)은 들어가 있습니다.
+- 치팅 방지 강화: 진행 속도 검사, 랭킹 캐시, 메달, 시즌, 익명 가입 CAPTCHA (#92). 재화 증가 상한(`economyViolation`, #67)과 계정별 저장 간격 제한(2초, `write_game_save`가 `429`)은 들어가 있습니다.
 - 저장 기록 복구 화면과 게스트 계정 연결 권유 (#91), 이전 기기의 미동기화 진행을 서버에 보류 저장하는 흐름
 - Apple 로그인, 유료 재화의 서버 권위 처리(결제 도입 시)

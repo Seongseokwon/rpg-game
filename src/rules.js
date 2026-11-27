@@ -447,6 +447,10 @@ function powerCeiling() {
 // (sync.readServer(SAVE_VER)), so raising it here moves both together (#59). Raise it only with a migration in
 // game.js; the server refuses reads from clients whose SAVE_VER is below the stored save_ver.
 const SAVE_VER = 5;
+// #92: the server refuses a save closer than this to the account's last one (429, nothing lost: the device resends).
+// Enforced in write_game_save (supabase/migrations/20261128000000_save_rate_limit.sql); keep the two equal. The
+// client's own debounce is 3 s, so normal play stays under it.
+const SAVE_MIN_INTERVAL_MS = 2000;
 
 // App version and update policy (#37). The app version itself is package.json "version" (injected at build).
 // SAVE_VER is a separate integer for the save format; never compare the two.
@@ -719,7 +723,7 @@ export {
   MOB_HP_BASE, MOB_ATK_BASE, MOB_STEP_K, MOB_WALL_21, MOB_WALL_41, MOB_MINI_MUL, MOB_STAGE_MUL, MOB_REGION_MUL,
   BOSS_TIME_LIMIT, WAVE_HP_KNOTS, waveHpMul, REGION_BOSS_HP_MUL, REGION_BOSS_TIME, regionIndexOf, bossTimeLimit, isRegionBossStage, mobGrowth, mobStepMul, mobScale, mobKindMul, mobHp, mobAtkValue,
   stepClearExp, expToNext, miniBossType, bossKindAt, bossTypeAt, bossHpAt,
-  SAVE_VER, MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
+  SAVE_VER, SAVE_MIN_INTERVAL_MS, MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
   KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, BOSS_REWARD, FIRST_CLEAR_GOLD_PER_STAGE, FIRST_CLEAR_STAR,
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE, CHEST_FILL_MS, CHEST_MAX, GEAR_DROP, GEAR_SALVAGE, salvageRewardOf,
   DAILY_MISSIONS, DAILY_CHESTS, WEEKLY_MISSIONS, WEEKLY_CHESTS, ATTEND_7, ATTEND_MONTH, DUNGEON_TICKETS, DUNGEON_DIFFS, MAIL_DAY, MAIL_SEED,

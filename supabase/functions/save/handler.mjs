@@ -180,6 +180,7 @@ export async function handleSave(request, env, fetcher = fetch) {
       if (score) await rpc('record_scores', { p_user_id: user.id, p_stage: score.stage, p_power: score.power, p_detail: score.detail,
         p_flag: flag ? flag[0] : null, p_flag_detail: flag ? flag[1] : null }).catch(() => {});
     }
+    if (outcome.error === 'rate_limited') return reply(outcome, 429);   // #92: frequency limit, not a cheat verdict
     return reply(outcome, outcome.conflict || outcome.error === 'session_replaced' ? 409 : 200);
   } catch {
     return reply({ error: 'service_unavailable' }, 503);
