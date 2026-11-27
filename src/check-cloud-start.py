@@ -44,6 +44,17 @@ try:
         assert page.locator('#cloud-google').is_visible()
         assert page.locator('#cloud-guest').is_visible()
         page.screenshot(path='/tmp/rpg-cloud-start-390.png')
+        # #90: the privacy policy is linked from the start screen and the account panel, and ships in both builds.
+        link = page.locator('#cloud-start .cloud-privacy')
+        assert link.is_visible() and link.get_attribute('href') == '/privacy.html'
+        assert page.locator('#cloud-account .cloud-privacy').get_attribute('href') == '/privacy.html'
+        policy = browser.new_page(viewport={'width':390,'height':844})
+        for root in (server, serve(dist('device'))):
+            r = policy.goto(f'http://127.0.0.1:{root.server_port}/privacy.html')
+            assert r.ok and policy.locator('h1').inner_text() == '개인정보 처리방침', 'privacy page missing'
+            assert policy.evaluate('document.scrollingElement.scrollWidth <= innerWidth'), 'privacy page scrolls sideways on a phone'
+        policy.screenshot(path='/tmp/rpg-privacy-390.png', full_page=True)
+        policy.close()
         page.locator('#cloud-google').click()
         assert page.evaluate('window.__oauthCalled === true')
         page.reload(); page.wait_for_function("!document.getElementById('cloud-google').disabled")

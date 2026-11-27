@@ -21,9 +21,9 @@ for d in (packed, dist):
     assert shipped['version'] == APP and isinstance(shipped['forceUpdate'], bool) and shipped['minClientVersion'], shipped
 vercel = json.loads((repo / 'vercel.json').read_text(encoding='utf-8'))
 cache = {h['source']: h['headers'][0]['value'] for h in vercel.get('headers', [])}
-assert cache.get('/version.json') in ('no-store', 'no-cache') and cache.get('/') in ('no-store', 'no-cache') and cache.get('/index.html') in ('no-store', 'no-cache'), cache
+assert cache.get('/version.json') in ('no-store', 'no-cache') and cache.get('/') in ('no-store', 'no-cache') and cache.get('/index.html') in ('no-store', 'no-cache') and cache.get('/privacy.html') in ('no-store', 'no-cache'), cache
 assert 'immutable' in cache.get('/assets/(.*)', ''), cache
-assert all(p.name == 'version.json' or p.name == 'index.html' or p.parent.name == 'assets' for p in dist.rglob('*') if p.is_file()), 'unhashed file outside assets/'
+assert all(p.name in ('version.json', 'index.html', 'privacy.html') or p.parent.name == 'assets' for p in dist.rglob('*') if p.is_file()), 'unhashed file outside assets/'
 assert not list(dist.rglob('*sw*.js')) and 'serviceWorker' not in (dist / 'index.html').read_text(encoding='utf-8'), 'no service worker (#37)'
 print('PASS build: version.json from package.json, cache headers, hashed assets, no service worker')
 
