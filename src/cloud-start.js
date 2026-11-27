@@ -50,7 +50,10 @@
     } else {
       window.__CLOUD_SAVE_KEY = 'goddess-spring-offline-v1';
     }
-    panel.hidden = true; release();
+    panel.classList.add('cloud-restoring');
+    panel.setAttribute('aria-busy', 'true');
+    status.textContent = '전투 화면을 준비하는 중…';
+    release();
   }
   // The panel starts as a loading screen (class cloud-restoring in cloud-start.html); the login form appears only
   // when the player has to choose, so a saved login never flashes it.

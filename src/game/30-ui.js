@@ -165,8 +165,7 @@ function renderEnhance() {
     el.querySelector('.plus').textContent = (S.gear[s].broken?'파손 ':'') + '+' + S.gear[s].lv;
     const it = S.gear[s].item;
     const img = el.querySelector('img');
-    const art = ART[gearItemArtKey(it, s)];
-    if (art && img.getAttribute('src') !== art) img.src = art;
+    setArt(img, gearItemArtKey(it, s));
     for (let g = 1; g <= 4; g++) el.classList.toggle('g' + g, !!it && it.grade === g);
     el.classList.toggle('has-new', gearNewCount(s) > 0);
     el.setAttribute('aria-label', SLOT_KR[s] + ' +' + S.gear[s].lv + (it ? ', ' + gearItemName(it, s) : '') + (gearNewCount(s) ? ', 새 장비 있음' : ''));
@@ -213,10 +212,7 @@ function renderEnhance() {
     if (o.x) msg += '  ·  파괴되면 +1로 돌아가고 플러스권 추가 능력치도 사라집니다. 장비의 등급과 기본 능력치는 유지됩니다';
     document.getElementById('enh-chance').textContent = msg;
     document.getElementById('enh-cost').innerHTML =
-      '<img alt=""> 샘빛돌 ' + fmt(row.stone) + '  +  <img alt=""> 골드 ' + fmt(row.gold);
-    const imgsIn = document.querySelectorAll('#enh-cost img');
-    if (imgs.stone) imgsIn[0].src = ART.stone;
-    if (imgs.gold) imgsIn[1].src = ART.gold;
+      `<img ${artAttrs('stone')} alt=""> 샘빛돌 ${fmt(row.stone)}  +  <img ${artAttrs('gold')} alt=""> 골드 ${fmt(row.gold)}`;
     const short = [];
     if (S.stone < row.stone) short.push(`샘빛돌 ${fmt(row.stone-S.stone)}`);
     if (S.gold < row.gold) short.push(`골드 ${fmt(row.gold-S.gold)}`);
@@ -230,10 +226,9 @@ function partySlotHtml(id, locked) {
     return `<div class="party-slot empty"><div class="ph">동료 뽑기로 채우세요</div></div>`;
   }
   const h = HEROES[id]; const o = S.owned[id]||{star:1,shards:0};
-  const src = spriteFor(id)||'';
   const cs = heroCombatStats(id);
   return `<div class="party-slot${locked?' locked':''}" data-pid="${id}">
-    <img src="${src}" alt="${h.name}">
+    <img ${artAttrs(spriteKeyFor(id))} alt="${h.name}">
     <div class="cn">${h.name}</div>
     <div class="meta">${elementLabel(h.el)} · ${roleLabel(h.role)}</div>
     ${starRowHtml(o.star||1)}
@@ -319,14 +314,14 @@ function renderPartyPane() {
       const h = HEROES[id];
       const o = S.owned[id];
       if (!o) {
-        return `<div class="roster-card sil"><img src="${ART[id]||''}" alt=""><div class="cn">${h.name}</div>
+        return `<div class="roster-card sil"><img ${artAttrs(id)} alt=""><div class="cn">${h.name}</div>
           <div class="meta">미보유</div>${starRowHtml(0)}<div class="meta">실루엣</div></div>`;
       }
       const cs = heroCombatStats(id);
       const sk = equippedSkin(id);
       const inP = S.party.includes(id);
       return `<div class="roster-card${inP?' in':''}" data-rid="${id}">
-        <img src="${spriteFor(id)||''}" alt="${h.name}">
+        <img ${artAttrs(spriteKeyFor(id))} alt="${h.name}">
         <div class="cn">${h.name}</div>
         <div class="meta">${elementLabel(h.el)} · ${roleLabel(h.role)}${sk?' · '+sk.name:''}</div>
         ${starRowHtml(o.star||1)}
@@ -522,10 +517,10 @@ function renderSkinPanel() {
       const owned = ownsSkin(s.id);
       const on = S.skinEq[hero]===s.id;
       const cls = 'skin-chip'+(s.tier==='희귀'?' rare':'')+(s.tier==='한정'?' lim':'')+(owned?'':' locked')+(on?' on':'');
-      const st = owned ? (on ? '착용 중' : skinEffText(s)) : (s.star? '<img class="lock-ico" src="'+(ART.iconLock||'')+'" alt="">'+fmt(s.star)+'구슬' : '잠김');
+    const st = owned ? (on ? '착용 중' : skinEffText(s)) : (s.star? '<img class="lock-ico" '+artAttrs('iconLock')+' alt="">'+fmt(s.star)+'구슬' : '잠김');
       return `<button type="button" class="${cls}" data-skin="${s.id}"><div class="tier">${s.tier}</div><div class="sn">${s.name}</div><div class="st">${st}</div></button>`;
     }).join('');
-    return `<div class="skin-hero"><div class="sh-top"><img src="${ART[hero]||''}" alt="">
+    return `<div class="skin-hero"><div class="sh-top"><img ${artAttrs(hero)} alt="">
       <div><div class="sh-name">${HEROES[hero].name}</div>
       <div class="sh-eff">보유 효과: ${ownedEff||'기본 스킨만'}</div>
       <div class="sh-set${complete?' on':''}">${complete?'세트 완성 · ':'세트 '}${set.name} (${skinEffText(set)})</div></div></div>
@@ -544,7 +539,7 @@ function renderShopSkins() {
     const heroOwned = !!S.owned[s.hero];
     const hero = HEROES[s.hero].name;
     return `<div class="shop-skin${owned?' owned':''}">
-      <div class="swatch" style="background-image:url('${ART[s.hero]||''}'); ${s.tint?'filter:saturate(1.4) hue-rotate(10deg);':''}"></div>
+      <div class="swatch" style="${s.tint?'filter:saturate(1.4) hue-rotate(10deg);':''}"><img ${artAttrs(s.hero)} alt=""></div>
       <div class="info"><b>${hero} · ${s.tier} · ${s.name}</b>${heroOwned ? '' : '<span>동료 획득 시 구매 가능</span>'}<span>보유 효과 ${skinEffText(s)} · 착용하지 않아도 로로에게 적용됩니다.</span></div>
       <div class="buys">${owned ? '<div class="owned-lab">보유 중</div>' :
         '<button '+(!heroOwned?'disabled ':'')+'class="star" data-buyskin="'+s.id+'" data-pay="star">구슬 '+fmt(s.star)+'</button>'+
@@ -693,8 +688,7 @@ function startEnhanceFx(plan) {
   const ov = document.getElementById('enh-overlay');
   ov.className = 'show charge' + (high ? ' high' : '');
   const img = ov.querySelector('#enh-zoom img');
-  const art = ART[gearItemArtKey(S.gear[plan.slot].item, plan.slot)];
-  if (art) img.src = art;
+  setArt(img, gearItemArtKey(S.gear[plan.slot].item, plan.slot));
   ov.querySelector('#enh-zoom .plus').textContent = '+' + plan.beforeLv;
   document.getElementById('enh-gauge-i').style.width = '0%';
   document.getElementById('enh-hammer').classList.remove('hit');

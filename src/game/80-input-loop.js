@@ -169,18 +169,13 @@ function applyArt() {
   document.getElementById('battle-party-list').innerHTML = S.party.map(id => {
     const name = HEROES[id].name;
     return `<li>
-      <img src="${spriteFor(id)}" alt="">
+      <img ${artAttrs(spriteKeyFor(id))} alt="">
       <div class="health-name"><span>${name}</span><span class="health-value">100%</span></div>
       <meter min="0" max="100" value="100" aria-label="${name} 체력"></meter>
     </li>`;
   }).join('');
 
-  if (ART.avatar) document.getElementById('avatar').src = ART.avatar;
-  if (ART.gold) document.querySelector('#cur-gold img').src = ART.gold;
-  if (ART.stone) document.querySelector('#cur-stone img').src = ART.stone;
-  if (ART.star) document.querySelector('#cur-star img').src = ART.star;
-  document.querySelectorAll('img[data-art]').forEach(img => { if (ART[img.dataset.art]) img.src = ART[img.dataset.art]; });
-  if (ART.roro) document.querySelector('#enh-char img').src = ART.roro;
+  document.querySelectorAll('img[data-art]').forEach(img => setArt(img, img.dataset.art, false));
 }
 
 function loop(prev) {

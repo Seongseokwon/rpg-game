@@ -78,7 +78,7 @@ function renderSkills() {
     const locked = !s.learned && !meteor;
     const cls = 'sk-tile '+s.size+(locked?' locked':'')+(meteor?' meteor':'')+(s.kind==='ultimate'?' ultimate':'')+(s.kind==='signature'?' signature':'');
     return `<button type="button" class="${cls}" data-skid="${s.id}">
-      ${locked?'<img class="lock" src="'+(ART.iconLock||'')+'" alt="잠김">':''}
+      ${locked?'<img class="lock" '+artAttrs('iconLock')+' alt="잠김">':''}
       <div class="sk-kind">${s.kindKr}</div>
       <div class="sk-name">${s.name}</div>
       <div class="sk-meta">${s.learned ? ('Lv.'+s.level+' · '+s.cd+'초 · '+s.target) : ''}</div>
@@ -288,7 +288,7 @@ function showGachaResult(got) {
     return `<div class="${cls}"><div class="flip" style="animation-delay:${delay}s">
       <div class="back"></div>
       <div class="face">
-        <div class="art"><img src="${spriteFor(u.id)||''}" alt="${u.name}"></div>
+        <div class="art"><img ${artAttrs(spriteKeyFor(u.id))} alt="${u.name}"></div>
         <div class="cn">${u.name}</div>
         <div class="elr"><span class="el">${elementLabel(el, true)} · ${roleLabel(h.role || '')}</span><span class="rb">${RARE_KR[u.rare]}</span></div>
         ${starRowHtml(u.star)}
@@ -339,10 +339,8 @@ function openSummon() {
   const ov = document.getElementById('summon-overlay');
   const show = document.getElementById('summon-showcase');
   if (!show.childElementCount) {
-    const isWide = window.innerWidth >= 600;
     const img = document.createElement('img');
     img.className = 'summon-bg';
-    img.src = isWide ? ART.summonBgWide : ART.summonBgPortrait;
     img.alt = '';
     show.appendChild(img);
   }
@@ -357,9 +355,9 @@ function updateSummonBackground() {
   const show = document.getElementById('summon-showcase');
   const img = show.querySelector('.summon-bg');
   if (!img) return;
-  const src = window.innerWidth >= 600 ? ART.summonBgWide : ART.summonBgPortrait;
-  if (img.src !== src) img.src = src;
-  show.style.setProperty('--summon-image', `url("${src}")`);
+  setArt(img, window.innerWidth >= 600 ? 'summonBgWide' : 'summonBgPortrait');
+  if (img.hasAttribute('src')) show.style.setProperty('--summon-image', `url("${img.src}")`);
+  else show.style.removeProperty('--summon-image');
 }
 function closeSummon() {
   const res = document.getElementById('gacha-result');
@@ -422,8 +420,7 @@ function startStarUp(id) {
   const ov = document.getElementById('star-overlay');
   ov.className = 'show charge'+(starFx.ult?' ult':'');
   const img = document.getElementById('star-hero');
-  const src = spriteFor(id);
-  if (src && img) img.src = src;
+  setArt(img, spriteKeyFor(id));
   document.getElementById('star-name').textContent = HEROES[id].name + (starFx.ult?' 궁극 강화':' 성급 강화');
   document.getElementById('star-row-live').innerHTML = starRowHtml(from);
   document.getElementById('star-flare').className = '';

@@ -40,9 +40,6 @@ function spriteKeyFor(id) {
   }
   return id;
 }
-function spriteFor(id) {
-  return ART[spriteKeyFor(id)];
-}
 function ensureSkins() {
   if (!S.skins) S.skins = {};
   if (!S.skinEq) S.skinEq = {};
@@ -95,19 +92,87 @@ const SPRITE_FLIP = {
 
 const ART = window.__ART || {};
 const imgs = {};
-function loadImages() {
-  const keys = Object.keys(ART);
-  return Promise.all(keys.map(k => new Promise((res) => {
+const artRequests = new Map();
+const BATTLE_HUD_ART = ['avatar', 'gold', 'stone', 'star', 'navBattle', 'navEnhance',
+  'hudMail', 'hudRank', 'hudSettings', 'navTrain', 'navParty', 'navSkill', 'navShop'];
+
+function loadArt(key, priority = 'auto') {
+  if (!Object.hasOwn(ART, key)) return Promise.resolve();
+  if (artRequests.has(key)) return artRequests.get(key);
+  const request = new Promise(resolve => {
     const im = new Image();
-    im.onload = () => { imgs[k] = im; res(); };
-    im.onerror = () => { res(); };
-    im.src = ART[k];
-  })));
+    im.fetchPriority = priority;
+    im.onload = () => {
+      imgs[key] = im;
+      document.querySelectorAll(`img[data-art="${CSS.escape(key)}"]`).forEach(img => setArt(img, key));
+      if (key.startsWith('chest-idle-')) renderChest();
+      if (key === 'summonBgWide' || key === 'summonBgPortrait') updateSummonBackground();
+      resolve();
+    };
+    im.onerror = () => resolve();
+    im.src = ART[key];
+  });
+  artRequests.set(key, request);
+  return request;
+}
+
+function getArt(key) {
+  if (imgs[key]) return imgs[key];
+  if (!artRequests.has(key) && Object.hasOwn(ART, key)) loadArt(key);
+}
+
+function artAttrs(key) {
+  if (!Object.hasOwn(ART, key)) return '';
+  const src = getArt(key)?.src;
+  return `data-art="${key}"${src ? ' src="' + src + '"' : ''}`;
+}
+
+function setArt(img, key, eager = true) {
+  if (img.dataset.art !== key) img.dataset.art = key;
+  const src = (eager ? getArt(key) : imgs[key])?.src;
+  if (src) {
+    if (img.src !== src) img.src = src;
+  } else if (img.hasAttribute('src')) {
+    img.removeAttribute('src');
+  }
+}
+
+function initialArtKeys() {
+  const {stage, step, wave} = S;
+  const forest = EARLY_FOREST_STAGES[stage];
+  const boss = (step === 10 || step === 20) && wave === 3;
+  const bossType = boss ? (step === 10 && forest?.miniBoss?.type || bossTypeAt(stage, step)) : null;
+  const lineup = forest?.waves[wave - 1] || Object.keys(mixFor(stage));
+  const keys = [
+    backgroundArtKey(stage), ...S.party.map(spriteKeyFor),
+    ...(bossType ? [preferredMobArtKey({type:bossType, boss:true}), bossType] : []),
+    ...lineup, ...BATTLE_HUD_ART,
+  ];
+  return [...new Set(keys)].filter(key => Object.hasOwn(ART, key)).slice(0, 10);
+}
+
+async function loadInitialArt() {
+  // A stalled image should never leave the game unplayable.
+  let timer;
+  await Promise.race([
+    Promise.all(initialArtKeys().map(key => loadArt(key, 'high'))),
+    new Promise(resolve => { timer = setTimeout(resolve, 2500); }),
+  ]);
+  clearTimeout(timer);
+}
+
+async function loadBackgroundArt() {
+  const keys = [...new Set([...BATTLE_HUD_ART, ...Object.keys(ART)])].filter(key => !artRequests.has(key));
+  let next = 0;
+  await Promise.all(Array.from({length:4}, async () => {
+    while (next < keys.length) await loadArt(keys[next++], 'low');
+  }));
 }
 
 function uiIcon(key, fallback = '', size = '') {
-  const src = imgs[key]?.src;
-  return src ? `<img class="ui-icon${size ? ' ' + size : ''}" src="${src}" alt="">` : fallback;
+  if (!Object.hasOwn(ART, key)) return fallback;
+  return `<img class="ui-icon${size ? ' ' + size : ''}" ${artAttrs(key)} alt="">` +
+    (fallback ? `<span class="ui-icon-fallback" aria-hidden="true">${fallback}</span>` : '');
 }
 
 const ELEMENT_ART = { 빛:'el-light', 불:'el-fire', 얼음:'el-ice', 번개:'el-thunder' };

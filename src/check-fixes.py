@@ -168,6 +168,13 @@ def main() -> int:
         # The first five stages each load a location, and the new encounters use the regular campaign lifecycle.
         pg, errs = page("?test")
         pg.wait_for_function("imgs.bg && battle.mobs.length > 0")
+        pg.evaluate("""() => Promise.all([
+          'forest-bridge', 'forest-mushrooms', 'forest-stones', 'forest-gate',
+          'forest-acorn-imp', 'forest-creek-beetle', 'forest-leaf-spirit',
+          'forest-boss-stump', 'forest-boss-thorn', 'forest-deep', 'forest-roots',
+          'forest-clearing', 'forest-slime-elite', 'forest-mushroom-elite', 'forest-wolf-elite',
+          'forest-boss-slime', 'forest-boss-mushroom', 'forest-boss-wolf', 'bgMine',
+        ].map(key => loadArt(key)))""")
         forest = pg.evaluate("""() => {
           const waves = (stage, step, wave) => {
             __gs.go(stage, step, wave);
