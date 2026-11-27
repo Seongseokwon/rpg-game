@@ -88,10 +88,11 @@ function renderUI() {
 
 function renderBattleStatus() {
   const boss = battle.bossActive ? battle.mobs.find(m => m.boss) : null;
+  const clearing = battle.stageClear?.fromStage != null;
   const bossBanner = document.getElementById('boss-banner');
   const waveTag = document.getElementById('wave-tag');
   bossBanner.hidden = !boss;
-  waveTag.hidden = !!boss || battle.stageClear?.fromStage != null;
+  waveTag.hidden = !!boss || clearing;
   if (boss) {
     const sec = Math.max(0, Math.ceil(battle.bossTimer));
     document.getElementById('boss-name').textContent = mobArtKey(boss) === boss.type
@@ -126,7 +127,11 @@ function renderBattleStatus() {
   let goal = remaining ? `${bossType}까지 ${remaining}단계` : `${bossType} 도전`;
   let detail = '한 단계마다 웨이브가 세 번 이어집니다.';
   let mode = 'normal';
-  if (challengeReady) {
+  if (clearing) {
+    status = '스테이지 클리어';
+    goal = '다음 스테이지로 이동';
+    detail = '';
+  } else if (challengeReady) {
     mode = 'farm';
     status = '반복 사냥 중';
     goal = '보스 도전 준비';
