@@ -145,6 +145,7 @@ def main() -> int:
             order = pg.evaluate("""() => [...document.querySelectorAll('#nav button')]
               .filter(btn => btn.offsetWidth > 0).map(btn => btn.dataset.tab)""")
             check(order == ["train", "enhance", "battle", "party", "skill"], "390 battle is the center navigation button", order)
+            pg.locator('#nav [data-tab="battle"]').click()
             pg.locator("#btn-shop").click()
             check(pg.locator("#btn-shop").get_attribute("aria-current") == "page"
                   and pg.locator("#pane-shop").is_visible(), "390 shop opens from the HUD")
