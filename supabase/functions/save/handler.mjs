@@ -24,21 +24,25 @@ export function scoreSave(d) {
 // #67 B-1: the currency gain of the save that just landed against a save at least ECON_BASELINE_MS old (the
 // oldest kept one when none is that old), so frequent saves cannot stack allowances. Never throws; null when clean
 // or when there is nothing to compare. The save's own rows are read with the caller's token (RLS: own rows only).
-export async function economyFlag(env, auth, userId, data, nowIso, fetcher = fetch) {
+// #91: snapshots from before the last restore are another timeline (it may have spent what the restore brought
+// back), so only the restored save and later ones count. `linked` pays the link reward to non-guests only.
+export async function economyFlag(env, auth, userId, data, nowIso, fetcher = fetch, linked = false) {
   try {
     const now = Date.parse(nowIso);
     if (!Number.isFinite(now)) return null;
-    const base = `${env.url}/rest/v1/save_backups?user_id=eq.${userId}&select=data,server_saved_at&limit=1`;
-    const read = async query => {
-      const res = await fetcher(base + query, { headers: { apikey: env.anonKey, Authorization: auth } });
+    const get = async url => {
+      const res = await fetcher(url, { headers: { apikey: env.anonKey, Authorization: auth } });
       if (!res.ok) return null;
       const rows = await res.json();
       return Array.isArray(rows) && rows[0] ? rows[0] : null;
     };
+    const profile = await get(`${env.url}/rest/v1/profiles?user_id=eq.${userId}&select=restored_at`);
+    const since = profile && profile.restored_at ? `&server_saved_at=gte.${encodeURIComponent(profile.restored_at)}` : '';
+    const base = `${env.url}/rest/v1/save_backups?user_id=eq.${userId}&select=data,server_saved_at&limit=1`;
     const cutoff = new Date(now - ECON_BASELINE_MS).toISOString();
-    const row = await read(`&server_saved_at=lte.${encodeURIComponent(cutoff)}&order=server_saved_at.desc`) || await read('&order=server_saved_at.asc');
+    const row = await get(`${base}&server_saved_at=lte.${encodeURIComponent(cutoff)}${since}&order=server_saved_at.desc`) || await get(`${base}${since}&order=server_saved_at.asc`);
     if (!row || !row.data || typeof row.data !== 'object') return null;
-    const v = economyViolation(row.data, data, now - Date.parse(row.server_saved_at), now);
+    const v = economyViolation(row.data, data, now - Date.parse(row.server_saved_at), now, linked);
     return v ? ['economy_gain', v] : null;
   } catch { return null; }
 }
@@ -146,6 +150,38 @@ export async function handleSave(request, env, fetcher = fetch) {
       if (!removed.ok && removed.status !== 404) return reply({ error: 'storage_error' }, 502);
       return reply({ deleted: true });
     }
+    if (operation === 'backups') {
+      // #91: the latest 10 snapshots of this save format (older formats cannot be written back over a newer save).
+      if (request.method !== 'GET') return reply({ error: 'method_not_allowed' }, 405);
+      const saveVer = new URL(request.url).searchParams.get('save_ver');
+      if (!saveVer || !/^(0|[1-9]\d{0,8})$/.test(saveVer)) return reply({ error: 'invalid_save_version' }, 400);
+      const active = await rpc('is_game_session_active', { p_user_id: user.id, p_session_id: sessionId });
+      if (!active.ok) return reply({ error: 'storage_error' }, 502);
+      if (!await active.json()) return reply({ error: 'session_replaced' }, 409);
+      const result = await fetcher(`${env.url}/rest/v1/save_backups?user_id=eq.${user.id}&save_ver=eq.${saveVer}&select=id,data,server_saved_at&order=created_at.desc,id.desc&limit=10`, { headers: { apikey: env.anonKey, Authorization: auth } });
+      if (!result.ok) return reply({ error: 'storage_error' }, 502);
+      const rows = await result.json();
+      return reply({ backups: rows.map(({ id, data, server_saved_at }) => {
+        let power = null;
+        try { power = Math.round(powerV1(data)); } catch { /* an unreadable snapshot is listed without power */ }
+        return { id, saved_at: server_saved_at, stage: data?.stage ?? null, step: data?.step ?? null, power: Number.isFinite(power) ? power : null };
+      }) });
+    }
+    if (operation === 'restore') {
+      if (request.method !== 'POST') return reply({ error: 'method_not_allowed' }, 405);
+      const bytes = await request.arrayBuffer();
+      if (bytes.byteLength > 1024) return reply({ error: 'invalid_request' }, 400);
+      let body;
+      try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return reply({ error: 'invalid_json' }, 400); }
+      if (!body || !Number.isSafeInteger(body.backup_id) || body.backup_id <= 0 || !Number.isSafeInteger(body.base_revision) || body.base_revision < 0) return reply({ error: 'invalid_request' }, 400);
+      const result = await rpc('restore_game_save', { p_user_id: user.id, p_session_id: sessionId, p_backup_id: body.backup_id, p_base_revision: body.base_revision });
+      if (!result.ok) return reply({ error: 'storage_error' }, 502);
+      const outcome = await result.json();
+      if (outcome.error === 'backup_not_found') return reply(outcome, 404);
+      if (outcome.error === 'rate_limited') return reply(outcome, 429);   // #92 applies to restores too
+      // The snapshot came from the server's own history, so no currency bound or ranking runs on this write.
+      return reply(outcome, outcome.conflict || outcome.error === 'session_replaced' ? 409 : 200);
+    }
     if (operation !== null) return reply({ error: 'invalid_request' }, 400);
     if (request.method === 'GET') {
       const active = await rpc('is_game_session_active', {p_user_id:user.id, p_session_id:sessionId});
@@ -173,7 +209,7 @@ export async function handleSave(request, env, fetcher = fetch) {
     const outcome = await result.json();
     if (!outcome.conflict && !outcome.error) {
       // Ranking and cheat flags are best effort: a failure here must never fail the save that already landed.
-      const econ = await economyFlag(env, auth, user.id, body.data, outcome.server_time || new Date().toISOString(), fetcher);
+      const econ = await economyFlag(env, auth, user.id, body.data, outcome.server_time || new Date().toISOString(), fetcher, user.is_anonymous !== true);
       if (econ) await rpc('record_cheat_flag', { p_user_id: user.id, p_rule: econ[0], p_detail: econ[1] }).catch(() => {});
       const score = user.is_anonymous !== true && scoreSave(body.data);
       const flag = score && (score.flag || econ);

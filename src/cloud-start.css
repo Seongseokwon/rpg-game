@@ -37,8 +37,8 @@
 @media (prefers-reduced-motion: reduce) { #cloud-start.cloud-restoring #cloud-start-status { animation: none; } }
 /* Sits under the nameplate: an absolute badge in the top-right covered the HUD buttons. */
 #cloud-state { display: block; width: fit-content; max-width: 100%; margin-top: 3px; text-align: left; word-break: keep-all; color: #d5dfd1; font: inherit; font-size: 10px; line-height: 1.4; border: 0; background: #173323; border-radius: 5px; padding: 1px 5px; cursor: pointer; }
-#cloud-conflict { margin: auto; width: min(90vw, 390px); border: 1px solid #c9a36a; border-radius: 18px; background: #f4e8ce; color: #402d18; padding: 18px; box-shadow: 0 12px 36px #0009; }
-#cloud-conflict::backdrop { background: #07110cc9; }
+#cloud-conflict, #cloud-restore-confirm { margin: auto; width: min(90vw, 390px); border: 1px solid #c9a36a; border-radius: 18px; background: #f4e8ce; color: #402d18; padding: 18px; box-shadow: 0 12px 36px #0009; }
+#cloud-conflict::backdrop, #cloud-restore-confirm::backdrop { background: #07110cc9; }
 .cloud-conflict-card h2 { font-size: 20px; margin-bottom: 8px; }
 .cloud-conflict-card p { font-size: 13px; line-height: 1.5; margin-bottom: 10px; }
 .cloud-conflict-card button { display: block; width: 100%; min-height: 44px; margin-top: 8px; border: 1px solid #a27d44; border-radius: 9px; background: #f7d58d; color: #402d18; font: inherit; cursor: pointer; }
@@ -48,6 +48,16 @@
 #cloud-account button[hidden] { display: none; }
 #cloud-account input { display: block; width: 100%; min-height: 42px; margin-top: 5px; padding: 0 10px; border: 1px solid #b08a52; border-radius: 8px; background: #fffdf6; color: #3f2a12; font: inherit; font-size: 16px; }
 #cloud-link-form[hidden] { display: none; }
+#cloud-history-box[hidden] { display: none; }
+#cloud-history-list { list-style: none; margin: 4px 0 0; padding: 0; }
+#cloud-history-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid #e3d2ad; font-size: 12px; color: #4a3218; }
+#cloud-history-list span { flex: 1; word-break: keep-all; }
+#cloud-account #cloud-history-list button { width: auto; min-width: 56px; margin: 0; }
+#link-banner { position: absolute; left: 10px; right: 10px; top: 46px; z-index: 7; display: flex; gap: 6px; align-items: stretch; }
+#link-banner[hidden], #phone.settings-open #link-banner { display: none; }
+#link-banner button { border: 1px solid #c9a36a; border-radius: 12px; background: #f4e8ce; color: #402d18; font: inherit; cursor: pointer; box-shadow: 0 6px 18px #0008; }
+#link-banner-go { flex: 1; min-height: 48px; padding: 6px 12px; font-size: 13px; line-height: 1.4; text-align: left; word-break: keep-all; }
+#link-banner-close { width: 48px; font-size: 20px; }
 #cloud-account #cloud-delete { background: transparent; border-color: #c9a6a0; color: #8a3a2a; }
 #cloud-delete-confirm { margin-top: 6px; padding: 8px; border: 1px solid #d79a8a; border-radius: 9px; background: #fff1ea; }
 #cloud-delete-confirm[hidden] { display: none; }

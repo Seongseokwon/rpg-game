@@ -145,7 +145,38 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     for (const k of [key, metaKey, sentKey]) storage.removeItem(k);
     return true;
   }
-  return { stage, pending, activate, deleteAccount, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, setNickname, revision: () => meta.revision };
+  // #91: the latest 10 server snapshots of this save format, newest first: [{ id, saved_at, stage, step, power }].
+  async function backups(saveVer) {
+    if (!Number.isSafeInteger(saveVer) || saveVer < 0) throw new TypeError('invalid_save_version');
+    const r = await fetcher(`${endpoint}?operation=backups&save_ver=${saveVer}`, { headers: await headers() });
+    if (r.status === 409) throw new Error('session_replaced');
+    if (!r.ok) throw new Error(`cloud_backups_${r.status}`);
+    const result = await r.json();
+    if (!Array.isArray(result.backups)) throw new Error('invalid_backups_response');
+    return result.backups;
+  }
+  // #91: the server writes the snapshot over the save at our revision; the replaced progress becomes a snapshot.
+  // Resolves the restored save data; the caller replaces the local copy and reloads.
+  async function restore(backupId) {
+    if (pending()) throw new Error('pending_save_exists');
+    const body = JSON.stringify({ backup_id: backupId, base_revision: meta.revision });
+    let r = await fetcher(`${endpoint}?operation=restore`, { method: 'POST', headers: await headers(), body });
+    if (r.status === 429) {
+      // #92: the restore usually follows the upload of current progress within the save interval; wait it out once.
+      const limited = await r.json().catch(() => ({}));
+      const ms = Number(limited.retry_after_ms);
+      await wait(Number.isFinite(ms) && ms >= 0 ? Math.min(ms, SAVE_MIN_INTERVAL_MS) : SAVE_MIN_INTERVAL_MS);
+      r = await fetcher(`${endpoint}?operation=restore`, { method: 'POST', headers: await headers(), body });
+    }
+    const result = await r.json().catch(() => ({}));
+    if (r.status === 409) throw new Error(result.error === 'session_replaced' ? 'session_replaced' : 'conflict');
+    if (!r.ok) throw new Error(`cloud_restore_${r.status}`);
+    if (!Number.isSafeInteger(result.revision) || result.revision <= meta.revision || !result.data || typeof result.data !== 'object') throw new Error('invalid_server_revision');
+    meta.revision = result.revision;
+    saveMeta();
+    return result.data;
+  }
+  return { stage, pending, activate, deleteAccount, backups, restore, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, setNickname, revision: () => meta.revision };
 }
 
 function sameJson(a, b) {

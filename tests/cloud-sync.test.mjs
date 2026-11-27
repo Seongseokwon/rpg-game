@@ -220,3 +220,37 @@ test('#92: the save interval in src/rules.js matches the database function and s
   const debounce = Number(runtime.match(/function schedule\(\) \{ clearTimeout\(timer\); timer = setTimeout\(flush, (\d+)\)/)[1]);
   assert.ok(SAVE_MIN_INTERVAL_MS < debounce, `debounce ${debounce} ms`);
 });
+test('#91: restore sends our revision, adopts the new one and refuses while a snapshot is queued', async () => {
+  const sent = [];
+  const { sync } = setup(async (url, opts = {}) => {
+    sent.push([url, opts.body && JSON.parse(opts.body)]);
+    if (url.includes('operation=backups')) return Response.json({ backups:[{ id:7, saved_at:'2026-11-28T00:00:00Z', stage:9, step:4, power:1234 }] });
+    if (url.includes('operation=restore')) return Response.json({ revision:4, data:{ ver:4, gold:5 } });
+    return Response.json({ revision:3 });
+  });
+  assert.equal((await sync.backups(SAVE_VER))[0].id, 7);
+  assert.ok(sent[0][0].endsWith(`operation=backups&save_ver=${SAVE_VER}`));
+  sync.stage({ ver:4, gold:20 });
+  await assert.rejects(sync.restore(7), /pending_save_exists/);
+  await sync.flush();
+  assert.deepEqual(await sync.restore(7), { ver:4, gold:5 });
+  assert.deepEqual(sent.at(-1)[1], { backup_id:7, base_revision:3 });
+  assert.equal(sync.revision(), 4);
+});
+test('#91: a restore right after an upload waits out the #92 save interval once', async () => {
+  const waits = [];
+  const replies = [Response.json({ error:'rate_limited', retry_after_ms:900 }, { status:429 }), Response.json({ revision:1, data:{ ver:4, gold:5 } })];
+  const map = new Map();
+  const storage = { getItem: k => map.get(k) ?? null, setItem: (k,v) => map.set(k,v), removeItem: k => map.delete(k) };
+  const sync = createCloudSync({ endpoint:'https://example.test/save', apiKey:'public', accountId:'user-a', accessToken:async () => 'token', storage, fetcher: async () => replies.shift(), wait: async ms => { waits.push(ms); } });
+  assert.deepEqual(await sync.restore(7), { ver:4, gold:5 });
+  assert.deepEqual(waits, [900]);
+  assert.equal(sync.revision(), 1);
+});
+test('#91: a restore refused by the server keeps the revision', async () => {
+  for (const [body, message] of [[{ error:'session_replaced' }, /session_replaced/], [{ conflict:true, revision:9 }, /conflict/]]) {
+    const { sync } = setup(async () => Response.json(body, { status:409 }));
+    await assert.rejects(sync.restore(7), message);
+    assert.equal(sync.revision(), 0);
+  }
+});

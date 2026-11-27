@@ -150,13 +150,26 @@ function mailRewardArtKey(reward) {
   return reward.typ;
 }
 
-function makeSeedMails(now) {
-  now = now || gameNow();
-  return MAIL_SEED.map(m => ({
+function mailFrom(m, now) {
+  return {
     id: m.id, title: m.title, sender: m.sender, message: m.message,
     rewards: m.rewards.map(r => ({ ...r })),
     createdAt: now, expireAt: now + m.days*MAIL_DAY, claimed: false
-  }));
+  };
+}
+
+function makeSeedMails(now) {
+  now = now || gameNow();
+  return MAIL_SEED.map(m => mailFrom(m, now));
+}
+
+// #91: the link reward, once per save; linkGiven keeps an expired or claimed mail from being sent again.
+function grantLinkMail() {
+  ensureMail();
+  if (S.mail.linkGiven) return false;
+  S.mail.items.push(mailFrom(LINK_MAIL, gameNow()));
+  S.mail.linkGiven = true;
+  return true;
 }
 
 function ensureMail() {

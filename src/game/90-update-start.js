@@ -204,6 +204,7 @@ function initializeStoredGame() {
   load();
   ensureSkins();
   ensureMail();
+  if (window.__cloudLinked) grantLinkMail();   // set by the cloud runtime for non-guest accounts
   applyTestWealth(false);
 }
 async function startGame() {
@@ -211,7 +212,8 @@ async function startGame() {
   initializeStoredGame();
   await loadInitialArt();
   if (window.__startGate) window.__persistGame = save;
-  window.__haltGameSaves = () => { savesHalted = true; };
+  window.__haltGameSaves = (halt = true) => { savesHalted = halt; };
+  window.__grantLinkMail = () => { if (grantLinkMail()) { save(); renderMailBadge(); } };
   applyArt();
   bind();
   setTab('battle');
