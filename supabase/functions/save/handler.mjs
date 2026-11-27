@@ -51,8 +51,8 @@ export function validGameData(d) {
   if ('gear' in d) {
     if (!isObj(d.gear)) return false;
     for (const s of SLOTS) if (s in d.gear && !(isObj(d.gear[s]) && isInt(d.gear[s].lv, 0, 25))) return false;
-    // #33: an equipped item is null (starter piece) or a known grade and item level; it feeds the ranked power.
-    for (const s of SLOTS) if (isObj(d.gear[s]) && d.gear[s].item != null && !validGearItem(d.gear[s].item)) return false;
+    // Equipped item grade, level and weapon quality feed ranked power.
+    for (const s of SLOTS) if (isObj(d.gear[s]) && d.gear[s].item != null && !validGearItem(d.gear[s].item, s)) return false;
   }
   if ('bag' in d && !(Array.isArray(d.bag) && d.bag.length <= GEAR_BAG_MAX && d.bag.every(it => validGearItem(it) && SLOTS.includes(it.slot)))) return false;
   if ('owned' in d) {

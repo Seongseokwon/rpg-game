@@ -1,13 +1,26 @@
 /* ===== gear drops (#33) =====
- * Items carry a grade and an item level; enhancement stays on the slot (rules.js gearStatOf adds the item's base).
+ * Items carry a grade and level, and weapons also roll a quality. Enhancement stays on the slot.
  * The odds dialog reads these tables, so the shown numbers match the code. */
 // Salvage: stone per item, gold per item level.
 const GEAR_DROP_KR = { normal: '일반 몬스터', elite: '엘리트', mini: '중간 보스', stage: '스테이지 보스', king: '왕슬라임' };
 let gearBagSlot = null;   // slot shown in the bag dialog
 
-function gearItemName(it) { return GEAR_GRADES[it.grade].name + ' ' + SLOT_KR[it.slot] + ' Lv.' + it.ilv; }
-function itemStat(it) { return it ? gearItemStat(it.slot, it.grade, it.ilv) : 0; }
-function equippedItem(slot) { const it = S.gear[slot].item; return it ? { slot, grade: it.grade, ilv: it.ilv } : null; }
+function gearItemName(it, slot = it.slot) {
+  const quality = slot === 'weapon' ? ' ' + (WEAPON_QUALITIES[it.quality] ?? WEAPON_QUALITIES[1]).name : '';
+  return GEAR_GRADES[it.grade].name + quality + ' ' + SLOT_KR[slot] + ' Lv.' + it.ilv;
+}
+function gearItemArtKey(it, slot = it?.slot) {
+  if (it && slot === 'weapon') {
+    const key = `weapon-g${it.grade}-q${it.quality ?? 1}`;
+    if (ART[key]) return key;
+  }
+  return slot;
+}
+function gearItemFields({ grade, ilv, quality }) {
+  return quality === undefined ? { grade, ilv } : { grade, ilv, quality };
+}
+function itemStat(it) { return it ? gearItemStat(it.slot, it.grade, it.ilv, it.quality) : 0; }
+function equippedItem(slot) { const it = S.gear[slot].item; return it ? { slot, ...gearItemFields(it) } : null; }
 function bagFull() { return S.bag.length >= GEAR_BAG_MAX; }
 
 // Repairs gear fields on load: unknown or malformed items are dropped, never guessed.
@@ -25,7 +38,7 @@ function ensureGear() {
   S.gearSeq = seq;
   for (const s of SLOTS) {
     const it = S.gear[s].item;
-    S.gear[s].item = validGearItem(it) ? { grade: it.grade, ilv: it.ilv } : null;
+    S.gear[s].item = validGearItem(it, s) ? gearItemFields(it) : null;
   }
   S.gearDropPity = Math.max(0, Math.min(GEAR_PITY, Math.floor(+S.gearDropPity) || 0));
   const o = S.gearOpt && typeof S.gearOpt === 'object' ? S.gearOpt : {};
@@ -35,10 +48,10 @@ function ensureGear() {
 // Pure: grade for a uniform roll u in [0,1) from a percent table, restricted to grades >= lo.
 function gearGradeFrom(odds, lo, u) {
   let total = 0;
-  for (let g = lo; g <= 4; g++) total += odds[g - 1];
+  for (let g = lo; g <= odds.length; g++) total += odds[g - 1];
   let acc = 0;
-  for (let g = lo; g <= 4; g++) { acc += odds[g - 1] / total; if (u < acc) return g; }
-  return 4;
+  for (let g = lo; g <= odds.length; g++) { acc += odds[g - 1]; if (u < acc / total) return g; }
+  return odds.length;
 }
 function rollGearGrade(table, minGrade, u = Math.random()) {
   let lo = minGrade || 1;
@@ -48,7 +61,9 @@ function rollGearGrade(table, minGrade, u = Math.random()) {
   return grade;
 }
 function rollGearItem(table, stage, minGrade) {
-  return { slot: SLOTS[Math.floor(Math.random() * SLOTS.length)], grade: rollGearGrade(table, minGrade), ilv: Math.max(1, Math.min(GEAR_ILV_MAX, stage)) };
+  const item = { slot: SLOTS[Math.floor(Math.random() * SLOTS.length)], grade: rollGearGrade(table, minGrade), ilv: Math.max(1, Math.min(GEAR_ILV_MAX, stage)) };
+  if (item.slot === 'weapon') item.quality = gearGradeFrom(WEAPON_QUALITY_ODDS, 1, Math.random());
+  return item;
 }
 // One kill drops at most one item. The first kill of a region's king slime always drops rare or better.
 function rollKillDrop(kind, stage, kingFirst) {
@@ -80,7 +95,7 @@ function rollIdleGear(hours, stage, step) {
 const salvageReward = salvageRewardOf;
 function addSalvage(sum, it) { const r = salvageReward(it); sum.gold += r.gold; sum.stone += r.stone; return sum; }
 function bagPush(it, isNew) {
-  const item = { uid: ++S.gearSeq, slot: it.slot, grade: it.grade, ilv: it.ilv, locked: false, isNew: !!isNew };
+  const item = { uid: ++S.gearSeq, slot: it.slot, ...gearItemFields(it), locked: false, isNew: !!isNew };
   S.bag.push(item);
   return item;
 }
@@ -90,7 +105,7 @@ function mailGear(it) {
   S.mail.items.push({
     id: 'gear-' + (++S.gearSeq), title: '장비 보관', sender: '장비 가방',
     message: '가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.',
-    rewards: [{ typ: 'gear', item: { slot: it.slot, grade: it.grade, ilv: it.ilv } }],
+    rewards: [{ typ: 'gear', item: { slot: it.slot, ...gearItemFields(it) } }],
     createdAt: now, expireAt: now + GEAR_MAIL_DAYS * MAIL_DAY, claimed: false,
   });
 }
@@ -101,7 +116,7 @@ function storeGear(drop) {
   let it = drop, isNew = true;
   if (S.gearOpt.autoEquip && itemStat(drop) > itemStat(equippedItem(drop.slot))) {
     const old = equippedItem(drop.slot);
-    S.gear[drop.slot].item = { grade: drop.grade, ilv: drop.ilv };
+    S.gear[drop.slot].item = gearItemFields(drop);
     res.equipped = true;
     if (!old) return res;
     it = old; isNew = false;
@@ -145,7 +160,7 @@ function gearNote(drop, res) {
   const el = document.createElement('div');
   el.className = 'gear-note g' + drop.grade;
   const tail = res.equipped ? '자동 장착' : res.salvaged ? '분해됨' : res.mailed ? '우편 보관' : '획득';
-  el.innerHTML = `<img src="${ART[drop.slot] || ''}" alt=""><span>${gearItemName(drop)}</span><b>${tail}</b>`;
+  el.innerHTML = `<img src="${ART[gearItemArtKey(drop)] || ''}" alt=""><span>${gearItemName(drop)}</span><b>${tail}</b>`;
   box.appendChild(el);
   while (box.childElementCount > 3) box.firstElementChild.remove();
   setTimeout(() => el.classList.add('out'), drop.grade >= 3 ? 3600 : 2200);
@@ -157,7 +172,7 @@ function equipFromBag(uid) {
   if (i < 0) return false;
   const it = S.bag[i];
   const old = equippedItem(it.slot);
-  S.gear[it.slot].item = { grade: it.grade, ilv: it.ilv };
+  S.gear[it.slot].item = gearItemFields(it);
   S.bag.splice(i, 1);
   if (old) bagPush(old, false);
   save(); renderUI(); renderGearBag();
@@ -194,9 +209,12 @@ function salvageOne(uid) { const it = S.bag.find(x => x.uid === uid); return it 
 function salvageUpTo(maxGrade) { return salvageItems(S.bag.filter(it => it.grade <= maxGrade && !it.locked)); }
 function gearNewCount(slot) { return S.bag.filter(it => it.isNew && (!slot || it.slot === slot)).length; }
 
+function fmtGearItemStat(slot, v) {
+  return slot === 'weapon' ? String(Math.round(v * 100) / 100) : fmtSlotStat(slot, v);
+}
 function fmtGearDelta(slot, d) {
   if (Math.abs(d) < 1e-9) return '<span class="gd same">같음</span>';
-  return `<span class="gd ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${fmtSlotStat(slot, Math.abs(d))}</span>`;
+  return `<span class="gd ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${fmtGearItemStat(slot, Math.abs(d))}</span>`;
 }
 function gearCardHtml(it, equipped) {
   const stat = itemStat(it);
@@ -205,8 +223,8 @@ function gearCardHtml(it, equipped) {
     ? `<button type="button" data-unequip="${it.slot}">해제</button>`
     : `<button type="button" class="eq" data-equip="${it.uid}">장착</button><button type="button" data-lock="${it.uid}" aria-pressed="${it.locked}">${it.locked ? '잠금 해제' : '잠금'}</button><button type="button" data-salvage="${it.uid}"${it.locked ? ' disabled' : ''}>분해</button>`;
   return `<li class="gear-card g${it.grade}${equipped ? ' worn' : ''}">
-    <span class="gico"><img src="${ART[it.slot] || ''}" alt="">${it.isNew && !equipped ? '<i class="gnew">NEW</i>' : ''}${it.locked ? '<i class="glock" aria-label="잠김"></i>' : ''}</span>
-    <span class="ginfo"><b>${equipped ? '장착 중 · ' : ''}${gearItemName(it)}</b><small>${SLOT_STAT_KR[it.slot]} +${fmtSlotStat(it.slot, stat)} ${equipped ? '' : fmtGearDelta(it.slot, d)}</small></span>
+    <span class="gico"><img src="${ART[gearItemArtKey(it)] || ''}" alt="">${it.isNew && !equipped ? '<i class="gnew">NEW</i>' : ''}${it.locked ? '<i class="glock" aria-label="잠김"></i>' : ''}</span>
+    <span class="ginfo"><b>${equipped ? '장착 중 · ' : ''}${gearItemName(it)}</b><small>${SLOT_STAT_KR[it.slot]} +${fmtGearItemStat(it.slot, stat)} ${equipped ? '' : fmtGearDelta(it.slot, d)}</small></span>
     <span class="gbtn">${btns}</span>
   </li>`;
 }
@@ -260,6 +278,11 @@ function gearOddsHtml() {
     + Object.keys(GEAR_DROP).map(k => `<tr><td>${GEAR_DROP_KR[k]}</td><td>${k === 'king' ? '첫 처치 100% (희귀 이상), 이후 ' + pc(GEAR_DROP[k] * 100) : pc(GEAR_DROP[k] * 100)}</td></tr>`).join('')
     + `</tbody></table><table class="odds"><thead><tr><th>등급</th><th>일반·엘리트</th><th>보스</th><th>능력치</th></tr></thead><tbody>`
     + [1, 2, 3, 4].map(n => `<tr><td>${g(n)}</td><td>${pc(GEAR_GRADE_ODDS.field[n - 1])}</td><td>${pc(GEAR_GRADE_ODDS.boss[n - 1])}</td><td>×${GEAR_GRADES[n].mul}</td></tr>`).join('')
+    + `</tbody></table><table class="odds"><thead><tr><th>무기 품질</th><th>등급 확정 후 확률</th><th>무기 공격력</th></tr></thead><tbody>`
+    + WEAPON_QUALITY_ODDS.map((odds, i) => {
+      const { name, mul } = WEAPON_QUALITIES[i + 1];
+      return `<tr><td>${name}</td><td>${pc(odds)}</td><td>×${mul}</td></tr>`;
+    }).join('')
     + `</tbody></table><ul class="odds-notes"><li>부위는 여섯 부위 중 하나가 같은 확률로 정해집니다.</li><li>영웅 이상이 아닌 장비가 ${GEAR_PITY}번 이어지면 다음 장비는 영웅 이상입니다.</li><li>자리 비움 보상과 방치 상자에서는 일반·엘리트 확률의 ${GEAR_OFFLINE_RATE * 100}%로 떨어지고, 2배 받기는 장비 개수에 적용되지 않습니다.</li><li>장비 레벨은 떨어진 스테이지 번호입니다. 강화 단계는 부위에 남아 장비를 바꿔도 그대로입니다.</li></ul>`;
 }
 

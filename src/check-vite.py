@@ -53,7 +53,7 @@ with sync_playwright() as p:
  assert not writes, 'periodic local save triggered a cloud write'
  page.evaluate("window.dispatchEvent(new Event('pagehide'))")
  page.wait_for_function('document.getElementById("cloud-state").textContent === "클라우드 저장됨"',timeout=5000)
- assert writes and writes[0]['data']['ver'] == 4
+ assert writes and writes[0]['data']['ver'] == 5
  assert writes[0]['base_revision'] == 0
  previous_writes = len(writes)
  page.evaluate('window.__persistGame()')

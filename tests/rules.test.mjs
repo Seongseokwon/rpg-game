@@ -105,6 +105,20 @@ test('#33: the item adds on top of the slot enhancement and survives a broken sl
   assert.equal(R.gearStatOf(s, 'weapon'), 0, 'an unknown grade counts as the starter piece');
 });
 
+test('weapon quality multiplies only the item base stat, with legacy weapons at 1x', () => {
+  const s = fresh(30);
+  s.gear.weapon.lv = 12;
+  const enhancement = R.gearStatOf(s, 'weapon');
+  const item = { grade: 2, ilv: 15 };
+  s.gear.weapon.item = item;
+  const base = R.gearItemStat('weapon', 2, 15);
+  assert.equal(R.gearStatOf(s, 'weapon'), enhancement + base);
+  for (const [i, mul] of [1, 1.02, 1.04, 1.06].entries()) {
+    s.gear.weapon.item = { ...item, quality: i + 1 };
+    assert.equal(R.gearStatOf(s, 'weapon'), enhancement + base * mul);
+  }
+});
+
 test('#33: saves without items keep their exact stats', () => {
   const s = fresh(40);
   s.gear.weapon.lv = 12;
@@ -125,5 +139,6 @@ test('#33: the cheat ceiling covers maxed gear with level-60 legend items', () =
   const s = fresh(1000);
   s.job = 2; s.branch = 'light';
   for (const k of R.SLOTS) Object.assign(s.gear[k], { lv: 25, extra: 0.5 * R.slotStat(k, 25), item: { grade: 4, ilv: R.GEAR_ILV_MAX } });
+  s.gear.weapon.item.quality = 4;
   assert.ok(R.powerV1(s) < R.powerCeiling());
 });

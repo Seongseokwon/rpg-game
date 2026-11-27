@@ -152,14 +152,17 @@ function renderEnhance() {
     el.classList.toggle('broken', S.gear[s].broken);
     el.querySelector('.plus').textContent = (S.gear[s].broken?'파손 ':'') + '+' + S.gear[s].lv;
     const it = S.gear[s].item;
+    const img = el.querySelector('img');
+    const art = ART[gearItemArtKey(it, s)];
+    if (art && img.getAttribute('src') !== art) img.src = art;
     for (let g = 1; g <= 4; g++) el.classList.toggle('g' + g, !!it && it.grade === g);
     el.classList.toggle('has-new', gearNewCount(s) > 0);
-    el.setAttribute('aria-label', SLOT_KR[s] + ' +' + S.gear[s].lv + (it ? ', ' + GEAR_GRADES[it.grade].name + ' 장비 Lv.' + it.ilv : '') + (gearNewCount(s) ? ', 새 장비 있음' : ''));
+    el.setAttribute('aria-label', SLOT_KR[s] + ' +' + S.gear[s].lv + (it ? ', ' + gearItemName(it, s) : '') + (gearNewCount(s) ? ', 새 장비 있음' : ''));
   }
   const worn = equippedItem(S.selSlot);
   document.getElementById('enh-item-name').textContent = worn ? gearItemName(worn) : '무광의 기본 ' + SLOT_KR[S.selSlot];
   document.getElementById('enh-item-name').className = worn ? 'g' + worn.grade : '';
-  document.getElementById('enh-item-stat').textContent = worn ? SLOT_STAT_KR[S.selSlot] + ' +' + fmtSlotStat(S.selSlot, itemStat(worn)) + ' (강화와 별도)' : '사냥하면 장비가 떨어집니다';
+  document.getElementById('enh-item-stat').textContent = worn ? SLOT_STAT_KR[S.selSlot] + ' +' + fmtGearItemStat(S.selSlot, itemStat(worn)) + ' (강화와 별도)' : '사냥하면 장비가 떨어집니다';
   const bagBtn = document.getElementById('btn-gear-bag');
   bagBtn.querySelector('span').textContent = '장비 가방 ' + S.bag.length + '/' + GEAR_BAG_MAX;
   bagBtn.classList.toggle('dot', gearNewCount() > 0);
@@ -673,7 +676,8 @@ function startEnhanceFx(plan) {
   const ov = document.getElementById('enh-overlay');
   ov.className = 'show charge' + (high ? ' high' : '');
   const img = ov.querySelector('#enh-zoom img');
-  if (ART[plan.slot]) img.src = ART[plan.slot];
+  const art = ART[gearItemArtKey(S.gear[plan.slot].item, plan.slot)];
+  if (art) img.src = art;
   ov.querySelector('#enh-zoom .plus').textContent = '+' + plan.beforeLv;
   document.getElementById('enh-gauge-i').style.width = '0%';
   document.getElementById('enh-hammer').classList.remove('hit');

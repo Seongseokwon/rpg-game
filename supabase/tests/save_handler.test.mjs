@@ -110,6 +110,21 @@ test('#33: equipped items and the gear bag are bounds checked', async () => {
   }
 });
 
+test('cloud saves validate weapon quality for equipped and bag items', async () => {
+  const m = mock();
+  const req = data => post({ base_revision:0, save_ver:5, data:{ ver:5, ...data } });
+  const item = { grade:4, ilv:20, quality:4 };
+  const weapon = { lv:3, item };
+  const bagItem = { ...item, slot:'weapon', uid:1 };
+  assert.equal((await handleSave(req({ gear:{ weapon }, bag:[bagItem] }), env, m.fetcher)).status, 200);
+  for (const quality of [0, 5, 1.5, '4', null]) {
+    assert.equal((await handleSave(req({ gear:{ weapon:{ lv:3, item:{ ...item, quality } } } }), env, m.fetcher)).status, 422);
+    assert.equal((await handleSave(req({ bag:[{ ...bagItem, quality }] }), env, m.fetcher)).status, 422);
+  }
+  assert.equal((await handleSave(req({ gear:{ helm:weapon } }), env, m.fetcher)).status, 422);
+  assert.equal((await handleSave(req({ bag:[{ ...bagItem, slot:'helm' }] }), env, m.fetcher)).status, 422);
+});
+
 // --- leaderboard (#34) ---
 const save = (extra = {}) => ({ ver:4, level:40, job:0, branch:null, skins:{}, stage:12, step:3, highest:{ stage:12, step:2 },
   party:['roro','tani'], owned:{ roro:{ star:1 }, tani:{ star:3 } }, train:{ atk:20, hp:0, crit:0, cdmg:0, aspd:0 },

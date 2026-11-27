@@ -184,6 +184,7 @@ const SAVE_MIGRATIONS = {
   1: data => data,
   2: data => data,
   3: data => data,
+  4: data => data, // weapons without a quality use the original stat and show as low quality.
 };
 function migrateSave(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('invalid save');

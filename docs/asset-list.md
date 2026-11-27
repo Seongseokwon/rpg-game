@@ -77,6 +77,7 @@ art/
 | 장비 등급 | 1 일반 ×1.0 · 2 희귀 ×1.5 · 3 영웅 ×2.0 · 4 전설 ×2.6 | `src/rules.js` `GEAR_GRADES` |
 | 장비 분해 보상 | 등급 4개 | `src/rules.js` `GEAR_SALVAGE` |
 | 장비 드롭 등급 확률 | 필드 70/24/5.5/0.5, 보스 40/40/16/4 | `src/game-data.js` `GEAR_GRADE_ODDS` |
+| 무기 품질 | 등급 확정 후 하급 55% · 중급 30% · 상급 12% · 최상급 3%. 무기 기본 공격력 ×1.00 · ×1.02 · ×1.04 · ×1.06 | `src/game-data.js` `WEAPON_QUALITY_ODDS`, `src/rules.js` `WEAPON_QUALITIES` |
 | 장비 천장 | 영웅 이상(등급 ≥ 3) 40회 | `src/game-data.js` `GEAR_PITY`, `src/game/40-gear.js` `rollGearGrade` |
 | 장비 등급 색 | `#dfe8e2 #5aa8ff #c070ff #ffd040`(빛기둥), `--g1..--g4`(CSS) | `src/game/20-render.js` `GEAR_GLOW`, `src/game.css` |
 | 동료 희귀도 | 1 일반 · 2 희귀 · 3 영웅 · 4 전설 | `src/rules.js` `HEROES[].rare`, `GRADE_STAT` |
@@ -687,6 +688,7 @@ art/
 | --- | --- | --- | --- | --- |
 | 부위 기본 그림 6장 | 대장간, 장비 가방, 드롭 알림, 우편, 방치 보상 | 있음 | `helm`·`armor`·`weapon`·`gloves`·`boots`·`cape` → `art/gear-*.png` | `gear/{slot}.png` |
 | 부위 × 등급 변형 24장 | 같은 화면 | 대체 표현 | 부위 기본 그림 + 등급 테두리 CSS(`.gslot.g1..g4`, `src/game.css`) | `gear/{slot}-g{n}.png` |
+| 검 등급 × 품질 16장 | 대장간, 장비 가방, 전투 드롭, 우편, 방치 보상 | 적용 | `weapon-g{1..4}-q{1..4}` → `art/gear/weapon-g{1..4}-q{1..4}.png` | — |
 | 강화 외형 오버레이 5장 | 대장간 | 없음 | — | `gear/overlay-{5,10,15,20,25}.png` |
 | 파손 오버레이 | 대장간 | 대체 표현 | CSS 흑백 필터(`.gslot.broken`) | `gear/_broken.png` |
 | 잠금·NEW 표시 | 장비 가방 | 대체 표현 | CSS(`.glock` 인라인 SVG, `.gnew` 글자) | `icon/`, `ui/` |

@@ -21,7 +21,7 @@ try:
             page.evaluate("([key, val]) => localStorage.setItem(key, val)", ['goddess-spring-v03', json.dumps(old)])
             page.reload(); page.wait_for_function('window.__gs')
             state = page.evaluate('__gs.state()')
-            assert state['ver'] == 4 and state['party'] == old['party'] and state['owned']['hwasan'] == old['owned']['hwasan']
+            assert state['ver'] == 5 and state['party'] == old['party'] and state['owned']['hwasan'] == old['owned']['hwasan']
             assert state['gold'] == 1234 and state['gear']['weapon']['lv'] == 8
         # Legacy IDs are not playable, but the original remains recoverable.
         legacy = {'ver':2, 'gold':1234, 'party':['roro','removed','miri'],
