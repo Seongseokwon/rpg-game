@@ -81,8 +81,13 @@ function draw() {
   const { sx, yOff } = world();
   const X = (x) => x * sx;
   const Y = (y) => (y + yOff) * sx;
+  const meteorGround = p => H * (GROUND_TOP + p.groundT * (GROUND_BOT - GROUND_TOP));
   ctx.save();
-  if (battle.shake>0) {
+  const impact = battle.parts.find(p => p.typ === 'meteor-impact' && !p.reduced && p.t < 0.26);
+  if (impact) {
+    const kick = 12 * (1 - impact.t / 0.26) ** 2 * sx;
+    ctx.translate(Math.sin(impact.t * 88) * kick * 0.55, Math.cos(impact.t * 76) * kick);
+  } else if (battle.shake>0) {
     ctx.translate((Math.random()-.5)*10*sx/2, (Math.random()-.5)*8*sx/2);
   }
   // background: mirror-tiled so left/right edges never show a seam
@@ -123,6 +128,10 @@ function draw() {
   const g = ctx.createLinearGradient(0,H*0.7,0,H);
   g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,40,10,0.25)');
   ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+  for (const p of battle.parts) {
+    if (p.typ === 'meteor' || p.typ === 'meteor-impact') drawMeteorGround(ctx, p, X(p.x), meteorGround(p), sx);
+  }
 
   const scale = 2; // canvas is 2x css
 
@@ -294,7 +303,11 @@ function draw() {
   // particles
   for (const p of battle.parts) {
     const k = p.t / p.life;
-    if (p.typ==='dust') {
+    if (p.typ === 'meteor') {
+      drawMeteorDescent(ctx, p, X(p.x), meteorGround(p), sx, H);
+    } else if (p.typ === 'meteor-impact') {
+      drawMeteorImpact(ctx, p, X(p.x), meteorGround(p), sx);
+    } else if (p.typ==='dust') {
       ctx.fillStyle = `rgba(200,180,130,${1-k})`;
       ctx.beginPath(); ctx.ellipse(X(p.x+p.vx*p.t), Y(p.y+p.vy*p.t), (7+k*8)*sx/2, (3+k*3)*sx/2, 0, 0, 7); ctx.fill();
     } else if (p.typ==='trail') {
@@ -505,7 +518,8 @@ function skillIconSpec(id) {
   const pal = { '빛':['#d9a01a','#fff2b0'], '불':['#e24a1a','#ffb060'], '얼음':['#2a6aa8','#c8e8ff'], '번개':['#3a3aa8','#c8d8ff'] };
   const [a,b] = pal[h.el] || ['#888','#eee'];
   const mot = h.motion || motionRoleOf(id);
-  const d = (id==='roro' || (mot==='melee' && h.role==='공격')) ? 'slash'
+  const d = id === 'miri' ? 'meteor'
+          : (id==='roro' || (mot==='melee' && h.role==='공격')) ? 'slash'
           : (mot==='melee') ? 'hammer'
           : (mot==='ranged') ? 'bolt'
           : 'fire';
@@ -531,6 +545,8 @@ function paintSkillIcons() {
     if (s.d==='slash') {
       x.beginPath(); x.moveTo(28,78); x.quadraticCurveTo(70,20,90,30); x.stroke();
       x.beginPath(); x.moveTo(24,60); x.quadraticCurveTo(64,16,86,40); x.lineWidth=3; x.stroke();
+    } else if (s.d === 'meteor') {
+      drawMeteorDescent(x, {t:0.49, reduced:false}, 45, 79, 0.95, c.height);
     } else if (s.d==='fire') {
       for (let i=0;i<7;i++) {
         x.beginPath();

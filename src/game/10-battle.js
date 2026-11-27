@@ -240,7 +240,7 @@ function baseSkillDef(id) {
   const cd = h.cd || 6;
   // #95: Roro's skill hits the nearest MAX_TARGETS enemies; HEROES.roro.cd (5s) leaves room for basic attacks.
   if (id==='roro') return { name:'빛의 베기', cd, mul:1.9, aoe:true, hits:1, splash:0, typ:'slashwave', pick:'nearest' };
-  if (id==='miri') return { name:'불꽃 비', cd:6.5, mul:1.5+0.2*r, aoe:true, hits:1+r, splash:38+10*r, typ:'mbolt' };
+  if (id==='miri') return { name:'메테오', cd:6.5, mul:1.5+0.2*r, aoe:true, hits:1+r, splash:38+10*r, typ:'mbolt', effect:'meteor' };
   if (id==='tani') return { name:'불꽃 망치', cd:5.5, mul:2.3+0.25*r, aoe:r>=2, hits: r>=4?2:1, splash:0, wave:280+30*r, typ:'shock' };
   if (id==='haneul') return { name:'번개 창', cd:8.1, mul:2.8+0.25*r, aoe:true, hits:1+Math.floor((r+1)/2), splash:0, typ:'arrow', pick:'random' };
   if (mot==='caster') return { name, cd, mul:1.5+0.2*r, aoe:true, hits:1+r, splash:38+10*r, typ:'mbolt' };
@@ -641,23 +641,27 @@ function skillTargets(caster, def, main) {
   return nearestMobs(caster, inR, MAX_TARGETS);                        // Roro and warriors: the nearest
 }
 function fireSkill(caster) {
-  sfx('skill');
   const hid = caster.id;
   const st = heroCombatStats(hid);
   const def = skillDef(hid);
   const main = pickTarget(caster);
   if (!main) return false;
+  sfx(def.effect === 'meteor' ? 'meteorCast' : 'skill');
   const shots = skillTargets(caster, def, main).map(m => {
     const crit = Math.random() < st.crit;
     return { target: m, dmg: dmgToMob(st.atk * def.mul, true, crit, hid), crit };
   });
+  if (def.effect === 'meteor') {
+    launchMeteor(main, shots, def);
+    return true;
+  }
   if (hid==='roro') {
     launchWave('slashwave', caster, caster.y, 280, 0.7, shots);
     addPart({ typ:'arc', x: caster.x+30, y: caster.y, t:0, life:0.35 });
   } else if (hid==='tani' || def.typ==='shock') {
     const times = def.hits || 1;
     for (let i=0;i<times;i++) launchWave('shock', caster, caster.y, def.wave||300, 0.75+0.08*i, shots);
-  } else if (hid==='miri' || def.typ==='mbolt') {
+  } else if (def.typ==='mbolt') {
     const hits = def.hits || 1;
     for (let i=0;i<hits;i++) {
       for (const s of shots) {
@@ -677,6 +681,39 @@ function fireSkill(caster) {
   battle.shake = Math.max(battle.shake, 0.22);
   battle.hitstop = Math.max(battle.hitstop||0, 0.06);
   return true;
+}
+
+const METEOR_WARNING = 0.25;
+const METEOR_DROP = 0.58;
+const METEOR_BLAST = 0.8;
+
+function launchMeteor(main, shots, def) {
+  addPart({
+    typ:'meteor', t:0, life:METEOR_DROP, shots, hits:def.hits,
+    x: main.arrived ? main.x : Math.min(main.x, main.homeX),
+    groundT: main.groundT ?? 0.58, radius: Math.max(70, def.splash),
+    reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  });
+}
+
+function impactMeteor(drop) {
+  if (drop.hitDone) return;
+  drop.hitDone = true;
+  const previousShake = battle.shake;
+  // The old volley rolled one damage value per target and reused it across the star-rank hits.
+  // Resolve those hits together for one impact and one readable damage number per enemy.
+  for (const shot of drop.shots) {
+    if (shot.target.hp > 0 && battle.mobs.includes(shot.target)) {
+      hitMob(shot.target, shot.dmg * drop.hits, shot.crit);
+    }
+  }
+  sfx('meteorImpact');
+  addPart({
+    typ:'meteor-impact', t:0, life:METEOR_BLAST, x:drop.x, groundT:drop.groundT,
+    radius:drop.radius, reduced:drop.reduced,
+  });
+  battle.shake = drop.reduced ? previousShake : Math.max(battle.shake, 0.26);
+  battle.hitstop = Math.max(battle.hitstop, 0.085);
 }
 
 function basicAttack(p) {
@@ -780,7 +817,10 @@ function advanceStep() {
   save(wasBoss);
   const changedStage = previousStage !== S.stage;
   beginAdvance(changedStage ? 0.25 : 0.75);
-  if (changedStage) startStageClear(previousStage, previousScroll);
+  if (changedStage) {
+    battle.parts = battle.parts.filter(part => part.typ !== 'meteor-impact');
+    startStageClear(previousStage, previousScroll);
+  }
 }
 
 function failBoss() {
@@ -836,6 +876,8 @@ function wipeOrTimer() {
 
 function beginAdvance(sec) {
   if (battle.stageClear) finishStageClear();
+  // A cast aimed at the departing wave cannot land on the next wave or a dungeon.
+  battle.parts = battle.parts.filter(part => part.typ !== 'meteor');
   battle.phase = 'advance';
   battle.advanceT = sec;
   battle.mobs = [];
@@ -1011,13 +1053,18 @@ function updateBattle(dt) {
   // particles / floats / loot
   for (const f of battle.floats) { f.t += dt; f.y += f.vy * dt; f.vy += 40*dt; }
   battle.floats = battle.floats.filter(f => f.t < 0.9);
-  for (const pr of battle.parts) {
+  // Effects spawned by an impact start on the next frame at t = 0.
+  const partCount = battle.parts.length;
+  for (let i = 0; i < partCount; i++) {
+    const pr = battle.parts[i];
     const prevX = (pr.typ==='slashwave' || pr.typ==='shock') ? pr.x + pr.vx * pr.t : 0;
     pr.t += dt;
     if (pr.typ==='slashwave' || pr.typ==='shock') {
       const curX = pr.x + pr.vx * pr.t;
       applyWaveHits(pr, prevX, curX);
       pr.lastX = curX;
+    } else if (pr.typ === 'meteor' && pr.t >= pr.life) {
+      impactMeteor(pr);
     } else if (pr.typ==='mbolt' || pr.typ==='arrow') {
       if (!pr.hitDone) {
         if (!pr.target || pr.target.hp <= 0) {

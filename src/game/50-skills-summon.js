@@ -12,6 +12,10 @@ function skillTargetText(def, h) {
   if (def.typ === 'mbolt') return '밀집 범위 · 최대 ' + MAX_TARGETS + '명';
   return '가까운 적 ' + MAX_TARGETS + '명';
 }
+function skillDamageText(def) {
+  const multiplier = def.effect === 'meteor' ? def.mul * def.hits : def.mul;
+  return '공격력 ' + Math.round(multiplier * 100) + '%';
+}
 function skillList() {
   const lv = (id) => S.skillLv[id] || 1;
   return [
@@ -21,9 +25,9 @@ function skillList() {
     { id:'roro-sig', name:'빛의 베기', size:'large', kind:'signature', kindKr:'전직 대표',
       learned: true, unlock:'기본으로 배웁니다.',
       dmg:'공격력 190%', cd:HEROES.roro.cd, target:'가까운 적 3명', desc:'검이 길게 빛나며 가장 가까운 적 3명을 벱니다.' },
-    { id:'miri-rain', name:'불꽃 비', size:'small', kind:'party', kindKr:'동료 스킬',
-      learned: !!S.owned.miri, unlock:'미리가 파티에 합류하면 배웁니다.',
-      dmg:'공격력 150%', cd:6.5, target:'밀집 범위 · 최대 3명', desc:'불꽃 탄환을 여럿 떨어뜨립니다.', heroId:'miri' },
+    { id:'miri-rain', name:skillDef('miri').name, size:'small', kind:'party', kindKr:'동료 스킬',
+      learned: !!S.owned.miri, unlock:'미리를 획득해 파티에 편성하면 전투에서 사용합니다. 이 화면에서 연출을 미리 볼 수 있습니다.',
+      cd:skillDef('miri').cd, target:'밀집 범위 · 최대 3명', desc:'하늘에서 메테오를 떨어뜨려 낙하지점 주변의 적에게 충돌 피해를 줍니다.', heroId:'miri' },
     { id:'tani-hammer', name:'불꽃 망치', size:'small', kind:'party', kindKr:'동료 스킬',
       learned: !!S.owned.tani, unlock:'탄이가 파티에 합류하면 배웁니다.',
       dmg:'공격력 230%', cd:5.5, target:'전열 충격파', desc:'지면을 타고 가는 충격파를 보냅니다.', heroId:'tani' },
@@ -52,7 +56,7 @@ function skillList() {
       dmg:'공격력 240%', cd:8, target:'범위', desc:'불, 번개, 빛이 차례로 퍼집니다.' },
   ].map(s => {
     const hid = heroOfSkill(s.id);
-    if (hid) s.dmg = '공격력 ' + Math.round(skillDef(hid).mul*100) + '%';
+    if (hid) s.dmg = skillDamageText(skillDef(hid));
     // job/ultimate skills are not cast in battle yet, so they cannot be levelled
     return Object.assign(s, { level: lv(s.id), cost: 600 * (lv(s.id) + 1), upgradable: !!hid });
   });
@@ -61,14 +65,16 @@ function skillList() {
 function renderSkills() {
   const box = document.getElementById('skill-bento');
   if (!box) return;
-  const cards = skillList().filter(s => s.kind !== 'party').map(s => {
-    const cls = 'sk-tile '+s.size+(s.learned?'':' locked')+(s.kind==='ultimate'?' ultimate':'')+(s.kind==='signature'?' signature':'');
+  const cards = skillList().filter(s => s.kind !== 'party' || s.heroId === 'miri').map(s => {
+    const meteor = s.heroId === 'miri';
+    const locked = !s.learned && !meteor;
+    const cls = 'sk-tile '+s.size+(locked?' locked':'')+(meteor?' meteor':'')+(s.kind==='ultimate'?' ultimate':'')+(s.kind==='signature'?' signature':'');
     return `<button type="button" class="${cls}" data-skid="${s.id}">
-      ${s.learned?'':'<img class="lock" src="'+(ART.iconLock||'')+'" alt="잠김">'}
+      ${locked?'<img class="lock" src="'+(ART.iconLock||'')+'" alt="잠김">':''}
       <div class="sk-kind">${s.kindKr}</div>
       <div class="sk-name">${s.name}</div>
       <div class="sk-meta">${s.learned ? ('Lv.'+s.level+' · '+s.cd+'초 · '+s.target) : ''}</div>
-      ${s.learned?'':'<div class="sk-cond">'+s.unlock+'</div>'}
+      ${s.learned?'':'<div class="sk-cond">'+(meteor ? '연출 미리보기' : s.unlock)+'</div>'}
     </button>`;
   }).join('');
   if (updatePaneMarkup(box, cards)) {
@@ -105,8 +111,8 @@ function openSkillSheet(id) {
   const def = hid ? skillDef(hid) : null;
   if (def && s.learned && hid && hid!=='roro') {
     document.getElementById('sheet-stats').innerHTML =
-      `<li>피해량 공격력 ${Math.round(def.mul*100)}%</li><li>재사용 대기 ${Math.round(def.cd*10)/10}초</li>`+
-      `<li>대상 ${s.target}</li><li>타격 ${def.hits}회</li>`;
+      `<li>피해량 ${skillDamageText(def)}</li><li>재사용 대기 ${Math.round(def.cd*10)/10}초</li>`+
+      `<li>대상 ${s.target}</li><li>타격 ${def.effect === 'meteor' ? 1 : def.hits}회</li>`;
   }
   const up = document.getElementById('sheet-up');
   if (!s.learned) {
@@ -145,14 +151,16 @@ function startSkillPreview(s) {
   const c = document.getElementById('sheet-preview');
   if (!c) return;
   const ctx = c.getContext('2d');
-  const typ = s.id.includes('tani') ? 'shock' : s.id.includes('miri') || s.id.includes('elem') ? 'mbolt'
+  const typ = s.heroId === 'miri' ? 'meteor' : s.id.includes('tani') ? 'shock' : s.id.includes('elem') ? 'mbolt'
     : s.id.includes('haneul') ? 'arrow' : 'slashwave';
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const duration = typ === 'meteor' ? 2 : 1.2;
   skillPreviewTimer++;
   const gen = skillPreviewTimer;
   let t0 = performance.now();
   function frame(now) {
     if (gen !== skillPreviewTimer || !skillSheetOpen) return;
-    const t = ((now - t0) / 1000) % 1.2;
+    const t = ((now - t0) / 1000) % duration;
     const W = c.width, H = c.height;
     ctx.fillStyle = '#4a8a4a'; ctx.fillRect(0,0,W,H);
     ctx.fillStyle = 'rgba(0,40,10,0.2)'; ctx.fillRect(0, H*0.7, W, H*0.3);
@@ -160,7 +168,9 @@ function startSkillPreview(s) {
     ctx.beginPath(); ctx.ellipse(70, 86, 16, 6, 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#7a5a30'; ctx.fillRect(62, 50, 16, 36);
     const k = t / 1.2;
-    if (typ==='slashwave') {
+    if (typ === 'meteor') {
+      drawMeteorPreview(ctx, t, reduced);
+    } else if (typ==='slashwave') {
       const x = 90 + k*220;
       ctx.strokeStyle = 'rgba(255,236,140,0.95)'; ctx.lineWidth=6;
       ctx.beginPath(); ctx.ellipse(x, 70, 28+k*16, 16, -0.3, -1, 1); ctx.stroke();
