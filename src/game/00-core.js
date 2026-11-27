@@ -104,6 +104,22 @@ function loadImages() {
   })));
 }
 
+function uiIcon(key, fallback = '', size = '') {
+  const src = imgs[key]?.src;
+  return src ? `<img class="ui-icon${size ? ' ' + size : ''}" src="${src}" alt="">` : fallback;
+}
+
+const ELEMENT_ART = { 빛:'el-light', 불:'el-fire', 얼음:'el-ice', 번개:'el-thunder' };
+const ELEMENT_MARK = { 빛:'✦', 불:'🔥', 얼음:'❄', 번개:'⚡' };
+const ROLE_ART = { 공격:'role-atk', 방어:'role-def', 지원:'role-sup' };
+function elementLabel(element, showFallback = false) {
+  const fallback = showFallback ? (ELEMENT_MARK[element] || '•') + ' ' : '';
+  return uiIcon(ELEMENT_ART[element], fallback) + element;
+}
+function roleLabel(role) {
+  return uiIcon(ROLE_ART[role]) + role;
+}
+
 // Dev wealth only when the page is opened with ?test (check-train.py does this).
 const TEST_MODE = /[?&]test(=|&|$)/.test(location.search);
 const TEST_WEALTH = { gold: 100000000, stone: 1000000, star: 100000, protect: 999, restore: 999, plusTicket: 999 };
@@ -357,7 +373,8 @@ function starRowHtml(star, cls) {
     let k = 'off';
     if (star<=5) k = i<star ? 'yl' : 'off';
     else k = i < (star-5) ? 'rd' : 'yl';
-    h += '<span class="st '+k+'">★</span>';
+    const key = k === 'rd' ? 'star-red' : k === 'yl' ? 'star-yellow' : 'star-empty';
+    h += '<span class="st '+k+'" aria-hidden="true">'+uiIcon(key, '★')+'</span>';
   }
   return h+'</span>';
 }

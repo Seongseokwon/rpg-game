@@ -193,6 +193,7 @@ def main() -> int:
           const stageBossType = battle.mobs.find(m => m.boss)?.type;
           __gs.go(1, 20);
           advanceStep();
+          tickStageClear(STAGE_CLEAR_DARK);
           return {
             opening, lineups, backgrounds, bosses, stageBossType,
             loaded: ['forest-acorn-imp', 'forest-creek-beetle', 'forest-leaf-spirit'].every(type => !!imgs[type]),
@@ -229,7 +230,14 @@ def main() -> int:
           battle.bgx = 300;
           advanceStep();
           renderUI();
-          const transition = [S.stage, battle.bgx, document.getElementById('st-region').textContent];
+          const overlay = document.getElementById('stage-clear');
+          const heading = document.getElementById('st-name');
+          const label = document.getElementById('stage-clear-label');
+          const clear = [S.stage, heading.textContent, currentBgImg() === imgs['forest-deep'], !overlay.hidden && !label.hidden];
+          updateBattle(STAGE_CLEAR_DARK);
+          const dark = [currentBgImg() === imgs['forest-roots'], heading.textContent, label.hidden, overlay.style.getPropertyValue('--stage-dark')];
+          updateBattle(STAGE_CLEAR_END);
+          const transition = [S.stage, battle.bgx, document.getElementById('st-region').textContent, overlay.hidden, battle.mobs.length];
           const bosses = [[7, 10], [8, 10], [15, 10], [20, 10], [20, 20], [21, 10]].map(([stage, step]) => {
             __gs.go(stage, step, 3);
             spawnWave();
@@ -247,10 +255,13 @@ def main() -> int:
           battle.dungeon = {};
           const dungeon = [currentBgImg() === imgs.bg, mobArtKey({type: 'kingslime', boss: true})];
           battle.dungeon = null;
-          return {backgrounds, transition, bosses, elites, fallback, dungeon};
+          return {backgrounds, clear, dark, transition, bosses, elites, fallback, dungeon};
         }""")
-        check(all(late_forest["backgrounds"]) and late_forest["transition"] == [11, 0, "뿌리 숲길"],
+        check(all(late_forest["backgrounds"]) and late_forest["transition"] == [11, 0, "뿌리 숲길", True, 0],
               "late forest backgrounds switch at the campaign boundaries", late_forest["transition"])
+        check(late_forest["clear"] == [11, "10스테이지", True, True]
+              and late_forest["dark"] == [True, "11스테이지", True, "1"],
+              "CLEAR keeps the previous background and switches the stage under a fully dark overlay", late_forest)
         check(late_forest["bosses"] == [
             ["slime", "forest-boss-slime", True], ["mushroom", "forest-boss-mushroom", True],
             ["wolf", "forest-boss-wolf", True], ["wolf", "forest-boss-wolf", True],
@@ -260,6 +271,15 @@ def main() -> int:
               and late_forest["fallback"] == "slime" and late_forest["dungeon"] == [True, "kingslime"],
               "forest elites use their sprites and missing art falls back; dungeon art still resolves", late_forest)
         check(not errs, "no page errors in the late forest", errs)
+        pg.emulate_media(reduced_motion="reduce")
+        reduced = pg.evaluate("""() => {
+          __gs.go(20, 20);
+          advanceStep();
+          const clear = !document.getElementById('stage-clear').hidden && currentBgImg() === imgs['forest-clearing'];
+          updateBattle(STAGE_CLEAR_HOLD);
+          return [clear, S.stage, currentBgImg() === imgs.bgMine, document.getElementById('stage-clear').hidden];
+        }""")
+        check(reduced == [True, 21, True, True], "reduced motion shows CLEAR and skips the fade", reduced)
         browser.close()
 
     print("---")

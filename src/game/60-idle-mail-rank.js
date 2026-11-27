@@ -115,6 +115,13 @@ function renderChest() {
   btn.style.setProperty('--fill', pct + '%');
   btn.classList.toggle('ready', S.chestStored > 0);
   btn.classList.toggle('full', full);
+  const icon = btn.querySelector('.chest-ico');
+  const src = imgs['chest-idle-' + Math.max(0, Math.min(CHEST_MAX, S.chestStored))]?.src;
+  const background = src ? `url("${src}")` : '';
+  if (icon.style.backgroundImage !== background) {
+    icon.style.backgroundImage = background;
+    icon.classList.toggle('has-art', !!src);
+  }
   document.getElementById('idle-chest-n').textContent = full ? '가득' : S.chestStored + '/' + CHEST_MAX;
   const left = Math.ceil((CHEST_FILL_MS - (S.chestAccMs||0)) / 60000);
   btn.setAttribute('aria-label', '방치 상자, ' + S.chestStored + '회분 쌓임' + (full ? ', 가득 참' : ', 다음까지 ' + left + '분'));
@@ -136,6 +143,12 @@ function claimChest() {
 
 
 const MAIL_REWARD_KR = { gold:'골드', stone:'샘빛돌', star:'별 구슬' };
+
+function mailRewardArtKey(reward) {
+  if (reward.typ === 'gear' && reward.item) return gearItemArtKey(reward.item);
+  if (reward.typ === 'shard') return 'shard-g' + (HEROES[reward.id]?.rare || 1);
+  return reward.typ;
+}
 
 function makeSeedMails(now) {
   now = now || gameNow();
@@ -345,15 +358,14 @@ function renderMailList() {
     const expired = !m.claimed && (m.expireAt||0) <= now;
     const cls = 'mail-row' + (m.claimed ? ' claimed' : '') + (expired ? ' expired' : '');
     const first = m.rewards && m.rewards[0];
-    const primary = (first && first.typ) || 'gold';
-    const ico = ART[primary === 'gear' && first.item ? gearItemArtKey(first.item) : primary] || '';
+    const ico = uiIcon(first ? mailRewardArtKey(first) : 'gold');
     const chips = (m.rewards||[]).map(r =>
-      `<span class="mail-chip${r.typ === 'gear' && r.item ? ' g' + r.item.grade : ''}"><img src="${ART[r.typ === 'gear' && r.item ? gearItemArtKey(r.item) : r.typ]||''}" alt="">${mailRewardLabel(r)}</span>`
+      `<span class="mail-chip${r.typ === 'gear' && r.item ? ' g' + r.item.grade : ''}">${uiIcon(mailRewardArtKey(r))}${mailRewardLabel(r)}</span>`
     ).join('');
     const btnLab = m.claimed ? '수령 완료' : (expired ? '기간 만료' : '받기');
     const dis = (m.claimed || expired) ? ' disabled' : '';
     return `<article class="${cls}" data-id="${m.id}">
-      <div class="mail-ico"><img src="${ico}" alt=""></div>
+      <div class="mail-ico">${ico}</div>
       <div class="mail-body">
         <div class="mail-title-row"><b>${m.title}</b><span class="mail-exp">${mailExpiryText(m, now)}</span></div>
         <div class="mail-sender">${m.sender||'운영팀'}</div>

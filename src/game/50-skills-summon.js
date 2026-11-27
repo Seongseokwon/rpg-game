@@ -264,16 +264,15 @@ function showGachaResult(got) {
   box.innerHTML = got.map((u,i) => {
     const delay = (0.08 + order.indexOf(i)*0.11 + (u.rare>=3 ? 0.25 : 0) + (u.rare===4 ? 0.35 : 0)).toFixed(2);
     const cls = 'rcard r'+u.rare+(u.isNew?' is-new':' is-star')+(u.rare===4?' reveal-legend':u.rare===3?' reveal-hero':'');
-    const res = u.isNew ? '신규 획득' : '+조각 x'+u.shard;
+    const res = u.isNew ? '신규 획득' : uiIcon('shard-g' + u.rare) + '+조각 x'+u.shard;
     const h = HEROES[u.id] || {};
     const el = h.el || '';
-    const elMark = { '빛':'✦', '불':'🔥', '얼음':'❄', '번개':'⚡' }[el] || '•';
     return `<div class="${cls}"><div class="flip" style="animation-delay:${delay}s">
       <div class="back"></div>
       <div class="face">
         <div class="art"><img src="${spriteFor(u.id)||''}" alt="${u.name}"></div>
         <div class="cn">${u.name}</div>
-        <div class="elr"><span class="el">${elMark} ${el}</span><span class="rb">${RARE_KR[u.rare]}</span></div>
+        <div class="elr"><span class="el">${elementLabel(el, true)} · ${roleLabel(h.role || '')}</span><span class="rb">${RARE_KR[u.rare]}</span></div>
         ${starRowHtml(u.star)}
         <div class="res">${res}</div>
       </div>
@@ -453,8 +452,8 @@ function showStarResult() {
   document.getElementById('star-card').innerHTML =
     '<div class="pair"><span>성급</span><span>'+b.star+'성 → <b>'+a.star+'성</b></span></div>'+
     '<div class="pair"><span>전투 보정</span><span>'+starMulLabel(b.star)+' → <b>'+starMulLabel(a.star)+'</b></span></div>'+
-    '<div class="pair"><span>공격력</span><span>'+fmt(b.atk)+' → <b>'+fmt(a.atk)+'</b></span></div>'+
-    '<div class="pair"><span>체력</span><span>'+fmt(b.hp)+' → <b>'+fmt(a.hp)+'</b></span></div>'+
+    '<div class="pair"><span>'+uiIcon('stat-atk')+'공격력</span><span>'+fmt(b.atk)+' → <b>'+fmt(a.atk)+'</b></span></div>'+
+    '<div class="pair"><span>'+uiIcon('stat-hp')+'체력</span><span>'+fmt(b.hp)+' → <b>'+fmt(a.hp)+'</b></span></div>'+
     (starFx.skillNote ? '<div class="skill-up">대표 스킬: '+starFx.skillNote+'</div>' : '');
   save(); renderUI();
 }

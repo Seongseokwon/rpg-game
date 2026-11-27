@@ -88,9 +88,9 @@ function renderMissionBadge() {
 function boardHtml(kind) {
   const board = S.mission[kind], defs = kind === 'daily' ? DAILY_MISSIONS : WEEKLY_MISSIONS, chests = kind === 'daily' ? DAILY_CHESTS : WEEKLY_CHESTS;
   const max = chests[chests.length - 1].pt;
-  const chestBtns = chests.map(c => {
+  const chestBtns = chests.map((c, i) => {
     const got = board.chests.includes(c.pt), ok = board.points >= c.pt && !got;
-    return `<button type="button" class="m-chest${ok ? ' ready' : ''}${got ? ' got' : ''}" data-chest="${c.pt}" ${ok ? '' : 'disabled'} aria-label="${c.pt}포인트 상자, ${rewardText(c.reward)}${got ? ', 받음' : ''}"><b>${got ? '✓ ' : ''}${c.pt}P</b><small>${rewardText(c.reward)}</small></button>`;
+    return `<button type="button" class="m-chest${ok ? ' ready' : ''}${got ? ' got' : ''}" data-chest="${c.pt}" ${ok ? '' : 'disabled'} aria-label="${c.pt}포인트 상자, ${rewardText(c.reward)}${got ? ', 받음' : ''}">${uiIcon('chest-mission-' + (i + 1), '', 'reward-icon')}<b>${got ? '✓ ' : ''}${c.pt}P</b><small>${rewardText(c.reward)}</small></button>`;
   }).join('');
   const rows = defs.map(d => {
     const t = board.tasks[d.id], done = t.p >= d.goal;
@@ -111,9 +111,9 @@ function attendHtml() {
     return `<li class="a-cell${got ? ' got' : ''}${day === next ? ' next' : ''}"><b>${day}일</b><span>${rewardText(r)}</span></li>`;
   }).join('');
   const n = a.monthDays.length;
-  const month = ATTEND_MONTH.map(c => {
+  const month = ATTEND_MONTH.map((c, i) => {
     const got = a.monthChests.includes(c.days), ok = n >= c.days && !got;
-    return `<li class="a-month${got ? ' got' : ''}"><div><b>${c.days}일</b><span>${rewardText(c.reward)}</span></div><button type="button" class="m-claim" data-month="${c.days}" ${ok ? '' : 'disabled'}>${got ? '완료' : '받기'}</button></li>`;
+    return `<li class="a-month${got ? ' got' : ''}"><div class="a-month-reward">${uiIcon('chest-month-' + (i + 1), '', 'reward-icon')}<div><b>${c.days}일</b><span>${rewardText(c.reward)}</span></div></div><button type="button" class="m-claim" data-month="${c.days}" ${ok ? '' : 'disabled'}>${got ? '완료' : '받기'}</button></li>`;
   }).join('');
   return `<div class="a-head"><b>7일 연속 출석</b><small>하루를 놓치면 1일째부터 다시 시작합니다</small></div>
     <ol class="a-week">${cells}</ol>

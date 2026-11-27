@@ -109,6 +109,21 @@ def main() -> int:
         check(all(x not in (10, 20) for x in r), "offline farm step is never a boss step", r)
 
         # idle chest
+        icons = js("""(() => {
+          const s = __gs.state(), icon = document.querySelector('#idle-chest .chest-ico');
+          const stages = Array.from({length: 5}, (_, n) => {
+            s.chestStored = n;
+            renderChest();
+            return icon.style.backgroundImage.includes('chest-idle-' + n + '-');
+          });
+          const key = 'chest-idle-4', art = imgs[key];
+          delete imgs[key];
+          renderChest();
+          const fallback = !icon.style.backgroundImage && !icon.classList.contains('has-art');
+          imgs[key] = art;
+          return stages.every(Boolean) && fallback;
+        })()""")
+        check(icons, "idle chest shows five distinct icons and falls back to CSS when art is unavailable")
         js("__gs.state().chestStored=0; __gs.state().chestAccMs=0")
         js("__gs.addChestTime(29*60000)")
         c1 = js("__gs.state().chestStored")

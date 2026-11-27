@@ -224,7 +224,7 @@ function gearCardHtml(it, equipped) {
     : `<button type="button" class="eq" data-equip="${it.uid}">장착</button><button type="button" data-lock="${it.uid}" aria-pressed="${it.locked}">${it.locked ? '잠금 해제' : '잠금'}</button><button type="button" data-salvage="${it.uid}"${it.locked ? ' disabled' : ''}>분해</button>`;
   return `<li class="gear-card g${it.grade}${equipped ? ' worn' : ''}">
     <span class="gico"><img src="${ART[gearItemArtKey(it)] || ''}" alt="">${it.isNew && !equipped ? '<i class="gnew">NEW</i>' : ''}${it.locked ? '<i class="glock" aria-label="잠김"></i>' : ''}</span>
-    <span class="ginfo"><b>${equipped ? '장착 중 · ' : ''}${gearItemName(it)}</b><small>${SLOT_STAT_KR[it.slot]} +${fmtGearItemStat(it.slot, stat)} ${equipped ? '' : fmtGearDelta(it.slot, d)}</small></span>
+    <span class="ginfo"><b>${equipped ? '장착 중 · ' : ''}${gearItemName(it)}</b><small>${slotStatLabel(it.slot)} +${fmtGearItemStat(it.slot, stat)} ${equipped ? '' : fmtGearDelta(it.slot, d)}</small></span>
     <span class="gbtn">${btns}</span>
   </li>`;
 }
