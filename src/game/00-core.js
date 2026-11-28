@@ -143,8 +143,9 @@ function initialArtKeys() {
   const boss = (step === 10 || step === 20) && wave === 3;
   const bossType = boss ? (step === 10 && forest?.miniBoss?.type || bossTypeAt(stage, step)) : null;
   const lineup = forest?.waves[wave - 1] || Object.keys(mixFor(stage));
+  const backdrop = backgroundArtKey(stage);
   const keys = [
-    backgroundArtKey(stage), ...S.party.map(spriteKeyFor),
+    backdrop, ...(backdrop === FOREST_KING_BACKDROP ? [FOREST_KING_GROUND] : []), ...S.party.map(spriteKeyFor),
     ...(bossType ? [preferredMobArtKey({type:bossType, boss:true}), bossType] : []),
     ...lineup, ...BATTLE_HUD_ART,
   ];

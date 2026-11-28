@@ -174,6 +174,7 @@ def main() -> int:
           'forest-boss-stump', 'forest-boss-thorn', 'forest-deep', 'forest-roots',
           'forest-clearing', 'forest-slime-elite', 'forest-mushroom-elite', 'forest-wolf-elite',
           'forest-boss-slime', 'forest-boss-mushroom', 'forest-boss-wolf', 'bgMine',
+          'forest-king-sanctuary', 'forest-king-ground',
         ].map(key => loadArt(key)))""")
         forest = pg.evaluate("""() => {
           const waves = (stage, step, wave) => {
@@ -278,15 +279,60 @@ def main() -> int:
               and late_forest["fallback"] == "slime" and late_forest["dungeon"] == [True, "kingslime"],
               "forest elites use their sprites and missing art falls back; dungeon art still resolves", late_forest)
         check(not errs, "no page errors in the late forest", errs)
+        finale = pg.evaluate("""() => {
+          const backdrop = key => currentBgImg() === imgs[key];
+          __gs.go(20, 10, 3);
+          const mid = backdrop('forest-clearing');
+          __gs.go(20, 20, 2);
+          const preceding = backdrop('forest-clearing');
+          __gs.go(20, 20, 3);
+          const critical = initialArtKeys();
+          spawnWave();
+          const boss = battle.mobs.find(mob => mob.boss);
+          const count = battle.mobs.length, loot = battle.loots.length;
+          const hit = damage => hitMob(boss, damage, false);
+          const effects = () => battle.parts.filter(p => p.typ === 'king-split');
+          hit(Math.ceil(boss.maxhp * 0.36));
+          hit(1);
+          const first = effects().length === 1 && boss.splitPhase === 1;
+          battle.parts = battle.parts.filter(p => p.typ !== 'king-split');
+          hit(Math.ceil(boss.maxhp * 0.35));
+          hit(1);
+          const second = effects().length === 1 && boss.splitPhase === 2;
+          const presentationOnly = battle.mobs.length === count && battle.loots.length === loot;
+          const stage = backdrop(FOREST_KING_BACKDROP);
+          const ground = imgs[FOREST_KING_GROUND];
+          const probe = document.createElement('canvas').getContext('2d');
+          probe.drawImage(ground, 0, 0, 1, 1, 0, 0, 1, 1);
+          const transparent = probe.getImageData(0, 0, 1, 1).data[3] === 0;
+          battle.dungeon = {};
+          const dungeon = backdrop('bg');
+          battle.dungeon = null;
+          const savedBackdrop = imgs[FOREST_KING_BACKDROP];
+          delete imgs[FOREST_KING_BACKDROP];
+          const fallback = backdrop('forest-clearing');
+          imgs[FOREST_KING_BACKDROP] = savedBackdrop;
+          advanceStep();
+          const clear = S.stage === 21 && backdrop(FOREST_KING_BACKDROP) && effects().length === 0;
+          updateBattle(STAGE_CLEAR_DARK);
+          return {mid, preceding, stage, transparent, first, second, presentationOnly, dungeon, fallback, clear,
+            mine: backdrop('bgMine'), loadedOnResume: critical.includes(FOREST_KING_BACKDROP)
+              && critical.includes(FOREST_KING_GROUND) && critical.length <= 10};
+        }""")
+        check(all(finale.values()), "forest finale selects and preloads two layers and splits visually at two HP thresholds", finale)
         pg.emulate_media(reduced_motion="reduce")
         reduced = pg.evaluate("""() => {
-          __gs.go(20, 20);
+          __gs.go(20, 20, 3);
+          spawnWave();
+          const boss = battle.mobs.find(m => m.boss);
+          hitMob(boss, Math.ceil(boss.maxhp * 0.4), false);
+          const reducedSplit = battle.parts.find(p => p.typ === 'king-split')?.reduced === true;
           advanceStep();
-          const clear = !document.getElementById('stage-clear').hidden && currentBgImg() === imgs['forest-clearing'];
+          const clear = !document.getElementById('stage-clear').hidden && currentBgImg() === imgs[FOREST_KING_BACKDROP];
           updateBattle(STAGE_CLEAR_HOLD);
-          return [clear, S.stage, currentBgImg() === imgs.bgMine, document.getElementById('stage-clear').hidden];
+          return [reducedSplit, clear, S.stage, currentBgImg() === imgs.bgMine, document.getElementById('stage-clear').hidden];
         }""")
-        check(reduced == [True, 21, True, True], "reduced motion shows CLEAR and skips the fade", reduced)
+        check(reduced == [True, True, 21, True, True], "reduced motion softens the split and shows CLEAR without a fade", reduced)
         browser.close()
 
     print("---")
