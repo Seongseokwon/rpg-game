@@ -72,6 +72,12 @@ html, body {
   box-shadow: 0 2px 0 #5a3a10, 0 3px 6px rgba(0,0,0,.35);
 }
 #avatar-wrap img { width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 50%; background: #6ea86a; }
+#avatar-wrap.level-up { animation: level-up-glow 1.6s ease-out; }
+@keyframes level-up-glow {
+  0%, 100% { box-shadow: 0 2px 0 #5a3a10, 0 3px 6px rgba(0,0,0,.35); }
+  25%, 55% { box-shadow: 0 0 0 3px #fff4bd, 0 0 18px 7px #ffd05b; }
+}
+@media (prefers-reduced-motion: reduce) { #avatar-wrap.level-up { animation: none; box-shadow: 0 0 0 2px #fff4bd; } }
 #nameplate {
   display: flex; flex-direction: column; justify-content: center;
   min-width: 86px;

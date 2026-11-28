@@ -796,9 +796,21 @@ function stepClearReward() {
   S.stone += stepStoneOf(S.stage);
   addExp(stepClearExp(S.stage));
 }
+let levelUpTimer;
 function addExp(n) {
+  const previousLevel = S.level;
   S.exp += n;
   while (S.exp >= expToNext(S.level)) { S.exp -= expToNext(S.level); S.level++; }
+  if (S.level === previousLevel) return;
+  const hero = battle.party.find(member => member.id === 'roro');
+  if (hero) battle.floats.push({x: hero.x, y: hero.y - 85, text: `레벨 업! Lv.${S.level}`, t: 0, vy: -28});
+  const avatar = document.getElementById('avatar-wrap');
+  avatar.classList.remove('level-up');
+  void avatar.offsetWidth;
+  avatar.classList.add('level-up');
+  clearTimeout(levelUpTimer);
+  levelUpTimer = setTimeout(() => avatar.classList.remove('level-up'), 1600);
+  sfx('levelUp');
 }
 
 function bossClearReward() {
