@@ -128,7 +128,7 @@ function spawnWave() {
       const eh = mobHp(typ, false, 'normal', stage, step) * 0.7;
       const t = 0.22 + i * 0.40;
       mobs.push(makeMob({ type:typ, elite:false, boss:false, name:'', hp:eh, maxhp:eh,
-        homeX: ENGAGE_X + 8 + i*30, y: groundY(t), scale: depthScale(t), groundT: t, atkCd: 1+Math.random(), speed: 150 }));
+        homeX: ENGAGE_X + 8 + i*30, y: groundY(t), scale: depthScale(t), groundT: t, atkCd: 1+Math.random(), speed: MOB_WALK_SPEED }));
     }
     battle.bossTimer = bossTimeLimit(stage, step);
     battle.bossActive = true;
@@ -149,7 +149,7 @@ function spawnWave() {
         hp, maxhp: hp,
         homeX: ENGAGE_X + col*30 + Math.random()*6,
         y: groundY(t), scale: depthScale(t), groundT: t,
-        atkCd: 0.8+Math.random(), speed: 150,
+        atkCd: 0.8+Math.random(), speed: MOB_WALK_SPEED,
       }));
     }
     battle.bossActive = false;
@@ -162,14 +162,14 @@ function spawnWave() {
 let _mobSeq = 1;
 
 function makeMob(o) {
-  const startX = 470 + Math.random()*40;
+  const startX = MOB_START_X + Math.random()*MOB_START_JITTER;
   return {
     bob: Math.random()*6, hit: 0, dead: 0, arrived: false,
     ...o,
     _id: _mobSeq++,
     x: startX,
     homeX: o.homeX,
-    speed: o.speed || 150,
+    speed: o.speed || MOB_WALK_SPEED,
   };
 }
 
@@ -250,22 +250,7 @@ function skillDef(id, skillId = skillIdOf(id)) {
   return d;
 }
 function baseSkillDef(id) {
-  const r = skillRank(id);
-  const h = HEROES[id] || {};
-  const mot = h.motion || motionRoleOf(id);
-  const name = h.skill || '특기';
-  const cd = h.cd || 6;
-  if (id==='miri') return { name:'메테오', cd:6.5, mul:1.5+0.2*r, aoe:true, hits:1+r, splash:38+10*r, typ:'mbolt', effect:'meteor' };
-  if (id==='tani') return { name:'불꽃 망치', cd:5.5, mul:2.3+0.25*r, aoe:r>=2, hits: r>=4?2:1, splash:0, wave:280+30*r, typ:'shock' };
-  if (id==='haneul') return { name:'번개 창', cd:8.1, mul:2.8+0.25*r, aoe:true, hits:1+Math.floor((r+1)/2), splash:0, typ:'arrow', pick:'random' };
-  // #76: support role comes before motion, so supports no longer share the attack mage's skill (typ stays mbolt for their basic bolts).
-  const sup = SUPPORT_SKILL[id];
-  if (sup==='heal') return { name, cd, heal: SUPPORT_HEAL.base + SUPPORT_HEAL.perRank*r, typ:'mbolt' };
-  if (sup==='buff') return { name, cd, buff: SUPPORT_BUFF.base + SUPPORT_BUFF.perRank*r, sec: SUPPORT_BUFF.sec, typ:'mbolt' };
-  if (mot==='caster') return { name, cd, mul:1.5+0.2*r, aoe:true, hits:1+r, splash:38+10*r, typ:'mbolt' };
-  if (mot==='ranged') return { name, cd, mul:2.4+0.25*r, aoe:true, hits:1+Math.floor((r+1)/2), splash:0, typ:'arrow', pick:'random' };
-  if (h.role==='방어') return { name, cd, mul:2.2+0.25*r, aoe:r>=2, hits:r>=4?2:1, typ:'shock', wave:280+30*r };
-  return { name, cd, mul:1.9+0.2*r, aoe:true, hits:1, typ:'slashwave' };
+  return heroSkillDef(id, HEROES[id], (HEROES[id] && HEROES[id].motion) || motionRoleOf(id), skillRank(id));
 }
 
 function punchRecoil(p) { p.recoil = 0.18; }
@@ -927,7 +912,7 @@ function advanceStep() {
   markHighest();
   save(wasBoss);
   const changedStage = previousStage !== S.stage;
-  beginAdvance(changedStage ? 0.25 : 0.75);
+  beginAdvance(changedStage ? 0.25 : STEP_ADVANCE_SEC);
   if (changedStage) {
     battle.parts = battle.parts.filter(part => part.typ !== 'meteor-impact');
     startStageClear(previousStage, previousScroll);
@@ -1077,7 +1062,7 @@ function updateBattle(dt) {
       const stop = reach ? Math.min(m.homeX, reach - 4) : m.homeX;
       if (m.arrived && m.x > stop) m.arrived = false;
       if (!m.arrived) {
-        m.x -= (m.speed || 150) * dt;
+        m.x -= (m.speed || MOB_WALK_SPEED) * dt;
         if (m.x <= stop) { m.x = stop; m.arrived = true; }
       }
     }
@@ -1153,12 +1138,12 @@ function updateBattle(dt) {
     if (battle.party.every(p=>p.down>0)) { wipeOrTimer(); return; }
 
     // wave clear
-    if (battle.mobs.length && battle.mobs.every(m => m.hp<=0 && m.dead>0.25)) {
+    if (battle.mobs.length && battle.mobs.every(m => m.hp<=0 && m.dead>MOB_DEATH_LINGER)) {
       if (battle.dungeon) { finishDungeon(true); return; }
       if (S.wave < 3) {
         S.wave++;
         battle.bossActive = false;
-        beginAdvance(0.7);
+        beginAdvance(WAVE_ADVANCE_SEC);
       } else {
         advanceStep();
         resetPartyCombat(true);

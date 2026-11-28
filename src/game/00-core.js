@@ -499,12 +499,7 @@ function anyStarReady() {
   return COMPANION_IDS.some(id => S.owned[id] && canStarUp(id));
 }
 function skillRank(id) {
-  const s = (S.owned[id] && S.owned[id].star) || 1;
-  if (s>=10) return 4;
-  if (s>=8) return 3;
-  if (s>=5) return 2;
-  if (s>=3) return 1;
-  return 0;
+  return skillRankOfStar(S.owned[id] && S.owned[id].star);
 }
 function starRowHtml(star, cls) {
   star = Math.max(0, Math.min(STAR_MAX, star||0));
