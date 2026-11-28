@@ -218,7 +218,9 @@ async function startGame() {
   bind();
   setTab('battle');
   resetPartyCombat();
-  beginAdvance(0.45);
+  spawnWave();
+  // The opening encounter is already entering the field on the first frame.
+  battle.mobs.forEach((mob, i) => { mob.x = Math.max(mob.homeX, 390 + i * 20); });
   grantOffline();
   if (saveTooNew) toast('새 버전의 저장입니다. 최신 버전으로 새로고침해 주세요.');
   else if (corruptRecovered) toast('저장 데이터를 읽지 못해 새로 시작합니다. 기존 데이터는 따로 보관했습니다.');
@@ -232,8 +234,10 @@ async function startGame() {
   loop(performance.now());
   setInterval(() => save(false), 5000);
   renderChest();
-  setInterval(() => tickChest(), 1000);
-  // Returning to a tab the browser froze: settle the gap like a fresh boot.
+  setInterval(() => { if (!document.hidden) tickChest(); }, 1000);   // hidden time is paid as offline reward instead (GS-004)
+  // Returning settles the hidden gap like a fresh boot, whether or not the browser froze the tab (GS-004: save()
+  // stops moving lastSeen once hidden). No save on hide here: it would also run on unload and overwrite saves that
+  // restore flows write just before reloading; the cloud runtime already saves on hide.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { chestLastTick = Date.now(); grantOffline(); } });
   startUpdateWatch();
   requestAnimationFrame(() => requestAnimationFrame(loadBackgroundArt));

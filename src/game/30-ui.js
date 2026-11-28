@@ -79,11 +79,9 @@ function renderUI() {
   const jobReady = (S.job === 0 && reachedStageClear(10) && S.gold >= 2000) || (S.job === 1 && reachedStageClear(20) && S.gold >= 8000);
   jobNav.classList.toggle('job-ready', jobReady);
   document.getElementById('protect-n').textContent = S.protect;
-  document.getElementById('restore-n').textContent = S.restore;
   document.getElementById('plus-n').textContent = S.plusTicket;
-  // Restore items only matter for gear broken before #31 (breaking now resets to +1).
-  const anyBroken = SLOTS.some(s => S.gear[s].broken);
-  for (const k of ['restore', 'safeline']) document.querySelector('[data-buy="' + k + '"]').closest('.shop-item').hidden = !anyBroken;
+  // Safe-line recovery is a service on broken gear; restore stones can be stocked ahead of a break (GS-021).
+  document.querySelector('[data-buy="safeline"]').closest('.shop-item').hidden = !SLOTS.some(s => S.gear[s].broken);
 }
 
 function renderBattleStatus() {
@@ -191,12 +189,11 @@ function renderEnhance() {
   plusBox.disabled = !S.plusTicket;
   plusBox.checked = usePlus && S.plusTicket > 0;
   const btn = document.getElementById('btn-enh');
-  const restore = document.getElementById('btn-restore');
-  if (restore) { restore.disabled = !g.broken || S.restore <= 0; restore.hidden = !g.broken; } // only saves from before #31 can hold broken gear
+  renderBrokenChoices(document.getElementById('enh-broken'), S.selSlot);
   const row = ENHANCE[t];
   if (g.broken) {
-    document.getElementById('enh-chance').textContent = '파손된 장비는 강화할 수 없습니다. 복원석으로 +'+lv+' 그대로 고치거나, 상점의 안전선 복구(+20으로 복구)를 쓰세요.';
-    document.getElementById('enh-cost').textContent = '보유 복원석 ' + fmt(S.restore) + '개';
+    document.getElementById('enh-chance').textContent = '파손된 장비는 강화할 수 없고, 강화 능력치도 적용되지 않습니다. 아래에서 복구 방법을 고르세요.';
+    document.getElementById('enh-cost').textContent = '';
     btn.textContent = '장비 파손';
     btn.disabled = true;
   } else if (lv>=25) {
@@ -213,7 +210,7 @@ function renderEnhance() {
     if (o.d||o.x) msg += '  ·  하락 ' + pc(o.d) + '  ·  파괴 ' + pc(o.x);
     if (pity) msg += '  ·  천장 ' + S.gear[S.selSlot].pity + '/' + pity;
     if (plusBox.checked) msg += '  ·  플러스권: 성공 시 ' + SLOT_STAT_KR[S.selSlot] + ' +' + fmtSlotStat(S.selSlot, plusGain(S.selSlot, lv, t)) + ' 추가';
-    if (o.x) msg += '  ·  파괴되면 +1로 돌아가고 플러스권 추가 능력치도 사라집니다. 장비의 등급과 기본 능력치는 유지됩니다';
+    if (o.x) msg += '  ·  파괴되면 복원석(+' + lv + ' 유지), 안전선 복구(+20), 포기(+1) 중에서 고릅니다. 플러스권 추가 능력치는 복원석으로만 지켜집니다';
     document.getElementById('enh-chance').textContent = msg;
     document.getElementById('enh-cost').innerHTML =
       `<img ${artAttrs('stone')} alt=""> 샘빛돌 ${fmt(row.stone)}  +  <img ${artAttrs('gold')} alt=""> 골드 ${fmt(row.gold)}`;
@@ -670,12 +667,12 @@ function rollEnhance(forceResult) {
   if (result==='great') afterLv = Math.min(25, beforeLv+2);
   else if (result==='success') afterLv = beforeLv+1;
   else if (result==='drop') afterLv = Math.max(0, beforeLv-1);
-  else if (result==='break') afterLv = 1; // #31: breaking resets the gear to a fresh +1, plus extra included
+  // GS-021: break leaves the gear broken at its level; the player then picks restore, safe line or give up
   const extra = plus && (result==='great' || result==='success') ? plusGain(slot, beforeLv, afterLv) : 0;
   return {
     slot, result, useP, plus, extra, beforeLv, afterLv, broken: result==='break',
     beforeStat: slotStat(slot, beforeLv) + extraBefore,
-    afterStat: result==='break' ? slotStat(slot, 1) : slotStat(slot, afterLv) + extraBefore + extra,
+    afterStat: result==='break' ? 0 : slotStat(slot, afterLv) + extraBefore + extra,
   };
 }
 
@@ -732,7 +729,7 @@ function applyEnhancePlan(plan) {
   const g = S.gear[plan.slot];
   if (plan.result==='great' || plan.result==='success') { g.lv = plan.afterLv; g.pity=0; g.extra = (g.extra||0) + plan.extra; }
   else if (plan.result==='drop') { g.lv = plan.afterLv; g.pity++; }
-  else if (plan.result==='break') { g.lv = 1; g.pity = 0; g.extra = 0; g.broken = false; }
+  else if (plan.result==='break') { g.broken = true; g.pity = 0; } // lv and extra wait for the recovery choice
   else g.pity++;
   save();
 }
@@ -752,24 +749,48 @@ function showEnhanceResult() {
   if (plan.result==='success') plus.textContent = '+' + plan.afterLv;
   else if (plan.result==='great') plus.textContent = '+' + plan.afterLv;
   else if (plan.result==='drop') plus.textContent = '▼  -1';
-  else if (plan.result==='break') plus.textContent = '+1';
   else plus.textContent = '';
   const down = plan.result==='drop' || plan.result==='break';
   const card = document.getElementById('enh-card');
   card.innerHTML =
     '<div style="font-weight:800;margin-bottom:6px">'+SLOT_KR[plan.slot]+'</div>' +
-    '<div class="pair'+(down?' down':'')+'"><span>강화 단계</span><span>+'+plan.beforeLv+' → <b>+'+plan.afterLv+'</b></span></div>' +
+    '<div class="pair'+(down?' down':'')+'"><span>강화 단계</span><span>+'+plan.beforeLv+' → <b>'+(plan.broken?'파손 ':'')+'+'+plan.afterLv+'</b></span></div>' +
     '<div class="pair'+(down?' down':'')+'"><span>'+slotStatLabel(plan.slot)+'</span><span>'+fmtSlotStat(plan.slot, plan.beforeStat)+' → <b>'+fmtSlotStat(plan.slot, plan.afterStat)+'</b></span></div>' +
     (plan.result === 'great' ? '<p>대성공: ' + (plan.afterLv - plan.beforeLv) + '단계 상승 · ' + SLOT_STAT_KR[plan.slot] + ' +' + fmtSlotStat(plan.slot, plan.afterStat - plan.beforeStat) + (MS_LV.some(lv => lv > plan.beforeLv && lv <= plan.afterLv) ? ' · 강화 마일스톤 달성!' : '') + '</p>' : '') +
     (plan.extra ? '<p>강화 플러스권 추가 ' + SLOT_STAT_KR[plan.slot] + ' +' + fmtSlotStat(plan.slot, plan.extra) + '</p>' : '') +
-    (plan.result === 'break' ? '<p>장비가 파괴되어 +1로 돌아갔습니다. 플러스권 추가 능력치도 사라졌습니다. 장비의 등급과 기본 능력치는 유지됩니다.</p>' : '');
+    (plan.broken ? '<p>장비가 파괴되었습니다. 복구 방법을 고르세요. 닫아도 강화 탭에서 이어서 고를 수 있습니다. 장비의 등급과 기본 능력치는 유지됩니다.</p>' : '');
   const act = document.getElementById('enh-actions');
   act.innerHTML = '';
-  const b = document.createElement('button');
-  b.textContent = '확인';
-  b.onclick = (e) => { e.stopPropagation(); closeEnhanceFx(); };
-  act.append(b);
+  if (plan.broken) renderBrokenChoices(act, plan.slot, closeEnhanceFx);
+  else {
+    const b = document.createElement('button');
+    b.textContent = '확인';
+    b.onclick = (e) => { e.stopPropagation(); closeEnhanceFx(); };
+    act.append(b);
+  }
   renderUI();
+}
+
+// GS-021: the three ways out of a broken slot, shared by the result card and the enhance pane.
+function renderBrokenChoices(box, slot, done) {
+  const g = S.gear[slot];
+  box.hidden = !g.broken;
+  if (!g.broken) { box.innerHTML = ''; return; }
+  const r = SHOP_PRICES.restore, l = SHOP_PRICES.safeline;
+  const cost = p => '샘빛돌 ' + fmt(p.stone) + ' · 골드 ' + fmt(p.gold);
+  const can = p => S.stone >= p.stone && S.gold >= p.gold;
+  const choices = [
+    ['복원석: +' + g.lv + ' 그대로 (' + (S.restore > 0 ? '보유 ' + S.restore + '개' : cost(r)) + ')', S.restore > 0 || can(r), () => useRestore(slot)],
+    ['안전선 복구: +' + Math.min(g.lv, 20) + ' (' + (S.safeTicket > 0 ? '복구권 ' + S.safeTicket + '장' : cost(l)) + ')', S.safeTicket > 0 || can(l), () => useSafeline(slot)],
+    ['포기: +1로 초기화', true, () => giveUpBroken(slot)],
+  ];
+  box.innerHTML = '';
+  for (const [text, ok, run] of choices) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = text; b.disabled = !ok;
+    b.onclick = (e) => { e.stopPropagation(); if (run() && done) done(); };
+    box.append(b);
+  }
 }
 
 function closeEnhanceFx() {

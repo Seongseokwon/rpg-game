@@ -104,6 +104,7 @@ const SYNTHS = {
   summon3()    { arp([660, 830, 990, 1320], 0.08, { type: 'triangle', vol: 0.14, dur: 0.3 }); },
   summon4()    { arp([523, 659, 784, 1047, 1319, 1568], 0.08, { type: 'triangle', vol: 0.15, dur: 0.4 }); noise(0.8, { filter: 'highpass', freq: 6000, vol: 0.06, delay: 0.3 }); },
   reward()     { arp([880, 1175, 1568], 0.06, { type: 'sine', vol: 0.13, dur: 0.2 }); },
+  levelUp()    { arp([523, 659, 784, 1047], 0.085, { type: 'triangle', vol: 0.12, dur: 0.25 }); },
 };
 
 async function loadFile(name, url) {
