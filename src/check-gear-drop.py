@@ -119,7 +119,13 @@ def main() -> int:
           drawGearLoot(ctx, loot, x => x, y => y, 2);
           const fallback = fills[0] > loadedAlpha && !calls.some(args => args[0] === image);
           imgs[keys[3]] = image;
-          return {loaded: keys.every(key => !!imgs[key]), animated, sparkle, flight, fallback};
+          let circleFills = 0;
+          const fillShape = ctx.fill.bind(ctx);
+          ctx.fill = (...args) => { circleFills++; fillShape(...args); };
+          loot.item = {slot: 'helm', grade: 1, ilv: 1};
+          drawGearLoot(ctx, loot, x => x, y => y, 2);
+          const transparentIcon = circleFills === 0;
+          return {loaded: keys.every(key => !!imgs[key]), animated, sparkle, flight, fallback, transparentIcon};
         }""")
         check(all(pillars.values()), "gear drop uses grade pillar frames, legendary sparkle and a loading fallback", pillars)
         pg.emulate_media(reduced_motion="reduce")

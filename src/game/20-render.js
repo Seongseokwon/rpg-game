@@ -577,7 +577,6 @@ function drawGearLoot(ctx, l, X, Y, sx) {
   ctx.save();
   ctx.shadowColor = col; ctx.shadowBlur = (6 + it.grade * 5) * u;
   ctx.beginPath(); ctx.arc(x, y + bob, r, 0, Math.PI * 2);
-  ctx.fillStyle = '#fff8e8'; ctx.fill();
   ctx.lineWidth = 3 * u; ctx.strokeStyle = col; ctx.stroke();
   ctx.restore();
   const im = getArt(gearItemArtKey(it)) || getArt(it.slot);
