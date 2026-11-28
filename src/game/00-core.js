@@ -254,6 +254,30 @@ let rosterFilter = '전체';
 let curAnim = { gold:null, stone:null, star:null };
 
 let savesHalted = false;   // the account was deleted or a restore is writing the save; nothing may write it back before the reload
+
+// #103: every uncaught error lands here. The state may be half-updated, so saving stops (the last good save stays
+// on the device and the server) and the player is asked to reload. ?test pages also show the error itself.
+let gameErrors = 0;
+function onGameError(err) {
+  savesHalted = true;
+  console.error('[game] uncaught error', err);
+  if (gameErrors++) return;   // one notice is enough; later errors usually follow from the first
+  try { toast('문제가 생겼습니다. 새로고침해 주세요.'); clearTimeout(toastTimer); } catch (e) {}   // the notice stays up
+  if (TEST_MODE) {
+    const box = document.createElement('pre');
+    box.id = 'error-log';
+    box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;max-height:40vh;overflow:auto;margin:0;padding:8px;background:#300;color:#fdd;font:11px/1.4 monospace;white-space:pre-wrap;border-radius:6px';
+    box.textContent = String((err && err.stack) || err);
+    document.body.appendChild(box);
+  }
+}
+window.addEventListener('error', e => {
+  // Cross-origin scripts (browser extensions) arrive muted ("Script error.", no error object) or from another
+  // origin; they are not the game's. Console and same-page code may have no file name and still count.
+  if (!e.error || (e.filename && !e.filename.startsWith(location.origin))) return;
+  onGameError(e.error || e.message);
+});
+window.addEventListener('unhandledrejection', e => onGameError(e.reason));
 function save(urgent = true) {
   if (loadFailed || savesHalted) return;
   const now = gameNow();

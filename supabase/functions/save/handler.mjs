@@ -218,7 +218,9 @@ export async function handleSave(request, env, fetcher = fetch) {
     }
     if (outcome.error === 'rate_limited') return reply(outcome, 429);   // #92: frequency limit, not a cheat verdict
     return reply(outcome, outcome.conflict || outcome.error === 'session_replaced' ? 409 : 200);
-  } catch {
+  } catch (err) {
+    // #103: leave a line in the function log; the reply stays generic so nothing internal leaks.
+    console.error('save handler failed:', err);
     return reply({ error: 'service_unavailable' }, 503);
   }
 }
