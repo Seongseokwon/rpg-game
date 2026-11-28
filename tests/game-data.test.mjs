@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as D from '../src/game-data.js';
+import * as R from '../src/rules.js';
 
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
@@ -10,10 +11,10 @@ test('the shop texts show the prices the game charges', () => {
   const shell = readFileSync(new URL('../src/shell.html', import.meta.url), 'utf8');
   const item = name => shell.match(new RegExp(`<b>${name}</b><span>([^<]*)</span>`))[1];
   const price = p => `샘빛돌 ${p.stone.toLocaleString('en-US')}개와 골드 ${p.gold.toLocaleString('en-US')}이 듭니다.`;
-  assert.ok(item('보호 주문서').endsWith(price(D.SHOP_PRICES.protect)));
-  assert.ok(item('복원석').endsWith(price(D.SHOP_PRICES.restore)));
-  assert.ok(item('안전선 복구').endsWith(price(D.SHOP_PRICES.safeline)));
-  assert.ok(item('강화 플러스권').endsWith(price(D.PLUS_PRICE)));
+  assert.ok(item('보호 주문서').endsWith(price(R.SHOP_PRICES.protect)));
+  assert.ok(item('복원석').endsWith(price(R.SHOP_PRICES.restore)));
+  assert.ok(item('안전선 복구').endsWith(price(R.SHOP_PRICES.safeline)));
+  assert.ok(item('강화 플러스권').endsWith(price(R.PLUS_PRICE)));
 });
 
 test('odds tables add up to 100%', () => {
