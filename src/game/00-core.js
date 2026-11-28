@@ -200,7 +200,14 @@ function applyTestWealth(force) {
 }
 
 // Server-corrected clock (#34): cloud responses set __clockOffset; without a server (offline/local) it is the device clock.
-function gameNow() { return Date.now() + (window.__clockOffset || 0); }
+function deviceNow() { return Date.now() + (window.__clockOffset || 0); }
+// GS-005: after a server contact (__serverClock) the game clock cannot outrun the page's monotonic clock, so forwarding
+// the device clock while offline gains nothing. shortcut: a reload drops the anchor until the next server contact,
+// and device mode has none; the server's economy check (GS-006) is the backstop.
+function gameNow() {
+  const a = window.__serverClock;
+  return a ? Math.min(deviceNow(), a.at + performance.now() - a.perf) : deviceNow();
+}
 
 function defaultState() {
   const gear = {};
