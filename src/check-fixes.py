@@ -52,7 +52,7 @@ def main() -> int:
         check(pg.evaluate(tools) == ["none"] * 3, "test tools hidden without ?test", pg.evaluate(tools))
         mails = pg.evaluate("__gs.reseedMail(); __gs.state().mail.items.filter(m => !m.claimed).length")
         pg.evaluate("__gs.claimAllMail(); __gs.reseedMail()")
-        check(pg.evaluate("__gs.state().mail.items.filter(m => !m.claimed).length") == 0 and mails == 5, "mail cannot be re-seeded without ?test", mails)
+        check(pg.evaluate("__gs.state().mail.items.filter(m => !m.claimed).length") == 0 and mails == pg.evaluate("MAIL_SEED.length"), "mail cannot be re-seeded without ?test", mails)
         pg.context.close()
         pg, errs = page("?test")
         check(pg.evaluate(tools) == ["block"] * 3, "test tools shown with ?test", pg.evaluate(tools))

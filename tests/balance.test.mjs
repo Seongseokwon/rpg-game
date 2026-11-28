@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as R from '../src/rules.js';
 import { SCENARIOS, SNAPSHOT, balanceRows, sampleStep, levelAtStage } from '../src/balance.mjs';
+import { simulateNewPlayer } from '../src/newplayer.mjs';
 
 // §13 table: normal enemy HP and attack at each stage's representative step, before the wave HP multiplier
 // (#75 follow-up). The doc rounds; the game floors HP, so a 1-point difference is expected.
@@ -105,4 +106,23 @@ test('§13 region bosses use the region multiplier (x16 on stage 20, lower later
   assert.equal(R.REGION_BOSS_HP_MUL[0], R.MOB_REGION_MUL);
   assert.equal(R.bossHpAt(30, 20), R.mobHp('wolf', false, 'stage', 30, 20));
   assert.equal(R.bossHpAt(30, 10), R.mobHp('wolf', false, 'mini', 30, 10));
+});
+
+// GS-024: the welcome mail must not distort the early curve. A new player (src/newplayer.mjs) reaches stage 10
+// with at most 30% more power than the same run without any welcome mail, never hits a boss wall on the way,
+// and still clears the 1-10 mid-boss on campaign income alone (the mail covers the first enhances).
+// The pre-GS-024 mail (MAIL_SEED_LEGACY) is held to fail this, so the check has teeth.
+// Design §13's 5,700 assumes about 6,400 gold spent by stage 10; the campaign alone pays about 117,000, so
+// the absolute number is not compared here (doc mismatch: GS-032).
+test('GS-024: the welcome mail adds at most 30% power at stage 10 in the new-player run', () => {
+  const run = simulateNewPlayer({ until: 10 });
+  const base = simulateNewPlayer({ until: 10, mail: [] });
+  const legacy = simulateNewPlayer({ until: 10, mail: R.MAIL_SEED_LEGACY });
+  assert.ok(run.reached && base.reached, `wall: ${JSON.stringify(run.wall || base.wall)}`);
+  assert.ok(run.power <= 1.3 * base.power, `stage 10: ${run.power} vs ${base.power} without mail`);
+  assert.ok(legacy.power > 1.3 * base.power, `old mail ${legacy.power} should exceed the band (${base.power})`);
+  assert.ok(simulateNewPlayer({ until: 10, dayOne: false }).reached, 'campaign income plus mail clears to stage 10');
+  // The tutorial's first enhance (GS-040) is paid by the mail alone.
+  const mail = k => R.MAIL_SEED.reduce((a, m) => a + m.rewards.filter(r => r.typ === k).reduce((b, r) => b + r.amount, 0), 0);
+  assert.ok(mail('gold') >= 45 && mail('stone') >= 3 && mail('star') >= 100);
 });

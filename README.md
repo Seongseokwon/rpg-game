@@ -75,7 +75,7 @@ Chrome 경로가 다르면 `CHROME` 환경 변수로 지정합니다(`CHROME=pla
 
 검사 목록은 `scripts/check.mjs`의 `CHECKS`입니다. 새 검사를 만들면 여기에 추가해야 CI가 돌립니다.
 
-`npm run balance`는 기획서 §13의 성장 시나리오 9개에 대해 몬스터 수치, 전투력, 웨이브·보스 처치 예상 시간을 기획서 값과 나란히 표로 보여 줍니다. 계산 모델은 `src/balance.mjs` 첫머리에 있습니다. 수치를 일부러 바꿨다면 `npm run balance -- --write`로 `tests/balance.snapshot.json`을 다시 만들고, PR에서 그 차이를 함께 검토합니다.
+`npm run balance`는 기획서 §13의 성장 시나리오 9개에 대해 몬스터 수치, 전투력, 웨이브·보스 처치 예상 시간을 기획서 값과 나란히 표로 보여 줍니다. 계산 모델은 `src/balance.mjs` 첫머리에 있습니다. 수치를 일부러 바꿨다면 `npm run balance -- --write`로 `tests/balance.snapshot.json`을 다시 만들고, PR에서 그 차이를 함께 검토합니다. `npm run balance:newplayer`는 새 저장으로 1-1부터 10스테이지에 도착할 때까지를 실제 보상표로 따라가(`src/newplayer.mjs`) 웰컴 우편이 있을 때·없을 때·예전 우편일 때의 전투력을 비교합니다. `npm run test:balance`는 우편이 10스테이지 전투력을 30% 넘게 올리지 않는지 확인합니다(GS-024).
 
 ## 버전과 업데이트 (#37, #55)
 
@@ -104,6 +104,7 @@ rpg-game/
 ├── src/
 │   ├── rules.js         # 데이터와 능력치·전투력·몬스터·닉네임 규칙 (게임과 서버가 함께 씀)
 │   ├── balance.mjs      # 기획서 §13 밸런스 표 계산 (Node 전용, npm run balance)
+│   ├── newplayer.mjs    # 신규 플레이어 10스테이지 시뮬레이션 (Node 전용, npm run balance:newplayer)
 │   ├── game/            # 게임 로직과 화면. NN-이름.js 파일을 이름순으로 이어 붙여 스크립트 하나로 씁니다
 │   │                    #   (규칙은 src/game-source.mjs 머리 주석). 00 상태·저장, 10 전투, 20 캔버스, 30 화면,
 │   │                    #   40 장비, 50 전직·소환, 55 상점·탭, 60 자리비움·우편·랭킹, 70 미션, 75 던전, 80 입력·루프, 90 업데이트·시작

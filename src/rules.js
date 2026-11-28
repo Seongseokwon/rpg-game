@@ -332,7 +332,9 @@ function mobScale(stage, step) {
 // players outgrow the §13 table early on. Wave monsters (normal and elite, kind 'normal') get extra HP by
 // stage, read off these [stage, multiplier] points with straight lines between them; bosses do not.
 // Stage 1 and stage 60 stay at the §13 values.
-const WAVE_HP_KNOTS = [[1, 1.0], [10, 2.7], [20, 1.9], [21, 2.0], [30, 1.65], [40, 1.25], [50, 1.2], [60, 1.0]];
+// GS-024: stage 10 went 2.7 -> 2.1 once the welcome mail shrank; a new player clears stage-10 waves as fast as
+// with the old mail (src/newplayer.mjs, about 1.8 s), the rest of the old bump only covered the mail.
+const WAVE_HP_KNOTS = [[1, 1.0], [10, 2.1], [20, 1.9], [21, 2.0], [30, 1.65], [40, 1.25], [50, 1.2], [60, 1.0]];
 function waveHpMul(stage) {
   const s = Math.max(1, stage || 1), k = WAVE_HP_KNOTS;
   for (let i = 1; i < k.length; i++) {
@@ -503,6 +505,19 @@ const BOSS_REWARD = {
 };
 const FIRST_CLEAR_GOLD_PER_STAGE = 80;
 const FIRST_CLEAR_STAR = 5;
+// GS-024: extra first-clear reward on the first stages, paid instead of a big welcome mail so early growth
+// comes from playing. Stage -> { gold, stone, star }.
+const STAGE_FIRST_CLEAR_BONUS = {
+  1: { gold: 2000, stone: 20, star: 20 },
+  2: { gold: 3000, stone: 25, star: 20 },
+  3: { gold: 4000, stone: 30, star: 20 },
+  4: { gold: 5000, stone: 35, star: 20 },
+  5: { gold: 6000, stone: 40, star: 20 },
+};
+function firstClearRewardOf(stage) {
+  const b = STAGE_FIRST_CLEAR_BONUS[stage] || {};
+  return { gold: FIRST_CLEAR_GOLD_PER_STAGE * stage + (b.gold || 0), stone: b.stone || 0, star: FIRST_CLEAR_STAR + (b.star || 0) };
+}
 const OFFLINE_STEPS_PER_HOUR = 100;
 const OFFLINE_STAR_PER_HOUR = 15;
 const OFFLINE_CAP_HOURS = 8;   // the offline popup pays at most this many hours
@@ -558,8 +573,20 @@ const DUNGEON_DIFFS = [
   { id:'master', name:'최상급', need:40, ref:45, time:60, gold:80000, stone:240, shard:[[3,2]], legendChance:0.10 },
 ];
 // The welcome mails every new save gets once. The server pays a claimed mail only by these ids and amounts.
+// GS-024: kept small (the first enhances, a few training levels and one summon); the rest of the early boost is
+// paid as STAGE_FIRST_CLEAR_BONUS so growth comes from playing. New ids, so a mail an older save already holds
+// keeps its own amount (MAIL_SEED_LEGACY).
 const MAIL_DAY = 86400000;
 const MAIL_SEED = [
+  { id:'welcome-gold', title:'모험 시작 선물', sender:'운영팀', days:7,
+    message:'여신의 샘에 오신 것을 환영합니다. 첫 강화와 훈련에 쓸 골드를 보냅니다.', rewards:[{ typ:'gold', amount:5000 }] },
+  { id:'welcome-stone', title:'강화 지원', sender:'운영팀', days:7,
+    message:'장비 강화를 돕기 위해 샘빛돌을 보냅니다.', rewards:[{ typ:'stone', amount:50 }] },
+  { id:'welcome-star', title:'소원 우물 지원', sender:'운영팀', days:7,
+    message:'첫 동료를 만날 수 있도록 별 구슬을 보냅니다.', rewards:[{ typ:'star', amount:100 }] },
+];
+// Welcome mails seeded before GS-024. No new save gets them; the server still pays one an older save claims.
+const MAIL_SEED_LEGACY = [
   { id:'open-gold', title:'오픈 기념 선물', sender:'운영팀', days:7,
     message:'여신의 샘이 문을 열었습니다. 모험의 시작을 응원하며 골드를 보냅니다.', rewards:[{ typ:'gold', amount:100000 }] },
   { id:'login-gold', title:'접속 감사 선물', sender:'운영팀', days:5,
@@ -679,12 +706,12 @@ function econEventAllowance(prev, next, nowMs, linked = false) {
   // Welcome mails, paid by id at the server's amounts; a mail is paid once (claimed in `next`, not in `prev`).
   const claimedIds = d => new Set((obj(d.mail).items || []).filter(m => m && m.claimed === true).map(m => m.id));
   const was = claimedIds(prev), now = claimedIds(next);
-  for (const m of linked ? [...MAIL_SEED, LINK_MAIL] : MAIL_SEED) if (now.has(m.id) && !was.has(m.id)) for (const r of m.rewards) if (r.typ in sum) sum[r.typ] += r.amount;
+  for (const m of [...MAIL_SEED, ...MAIL_SEED_LEGACY, ...(linked ? [LINK_MAIL] : [])]) if (now.has(m.id) && !was.has(m.id)) for (const r of m.rewards) if (r.typ in sum) sum[r.typ] += r.amount;
   // First clears of a stage.
   const pc = obj(prev.clearedStage), nc = obj(next.clearedStage);
   for (const k of Object.keys(nc)) {
     const st = Number(k);
-    if (nc[k] === true && !pc[k] && Number.isInteger(st) && st >= 1 && st <= STAGE_OPEN) { sum.gold += FIRST_CLEAR_GOLD_PER_STAGE * st; sum.star += FIRST_CLEAR_STAR; }
+    if (nc[k] === true && !pc[k] && Number.isInteger(st) && st >= 1 && st <= STAGE_OPEN) addReward(sum, firstClearRewardOf(st));
   }
   // Gear already owned in `prev` may all have been salvaged since: bag items that left the bag, plus gear
   // waiting in unclaimed mail and in an unclaimed offline reward. New drops are in the time part.
@@ -728,8 +755,8 @@ export {
   BOSS_TIME_LIMIT, WAVE_HP_KNOTS, waveHpMul, REGION_BOSS_HP_MUL, REGION_BOSS_TIME, regionIndexOf, bossTimeLimit, isRegionBossStage, mobGrowth, mobStepMul, mobScale, mobKindMul, mobHp, mobAtkValue,
   stepClearExp, expToNext, miniBossType, bossKindAt, bossTypeAt, bossHpAt,
   SAVE_VER, SAVE_MIN_INTERVAL_MS, MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
-  KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, BOSS_REWARD, FIRST_CLEAR_GOLD_PER_STAGE, FIRST_CLEAR_STAR,
+  KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, BOSS_REWARD, FIRST_CLEAR_GOLD_PER_STAGE, FIRST_CLEAR_STAR, STAGE_FIRST_CLEAR_BONUS, firstClearRewardOf,
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE, CHEST_FILL_MS, CHEST_MAX, GEAR_DROP, GEAR_SALVAGE, salvageRewardOf,
-  DAILY_MISSIONS, DAILY_CHESTS, WEEKLY_MISSIONS, WEEKLY_CHESTS, ATTEND_7, ATTEND_MONTH, DUNGEON_TICKETS, DUNGEON_DIFFS, MAIL_DAY, MAIL_SEED, LINK_MAIL,
+  DAILY_MISSIONS, DAILY_CHESTS, WEEKLY_MISSIONS, WEEKLY_CHESTS, ATTEND_7, ATTEND_MONTH, DUNGEON_TICKETS, DUNGEON_DIFFS, MAIL_DAY, MAIL_SEED, MAIL_SEED_LEGACY, LINK_MAIL,
   seoulDayOf, dayShift, weekKeyOf, ECON_BASELINE_MS, ACTIVE_STEP_MIN_SEC, econHourlyCap, econEventAllowance, economyViolation,
 };
