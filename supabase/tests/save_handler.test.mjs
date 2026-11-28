@@ -365,9 +365,10 @@ test('#91: the link reward mail is paid to linked accounts only', async () => {
   const { LINK_MAIL } = await import('../../src/rules.js');
   const mail = claimed => ({ seeded:true, items:[{ id:LINK_MAIL.id, claimed, rewards:LINK_MAIL.rewards }] });
   for (const anonymous of [false, true]) {
-    // A minute after the last save: the 2-minute floor allows about 1,000 star of play, the mail another 1,000.
+    // A minute after the last save: the 2-minute floor allows a few dozen star of play (GS-022: no region-boss
+    // loop), the mail another 1,000 for a linked account only.
     const m = rankMock({ anonymous, backups:() => old(save({ star:0, mail:mail(false) }), 1) });
-    await handleSave(post({ base_revision:1, save_ver:4, data:save({ star:2000, mail:mail(true) }) }), env, m.fetcher);
+    await handleSave(post({ base_revision:1, save_ver:4, data:save({ star:1020, mail:mail(true) }) }), env, m.fetcher);
     assert.equal(!!m.rpcCall('record_cheat_flag'), anonymous);
   }
 });

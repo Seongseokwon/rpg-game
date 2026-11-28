@@ -308,9 +308,15 @@ const MOB_STAGE_MUL = 11;
 const MOB_REGION_MUL = 16;
 // #75 (owner decision F-2, 2026-11-25): each region's end boss gets a little less HP and a little more time,
 // so the wall at 20 / 40 / 60 stays about one growth step instead of growing 1x -> 2x -> 3x the timer.
-// Index 0 = stage 20 (keeps MOB_REGION_MUL and the 30 s timer), 1 = stage 40, 2 = stage 60.
-const REGION_BOSS_HP_MUL = [MOB_REGION_MUL, 12.5, 10.5];
-const REGION_BOSS_TIME = [30, 40, 48];
+// Index 0 = stage 20 (keeps the 30 s timer), 1 = stage 40, 2 = stage 60.
+// GS-023: the next F-2 step. With the §13 growth (src/balance.mjs, skills left out) each region boss now dies in
+// about 0.87 of its timer instead of 1.0-1.24, so the planned growth clears it: 16 -> 14, 12.5 -> 10.5 with
+// 40 -> 45 s, 10.5 -> 8.5 with 48 -> 55 s.
+const REGION_BOSS_HP_MUL = [14, 10.5, 8.5];
+const REGION_BOSS_TIME = [30, 45, 55];
+// GS-023: mini and stage bosses per region. Region 3 (41-60, not open yet) outgrows the §13 growth there, so its
+// bosses get 0.78 of the HP (50-10 mid-boss 1.13 -> about 0.88 of the 30 s timer).
+const BOSS_HP_REGION_MUL = [1, 1, 0.78];
 
 function isRegionBossStage(stage) {
   return stage === 20 || stage === 40 || stage === 60;
@@ -334,11 +340,13 @@ function mobScale(stage, step) {
 // GS-030: every §13 row of src/balance.mjs (one normal wave as played: kills with skills, monster mix and
 // elites, plus the walk between waves) is set to about 5.5 s, inside the 5-8 s goal. Measured in the game at
 // 7 s in this model, waves ran about 8 s (wind-up, hit-stop and uneven deaths are not modelled), so 5.5 s here
-// lands near 6.5 s in play. 41 has its own point so lowering 40 does not move it. Each row samples a different
+// lands near 6.5 s in play. GS-023: the points at 21 and 41 are only about 1.65x those at 20 and 40 (were
+// about 2x), so the x1.6 barrier and the wave bump no longer stack into a 3.3x wall; the first step of 21 / 41
+// stays just heavier than the last normal step of 20 / 40, and those two rows sit at about 4.8 s. Each row samples a different
 // step (1, 10 or 20), so neighbouring points differ more than the stages' difficulty does.
 // GS-024: stage 10 went 2.7 -> 2.1 once the welcome mail shrank; a new player clears stage-10 waves as fast as
 // with the old mail (src/newplayer.mjs, about 1.8 s), the rest of the old bump only covered the mail.
-const WAVE_HP_KNOTS = [[1, 0.59], [10, 1.96], [20, 0.66], [21, 1.35], [30, 0.81], [40, 0.44], [41, 0.91], [50, 0.61], [60, 0.34]];
+const WAVE_HP_KNOTS = [[1, 0.59], [10, 1.96], [20, 0.66], [21, 1.1], [30, 0.81], [40, 0.44], [41, 0.73], [50, 0.61], [60, 0.34]];
 function waveHpMul(stage) {
   const s = Math.max(1, stage || 1), k = WAVE_HP_KNOTS;
   for (let i = 1; i < k.length; i++) {
@@ -349,8 +357,8 @@ function waveHpMul(stage) {
 }
 function regionIndexOf(stage) { return Math.min(2, Math.max(0, Math.ceil(Math.max(1, stage||1) / 20) - 1)); }
 function mobKindMul(kind, stage) {
-  if (kind === 'mini') return MOB_MINI_MUL;
-  if (kind === 'stage') return MOB_STAGE_MUL;
+  if (kind === 'mini') return MOB_MINI_MUL * BOSS_HP_REGION_MUL[regionIndexOf(stage)];
+  if (kind === 'stage') return MOB_STAGE_MUL * BOSS_HP_REGION_MUL[regionIndexOf(stage)];
   if (kind === 'king' || kind === 'region') return REGION_BOSS_HP_MUL[regionIndexOf(stage)];
   return 1;
 }
@@ -507,6 +515,12 @@ const BOSS_REWARD = {
   stage:  { gold:800,  stone:10, star:8 },    // other step 20 bosses
   mini:   { gold:400,  stone:6,  star:5 },    // step 10
 };
+// GS-022: the boss bonus of a step clear. A step-20 boss on a stage already cleared (the end-of-content
+// 19 <-> 20 loop on the last open stage) pays no bonus: the step's normal reward only.
+function bossRewardOf(stage, step, cleared) {
+  if (step === 20) return cleared ? null : (isRegionBossStage(stage) ? BOSS_REWARD.region : BOSS_REWARD.stage);
+  return step === 10 ? BOSS_REWARD.mini : null;
+}
 const FIRST_CLEAR_GOLD_PER_STAGE = 80;
 const FIRST_CLEAR_STAR = 5;
 // GS-024: extra first-clear reward on the first stages, paid instead of a big welcome mail so early growth
@@ -632,16 +646,18 @@ function econStageOf(d) {
 // Most a stage can pay per real hour of the fastest play, every source at its best case.
 function econHourlyCap(stage) {
   const steps = 3600 / ACTIVE_STEP_MIN_SEC;
-  const boss = BOSS_REWARD.region;                    // a boss step at most every other step (the step 19-20 loop)
+  // GS-022: a boss bonus is paid once per stage at step 10 and once at step 20 (a cleared stage's boss pays
+  // nothing), so at most a mini and a stage boss every 20 steps. A first region-boss clear is an event.
+  const boss = Object.fromEntries(ECON_CURRENCIES.map(k => [k, (BOSS_REWARD.mini[k] + BOSS_REWARD.stage[k]) / 20]));
   const salvage = salvageRewardOf({ grade: GEAR_SALVAGE.length - 1, ilv: Math.min(GEAR_ILV_MAX, stage) });
-  const drops = STEP_KILLS_MAX * GEAR_DROP.elite + 0.5;   // field drops plus a guaranteed boss drop every other step
+  const drops = STEP_KILLS_MAX * GEAR_DROP.elite + (GEAR_DROP.mini + GEAR_DROP.king) / 20;   // field drops plus boss drops
   const idle = IDLE_STEPS_PER_HOUR;
   return {
-    gold: steps * (STEP_KILLS_MAX * KILL_GOLD_PER_STAGE * stage + STEP_GOLD_PER_STAGE * stage + 0.5 * boss.gold + drops * salvage.gold)
+    gold: steps * (STEP_KILLS_MAX * KILL_GOLD_PER_STAGE * stage + STEP_GOLD_PER_STAGE * stage + boss.gold + drops * salvage.gold)
       + idle * (IDLE_GOLD_PER_STAGE * stage + drops * salvage.gold),
-    stone: steps * (STEP_KILLS_MAX + stepStoneOf(stage) + 0.5 * boss.stone + drops * salvage.stone)
+    stone: steps * (STEP_KILLS_MAX + stepStoneOf(stage) + boss.stone + drops * salvage.stone)
       + idle * (stepStoneOf(stage) + drops * salvage.stone),
-    star: steps * 0.5 * boss.star + ECON_IDLE_STAR_PER_HOUR,
+    star: steps * boss.star + ECON_IDLE_STAR_PER_HOUR,
   };
 }
 function addReward(sum, r, times = 1) { for (const k of ECON_CURRENCIES) if (r && isNum(r[k])) sum[k] += r[k] * times; }
@@ -707,6 +723,10 @@ function econEventAllowance(prev, next, nowMs, linked = false) {
       sum[kind] += used * best[kind];
     }
   }
+  // GS-022: idle chest charges claimed since `prev` (star per charge as claimChest pays; gold and stone fit the
+  // idle part of the time bound).
+  const charges = d => (isNum(d.chestStored) ? Math.max(0, Math.min(CHEST_MAX, Math.floor(d.chestStored))) : 0);
+  sum.star += Math.max(0, charges(prev) - charges(next)) * Math.floor(0.5 * OFFLINE_STAR_PER_HOUR);
   // Welcome mails, paid by id at the server's amounts; a mail is paid once (claimed in `next`, not in `prev`).
   const claimedIds = d => new Set((obj(d.mail).items || []).filter(m => m && m.claimed === true).map(m => m.id));
   const was = claimedIds(prev), now = claimedIds(next);
@@ -715,7 +735,11 @@ function econEventAllowance(prev, next, nowMs, linked = false) {
   const pc = obj(prev.clearedStage), nc = obj(next.clearedStage);
   for (const k of Object.keys(nc)) {
     const st = Number(k);
-    if (nc[k] === true && !pc[k] && Number.isInteger(st) && st >= 1 && st <= STAGE_OPEN) addReward(sum, firstClearRewardOf(st));
+    if (nc[k] === true && !pc[k] && Number.isInteger(st) && st >= 1 && st <= STAGE_OPEN) {
+      addReward(sum, firstClearRewardOf(st));
+      // GS-022: the first clear of a region boss (20, 40, 60) and its guaranteed gear drop, salvaged at best.
+      if (isRegionBossStage(st)) { addReward(sum, BOSS_REWARD.region); addReward(sum, salvageRewardOf({ grade: GEAR_SALVAGE.length - 1, ilv: Math.min(GEAR_ILV_MAX, st) })); }
+    }
   }
   // Gear already owned in `prev` may all have been salvaged since: bag items that left the bag, plus gear
   // waiting in unclaimed mail and in an unclaimed offline reward. New drops are in the time part.
@@ -756,10 +780,10 @@ export {
   trainRawOf, trainMilestonePctOf, trainTrackPctOf, trainBonusOf, playerStatsOf, heroStarMulOf, elCountOf, elemBonusOf,
   elAtkMulOf, heroCombatStatsOf, powerV1, powerCeiling, stageScoreOf, nicknameError,
   MOB_HP_BASE, MOB_ATK_BASE, MOB_STEP_K, MOB_WALL_21, MOB_WALL_41, MOB_MINI_MUL, MOB_STAGE_MUL, MOB_REGION_MUL,
-  BOSS_TIME_LIMIT, WAVE_HP_KNOTS, waveHpMul, REGION_BOSS_HP_MUL, REGION_BOSS_TIME, regionIndexOf, bossTimeLimit, isRegionBossStage, mobGrowth, mobStepMul, mobScale, mobKindMul, mobHp, mobAtkValue,
+  BOSS_TIME_LIMIT, BOSS_HP_REGION_MUL, WAVE_HP_KNOTS, waveHpMul, REGION_BOSS_HP_MUL, REGION_BOSS_TIME, regionIndexOf, bossTimeLimit, isRegionBossStage, mobGrowth, mobStepMul, mobScale, mobKindMul, mobHp, mobAtkValue,
   stepClearExp, expToNext, miniBossType, bossKindAt, bossTypeAt, bossHpAt,
   SAVE_VER, SAVE_MIN_INTERVAL_MS, MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
-  KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, BOSS_REWARD, FIRST_CLEAR_GOLD_PER_STAGE, FIRST_CLEAR_STAR, STAGE_FIRST_CLEAR_BONUS, firstClearRewardOf,
+  KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, BOSS_REWARD, bossRewardOf, FIRST_CLEAR_GOLD_PER_STAGE, FIRST_CLEAR_STAR, STAGE_FIRST_CLEAR_BONUS, firstClearRewardOf,
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE, CHEST_FILL_MS, CHEST_MAX, GEAR_DROP, GEAR_SALVAGE, salvageRewardOf,
   DAILY_MISSIONS, DAILY_CHESTS, WEEKLY_MISSIONS, WEEKLY_CHESTS, ATTEND_7, ATTEND_MONTH, DUNGEON_TICKETS, DUNGEON_DIFFS, MAIL_DAY, MAIL_SEED, MAIL_SEED_LEGACY, LINK_MAIL,
   seoulDayOf, dayShift, weekKeyOf, ECON_BASELINE_MS, ACTIVE_STEP_MIN_SEC, econHourlyCap, econEventAllowance, economyViolation,

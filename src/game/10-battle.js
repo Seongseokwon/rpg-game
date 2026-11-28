@@ -213,7 +213,7 @@ function onKill(m) {
     spawnLoot(m.x + 10, m.y - 8, 'stone', 1);
   }
   if (!battle.dungeon) {   // dungeon bosses do not drop gear (#33)
-    const kind = m.boss ? m.kind : (m.elite ? 'elite' : 'normal');
+    const kind = m.boss ? (bossRepeat() ? 'elite' : m.kind) : (m.elite ? 'elite' : 'normal');   // GS-022: a repeat boss drops like an elite
     const drop = rollKillDrop(kind, S.stage, kind === 'king' && !(S.clearedStage && S.clearedStage[S.stage]));
     if (drop) onGearDrop(drop, m.x, m.y);
   }
@@ -850,10 +850,10 @@ function addExp(n, { announce = true } = {}) {
   return learned;
 }
 
+// GS-022: a boss beaten again on a stage already cleared (the last open stage's loop) pays no boss bonus.
+function bossRepeat() { return S.step === 20 && !!(S.clearedStage && S.clearedStage[S.stage]); }
 function bossClearReward() {
-  const isChapter = S.step === 20 && isRegionBossStage(S.stage);
-  const isMini = S.step === 10;
-  const r = isChapter ? BOSS_REWARD.region : S.step === 20 ? BOSS_REWARD.stage : isMini ? BOSS_REWARD.mini : null;
+  const r = bossRewardOf(S.stage, S.step, bossRepeat());
   if (r) { S.gold += r.gold; S.stone += r.stone; S.star += r.star; }
 }
 function stageFirstClearReward(stage) {
@@ -880,7 +880,9 @@ function advanceStep() {
   const learned = stepClearReward();
   const isLastStageClear = S.step === 20 && S.stage >= STAGE_OPEN;
   if (isLastStageClear) {
-    toast(learned ? '열린 스테이지를 모두 클리어했습니다! · ' + learned : '열린 스테이지를 모두 클리어했습니다!');
+    // GS-022: the first clear opens nothing new; beating the boss again pays only the step reward.
+    const msg = bossRepeat() ? '다음 지역 준비 중 · 다시 잡은 보스는 일반 보상만 줍니다' : '열린 스테이지를 모두 클리어했습니다! · 다음 지역은 준비 중입니다';
+    toast(learned ? msg + ' · ' + learned : msg);
   } else if (learned) {
     toast(learned);
   }

@@ -133,6 +133,12 @@ function renderBattleStatus() {
     status = '스테이지 클리어';
     goal = '다음 스테이지로 이동';
     detail = '';
+  } else if (challengeReady && S.pendingStage && S.stage >= STAGE_OPEN && S.clearedStage && S.clearedStage[S.stage]) {
+    // GS-022: the end of the open campaign.
+    mode = 'farm';
+    status = '다음 지역 준비 중';
+    goal = '열린 스테이지 모두 클리어';
+    detail = '다시 도전할 수 있지만, 이미 잡은 보스는 일반 보상만 줍니다.';
   } else if (challengeReady) {
     mode = 'farm';
     status = '반복 사냥 중';
