@@ -152,6 +152,34 @@ def main() -> int:
           document.getElementById('gacha-result').close(); return out; }""")
         check(r["commonBorder"] != r["defaultBorder"], "common card has its own color", r["commonBorder"])
         check(r["anims"][2] == "cardflip-legend" and r["anims"][1] == "cardflip", "legend reveal differs from rare", r["anims"])
+        themes = pg.evaluate("""async () => {
+          const got = [1, 2, 3, 4].map(rare => {
+            const id = Object.keys(HEROES).find(id => id !== 'roro' && HEROES[id].rare === rare);
+            return {id, name: HEROES[id].name, rare, isNew: true, star: 1};
+          });
+          showGachaResult(got);
+          const cards = [...document.querySelectorAll('#gacha-cards .rcard')];
+          const applied = cards.map((card, i) => {
+            const key = `grade-g${i + 1}-`;
+            return getComputedStyle(card.querySelector('.face'), '::after').borderImageSource.includes(ART[key + 'frame-card']) &&
+              getComputedStyle(card.querySelector('.art')).backgroundImage.includes(ART[key + 'card-bg']) &&
+              getComputedStyle(card.querySelector('.rb')).backgroundImage.includes(ART[key + 'badge']);
+          });
+          const loaded = await Promise.all([1, 2, 3, 4].flatMap(g => ['frame-card', 'card-bg', 'badge']
+            .map(name => fetch(ART[`grade-g${g}-${name}`]).then(r => r.ok))));
+          document.getElementById('gacha-result').close();
+          const oldSkin = S.skinEq.saebyeol;
+          S.skinEq.saebyeol = 'saebyeol-xmas';
+          showGachaResult([{id: 'saebyeol', name: HEROES.saebyeol.name, rare: 4, isNew: false, shard: 10, star: 1}]);
+          await loadArt('saebyeol');
+          const portrait = document.querySelector('#gacha-cards .art img');
+          const basePortrait = portrait.dataset.art === 'saebyeol' && portrait.src === imgs.saebyeol.src;
+          S.skinEq.saebyeol = oldSkin;
+          document.getElementById('gacha-result').close();
+          return {applied, loaded, basePortrait};
+        }""")
+        check(all(themes["applied"]) and all(themes["loaded"]), "each summon rarity loads its matching frame, background and badge", themes)
+        check(themes["basePortrait"], "summon results show the base companion even when a skin is equipped", themes)
         check(not errs, "no page/console errors", errs)
         pg.context.close()
 

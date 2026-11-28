@@ -1058,6 +1058,16 @@ button:focus-visible, input:focus-visible {
 #gacha-result .rcard.r2 .rb { background: #2f7cc4; color: #fff; }
 #gacha-result .rcard.r3 .rb { background: #8a2ee0; color: #fff; }
 #gacha-result .rcard.r4 .rb { background: linear-gradient(90deg,#d4a017,#f0c14b,#d4a017); color:#3a2a10; }
+#gacha-result .rcard.r1 { --rarity-frame: url('../art/grade/g1/frame-card.png'); --rarity-bg: url('../art/grade/g1/card-bg.png'); --rarity-badge: url('../art/grade/g1/badge.png'); }
+#gacha-result .rcard.r2 { --rarity-frame: url('../art/grade/g2/frame-card.png'); --rarity-bg: url('../art/grade/g2/card-bg.png'); --rarity-badge: url('../art/grade/g2/badge.png'); }
+#gacha-result .rcard.r3 { --rarity-frame: url('../art/grade/g3/frame-card.png'); --rarity-bg: url('../art/grade/g3/card-bg.png'); --rarity-badge: url('../art/grade/g3/badge.png'); }
+#gacha-result .rcard.r4 { --rarity-frame: url('../art/grade/g4/frame-card.png'); --rarity-bg: url('../art/grade/g4/card-bg.png'); --rarity-badge: url('../art/grade/g4/badge.png'); }
+#gacha-result .rcard .face::after {
+  content: ''; position: absolute; inset: -2px; z-index: 2; pointer-events: none;
+  border: 12px solid transparent; border-image: var(--rarity-frame) 24 / 12px stretch;
+}
+#gacha-result .rcard:is(.r1, .r2, .r3, .r4) .art { background-image: var(--rarity-bg); background-size: cover; background-position: center; }
+#gacha-result .rcard:is(.r1, .r2, .r3, .r4) .rb { background-image: var(--rarity-badge); background-size: 100% 100%; color: #fff; }
 #gacha-result .star-row { display: flex; justify-content: center; font-size: 11px; letter-spacing: -1px; line-height: 1; margin-top: 2px; color: #e09a22; flex: 0 0 auto; }
 #gacha-result .res {
   display: inline-block; align-self: center; margin: 4px 0 7px; padding: 2px 7px;
