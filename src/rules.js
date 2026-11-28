@@ -629,6 +629,16 @@ function weekKeyOf(day) { const dow = (new Date(day + 'T00:00:00Z').getUTCDay() 
 // one-time rewards the save's own state proves were claimed (event part), times ECON_SLACK. Spending only
 // lowers the gain, so an honest save always fits. It catches edited saves, not a script that fakes slow growth.
 const ECON_CURRENCIES = ['gold', 'stone', 'star'];
+// GS-006: shop prices live here so the server can count scrolls. A scroll counts as the gold and stone it costs
+// in the shop (the safeline voucher as one safeline repair), so buying one nets zero and an edited count shows up.
+const PLUS_PRICE = { gold: 5000, stone: 100 };
+const SHOP_PRICES = {
+  protect:  { gold: 1500, stone: 50 },
+  restore:  { gold: 5000, stone: 150 },
+  safeline: { gold: 1000, stone: 40 },   // free with a monthly attendance voucher
+};
+const ECON_ITEM_PRICE = { protect: SHOP_PRICES.protect, restore: SHOP_PRICES.restore, plusTicket: PLUS_PRICE, safeTicket: SHOP_PRICES.safeline };
+const ECON_REJECT_FACTOR = 3;          // owner decision (#146): a gain at 3x the bound or more is refused, below it only flagged
 const ECON_SLACK = 1.25;
 const ECON_MIN_WINDOW_MS = 120000;     // short windows still allow one boss clear and one claim burst
 const ECON_BASELINE_MS = 10 * 60000;   // the server compares against a save at least this old when it has one
@@ -638,6 +648,12 @@ const STEP_KILLS_MAX = 15;             // waveCount tops out at 5 mobs in each o
 const IDLE_STEPS_PER_HOUR = 3 * OFFLINE_STEPS_PER_HOUR;   // ad-doubled offline reward plus the idle chest
 const ECON_IDLE_STAR_PER_HOUR = 3 * OFFLINE_STAR_PER_HOUR;
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
+// A save's or a reward's amount of one currency, scrolls included at their shop price (star has no scroll value).
+function econWorth(d, k) {
+  let v = isNum(d[k]) ? d[k] : 0;
+  if (k !== 'star') for (const [item, price] of Object.entries(ECON_ITEM_PRICE)) if (isNum(d[item])) v += d[item] * price[k];
+  return v;
+}
 function econStageOf(d) {
   const h = d && d.highest && isNum(d.highest.stage) ? d.highest.stage : 0;
   const s = d && isNum(d.stage) ? d.stage : 0;
@@ -660,8 +676,8 @@ function econHourlyCap(stage) {
     star: steps * boss.star + ECON_IDLE_STAR_PER_HOUR,
   };
 }
-function addReward(sum, r, times = 1) { for (const k of ECON_CURRENCIES) if (r && isNum(r[k])) sum[k] += r[k] * times; }
-function maxReward(list) { const m = { gold:0, stone:0, star:0 }; for (const r of list) for (const k of ECON_CURRENCIES) if (isNum(r[k])) m[k] = Math.max(m[k], r[k]); return m; }
+function addReward(sum, r, times = 1) { if (r) for (const k of ECON_CURRENCIES) sum[k] += econWorth(r, k) * times; }
+function maxReward(list) { const m = { gold:0, stone:0, star:0 }; for (const r of list) for (const k of ECON_CURRENCIES) m[k] = Math.max(m[k], econWorth(r, k)); return m; }
 const isKey = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / MAIL_DAY);
 // How many periods a key moved forward (0 = same period, -1 = not a valid move: backwards or past `limit`).
@@ -764,7 +780,7 @@ function economyViolation(prev, next, elapsedMs, nowMs, linked = false) {
   const rate = econHourlyCap(Math.max(econStageOf(prev), econStageOf(next)));
   const events = econEventAllowance(prev, next, nowMs, linked);
   for (const k of ECON_CURRENCIES) {
-    const before = isNum(prev[k]) ? prev[k] : 0, after = isNum(next[k]) ? next[k] : 0;
+    const before = econWorth(prev, k), after = econWorth(next, k);
     const gain = after - before;
     const limit = Math.ceil(ECON_SLACK * (rate[k] * hours + events[k]));
     if (gain > limit) return { currency: k, before, after, gain, limit, elapsedSec: Math.round(elapsedMs / 1000) };
@@ -787,4 +803,5 @@ export {
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE, CHEST_FILL_MS, CHEST_MAX, GEAR_DROP, GEAR_SALVAGE, salvageRewardOf,
   DAILY_MISSIONS, DAILY_CHESTS, WEEKLY_MISSIONS, WEEKLY_CHESTS, ATTEND_7, ATTEND_MONTH, DUNGEON_TICKETS, DUNGEON_DIFFS, MAIL_DAY, MAIL_SEED, MAIL_SEED_LEGACY, LINK_MAIL,
   seoulDayOf, dayShift, weekKeyOf, ECON_BASELINE_MS, ACTIVE_STEP_MIN_SEC, econHourlyCap, econEventAllowance, economyViolation,
+  PLUS_PRICE, SHOP_PRICES, ECON_ITEM_PRICE, ECON_REJECT_FACTOR,
 };

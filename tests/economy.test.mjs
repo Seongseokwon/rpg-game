@@ -71,6 +71,8 @@ test('one day of every claimable reward at once fits, even seconds after the las
   next.gold = sumOf(all, 'gold') + mail('gold') + 2 * 80000 + 80 * 3;
   next.stone = sumOf(all, 'stone') + mail('stone') + 2 * 240;
   next.star = sumOf(all, 'star') + mail('star') + 10;
+  for (const k of ['protect', 'restore', 'safeTicket']) next[k] = sumOf(all, k);   // GS-006: reward scrolls count at shop price
+  assert.ok(next.protect > 0 && next.restore > 0 && next.safeTicket > 0);
   assert.equal(check(prev, next, 5000), null);
 });
 

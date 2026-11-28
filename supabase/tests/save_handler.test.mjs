@@ -20,8 +20,9 @@ test('authenticated write uses verified identity, never a client user id', async
   const m = mock();
   const r = await handleSave(new Request('https://api.test/save', { method:'POST', headers:auth, body:JSON.stringify({ user_id:'other', base_revision:0, save_ver:4, data:{ ver:4 }, device_id:'phone' }) }), env, m.fetcher);
   assert.equal(r.status, 200);
-  assert.equal(JSON.parse(m.calls[1][1].body).p_user_id, uid);
-  assert.equal(m.calls[1][1].headers.Authorization, 'Bearer private-key');
+  const write = m.calls.find(([url]) => url.endsWith('/rpc/write_game_save'))[1];
+  assert.equal(JSON.parse(write.body).p_user_id, uid);
+  assert.equal(write.headers.Authorization, 'Bearer private-key');
 });
 test('conflict and authorization are reported without disclosing service key', async () => {
   const m = mock({ conflict:true, revision:3 });
@@ -96,6 +97,23 @@ test('game data outside known bounds is rejected before database write', async (
   assert.equal(m.calls.filter(([url]) => url.includes('/rpc/')).length, 1);
 });
 
+test('GS-006: scrolls, pity, training, skills, idle chest, offline reward, daily boards and shards are bounds checked', async () => {
+  const m = mock();
+  const req = data => new Request('https://api.test/save', { method:'POST', headers:auth, body:JSON.stringify({ base_revision:0, save_ver:4, data:{ ver:4, ...data } }) });
+  // The shapes a real save carries, at their limits, plus the nulls an older save may still have.
+  const ok = { plusTicket:3, safeTicket:1, gachaPity:50, train:{ atk:250, hp:9999, crit:200, cdmg:166, aspd:166 }, skillLv:{ slash:10 },
+    chestStored:4, chestAccMs:1000, pendingOffline:{ hours:8, gold:10 }, mission:{}, attend:null, dungeon:{ dayKey:'2026-11-28', tickets:{ gold:2, stone:0, shard:1 } },
+    owned:{ roro:{ star:1, shards:0 }, tani:{ star:3 } } };
+  assert.equal((await handleSave(req(ok), env, m.fetcher)).status, 200);
+  assert.equal((await handleSave(req({ pendingOffline:null }), env, m.fetcher)).status, 200);
+  for (const bad of [{ plusTicket:-1 }, { safeTicket:'1' }, { gachaPity:51 }, { gachaPity:1.5 }, { train:{ atk:251 } }, { train:{ crit:201 } }, { train:[] },
+    { skillLv:{ slash:11 } }, { skillLv:{ slash:0 } }, { chestStored:5 }, { chestAccMs:-1 }, { chestAccMs:1e12 }, { pendingOffline:{ hours:9 } }, { pendingOffline:5 },
+    { mission:[] }, { attend:'x' }, { dungeon:{ tickets:{ gold:3 } } }, { dungeon:{ tickets:{ gold:-1 } } }, { owned:{ roro:{ star:1, shards:-1 } } }, { owned:{ roro:{ star:1, shards:0.5 } } }]) {
+    const r = await handleSave(req(bad), env, m.fetcher);
+    assert.equal(r.status, 422, JSON.stringify(bad));
+    assert.equal((await r.json()).error, 'invalid_game_data');
+  }
+});
 test('#33: equipped items and the gear bag are bounds checked', async () => {
   const m = mock();
   const req = data => new Request('https://api.test/save', { method:'POST', headers:auth, body:JSON.stringify({ base_revision:0, save_ver:4, data:{ ver:4, ...data } }) });
@@ -179,39 +197,67 @@ test('a failing score write does not fail the save', async () => {
 });
 
 // --- currency bound (#67 B-1) ---
-const old = (data, minutesAgo) => [{ data, server_saved_at:new Date(Date.parse('2026-11-24T00:00:00Z') - minutesAgo * 60000).toISOString() }];
+const T0 = Date.parse('2026-11-24T00:00:00Z');   // the server clock in the currency tests
+const at = () => T0;
+const old = (data, minutesAgo) => [{ data, server_saved_at:new Date(T0 - minutesAgo * 60000).toISOString() }];
 test('#67: a currency gain over the bound is flagged for ranked and guest accounts, and the save still lands', async () => {
+  // 15 minutes at stage 12 allow 267 star; 400 is over the bound but under 3 times it.
   for (const anonymous of [false, true]) {
     const m = rankMock({ anonymous, backups:() => old(save({ gold:1000, star:10 }), 15) });
-    const r = await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1000, star:500000 }) }), env, m.fetcher);
+    const r = await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1000, star:410 }) }), env, m.fetcher, at);
     assert.equal(r.status, 200);
     const flag = JSON.parse(m.rpcCall('record_cheat_flag')[1].body);
     assert.equal(flag.p_user_id, uid);
     assert.equal(flag.p_rule, 'economy_gain');
     assert.equal(flag.p_detail.currency, 'star');
     assert.equal(flag.p_detail.elapsedSec, 900);
+    assert.equal(flag.p_detail.rejected, undefined);
     if (anonymous) assert.equal(m.rpcCall('record_scores'), undefined);
     else assert.equal(JSON.parse(m.rpcCall('record_scores')[1].body).p_flag, 'economy_gain', 'ranking rows stay hidden');
   }
 });
+test('GS-006: a gain at 3 times the bound or more is refused before the write, and flagged', async () => {
+  for (const [label, data] of [['star', save({ gold:1000, star:10 + 3 * 267 })], ['star', save({ gold:1000, star:500000 })],
+    ['gold', save({ gold:1000, star:10, protect:3000 })], ['gold', save({ gold:1000, star:10, plusTicket:999 })]]) {
+    const m = rankMock({ backups:() => old(save({ gold:1000, star:10 }), 15) });
+    const r = await handleSave(post({ base_revision:1, save_ver:4, data }), env, m.fetcher, at);
+    assert.equal(r.status, 422, label);
+    assert.deepEqual(await r.json(), { error:'economy_rejected' });
+    const flag = JSON.parse(m.rpcCall('record_cheat_flag')[1].body);
+    assert.equal(flag.p_detail.currency, label);
+    assert.equal(flag.p_detail.rejected, true);
+    assert.equal(m.rpcCall('write_game_save'), undefined, 'nothing is written');
+    assert.equal(m.rpcCall('record_scores'), undefined);
+  }
+  // A failing flag write still refuses the save.
+  const down = rankMock({ rpc:{ record_cheat_flag:() => { throw new Error('db down'); } }, backups:() => old(save({ star:10 }), 15) });
+  assert.equal((await handleSave(post({ base_revision:1, save_ver:4, data:save({ star:500000 }) }), env, down.fetcher, at)).status, 422);
+});
+test('GS-006: scrolls bought in the shop or earned as rewards are not a gain', async () => {
+  // Ten protection scrolls bought: gold and stone go down by the shop price.
+  const buy = rankMock({ backups:() => old(save({ gold:20000, stone:600 }), 15) });
+  assert.equal((await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:5000, stone:100, protect:10 }) }), env, buy.fetcher, at)).status, 200);
+  assert.equal(buy.rpcCall('record_cheat_flag'), undefined);
+});
 test('#67: honest gains, missing history and conflicts raise no currency flag', async () => {
   const ok = rankMock({ backups:() => old(save({ gold:1000 }), 15) });
-  assert.equal((await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:50000 }) }), env, ok.fetcher)).status, 200);
+  assert.equal((await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:50000 }) }), env, ok.fetcher, at)).status, 200);
   assert.equal(ok.rpcCall('record_cheat_flag'), undefined);
   assert.equal(JSON.parse(ok.rpcCall('record_scores')[1].body).p_flag, null);
   const first = rankMock();
-  await handleSave(post({ base_revision:0, save_ver:4, data:save({ gold:1e12 }) }), env, first.fetcher);
+  await handleSave(post({ base_revision:0, save_ver:4, data:save({ gold:1e12 }) }), env, first.fetcher, at);
   assert.equal(first.rpcCall('record_cheat_flag'), undefined);
   const down = rankMock({ backups:() => { throw new Error('db down'); } });
-  assert.equal((await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1e12 }) }), env, down.fetcher)).status, 200);
-  const conflict = rankMock({ rpc:{ write_game_save:{ conflict:true, revision:5 } }, backups:() => old(save(), 15) });
-  await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1e12 }) }), env, conflict.fetcher);
-  assert.equal(conflict.calls.some(([url]) => url.includes('save_backups')), false);
+  assert.equal((await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1e12 }) }), env, down.fetcher, at)).status, 200);
+  // A conflict lands nothing, so a gain under the refusal line raises no flag.
+  const conflict = rankMock({ rpc:{ write_game_save:{ conflict:true, revision:5 } }, backups:() => old(save({ star:10 }), 15) });
+  assert.equal((await handleSave(post({ base_revision:1, save_ver:4, data:save({ star:410 }) }), env, conflict.fetcher, at)).status, 409);
+  assert.equal(conflict.rpcCall('record_cheat_flag'), undefined);
 });
 test('#67: the bound compares against a save at least 10 minutes old, else the oldest kept one', async () => {
   const seen = [];
   const m = rankMock({ backups:url => { seen.push(url); return url.searchParams.get('server_saved_at') ? [] : old(save(), 3); } });
-  await handleSave(post({ base_revision:1, save_ver:4, data:save({ star:500000 }) }), env, m.fetcher);
+  await handleSave(post({ base_revision:1, save_ver:4, data:save({ star:500000 }) }), env, m.fetcher, at);
   assert.equal(seen[0].searchParams.get('server_saved_at'), 'lte.2026-11-23T23:50:00.000Z');
   assert.equal(seen[0].searchParams.get('order'), 'server_saved_at.desc');
   assert.equal(seen[1].searchParams.get('order'), 'server_saved_at.asc');
@@ -300,15 +346,15 @@ test('#92: a save too soon after the last one is answered 429 with the wait, and
   const r = await handleSave(new Request('https://api.test/save', { method:'POST', headers:auth, body:JSON.stringify({ base_revision:1, save_ver:4, data:{ ver:4, gold:1 } }) }), env, m.fetcher);
   assert.equal(r.status, 429);
   assert.deepEqual(await r.json(), { error:'rate_limited', retry_after_ms:1200, server_time:'2026-11-28T00:00:00Z' });
-  const after = m.calls.map(([url]) => url).filter(url => url.includes('save_backups') || /record_(scores|cheat_flag)/.test(url));
-  assert.deepEqual(after, [], 'no currency check, cheat flag or score write for a refused save');
+  const after = m.calls.map(([url]) => url).filter(url => /record_(scores|cheat_flag)/.test(url));
+  assert.deepEqual(after, [], 'no cheat flag or score write for a refused save');
 });
 // --- save history restore and link reward (#91) ---
 test('#91: history lists the latest 10 snapshots of the client format with server-computed power', async () => {
   const seen = [];
   const m = rankMock({ backups:url => { seen.push(url); return [{ id:7, data:save({ stage:9, step:4, power:1 }), server_saved_at:'2026-11-23T23:00:00Z' }, { id:6, data:'broken', server_saved_at:'2026-11-23T22:00:00Z' }]; },
     rpc:{ is_game_session_active:true } });
-  const r = await handleSave(new Request('https://api.test/save?operation=backups&save_ver=4', { headers:auth }), env, m.fetcher);
+  const r = await handleSave(new Request('https://api.test/save?operation=backups&save_ver=4', { headers:auth }), env, m.fetcher, at);
   assert.equal(r.status, 200);
   const { backups } = await r.json();
   assert.equal(backups.length, 2);
@@ -318,15 +364,15 @@ test('#91: history lists the latest 10 snapshots of the client format with serve
   assert.equal(seen[0].searchParams.get('save_ver'), 'eq.4');
   assert.equal(seen[0].searchParams.get('limit'), '10');
   assert.equal(seen[0].searchParams.get('order'), 'created_at.desc,id.desc');
-  assert.equal((await handleSave(new Request('https://api.test/save?operation=backups', { headers:auth }), env, m.fetcher)).status, 400);
+  assert.equal((await handleSave(new Request('https://api.test/save?operation=backups', { headers:auth }), env, m.fetcher, at)).status, 400);
   const replaced = rankMock({ rpc:{ is_game_session_active:false } });
-  assert.equal((await handleSave(new Request('https://api.test/save?operation=backups&save_ver=4', { headers:auth }), env, replaced.fetcher)).status, 409);
+  assert.equal((await handleSave(new Request('https://api.test/save?operation=backups&save_ver=4', { headers:auth }), env, replaced.fetcher, at)).status, 409);
   assert.equal(replaced.calls.some(([url]) => url.includes('save_backups')), false);
 });
 test('#91: restore goes through the server function with the session and revision, without a currency check', async () => {
   const data = save({ gold:9e9 });
   const m = rankMock({ rpc:{ restore_game_save:{ conflict:false, revision:9, server_time:'2026-11-24T00:00:00Z', data } } });
-  const r = await handleSave(post({ backup_id:7, base_revision:8 }, '?operation=restore'), env, m.fetcher);
+  const r = await handleSave(post({ backup_id:7, base_revision:8 }, '?operation=restore'), env, m.fetcher, at);
   assert.equal(r.status, 200);
   assert.equal((await r.json()).revision, 9);
   assert.deepEqual(JSON.parse(m.rpcCall('restore_game_save')[1].body), { p_user_id:uid, p_session_id:sessionId, p_backup_id:7, p_base_revision:8 });
@@ -336,9 +382,9 @@ test('#91: restore goes through the server function with the session and revisio
     assert.equal((await handleSave(post({ backup_id:7, base_revision:8 }, '?operation=restore'), env, rankMock({ rpc:{ restore_game_save:outcome } }).fetcher)).status, status);
   }
   for (const bad of [{ backup_id:'7', base_revision:8 }, { backup_id:0, base_revision:8 }, { backup_id:7 }]) {
-    assert.equal((await handleSave(post(bad, '?operation=restore'), env, m.fetcher)).status, 400);
+    assert.equal((await handleSave(post(bad, '?operation=restore'), env, m.fetcher, at)).status, 400);
   }
-  assert.equal((await handleSave(new Request('https://api.test/save?operation=restore', { headers:auth }), env, m.fetcher)).status, 405);
+  assert.equal((await handleSave(new Request('https://api.test/save?operation=restore', { headers:auth }), env, m.fetcher, at)).status, 405);
 });
 test('#91: after a restore the currency bound ignores snapshots from before it', async () => {
   // The old timeline spent the gold the restore brought back; comparing against it would look like a huge gain.
@@ -353,12 +399,12 @@ test('#91: after a restore the currency bound ignores snapshots from before it',
   const fetcher = rankMock({ backups }).fetcher;
   const m = { calls:[] };
   const wrapped = async (url, opts) => { m.calls.push(url); return url.includes('/rest/v1/profiles?') ? Response.json([{ restored_at:restoredAt }]) : fetcher(url, opts); };
-  assert.equal((await handleSave(post({ base_revision:9, save_ver:4, data:save({ gold:5e8 + 1000 }) }), env, wrapped)).status, 200);
+  assert.equal((await handleSave(post({ base_revision:9, save_ver:4, data:save({ gold:5e8 + 1000 }) }), env, wrapped, at)).status, 200);
   assert.equal(m.calls.some(url => url.endsWith('/rpc/record_cheat_flag')), false);
   assert.deepEqual(seen[0].searchParams.getAll('server_saved_at'), ['lte.2026-11-23T23:50:00.000Z', 'gte.' + restoredAt]);
   // Without a restore the same gain is caught against the old snapshot.
   const plain = rankMock({ backups });
-  await handleSave(post({ base_revision:9, save_ver:4, data:save({ gold:5e8 + 1000 }) }), env, plain.fetcher);
+  await handleSave(post({ base_revision:9, save_ver:4, data:save({ gold:5e8 + 1000 }) }), env, plain.fetcher, at);
   assert.equal(JSON.parse(plain.rpcCall('record_cheat_flag')[1].body).p_detail.currency, 'gold');
 });
 test('#91: the link reward mail is paid to linked accounts only', async () => {
@@ -368,7 +414,7 @@ test('#91: the link reward mail is paid to linked accounts only', async () => {
     // A minute after the last save: the 2-minute floor allows a few dozen star of play (GS-022: no region-boss
     // loop), the mail another 1,000 for a linked account only.
     const m = rankMock({ anonymous, backups:() => old(save({ star:0, mail:mail(false) }), 1) });
-    await handleSave(post({ base_revision:1, save_ver:4, data:save({ star:1020, mail:mail(true) }) }), env, m.fetcher);
+    await handleSave(post({ base_revision:1, save_ver:4, data:save({ star:1020, mail:mail(true) }) }), env, m.fetcher, at);
     assert.equal(!!m.rpcCall('record_cheat_flag'), anonymous);
   }
 });
