@@ -211,6 +211,49 @@ def main() -> int:
             assert_ground(pg, "390 back to battle", errs)
             pg.context.close()
 
+            # GS-044: measure actual button boxes in each main view and common dialogs.
+            # Also probe both horizontal edges of every HUD action with ranking enabled;
+            # a nominally large box is not useful if a neighbour intercepts its touches.
+            for width in (360, 390):
+                touch, touch_errs = open_page(width, 844)
+                touch.add_style_tag(content="*, *::before, *::after { animation: none !important; transition: none !important; }")
+                touch.evaluate("__gs.state().tutorial = -1; document.getElementById('btn-rank').hidden = false")
+
+                def audit_buttons(label):
+                    small = touch.evaluate("""() => [...document.querySelectorAll('button')].filter(b => {
+                      const r = b.getBoundingClientRect(), style = getComputedStyle(b);
+                      return r.width > 0 && r.height > 0 && style.visibility === 'visible'
+                        && (r.width < 43.99 || r.height < 43.99);
+                    }).map(b => ({name: b.id || b.className || b.textContent.trim(),
+                      width: b.getBoundingClientRect().width, height: b.getBoundingClientRect().height}))""")
+                    check(not small, f"{width} {label}: visible buttons have 44px touch boxes", small)
+
+                for tab in ('battle', 'train', 'enhance', 'party', 'skill', 'shop'):
+                    touch.evaluate("tab => __gs.tab(tab)", tab)
+                    audit_buttons(tab)
+                touch.evaluate("__gs.tab('battle')")
+                hit = touch.evaluate("""() => [...document.querySelectorAll('#hud-actions button')]
+                  .filter(b => b.getBoundingClientRect().width > 0).map(b => {
+                    const r = b.getBoundingClientRect(), y = (r.top + r.bottom) / 2;
+                    return {id:b.id, left:r.left, right:r.right, hit:[r.left + 1, r.right - 1].every(x => {
+                      const e = document.elementFromPoint(x, y); return e === b || b.contains(e);
+                    })};
+                  })""")
+                check(all(x['hit'] and x['left'] >= 0 and x['right'] <= width for x in hit),
+                      f"{width} HUD action edges do not overlap or leave the viewport", hit)
+                for opener, closer, label in (('#btn-settings', '#btn-settings', 'settings'),
+                    ('#btn-summon', '#summon-close', 'summon'), ('#btn-mission', '#mission-close', 'mission'),
+                    ('#btn-mail', '#mail-close', 'mail')):
+                    touch.locator(opener).click()
+                    audit_buttons(label)
+                    touch.locator(closer).click()
+                touch.evaluate("__gs.tab('enhance')")
+                touch.locator('#btn-gear-bag').click()
+                audit_buttons('gear bag')
+                touch.locator('#gear-bag-close').click()
+                check(not touch_errs, f"{width} touch audit has no page errors", touch_errs)
+                touch.context.close()
+
             pg, errs = open_page(360, 640)
             pg.locator('#nav [data-tab="enhance"]').click()
             button = pg.locator("#btn-enh")
