@@ -9,7 +9,7 @@
     "build:device": "vite build --mode device",
     "preview": "vite preview",
     "test:cloud": "node --test tests/cloud-auth.test.mjs tests/cloud-sync.test.mjs supabase/tests/save_handler.test.mjs",
-    "test:rules": "node --test tests/rules.test.mjs tests/economy.test.mjs tests/game-data.test.mjs tests/save-migrations.test.mjs",
+    "test:rules": "node --test tests/rules.test.mjs tests/economy.test.mjs tests/game-data.test.mjs tests/save-migrations.test.mjs tests/domain.test.mjs",
     "test:balance": "node --test tests/balance.test.mjs tests/sim-economy.test.mjs",
     "test:deploy": "node --test tests/deploy.test.mjs tests/game-source.test.mjs",
     "balance": "node src/balance.mjs",
