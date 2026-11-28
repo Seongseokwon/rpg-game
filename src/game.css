@@ -649,8 +649,9 @@ button:focus-visible, input:focus-visible {
 #enh-chance { margin-top: 7px; }
 #enh-cost, #enh-opts { flex-wrap: wrap; align-items: center; }
 #btn-enh { width: 100%; height: auto; min-height: 46px; margin-top: 6px; padding: 5px; font: 800 16px var(--ui-font); color: #37240c; text-shadow: none; }
-#btn-enh:disabled, #btn-restore:disabled { color: #64594a; background: #e9ddc7; box-shadow: none; filter: none; }
-#btn-restore { min-height: 36px; padding: 3px 7px; border: 1px solid #bb9d6f; border-radius: 7px; background: #fff6df; color: #563610; font-weight: 700; cursor: pointer; }
+#btn-enh:disabled, #enh-broken button:disabled { color: #64594a; background: #e9ddc7; box-shadow: none; filter: none; }
+#enh-broken { display: flex; flex-direction: column; gap: 6px; width: 86%; margin: 4px auto; }
+#enh-broken button { min-height: 40px; padding: 3px 7px; border: 1px solid #bb9d6f; border-radius: 7px; background: #fff6df; color: #563610; font-weight: 700; cursor: pointer; }
 .party-row { flex-wrap: wrap; }
 .gbtns button, .shop-item button, .job-card button { min-height: 44px; }
 .shop-item .ico { flex: 0 0 44px; }
@@ -1631,7 +1632,7 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 }
 
 /* Author display rules beat the [hidden] attribute; these are toggled with .hidden in game.js (#31). */
-.shop-item[hidden], #btn-restore[hidden], #btn-rank[hidden] { display: none; }
+.shop-item[hidden], #enh-broken[hidden], #btn-rank[hidden] { display: none; }
 
 /* ===== app update notice (#37) ===== */
 #settings-pop .set-version { margin-top: 8px; padding-top: 6px; border-top: 1px solid #d9c49a; font-size: 11px; color: #7a5a30; text-align: right; }

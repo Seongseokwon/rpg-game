@@ -162,11 +162,14 @@ def main() -> int:
         check(abs(r["add"] - r["want"]) < 1e-9 and r["up"], "equipping adds exactly the item's base stat", r)
         check(r["item"] == {"grade": 3, "ilv": 10} and sorted(r["bag"]) == [[1, True], [2, False]], "displaced item goes to the bag, not marked new", r)
 
-        # --- a break resets enhancement to +1 and keeps the item ---
+        # --- a break keeps the item: only its base stat counts while broken, and giving up resets to +1 (GS-021) ---
         r = js("""() => { const s = __gs.state(); s.selSlot = 'weapon'; s.gear.weapon.lv = 22; s.useProtect = false; __gs.setPlus(false);
           __gs.playEnhance('break'); __gs.skipEnhance(); __gs.closeEnhanceFx();
-          return { lv: s.gear.weapon.lv, item: s.gear.weapon.item, stat: gearStat('weapon'), want: slotStat('weapon', 1) + gearItemStat('weapon', 3, 10) }; }""")
-        check(r["lv"] == 1 and r["item"] == {"grade": 3, "ilv": 10} and abs(r["stat"] - r["want"]) < 1e-9, "break keeps the equipped item's grade and base stat", r)
+          const broken = { stat: gearStat('weapon'), want: gearItemStat('weapon', 3, 10) };
+          giveUpBroken('weapon');
+          return { lv: s.gear.weapon.lv, item: s.gear.weapon.item, broken, stat: gearStat('weapon'), want: slotStat('weapon', 1) + gearItemStat('weapon', 3, 10) }; }""")
+        check(r["lv"] == 1 and r["item"] == {"grade": 3, "ilv": 10} and abs(r["broken"]["stat"] - r["broken"]["want"]) < 1e-9
+              and abs(r["stat"] - r["want"]) < 1e-9, "break keeps the equipped item's grade and base stat", r)
 
         # --- bag full: common/rare are salvaged, hero/legend go to mail and wait for room ---
         r = js("""() => { const s = __gs.state(); s.bag = []; s.gear.helm.item = { grade: 4, ilv: 60 };   // nothing beats it, so nothing auto-equips

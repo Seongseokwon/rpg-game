@@ -13,23 +13,39 @@ function buy(what) {
   } else if (what==='safeline') {
     const broken = SLOTS.filter(s=>S.gear[s].broken);
     if (!broken.length) { toast('파손된 장비가 없습니다'); return; }
-    if (S.safeTicket > 0) S.safeTicket--;   // monthly attendance voucher pays for it
-    else if (S.stone<SHOP_PRICES.safeline.stone || S.gold<SHOP_PRICES.safeline.gold) { toast('재화가 부족합니다'); return; }
-    else { S.stone-=SHOP_PRICES.safeline.stone; S.gold-=SHOP_PRICES.safeline.gold; }
-    const s = S.selSlot && S.gear[S.selSlot].broken ? S.selSlot : broken[0];
-    S.gear[s].broken=false; S.gear[s].lv=Math.min(S.gear[s].lv,20);
-    toast(josa(SLOT_KR[s],'을','를')+' 안전선으로 복구했습니다');
+    useSafeline(S.selSlot && S.gear[S.selSlot].broken ? S.selSlot : broken[0]);
+    return;
   }
   save(); renderUI();
 }
 
-function useRestore() {
-  const s = S.selSlot;
-  if (!S.gear[s].broken) { toast('파손된 부위가 아닙니다'); return; }
-  if (S.restore<=0) { toast('복원석이 없습니다'); return; }
-  S.restore--; S.gear[s].broken=false;
+// GS-021 recovery from a break. Each returns true when the slot was recovered.
+function useRestore(s = S.selSlot) {   // back to the pre-break level, plus extra kept
+  const p = SHOP_PRICES.restore;
+  if (!S.gear[s].broken) { toast('파손된 부위가 아닙니다'); return false; }
+  if (S.restore > 0) S.restore--;
+  else if (S.stone<p.stone || S.gold<p.gold) { toast('복원석이 없고 재화도 부족합니다'); return false; }
+  else { S.stone-=p.stone; S.gold-=p.gold; }   // buys the stone on the spot
+  S.gear[s].broken=false;
   toast(josa(SLOT_KR[s],'을','를')+' 복원했습니다');
-  save(); renderUI();
+  save(); renderUI(); return true;
+}
+function useSafeline(s) {   // back to +20, plus extra lost
+  const p = SHOP_PRICES.safeline, g = S.gear[s];
+  if (!g.broken) { toast('파손된 부위가 아닙니다'); return false; }
+  if (S.safeTicket > 0) S.safeTicket--;   // monthly attendance voucher pays for it
+  else if (S.stone<p.stone || S.gold<p.gold) { toast('재화가 부족합니다'); return false; }
+  else { S.stone-=p.stone; S.gold-=p.gold; }
+  g.broken=false; g.lv=Math.min(g.lv,20); g.extra=0;
+  toast(josa(SLOT_KR[s],'을','를')+' 안전선으로 복구했습니다');
+  save(); renderUI(); return true;
+}
+function giveUpBroken(s) {   // #31 behaviour: a fresh +1, plus extra lost
+  const g = S.gear[s];
+  if (!g.broken) return false;
+  g.broken=false; g.lv=1; g.extra=0;
+  toast(josa(SLOT_KR[s],'을','를')+' +1로 초기화했습니다');
+  save(); renderUI(); return true;
 }
 
 // #59 C-4: tabs open with progress (highest cleared step); the guide walks a new player through each one.

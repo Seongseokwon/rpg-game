@@ -25,11 +25,11 @@ const ENHANCE = [null,
   {g:1,s:14,k:85,d:0,x:0,stone:88,gold:3950},
   {g:1,s:12,k:87,d:0,x:0,stone:105,gold:4300},
   {g:1,s:11,k:88,d:0,x:0,stone:125,gold:4700},
-  {g:1,s:10,k:74,d:12,x:3,stone:150,gold:5000},
-  {g:1,s:9,k:68,d:16,x:6,stone:185,gold:5400},
-  {g:0.5,s:8.5,k:63,d:18,x:10,stone:230,gold:5800},
-  {g:0.5,s:7.5,k:57,d:22,x:13,stone:290,gold:6200},
-  {g:0.5,s:6.5,k:53,d:24,x:16,stone:360,gold:6600},
+  {g:1,s:10,k:74,d:3,x:12,stone:150,gold:5000},
+  {g:1,s:9,k:68,d:6,x:16,stone:185,gold:5400},
+  {g:0.5,s:8.5,k:63,d:10,x:18,stone:230,gold:5800},
+  {g:0.5,s:7.5,k:57,d:13,x:22,stone:290,gold:6200},
+  {g:0.5,s:6.5,k:53,d:16,x:24,stone:360,gold:6600},
 ];
 // Failed tries at a target level before the next try there is a guaranteed success.
 const PITY_N = {11:5,12:5,13:5,14:5,15:5,16:7,17:7,18:7,19:7,20:7,21:8,22:8,23:10,24:10,25:12};

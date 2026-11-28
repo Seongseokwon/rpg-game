@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Enhancement odds and plus-ticket checks (#31) on the device Vite build.
 100k simulated rolls per target level must match the odds table; +1 always succeeds;
-plus ticket lowers odds by 10%, is spent per attempt, adds 50% of the step gain, and is wiped on break.
+plus ticket lowers odds by 10%, is spent per attempt, adds 50% of the step gain.
+GS-020: break beats drop at +21~+25. GS-021: a break leaves the slot broken (survives reload) until the player
+picks restore (same level, extra kept), safe line (+20, extra lost) or give up (+1, extra lost).
 """
 from __future__ import annotations
 
@@ -62,9 +64,11 @@ def main() -> int:
         succ = [round(base[t]["o"]["g"] + base[t]["o"]["s"], 6) for t in range(1, 26)]
         check(succ == sorted(succ, reverse=True), "success odds never rise with level", succ)
         check(all(abs((plus[t]["o"]["g"] + plus[t]["o"]["s"]) - 0.9 * succ[t - 1]) < 1e-9 for t in range(1, 26)), "plus ticket = 90% of base success")
+        check(all(base[t]["o"]["x"] > base[t]["o"]["d"] for t in range(21, 26)), "GS-020: break > drop at +21~+25",
+              [(t, base[t]["o"]["d"], base[t]["o"]["x"]) for t in range(21, 26)])
         check(abs(base[1]["o"]["g"] - 7.5) < 1e-9 and abs(base[25]["o"]["g"] - 0.5) < 1e-9, "great success halved (+1 7.5%, +25 0.5%)")
 
-        # plus extra on success, kept on fail, wiped (with level -> +1) on break
+        # plus extra on success, kept on fail, held while broken
         r = pg.evaluate("""() => { const s = __gs.state(); const g = s.gear.weapon; s.selSlot = 'weapon';
           Object.assign(g, { lv: 9, broken: false, pity: 0, extra: 0 }); s.plusTicket = 3;
           const base0 = __gs.heroStats('roro').atk;
@@ -74,14 +78,50 @@ def main() -> int:
           __gs.playEnhance(); __gs.skipEnhance(); __gs.closeEnhanceFx(); Math.random = realRandom;
           const afterFail = { lv: g.lv, extra: g.extra, tickets: s.plusTicket };
           g.lv = 22; __gs.setPlus(true); s.useProtect = false; __gs.playEnhance('break'); __gs.skipEnhance(); __gs.closeEnhanceFx();
-          const afterBreak = { lv: g.lv, extra: g.extra, broken: g.broken, tickets: s.plusTicket, plusOn: __gs.usingPlus() };
+          const afterBreak = { lv: g.lv, extra: g.extra > 0, broken: g.broken, tickets: s.plusTicket, plusOn: __gs.usingPlus() };
           return { base0, afterSuccess, afterFail, afterBreak }; }""")
         check(r["afterSuccess"]["lv"] == 10 and abs(r["afterSuccess"]["extra"] - 0.5 * (135 - 120)) < 1e-9 and r["afterSuccess"]["tickets"] == 2,
               "plus success: +1 level, +50% of step gain, 1 ticket spent", r["afterSuccess"])
         check(r["afterFail"]["lv"] == 10 and r["afterFail"]["extra"] == r["afterSuccess"]["extra"] and r["afterFail"]["tickets"] == 1,
               "plus fail: ticket spent, extra kept", r["afterFail"])
-        check(r["afterBreak"] == {"lv": 1, "extra": 0, "broken": False, "tickets": 0, "plusOn": False},
-              "break resets to +1 and wipes extra; toggle turns off at 0 tickets", r["afterBreak"])
+        check(r["afterBreak"] == {"lv": 22, "extra": True, "broken": True, "tickets": 0, "plusOn": False},
+              "break leaves gear broken at its level with extra held; toggle turns off at 0 tickets", r["afterBreak"])
+
+        # GS-021: the broken slot survives a reload and offers three choices on the enhance tab
+        pg.evaluate("__gs.save()")
+        pg.reload()
+        pg.wait_for_function("window.__gs")
+        r = pg.evaluate("""() => { const s = __gs.state(); s.selSlot = 'weapon'; __gs.tab('enhance');
+          const box = document.getElementById('enh-broken');
+          return { broken: s.gear.weapon.broken, lv: s.gear.weapon.lv, shown: box.offsetParent !== null,
+                   buttons: [...box.querySelectorAll('button')].map(b => b.textContent), enh: document.getElementById('btn-enh').disabled }; }""")
+        check(r["broken"] and r["lv"] == 22 and r["shown"] and len(r["buttons"]) == 3 and r["enh"], "broken slot survives reload with 3 choices", r)
+
+        # the three recovery paths, each from a fresh break at +22 with extra
+        paths = pg.evaluate("""() => { const s = __gs.state(); const g = s.gear.weapon; s.selSlot = 'weapon';
+          const breakAt = () => { Object.assign(g, { lv: 22, broken: false, extra: 7, pity: 3 }); s.useProtect = false; __gs.setPlus(false);
+            __gs.playEnhance('break'); __gs.skipEnhance(); };
+          const pick = i => { const bs = document.querySelectorAll('#enh-actions button'); const n = bs.length; bs[i].click();
+            return { n, lv: g.lv, extra: g.extra, broken: g.broken, open: document.getElementById('enh-overlay').className !== '' }; };
+          const out = {};
+          breakAt(); s.restore = 2; const st0 = s.stone; out.restore = { ...pick(0), stones: s.restore, spent: st0 - s.stone };
+          breakAt(); s.restore = 0; const st1 = s.stone, g1 = s.gold; out.restoreBuy = { ...pick(0), spent: [st1 - s.stone, g1 - s.gold] };
+          breakAt(); s.safeTicket = 1; out.safeTicket = { ...pick(1), tickets: s.safeTicket };
+          breakAt(); const st2 = s.stone, g2 = s.gold; out.safeline = { ...pick(1), spent: [st2 - s.stone, g2 - s.gold] };
+          breakAt(); out.giveup = pick(2);
+          s.restore = 0; s.safeTicket = 0; const keep = [s.stone, s.gold]; s.stone = 0; s.gold = 0; breakAt();
+          out.poor = [...document.querySelectorAll('#enh-actions button')].map(b => b.disabled); s.stone = keep[0]; s.gold = keep[1]; pick(2);
+          return out; }""")
+        check(paths["restore"] == {"n": 3, "lv": 22, "extra": 7, "broken": False, "open": False, "stones": 1, "spent": 0},
+              "restore stone: back to +22, extra kept, 1 stone used", paths["restore"])
+        check(paths["restoreBuy"]["lv"] == 22 and not paths["restoreBuy"]["broken"] and paths["restoreBuy"]["spent"] == [150, 5000],
+              "no stone: restore buys one for 150 stone + 5,000 gold", paths["restoreBuy"])
+        check(paths["safeTicket"]["lv"] == 20 and paths["safeTicket"]["extra"] == 0 and not paths["safeTicket"]["broken"] and paths["safeTicket"]["tickets"] == 0,
+              "safe-line voucher: +20, extra lost, voucher used", paths["safeTicket"])
+        check(paths["safeline"]["lv"] == 20 and paths["safeline"]["spent"] == [40, 1000], "safe line: +20 for 40 stone + 1,000 gold", paths["safeline"])
+        check({k: paths["giveup"][k] for k in ("lv", "extra", "broken", "open")} == {"lv": 1, "extra": 0, "broken": False, "open": False},
+              "give up: +1, extra lost", paths["giveup"])
+        check(paths["poor"] == [True, True, False], "broke and no items: only give up is enabled", paths["poor"])
 
         # UI: toggle disabled at 0, shows reduced odds when on, default off
         r = pg.evaluate("""() => { const s = __gs.state(); s.selSlot = 'weapon'; Object.assign(s.gear.weapon, { lv: 0, extra: 0 });
@@ -96,12 +136,12 @@ def main() -> int:
         r = pg.evaluate("""() => { const s = __gs.state(); delete s.gear.helm.extra; s.gear.helm.lv = 5; s.gear.helm.broken = false;
           return gearStat('helm') === slotStat('helm', 5); }""")
         check(r, "gear without extra field = plain stat")
-        # restore items only show when old broken gear exists (hidden must actually hide)
+        # restore stones are always on sale; safe-line recovery only shows with broken gear (hidden must actually hide)
         r = pg.evaluate("""() => { const s = __gs.state(); for (const k of SLOTS) s.gear[k].broken = false; __gs.tab('shop'); renderUI();
           const shown = () => ['restore', 'safeline'].map(k => document.querySelector('[data-buy="' + k + '"]').closest('.shop-item').offsetParent !== null);
           const none = shown(); s.gear.boots.broken = true; renderUI(); const legacy = shown(); s.gear.boots.broken = false; renderUI();
           return { none, legacy, plus: document.querySelector('[data-buy="plus"]').offsetParent !== null }; }""")
-        check(r == {"none": [False, False], "legacy": [True, True], "plus": True}, "restore/safe-line visible only with legacy broken gear", r)
+        check(r == {"none": [True, False], "legacy": [True, True], "plus": True}, "restore always on sale, safe line only with broken gear", r)
         check(not errs, "no page errors", errs)
         browser.close()
 
