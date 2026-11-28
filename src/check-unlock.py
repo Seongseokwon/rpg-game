@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression for #59 C-4: tabs open with progress, the new-player guide, and old saves keeping every tab open."""
+"""Regression for #59 C-4 / GS-040 / GS-025: progress unlocks, the new-player guide (mail first), and old saves keeping every tab open."""
 from __future__ import annotations
 
 import sys
@@ -29,9 +29,9 @@ def main() -> int:
         def boot(tutorial):
             # Reload from a stored stage-1 save; tutorial None = a save written before this change.
             pg.goto(url)
-            pg.wait_for_function("window.__gs")
+            pg.wait_for_function("!!(window.__gs && window.__haltGameSaves)")
             pg.evaluate("""([key, tut]) => { const S = JSON.parse(JSON.stringify(__gs.state()));
-              S.highest = { stage: 1, step: 0 }; S.stage = 1; S.step = 1; S.party = ['roro']; S.owned = { roro: { star: 1, shards: 0 } };
+              S.highest = { stage: 1, step: 0 }; S.stage = 1; S.step = 1; S.party = ['roro']; S.owned = { roro: { star: 1, shards: 0 } }; S.gold = 0; S.mail = { items: [], seeded: false };
               for (const s in S.gear) S.gear[s].lv = 0; S.train.atk = 0;
               if (tut === null) delete S.tutorial; else S.tutorial = tut;
               window.__haltGameSaves(); localStorage.setItem(key, JSON.stringify(S)); }""", [KEY, tutorial])
@@ -41,7 +41,7 @@ def main() -> int:
 
         state = """() => ({ tut: __gs.state().tutorial, tab: __gs.state().tab,
           locked: [...new Set([...document.querySelectorAll('button[data-tab].locked')].map(b => b.dataset.tab))],
-          summon: !document.getElementById('btn-summon').hidden, guide: document.getElementById('tutor').hidden ? '' : document.getElementById('tutor-text').textContent })"""
+          summon: !document.getElementById('btn-summon').hidden, dungeon: !document.getElementById('btn-dungeon').classList.contains('locked'), guide: document.getElementById('tutor').hidden ? '' : document.getElementById('tutor-text').textContent })"""
 
         boot(None)
         r = pg.evaluate(state)
@@ -49,29 +49,50 @@ def main() -> int:
 
         boot(0)
         r = pg.evaluate(state)
-        check(sorted(r["locked"]) == ["party", "shop", "skill", "train"] and not r["summon"], "new player: only battle and enhance open", r)
+        check(sorted(r["locked"]) == ["skill", "train"] and r["summon"] and not r["dungeon"], "new player: party, shop and summon open; train, skill, dungeon locked", r)
         pg.evaluate("__gs.tab('train')")
         check(pg.evaluate("__gs.state().tab") == "battle", "locked tab does not open")
-        pg.locator("#btn-shop").click(force=True)
-        check(pg.evaluate("__gs.state().tab") == "battle" and pg.locator("#btn-shop").get_attribute("aria-disabled") == "true",
-              "mobile shop shortcut respects the stage unlock")
-        check(r["guide"] == "강화 탭을 눌러 보세요.", "guide points at the enhance tab", r["guide"])
+        pg.evaluate("document.getElementById('btn-dungeon').click()")
+        check(pg.locator("#dungeon-overlay").is_hidden(), "locked daily dungeon does not open")
+        pg.locator("#btn-shop").click()
+        check(pg.evaluate("__gs.state().tab") == "shop", "mobile shop shortcut opens the shop from the start")
+        pg.evaluate("__gs.tab('battle')")
 
-        pg.evaluate("__gs.tab('enhance'); __gs.state().gear.weapon.lv = 1; __gs.tab('battle')")
-        pg.wait_for_timeout(200)
+        # GS-040: a new player clears steps 1-3 by clicking only what the guide points at.
+        guide = lambda: pg.evaluate(state)["guide"]
+        def follow(sel: str, want: str) -> None:
+            pg.wait_for_timeout(250)
+            g = guide()
+            check(want in g, "guide says " + want, g)
+            pg.click(sel)
+        follow("#btn-mail", "우편함")
+        follow("#mail-claim-all", "모두 받기")
+        pg.wait_for_timeout(800)
+        follow("#mail-close", "닫기")
+        follow("#nav [data-tab=enhance]", "강화 탭")
+        pg.wait_for_timeout(250)
+        bub = pg.locator("#tutor-bubble").bounding_box()
+        cost = pg.locator("#enh-cost").bounding_box()
+        check(bub and cost and (bub["y"] + bub["height"] <= cost["y"] or bub["y"] >= cost["y"] + cost["height"]), "bubble does not cover the cost line", [bub, cost])
+        follow("#btn-enh", "강화를 눌러")
+        pg.wait_for_function("Object.values(__gs.state().gear).some(g => g.lv >= 1)", timeout=5000)
+        pg.click("#enh-actions button")
+        pg.evaluate("__gs.tab('battle')")
+        pg.wait_for_function("!document.getElementById('tutor').hidden", timeout=5000)
         r = pg.evaluate(state)
-        check(r["tut"] == 1 and "1-5" in r["guide"], "enhancing moves the guide on", r)
+        check(r["tut"] == 2 and "1-5" in r["guide"], "mail and enhance steps done by following the guide", r)
 
         pg.evaluate("__gs.state().highest = { stage: 1, step: 5 }; __gs.tab('battle')")
         r = pg.evaluate(state)
-        check("train" not in r["locked"] and r["tut"] == 2, "1-5 opens training", r)
-        pg.evaluate("__gs.state().highest = { stage: 3, step: 0 }; __gs.tab('battle')")
+        check("train" not in r["locked"] and r["tut"] == 3, "1-5 opens training", r)
+        pg.evaluate("__gs.state().highest = { stage: 5, step: 0 }; __gs.tab('battle')")
         r = pg.evaluate(state)
-        check("party" not in r["locked"] and r["summon"] and "shop" in r["locked"], "stage 3 opens party and summon", r)
+        check(r["dungeon"] and r["locked"] == ["skill"], "stage 5 opens the daily dungeon", r)
 
+        pg.wait_for_function("!document.getElementById('tutor').hidden", timeout=5000)
         pg.click("#tutor-skip")
         r = pg.evaluate(state)
-        check(r["guide"] == "" and sorted(r["locked"]) == ["shop", "skill"], "skipping ends the guide; later tabs stay locked", r)
+        check(r["guide"] == "" and r["locked"] == ["skill"], "skipping ends the guide; later tabs stay locked", r)
         pg.wait_for_timeout(300)
         check(pg.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).tutorial") == 8, "guide end is saved")
 

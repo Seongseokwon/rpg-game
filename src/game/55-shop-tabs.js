@@ -34,11 +34,11 @@ function useRestore() {
 
 // #59 C-4: tabs open with progress (highest cleared step); the guide walks a new player through each one.
 const TAB_LABEL = { battle:'전투', enhance:'강화', train:'훈련', party:'동료', skill:'전직', shop:'상점' };
+// Party and shop stay open from the start (owner decision); the daily dungeon waits a few stages (GS-025).
 const UNLOCKS = {
-  train: { stage:1, step:5, when:'1-5를 지나면', opened:'훈련 탭이 열렸습니다' },
-  party: { stage:3, step:0, when:'3스테이지에 도착하면', opened:'동료 탭과 소환이 열렸습니다' },
-  shop:  { stage:5, step:0, when:'5스테이지에 도착하면', opened:'상점 탭이 열렸습니다' },
-  skill: { stage:10, step:0, when:'10스테이지에 도착하면', opened:'전직 탭이 열렸습니다' },
+  train:   { stage:1, step:5, when:'1-5를 지나면', opened:'훈련 탭이 열렸습니다' },
+  dungeon: { stage:5, step:0, when:'5스테이지에 도착하면', opened:'일일 던전이 열렸습니다 · 미션 화면에서 입장하세요' },
+  skill:   { stage:10, step:0, when:'10스테이지에 도착하면', opened:'전직 탭이 열렸습니다' },
 };
 function tabOpen(tab) {
   const u = UNLOCKS[tab];
@@ -55,18 +55,24 @@ function renderUnlocks() {
     b.classList.toggle('locked', !on);
     if (on) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true');
   });
-  document.getElementById('btn-summon').hidden = !tabOpen('party');
+  const dg = document.getElementById('btn-dungeon');
+  dg.classList.toggle('locked', !tabOpen('dungeon'));
+  if (tabOpen('dungeon')) dg.removeAttribute('aria-disabled'); else dg.setAttribute('aria-disabled', 'true');
 }
 
 // Action steps point at the tab first when the player is elsewhere; wait steps only show on their own tab.
+const mailShown = () => document.getElementById('phone').classList.contains('mail-open');
 const TUTORIAL = [
-  { tab:'enhance', at:'#btn-enh', say:'강화를 눌러 장비를 강해지게 해 보세요.', done: () => SLOTS.some(s => S.gear[s].lv >= 1) },
+  // GS-040: the welcome mail pays for the first enhance, so the guide starts there.
+  { at: () => !mailShown() ? '#btn-mail' : mailUnclaimedCount() ? '#mail-claim-all' : '#mail-close',
+    say: () => !mailShown() ? '우편함에 선물이 와 있어요. 우편함을 눌러 보세요.' : mailUnclaimedCount() ? '모두 받기를 눌러 선물을 받아 보세요.' : '닫기를 눌러 우편함을 닫아 보세요.',
+    done: () => !mailUnclaimedCount() && !mailShown() },
+  { tab:'enhance', at:'#btn-enh', pin:'#enh-chance', say:'강화를 눌러 장비를 강해지게 해 보세요.', done: () => SLOTS.some(s => S.gear[s].lv >= 1) },
   { tab:'battle', wait:true, at:'#stagebar', say:'좋아요! 로로는 자동으로 싸웁니다. 1-5를 지나면 훈련이 열립니다.', done: () => tabOpen('train') },
   { tab:'train', at:'[data-train=atk]', say:'공격력 훈련을 한 번 올려 보세요.', done: () => S.train.atk >= 1 },
-  { tab:'battle', wait:true, at:'#stagebar', say:'3스테이지에 도착하면 동료를 소환할 수 있습니다.', done: () => tabOpen('party') },
   { at: () => summonOpen ? '#btn-pull-free' : '#btn-summon', say: () => summonOpen ? '무료 1회 소환으로 첫 동료를 만나 보세요.' : '소환을 눌러 보세요.', done: () => Object.keys(S.owned).length >= 2 },
   { tab:'party', at:'#roster-list', say:'새 동료를 눌러 파티에 넣어 보세요.', done: () => S.party.length >= 2 },
-  { tab:'battle', wait:true, at:'#stagebar', say:'5스테이지에서 상점이, 10스테이지에서 전직이 열립니다.', done: () => tabOpen('skill') },
+  { tab:'battle', wait:true, at:'#stagebar', say:'5스테이지에서 일일 던전이, 10스테이지에서 전직이 열립니다.', done: () => tabOpen('skill') },
   { tab:'skill', ack:true, at:'#pane-skill .sec-title', say:'전직 조건을 확인해 보세요. 안내는 여기까지입니다.', done: () => false },
 ];
 function endTutorial() { S.tutorial = TUTORIAL.length; save(); renderTutor(); }
@@ -93,8 +99,10 @@ function renderTutor() {
   Object.assign(ring.style, { left: r.left - ph.left - 4 + 'px', top: r.top - ph.top - 4 + 'px', width: r.width + 8 + 'px', height: Math.min(r.height, 120) + 8 + 'px' });
   const bw = bub.offsetWidth, bh = bub.offsetHeight;
   const below = r.top - ph.top < ph.height / 2;
+  const pin = !away && step.pin && document.querySelector(step.pin); // keep the bubble off rows the player must read (cost line)
+  const top = pin ? Math.min(r.top, pin.getBoundingClientRect().top) : r.top;
   bub.style.left = Math.max(8, Math.min(ph.width - bw - 8, r.left - ph.left + r.width / 2 - bw / 2)) + 'px';
-  bub.style.top = (below ? r.top - ph.top + Math.min(r.height, 120) + 12 : r.top - ph.top - bh - 12) + 'px';
+  bub.style.top = (below ? r.top - ph.top + Math.min(r.height, 120) + 12 : top - ph.top - bh - 12) + 'px';
 }
 
 function setTab(tab, focusContent = false) {
