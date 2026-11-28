@@ -188,6 +188,8 @@ function hitMob(m, dmg, crit, color) {
     m.hp = 0;
     m.dead = 0.01;
     onKill(m);
+  } else if (m.boss && m.type === 'kingslime' && isForestKingWave()) {
+    cueForestKingSplit(m);
   }
 }
 
@@ -511,6 +513,14 @@ function mobPose(m) {
     pose.sy = 1 + w*0.04; pose.sx = 1 - w*0.03;
     pose.rot = w*0.05; pose.oy = w*1.2;
     pose.shadow = 1-w*0.08;
+  }
+  if (m.kind === 'king') {
+    const split = battle.parts.find(part => part.typ === 'king-split' && part.boss === m);
+    if (split && !split.reduced && split.t < KING_SPLIT_WINDUP) {
+      const swell = Math.sin(Math.PI * split.t / KING_SPLIT_WINDUP);
+      pose.sx *= 1 + 0.24 * swell;
+      pose.sy *= 1 + 0.13 * swell;
+    }
   }
   return pose;
 }
@@ -887,6 +897,10 @@ function tryStage() {
   S.farmBoss = false;
   S.step = 20;
   S.wave = 1;
+  if (S.stage === 20) {
+    getArt(FOREST_KING_BACKDROP);
+    getArt(FOREST_KING_GROUND);
+  }
   beginAdvance(0.35);
   battle.bossActive = false;
   renderUI();
@@ -906,7 +920,8 @@ function wipeOrTimer() {
 function beginAdvance(sec) {
   if (battle.stageClear) finishStageClear();
   // A cast aimed at the departing wave cannot land on the next wave or a dungeon.
-  battle.parts = battle.parts.filter(part => part.typ !== 'meteor');
+  battle.parts = battle.parts.filter(part => part.typ !== 'meteor' && part.typ !== 'king-split');
+  if (isForestKingWave()) battle.bgx = 0;
   battle.phase = 'advance';
   battle.advanceT = sec;
   battle.mobs = [];
@@ -1090,6 +1105,7 @@ function updateBattle(dt) {
   for (let i = 0; i < partCount; i++) {
     const pr = battle.parts[i];
     const prevX = (pr.typ==='slashwave' || pr.typ==='shock') ? pr.x + pr.vx * pr.t : 0;
+    const previousTime = pr.t;
     pr.t += dt;
     if (pr.typ==='slashwave' || pr.typ==='shock') {
       const curX = pr.x + pr.vx * pr.t;
@@ -1097,6 +1113,8 @@ function updateBattle(dt) {
       pr.lastX = curX;
     } else if (pr.typ === 'meteor' && pr.t >= pr.life) {
       impactMeteor(pr);
+    } else if (pr.typ === 'king-split' && previousTime < KING_SPLIT_WINDUP && pr.t >= KING_SPLIT_WINDUP) {
+      sfx('kingSplit');
     } else if (pr.typ==='mbolt' || pr.typ==='arrow') {
       if (!pr.hitDone) {
         if (!pr.target || pr.target.hp <= 0) {

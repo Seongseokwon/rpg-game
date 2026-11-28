@@ -290,7 +290,7 @@ art/
 | 몬스터 | 역할 | 일반 | 엘리트 | 비고 |
 | --- | --- | --- | --- | --- |
 | 슬라임 | 군집 | 1 | 1 | |
-| 작은 슬라임 | 왕슬라임 분열체 | 1 | — | 슬라임 축소로 대체 가능 |
+| 작은 슬라임 | 왕슬라임 분열 연출 | 1 | — | 20스테이지 마지막 전투에서 슬라임을 축소해 표시 |
 | 버섯 | 원거리 | 1 | 1 | 포자 투사체 1 |
 | 늑대 | 근거리 돌격 | 1 | 1 | |
 | 도토리 임프, 개울 딱정벌레, 잎사귀 정령 | 초반 일반 적 | 3 | — | 스테이지 1~5 웨이브 |
@@ -377,7 +377,7 @@ art/
 | --- | --- | ---: |
 | 1. ②에서 바로 확인 (숲·광산) | 숲 일반 3 + 엘리트 3 + 중간 보스 3 + 왕슬라임 1, 광산 박쥐·고블린·돌 골렘 + 엘리트 2 + 큰 골렘 + 바위왕 | 17 |
 | 2. ② 연결, 41 열릴 때 노출 (하늘) | 구름 슬라임·박쥐새·날개 늑대 + 엘리트 1 + 우두머리 날개 늑대 + 흰날개 | 6 |
-| 3. ③ 편성 변경 때 적용 | 작은 슬라임(분열 동작이 아직 없음), 단단한 슬라임, 화염 버섯, 광산 중간 보스 2, 어린 용 + 엘리트, 광산 박쥐, 화염 고블린, 하늘 중간 보스 2 | 11 |
+| 3. ③ 편성 변경 때 적용 | 전투용 작은 슬라임(현재는 축소 그림을 쓰는 분열 연출), 단단한 슬라임, 화염 버섯, 광산 중간 보스 2, 어린 용 + 엘리트, 광산 박쥐, 화염 고블린, 하늘 중간 보스 2 | 11 |
 | 합계 | | 34 |
 
 ### 3-2. 지역 1개 세트 (지역이 늘어날 때)
@@ -670,6 +670,7 @@ art/
 | 숲 엘리트 3종 | 전투 1~20 | 있음 | `forest-{slime,mushroom,wolf}-elite` (`mobArtKey`) | `mob/forest-*-elite.png` |
 | 숲 중간·스테이지 보스 3종(큰 슬라임, 우두머리 버섯·늑대) | 전투 1~20, 스텝 10·20 | 있음 | `forest-boss-{slime,mushroom,wolf}` (`mobArtKey`) | `boss/forest-boss-{slime,mushroom,wolf}.png` |
 | 왕슬라임 | 숲 20, 일일 던전 | 있음 | `kingslime` → `art/kingslime.webp` | `boss/forest-king.png` |
+| 작은 슬라임 | 숲 20 마지막 보스전 | 있음(축소) | `slime` → 체력 65%·30% 분열 시 기존 그림 2개를 축소해 연출 | `mob/forest-slime-small.png` |
 | 광산 박쥐·고블린·돌 골렘 | 전투 21~40 | 대체 표현 | 숲 `slime`·`mushroom`·`wolf`를 씀. 그림은 #80에서 제작 중 | `mob/mine-{bat,goblin,golem}.png` |
 | 광산 엘리트 2종 | 전투 21~40 | 대체 표현 | 숲 그림 확대 + '엘리트'. #80 | `mob/mine-{goblin,golem}-elite.png` |
 | 큰 골렘(광산 중간·스테이지 보스) | 전투 21~39 | 대체 표현 | 숲 `wolf`를 보스 크기로. #80 | `boss/mine-boss-golem.png` |
@@ -686,9 +687,10 @@ art/
 | 숲의 샘터·기본 숲 전투 배경 | 전투 1, 숲 배경 대체 이미지 | 있음 | `bg` → `art/bg-forest.webp`(`currentBgImg`) | `bg/bg-forest.webp` |
 | 초반 숲 배경 4종(나무다리·버섯 군락·바위길·관문) | 전투 2~5 | 있음 | `EARLY_FOREST_STAGES` → `forest-bridge`·`forest-mushrooms`·`forest-stones`·`forest-gate` | `bg/bg-forest-{bridge,mushrooms,stones,gate}.webp` |
 | 후반 숲 배경 3종(깊은 숲·뿌리 숲길·왕슬라임의 공터) | 전투 6~10, 11~17, 18~20 | 있음 | `LATE_FOREST_LOCATIONS` → `forest-deep`·`forest-roots`·`forest-clearing` | `bg/bg-forest-{deep,roots,clearing}.webp` |
+| 왕슬라임 보스 무대 | 숲 20스테이지 스텝 20 웨이브 3 | 있음 | `forest-king-sanctuary` 원경, `forest-king-ground` 투명 전투 바닥 | `bg/bg-forest-king-{sanctuary,ground}.webp` |
 | 광산 전투 배경 | 전투 21~40 | 있음 | `bgMine` → `art/bg-mine.webp` | `bg/bg-mine.webp` |
 | 하늘 전투 배경 | 전투 41~60 | 있음(미적용) | `bgSky` → `art/bg-sky.webp`, 41이 열리면 나옴 | `bg/bg-sky.webp` |
-| 보스 변형, 원경 레이어 | 전투 | 없음 | — | `bg/bg-{region}-boss.webp` |
+| 광산·하늘 보스 변형, 원경 레이어 | 전투 | 없음 | — | `bg/bg-{region}-boss.webp` |
 | 스플래시 | cloud 빌드 시작·로딩 화면 | 있음 | `art/splash-well.webp`(맵 키 없음, `src/vite-main.js`에서 직접 import) | `bg/bg-splash.webp` |
 | 소환 배경(세로·가로) | 소원 우물 | 있음 | `summonBgPortrait`·`summonBgWide` | `bg/bg-summon-{portrait,wide}.webp` |
 | 대장간, 던전 선택, 던전 카드, 미션·랭킹·우편 배너, 전직·성급 연출 배경, 업데이트 모달 그림, 픽업·장비 소환 | 각 화면 | 없음 | 지금은 CSS 색·그라데이션 | `bg/bg-{screen}.webp` |

@@ -70,12 +70,14 @@ function backgroundArtKey(stage) {
   if (ov==='mine') return 'bgMine';
   if (ov==='sky') return 'bgSky';
   if (ov==='forest') return 'bg';
+  if (isForestKingScene(stage)) return FOREST_KING_BACKDROP;
   if (stage <= 20) return (!battle.dungeon && forestLocation(stage)?.background) || 'bg';
   return stage <= 40 ? 'bgMine' : 'bgSky';
 }
 
 function currentBgImg(stage = battle.stageClear?.fromStage ?? S.stage ?? 1) {
-  return getArt(backgroundArtKey(stage)) || imgs.bg;
+  const key = backgroundArtKey(stage);
+  return getArt(key) || (key === FOREST_KING_BACKDROP && getArt('forest-clearing')) || imgs.bg;
 }
 
 function draw() {
@@ -105,7 +107,8 @@ function draw() {
     // Keep forest landmarks in view when the location changes on a narrow screen.
     const forestCampaign = !battle.dungeon && !battle.bgOverride && forestLocation(stage);
     const startOffset = forestCampaign ? Math.max(0, bw - W) / 3 : 0;
-    function tileBg(scroll, y, tw, th, alpha) {
+    function tileBg(image, scroll, alpha) {
+      const tw = image.width * H / image.height;
       ctx.save();
       ctx.globalAlpha = alpha;
       const start = Math.floor(scroll / tw) - 1;
@@ -114,18 +117,30 @@ function draw() {
         const sx = i * tw - scroll;
         if (i % 2 !== 0) {
           ctx.save();
-          ctx.translate(sx + tw, y);
+          ctx.translate(sx + tw, 0);
           ctx.scale(-1, 1);
-          ctx.drawImage(bg, 0, 0, tw, th);
+          ctx.drawImage(image, 0, 0, tw, H);
           ctx.restore();
         } else {
-          ctx.drawImage(bg, sx, y, tw, th);
+          ctx.drawImage(image, sx, 0, tw, H);
         }
       }
       ctx.restore();
     }
-    tileBg(startOffset + scroll * 0.4, 0, bw, bh, 0.55);
-    tileBg(startOffset + scroll, 0, bw, bh, 1);
+    if (bg === imgs[FOREST_KING_BACKDROP]) {
+      const ground = getArt(FOREST_KING_GROUND);
+      const still = forestKingMotion.matches;
+      const fade = !still && battle.phase === 'advance' && !battle.stageClear
+        ? 1 - Math.min(1, battle.advanceT / 0.42) : 1;
+      const center = Math.max(0, bw - W) * 0.5;
+      const clearing = fade < 1 && getArt('forest-clearing');
+      if (clearing) tileBg(clearing, startOffset + scroll, 1);
+      tileBg(bg, center + (still ? 0 : scroll * 0.22), clearing ? fade : 1);
+      if (ground) tileBg(ground, center + (still ? 0 : scroll * 0.82), clearing ? fade : 1);
+    } else {
+      tileBg(bg, startOffset + scroll * 0.4, 0.55);
+      tileBg(bg, startOffset + scroll, 1);
+    }
   } else {
     ctx.fillStyle = '#426c48'; ctx.fillRect(0,0,W,H);
     ctx.fillStyle = '#718554'; ctx.fillRect(0,H*GROUND_TOP,W,H*(GROUND_BOT-GROUND_TOP));
@@ -319,6 +334,8 @@ function draw() {
       drawMeteorDescent(ctx, p, X(p.x), meteorGround(p), sx, H);
     } else if (p.typ === 'meteor-impact') {
       drawMeteorImpact(ctx, p, X(p.x), meteorGround(p), sx);
+    } else if (p.typ === 'king-split') {
+      drawForestKingSplit(ctx, p, X(p.boss.x), Y(p.boss.y), sx);
     } else if (p.typ==='dust') {
       ctx.fillStyle = `rgba(200,180,130,${1-k})`;
       ctx.beginPath(); ctx.ellipse(X(p.x+p.vx*p.t), Y(p.y+p.vy*p.t), (7+k*8)*sx/2, (3+k*3)*sx/2, 0, 0, 7); ctx.fill();
