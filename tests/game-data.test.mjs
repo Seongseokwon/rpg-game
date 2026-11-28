@@ -38,3 +38,26 @@ test('field tables cover every stage, step and wave', () => {
     if (step === 10 || step === 20) assert.equal(waves.base[2], 0, 'boss wave ' + step);
   }
 });
+
+test('GS-026: one hero or legend companion reaches 10 stars in about 90 days', async () => {
+  // Expected value, not a playthrough: a stage-40 player spends every daily star orb on summons and both shard
+  // tickets on the master dungeon. Star income counts missions, weekly board, attendance and 2 x 8h offline.
+  const R = await import('../src/rules.js');
+  const star = l => l.reduce((a, x) => a + ((x.reward || x).star || 0), 0);
+  const summonsPerDay = (star(R.DAILY_MISSIONS) + star(R.DAILY_CHESTS)
+    + (star(R.WEEKLY_MISSIONS) + star(R.WEEKLY_CHESTS) + star(R.ATTEND_7)) / 7 + 16 * R.OFFLINE_STAR_PER_HOUR) / 100;
+  let alive = 1, rollsPerLegend = 0;
+  for (let n = 1; n <= D.PITY_HARD; n++) {
+    rollsPerLegend += alive;
+    alive *= 1 - (n > D.PITY_SOFT ? Math.min(100, D.GACHA_RATE[4] + D.PITY_STEP * (n - D.PITY_SOFT)) : D.GACHA_RATE[4]) / 100;
+  }
+  const gradeRate = g => g === 4 ? 1 / rollsPerLegend : D.GACHA_RATE[g] / (100 - D.GACHA_RATE[4]) * (1 - 1 / rollsPerLegend);
+  const pool = g => Object.entries(R.HEROES).filter(([id, h]) => id !== 'roro' && h.rare === g).length;
+  const master = R.DUNGEON_DIFFS.find(d => d.id === 'master');
+  const days = g => {
+    const dungeon = master.shard.filter(([r]) => r === g).reduce((a, [, n]) => a + n, 0) * R.DUNGEON_TICKETS;
+    const perDay = (summonsPerDay * gradeRate(g) * D.DUP_SHARDS[g] + dungeon) / pool(g);
+    return Object.values(D.SHARD_NEED[g]).reduce((a, b) => a + b) / perDay;
+  };
+  for (const g of [3, 4]) assert.ok(days(g) <= 90, `grade ${g}: ${days(g).toFixed(0)} days`);
+});

@@ -33,9 +33,7 @@ function rollDungeonReward(kind, diff) {
   if (kind === 'gold') return { gold: diff.gold };
   if (kind === 'stone') return { stone: diff.stone };
   const shards = [];
-  const picks = diff.shard.slice();
-  if (diff.legendChance && Math.random() < diff.legendChance) picks.push([4,1]);
-  for (const [rare, n] of picks) shards.push({ id: pickFromGrade(rare).id, n, rare });
+  for (const [rare, n] of diff.shard) shards.push({ id: pickFromGrade(rare).id, n, rare });
   return { shards };
 }
 function grantDungeonReward(r) {
@@ -51,7 +49,7 @@ function dungeonRewardText(r) {
 function diffRewardLabel(kind, diff) {
   if (kind === 'gold') return '골드 ' + fmt(diff.gold);
   if (kind === 'stone') return '샘빛돌 ' + fmt(diff.stone);
-  return diff.shard.map(([r, n]) => uiIcon('shard-g' + r) + RARE_KR[r] + ' 조각 ' + n).join(', ') + (diff.legendChance ? ', ' + uiIcon('shard-g4') + '전설 조각 1 (' + Math.round(diff.legendChance*100) + '%)' : '');
+  return diff.shard.map(([r, n]) => uiIcon('shard-g' + r) + RARE_KR[r] + ' 조각 ' + n).join(', ');
 }
 function canEnterDungeon(kind, diffId, sweep) {
   const d = ensureDungeon(), diff = diffDef(diffId);

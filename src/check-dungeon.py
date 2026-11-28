@@ -126,8 +126,8 @@ def main() -> int:
         r = js("""(() => { const out = { rares:new Set(), roro:0, n:new Set() }; for (let i=0;i<300;i++) { const x = rollDungeonReward('shard', diffDef('easy')); for (const s of x.shards) { out.rares.add(s.rare); out.n.add(s.n); if (s.id==='roro') out.roro++; } }
           return { rares:[...out.rares], n:[...out.n], roro:out.roro }; })()""")
         check(r == {"rares": [1], "n": [2], "roro": 0}, "easy shard dungeon gives 2 common shards, never Roro", r)
-        rate = js("(() => { let k=0; const N=20000; for (let i=0;i<N;i++) if (rollDungeonReward('shard', diffDef('master')).shards.some(s=>s.rare===4)) k++; return k/N; })()")
-        check(0.09 < rate < 0.11, "master legend shard ~10%", rate)
+        r = js("rollDungeonReward('shard', diffDef('master')).shards.map(s => [s.rare, s.n])")
+        check(r == [[3, 3], [4, 2]], "master shard dungeon gives 3 hero and 2 legend shards (GS-026)", r)
         r = js("""(() => { const s=__gs.state(); delete s.owned.chani; s.party = s.party.filter(x=>x!=='chani'); s.shardBank = {};
           grantDungeonReward({ shards:[{ id:'chani', n:2, rare:1 }] }); const banked = { owned: !!s.owned.chani, bank: s.shardBank.chani };
           __gs.pullForced(['chani']); document.getElementById('gacha-result').close();
