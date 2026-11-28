@@ -297,7 +297,7 @@ html, body {
   .gslot { padding-block: 1px; font-size: 10px; line-height: 1; }
   .gslot img { width: 17px; height: 17px; }
 }
-#enh-chance { text-align: center; font-size: 13px; font-weight: 700; color: #6a4a20; margin-top: 2px; }
+#enh-chance { text-align: center; font-size: 13px; font-weight: 700; color: #6a4a20; margin-top: 2px; word-break: keep-all; }
 #btn-enh {
   display: block; width: 86%; margin: 8px auto 4px; height: 48px;
   border: none; border-radius: 16px; cursor: pointer;
@@ -1719,6 +1719,7 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
   #enh-opts { margin-top: 4px; }
 }
 @media (max-width: 340px) and (max-height: 600px) {
+  #phone:has(#pane-enhance.on) #nameplate .nm { font-size: 10px; white-space: nowrap; }
   #enh-grid {
     grid-template-columns: repeat(3, minmax(44px, 1fr)) minmax(0, 1.1fr);
     grid-template-rows: repeat(2, 44px);
