@@ -95,8 +95,11 @@ function renderBattleStatus() {
   waveTag.hidden = !!boss || clearing;
   if (boss) {
     const sec = Math.max(0, Math.ceil(battle.bossTimer));
-    document.getElementById('boss-name').textContent = mobArtKey(boss) === boss.type
-      ? boss.name : FOREST_BOSS_NAMES[boss.type];
+    const key = mobArtKey(boss);
+    const names = { 'mine-boss-golem': '큰 골렘', 'mine-king': '바위왕',
+      'sky-boss-wingwolf': '우두머리 날개 늑대', 'sky-king': '흰날개' };
+    document.getElementById('boss-name').textContent = names[key] ||
+      (key.startsWith('forest-boss-') ? FOREST_BOSS_NAMES[boss.type] : null) || boss.name;
     document.getElementById('boss-time').textContent = battle.bossTicking ? '남은 시간 ' + sec + '초' : '접근 중';
     document.getElementById('boss-hp').value = Math.max(0, Math.ceil(100 * boss.hp / boss.maxhp));
     bossBanner.classList.toggle('urgent', battle.bossTicking && sec <= 10);

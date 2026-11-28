@@ -52,17 +52,38 @@ const FOREST_BOSS_NAMES = {
   slime: '큰 슬라임', mushroom: '우두머리 버섯', wolf: '우두머리 늑대',
 };
 
+const REGION_MONSTERS = {
+  mine: { slime: 'bat', mushroom: 'goblin', wolf: 'golem' },
+  sky: { slime: 'cloudslime', mushroom: 'batbird', wolf: 'wingwolf' },
+};
+
 function preferredMobArtKey(mob) {
-  if (!battle.dungeon && S.stage <= 20 && Object.hasOwn(FOREST_BOSS_NAMES, mob.type)) {
+  if (battle.dungeon) return mob.type;
+  if (S.stage <= 20 && Object.hasOwn(FOREST_BOSS_NAMES, mob.type)) {
     const key = mob.boss ? `forest-boss-${mob.type}` : `forest-${mob.type}-elite`;
     if ((mob.boss || mob.elite) && Object.hasOwn(ART, key)) return key;
+  }
+  if (S.stage > 20) {
+    const region = S.stage <= 40 ? 'mine' : 'sky';
+    if (mob.boss && mob.type === 'kingslime') return `${region}-king`;
+    const species = REGION_MONSTERS[region][mob.type];
+    if (species) {
+      if (mob.boss) return `${region}-boss-${region === 'mine' ? 'golem' : 'wingwolf'}`;
+      const base = `${region}-${species}`;
+      return mob.elite && Object.hasOwn(ART, `${base}-elite`) ? `${base}-elite` : base;
+    }
   }
   return mob.type;
 }
 
 function mobArtKey(mob) {
   const key = preferredMobArtKey(mob);
-  return getArt(key) ? key : mob.type;
+  if (getArt(key)) return key;
+  if (mob.elite && key.endsWith('-elite')) {
+    const base = key.slice(0, -6);
+    if (getArt(base)) return base;
+  }
+  return mob.type;
 }
 
 function backgroundArtKey(stage) {
@@ -318,7 +339,7 @@ function draw() {
         ctx.fillStyle = '#2a1a10'; ctx.fillRect(bx-bw/2, by, bw, 7);
         ctx.fillStyle = m.boss ? '#e14b4b' : '#4cce63';
         ctx.fillRect(bx-bw/2, by, bw*(m.hp/m.maxhp), 7);
-        if (m.elite) {
+        if (m.elite && !key.endsWith('-elite')) {
           ctx.fillStyle = '#ffd76a'; ctx.font = '700 '+Math.round(12*sx/2)+'px '+GAME_FONT;
           ctx.textAlign='center'; ctx.strokeStyle='#3a2a10'; ctx.lineWidth=3;
           ctx.strokeText('엘리트', bx, by-8);
