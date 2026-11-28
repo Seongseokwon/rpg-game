@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate non-destructive migration, future-save protection and production build."""
 import json
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 from check_env import chrome_path
 from check_build import dist, serve
@@ -15,14 +16,19 @@ try:
         page.on('pageerror', lambda error: errors.append(str(error)))
         url = f'http://127.0.0.1:{device.server_port}'
         page.goto(url + '/index.html'); page.wait_for_function('window.__gs')
-        for ver in [None, 0, 1, 2, 3, 4]:
-            old = {'gold': 1234, 'party':['roro','hwasan'], 'owned':{'roro':{'star':1,'shards':0}, 'hwasan':{'star':3,'shards':7}}, 'gear':{'weapon':{'lv':8,'broken':False,'pity':2}}}
-            if ver is not None: old['ver'] = ver
+        for ver in range(6):
+            old = json.loads((Path(__file__).resolve().parent.parent / 'tests' / 'fixtures' / 'save' / f'v{ver}.json').read_text(encoding='utf-8'))
             page.evaluate("([key, val]) => localStorage.setItem(key, val)", ['goddess-spring-v03', json.dumps(old)])
             page.reload(); page.wait_for_function('window.__gs')
             state = page.evaluate('__gs.state()')
             assert state['ver'] == 5 and state['party'] == old['party'] and state['owned']['hwasan'] == old['owned']['hwasan']
-            assert state['gold'] == 1234 and state['gear']['weapon']['lv'] == 8
+            assert state['gold'] == old['gold'] and state['gear']['weapon']['lv'] == 8
+            assert state['highest'] == old['highest'] and state['unknownFutureField'] == old['unknownFutureField']
+        # Unversioned saves are treated as v0.
+        old.pop('ver')
+        page.evaluate("([key, val]) => localStorage.setItem(key, val)", ['goddess-spring-v03', json.dumps(old)])
+        page.reload(); page.wait_for_function('window.__gs')
+        assert page.evaluate('__gs.state().ver') == 5 and page.evaluate('__gs.state().gold') == old['gold']
         # Legacy IDs are not playable, but the original remains recoverable.
         legacy = {'ver':2, 'gold':1234, 'party':['roro','removed','miri'],
                   'owned':{'roro':{'star':1,'shards':0}, 'removed':{'star':2,'shards':4}, 'miri':{'star':2,'shards':3}}}

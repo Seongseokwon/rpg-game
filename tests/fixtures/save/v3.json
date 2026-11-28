@@ -1,0 +1,45 @@
+{
+  "ver": 3,
+  "gold": 1237,
+  "stone": 19,
+  "stage": 8,
+  "step": 5,
+  "party": [
+    "roro",
+    "hwasan"
+  ],
+  "owned": {
+    "roro": {
+      "star": 1,
+      "shards": 0
+    },
+    "hwasan": {
+      "star": 3,
+      "shards": 7
+    }
+  },
+  "gear": {
+    "weapon": {
+      "lv": 8,
+      "broken": false,
+      "pity": 2
+    }
+  },
+  "highest": {
+    "stage": 8,
+    "step": 5
+  },
+  "unknownFutureField": {
+    "marker": "preserve"
+  },
+  "train": {
+    "atk": 5,
+    "hp": 2
+  },
+  "skillLv": {
+    "roro-sig": 2
+  },
+  "skins": {
+    "roro-base": true
+  }
+}

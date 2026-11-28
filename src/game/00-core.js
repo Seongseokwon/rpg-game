@@ -359,36 +359,11 @@ function save(urgent = true) {
   if (warn) warn.hidden = ok;
   try { if (window.__cloudStage) window.__cloudStage(S, urgent); } catch (e) {}
 }
-// Historical formats need no destructive conversion; preserve existing player data.
-const SAVE_MIGRATIONS = {
-  0: data => data,
-  1: data => data,
-  2: data => data,
-  3: data => data,
-  4: data => data, // weapons without a quality use the original stat and show as low quality.
-};
-function migrateSave(data) {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('invalid save');
-  let ver = data.ver == null ? 0 : data.ver;
-  if (!Number.isInteger(ver) || ver < 0) throw new Error('invalid save version');
-  if (ver > SAVE_VER) { saveTooNew = true; throw new Error('newer save version'); }
-  let migrated = { ...data };
-  while (ver < SAVE_VER) {
-    const migrate = SAVE_MIGRATIONS[ver];
-    if (!migrate) throw new Error('missing save migration');
-    migrated = migrate(migrated);
-    migrated.ver = ++ver;
-  }
-  return migrated;
-}
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return;
-    const d = migrateSave(JSON.parse(raw));
-    S = Object.assign(defaultState(), d);
-    S.gear = Object.assign(defaultState().gear, d.gear || {});
-    if (!Number.isInteger(d.tutorial)) S.tutorial = -1; // existing players keep every tab open and skip the guide (#59 C-4)
+    S = window.__saveMigrations.migrateSave(JSON.parse(raw), defaultState());
     if (!S.owned || typeof S.owned !== 'object' || Array.isArray(S.owned) || !Array.isArray(S.party)) throw new Error('invalid companion data');
     const invalidIds = Object.keys(S.owned).some(id => !Object.hasOwn(HEROES, id)) || S.party.some(id => !Object.hasOwn(HEROES, id));
     if (invalidIds) {
@@ -399,18 +374,6 @@ function load() {
     }
     if (!S.owned.roro) S.owned.roro = {star:1, shards:0};
     S.party = ['roro', ...new Set(S.party.filter(id => id !== 'roro' && Object.hasOwn(HEROES, id) && S.owned[id]))].slice(0, 4);
-    if (!S.skillLv) S.skillLv = {};
-    if (!S.skins) S.skins = {};
-    if (!S.skinEq) S.skinEq = {};
-    if (!S.clearedStage) S.clearedStage = {};
-    if (!(S.offlineCapHours > 0)) S.offlineCapHours = OFFLINE_CAP_HOURS;
-    if (!S.pendingOffline || typeof S.pendingOffline !== 'object') S.pendingOffline = null;
-    S.chestAccMs = Math.max(0, +S.chestAccMs || 0);
-    S.chestStored = Math.max(0, Math.min(CHEST_MAX, S.chestStored|0));
-    S.gachaPity = Math.max(0, Math.min(PITY_HARD, S.gachaPity|0));
-    S.plusTicket = Math.max(0, S.plusTicket|0);
-    for (const s of SLOTS) S.gear[s].extra = Math.max(0, +S.gear[s].extra || 0); // saves before #31 start at 0
-    for (const s of SLOTS) S.gear[s].pity = Math.max(0, Math.floor(+S.gear[s].pity) || 0); // a missing pity would turn g.pity++ into NaN (#59)
     ensureGear(); // saves from before #33 wear the plain starter piece on every slot
     ensureTrain();
     ensureSkins();
@@ -418,10 +381,10 @@ function load() {
       delete S.skins[skin.id];
       if (S.skinEq[skin.hero] === skin.id) delete S.skinEq[skin.hero];
     }
-    delete S.speed; // the unused x2/x4 speed setting was removed (#59); older saves may still carry it
     applyTestWealth(false);
     ensureMail();
   } catch (e) {
+    if (e instanceof window.__saveMigrations.FutureSaveError) saveTooNew = true;
     // Future saves are preserved untouched; corrupt saves are replaced only after backup succeeds.
     loadFailed = true;
     let raw = null;
