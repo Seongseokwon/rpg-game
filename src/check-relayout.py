@@ -184,6 +184,10 @@ def main() -> int:
             check(pg.locator("#nav-battle-status").inner_text() == "보스전 중"
                   and pg.evaluate("[canvas().width, canvas().height]") == healthy,
                   "390 boss timer advances offscreen and the battle button shows its status")
+            nav_bg = pg.evaluate("""() => [...document.querySelectorAll('#nav [data-tab="battle"], #nav [data-tab="party"]')]
+              .map(b => [b.classList.contains('ready'), getComputedStyle(b).backgroundColor])""")
+            check(not nav_bg[0][0] and nav_bg[0][1] == nav_bg[1][1],
+                  "390 battle tab is not gold when it is neither selected nor ready", nav_bg)
             forge = pg.evaluate("""() => {
               const portrait = document.querySelector('#enh-char img');
               const center = portrait.getBoundingClientRect();
