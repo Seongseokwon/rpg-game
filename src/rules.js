@@ -588,7 +588,7 @@ const DUNGEON_DIFFS = [
   { id:'easy',   name:'초급',   need:0,  ref:5,  time:45, gold:8000,  stone:40,  shard:[[1,2]] },
   { id:'normal', name:'중급',   need:10, ref:15, time:45, gold:20000, stone:80,  shard:[[2,2]] },
   { id:'hard',   name:'고급',   need:20, ref:25, time:50, gold:40000, stone:140, shard:[[3,1]] },
-  { id:'master', name:'최상급', need:40, ref:45, time:60, gold:80000, stone:240, shard:[[3,2]], legendChance:0.10 },
+  { id:'master', name:'최상급', need:40, ref:45, time:60, gold:80000, stone:240, shard:[[3,3],[4,2]] },
 ];
 // The welcome mails every new save gets once. The server pays a claimed mail only by these ids and amounts.
 // GS-024: kept small (the first enhances, a few training levels and one summon); the rest of the early boost is

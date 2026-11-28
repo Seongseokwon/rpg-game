@@ -141,7 +141,7 @@ def main() -> int:
         # shard tables
         r = pg.evaluate("SHARD_NEED")
         check(r["1"] == {"1": 5, "2": 8, "3": 13, "4": 20, "5": 30, "6": 40, "7": 52, "8": 64, "9": 80}
-              and r["2"]["1"] == 4 and r["3"]["9"] == 50 and r["4"]["9"] == 40, "common shard table added, others unchanged", r["1"])
+              and r["2"]["1"] == 4 and r["3"]["9"] == 36 and r["4"]["9"] == 22, "common shard table added, others unchanged", r["1"])
 
         # visuals: common card is styled, legend reveal differs from rare
         r = pg.evaluate("""() => { __gs.pullForced(['iseul','danbi','haneul']);

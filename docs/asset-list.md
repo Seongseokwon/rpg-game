@@ -212,7 +212,6 @@ art/
 - (동료) `src/game/50-skills-summon.js` 10회 보장 — `rare>=3`(영웅) 고정
 - (동료) `src/game/50-skills-summon.js` 소환 공개 연출 — `rare>=3`/`rare===4` 지연, `reveal-hero`/`reveal-legend` 클래스
 - (동료) `src/game/50-skills-summon.js` 소환 확률표 `openGachaOdds` — `[1,2,3,4].map(...)` 두 곳
-- (동료) `src/game/75-dungeon.js` 일일 던전 최상급 `legendChance`(값은 `src/rules.js`) — `[4, 1]` 고정과 문구
 - `src/rules.js` `validGearItem` — `GEAR_GRADES.length`로 검사하므로, 서버도 같은 파일을 쓰는 점을 고려해 새 등급은 서버 배포와 함께 열어야 함(`economyViolation`, 치트 상한 계산 포함)
 
 ---
