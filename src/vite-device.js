@@ -3,6 +3,7 @@ import './game.css';
 import './sfx.js'; // #74: window.Sfx, before game.js
 import * as rules from './rules.js';
 import * as gameData from './game-data.js';
+import * as summon from './domain/summon.js';
 import { art } from 'virtual:game-art';
 import gameUrl from 'virtual:game-script-url';
 import { holdTabLock } from './tab-lock.js';
@@ -10,6 +11,7 @@ import { holdTabLock } from './tab-lock.js';
 window.__ART = art;
 Object.assign(window, rules); // game.js reads the shared rules as globals
 Object.assign(window, gameData); // #67 B-2: balance tables the game script reads as globals
+Object.assign(window, summon); // GS-060: pure domain functions the game script calls
 window.__APP_VERSION = __APP_VERSION__; // #37: from package.json
 // game.js runs as a classic script here (as the old single-file build did), so its top-level names such as S
 // are page globals the Playwright checks can read. The cloud build imports it as a module instead.

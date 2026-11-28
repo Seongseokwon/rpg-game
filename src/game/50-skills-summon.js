@@ -210,23 +210,12 @@ function startSkillPreview(s) {
 }
 
 
-// Grade odds (percent) for the next roll when `pity` non-legend rolls have happened since the last legend.
-function gachaOdds(pity) {
-  const n = (pity||0) + 1;
-  const legend = n > PITY_SOFT ? Math.min(100, GACHA_RATE[4] + PITY_STEP * (n - PITY_SOFT)) : GACHA_RATE[4];
-  const k = (100 - legend) / (100 - GACHA_RATE[4]);   // other grades keep 58:30:10
-  return { 1: GACHA_RATE[1]*k, 2: GACHA_RATE[2]*k, 3: GACHA_RATE[3]*k, 4: legend };
-}
-function pickFromGrade(rare) {
-  const pool = GACHA_POOL.filter(x => x.rare===rare);
-  return { ...(pool[Math.floor(Math.random()*pool.length)] || GACHA_POOL[0]) };
-}
+// GS-060: the rolls live in src/domain/summon.js (gachaOdds, pickHero, rollSummon); these apply them to S.
+function pickFromGrade(rare) { return pickHero(GACHA_POOL, rare); }
 function rollGachaUnit() {
-  const odds = gachaOdds(S.gachaPity);
-  let r = Math.random()*100, rare = 1; // float leftover falls to the commonest grade
-  for (const g of [4,3,2,1]) { if (r < odds[g]) { rare = g; break; } r -= odds[g]; }
-  S.gachaPity = rare===4 ? 0 : (S.gachaPity||0) + 1;
-  return pickFromGrade(rare);
+  const r = rollSummon(GACHA_POOL, 1, S.gachaPity);
+  S.gachaPity = r.pity;
+  return r.units[0];
 }
 function applyPullUnit(unit) {
   const res = { id: unit.id, name: unit.name, rare: unit.rare, isNew: false, shard: 0, star:1, starBefore:0 };
@@ -258,13 +247,14 @@ function pull(n, forced, free) {
   } else if (!forced && S.star < cost) { toast('별 구슬이 부족합니다'); return null; }
   if (!forced && !free) S.star -= cost;
   if (!forced) missionAdd('summon', n);
-  const units = [];
-  for (let i=0;i<n;i++) {
-    if (forced && forced[i]) units.push({ ...GACHA_POOL.find(x=>x.id===forced[i]) });
-    else units.push(rollGachaUnit());
+  let units = [];
+  if (forced) {
+    for (let i=0;i<n;i++) units.push(forced[i] ? { ...GACHA_POOL.find(x=>x.id===forced[i]) } : rollGachaUnit());
+  } else {
+    const r = rollSummon(GACHA_POOL, n, S.gachaPity);
+    S.gachaPity = r.pity;
+    units = r.units;
   }
-  // 10-pull guarantee: hero or better. Does not touch the legend pity counter.
-  if (n===10 && !forced && !units.some(u => u.rare>=3)) units[9] = pickFromGrade(3);
   const got = units.map(applyPullUnit);
   if (!forced) track('summon', { count: n, free: !!free, best: Math.max(...got.map(u => u.rare || 1)) });
   const joins = got.filter(g => g.joined);
