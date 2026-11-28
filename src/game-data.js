@@ -138,6 +138,9 @@ const CASTER_BASIC_RADIUS = 70;             // px around the mage's main target 
 const MOB_START_X = 470;          // px; a normal or elite monster enters at this x plus up to MOB_START_JITTER
 const MOB_START_JITTER = 40;
 const MOB_WALK_SPEED = 150;       // px/s a normal or elite monster walks in (bosses keep their own pace)
+// Mine-only combat traits. The rock king's armor lasts until 85% HP.
+const MINE_BAT_SPEED_MUL = 1.3, MINE_GOLEM_SPEED_MUL = 0.8, MINE_GOBLIN_ATTACK_SEC = 1.6;
+const MINE_GOLEM_DAMAGE_MUL = 0.9, MINE_KING_ARMOR_HP = 0.85, MINE_KING_DAMAGE_MUL = 0.85;
 const WAVE_ADVANCE_SEC = 0.7;     // the party walks on this long between the waves of a step
 const STEP_ADVANCE_SEC = 0.75;    // ... and between steps of the same stage
 const MOB_DEATH_LINGER = 0.25;    // a wave counts as cleared once its last monster has been dead this long
@@ -207,6 +210,7 @@ export {
   GEAR_GRADE_ODDS, WEAPON_QUALITY_ODDS, GEAR_PITY, GEAR_OFFLINE_RATE, GEAR_MAIL_DAYS, OFFLINE_MIN_MS, CHEST_TICK_CAP,
   MAX_TARGETS, RANGED_BASIC_TARGETS, CASTER_BASIC_MUL, CASTER_BASIC_RADIUS,
   MOB_START_X, MOB_START_JITTER, MOB_WALK_SPEED, WAVE_ADVANCE_SEC, STEP_ADVANCE_SEC, MOB_DEATH_LINGER, skillRankOfStar, heroSkillDef,
+  MINE_BAT_SPEED_MUL, MINE_GOLEM_SPEED_MUL, MINE_GOBLIN_ATTACK_SEC, MINE_GOLEM_DAMAGE_MUL, MINE_KING_ARMOR_HP, MINE_KING_DAMAGE_MUL,
   SUPPORT_SKILL, SUPPORT_HEAL, SUPPORT_BUFF, TAUNT_CHANCE,
   RORO_SKILLS, RORO_EXTRA_SKILLS, roroSkillLearned, skillCooldownOf,
 };
