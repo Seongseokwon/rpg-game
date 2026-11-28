@@ -218,7 +218,9 @@ async function startGame() {
   bind();
   setTab('battle');
   resetPartyCombat();
-  beginAdvance(0.45);
+  spawnWave();
+  // The opening encounter is already entering the field on the first frame.
+  battle.mobs.forEach((mob, i) => { mob.x = Math.max(mob.homeX, 390 + i * 20); });
   grantOffline();
   if (saveTooNew) toast('새 버전의 저장입니다. 최신 버전으로 새로고침해 주세요.');
   else if (corruptRecovered) toast('저장 데이터를 읽지 못해 새로 시작합니다. 기존 데이터는 따로 보관했습니다.');

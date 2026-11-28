@@ -54,6 +54,9 @@ def main():
         held, allowed, release = hold_optional_art(page, ["bg-forest", "roro", "slime", *hud])
         page.goto(url + "?test", wait_until="domcontentloaded")
         page.wait_for_function("window.__gs && battle.mobs.length > 0")
+        for _ in range(20):
+            if held: break
+            page.wait_for_timeout(50)
         assert held and 0 < len(allowed) <= 10, (len(held), allowed)
         assert page.evaluate("currentBgImg() === imgs.bg && !!imgs.roro && !!imgs.slime")
         page.locator("#btn-auto").click()
@@ -95,6 +98,9 @@ def main():
             page, ["bg-mine", "slime", "mushroom", "wolf", *heroes, *hud[:2]])
         page.goto(url, wait_until="domcontentloaded")
         page.wait_for_function("window.__gs && battle.mobs.length > 0")
+        for _ in range(20):
+            if held: break
+            page.wait_for_timeout(50)
         assert held and 0 < len(allowed) <= 10, (len(held), allowed)
         assert page.evaluate("""() => S.stage === 21 && currentBgImg() === imgs.bgMine
           && S.party.length === 4 && S.party.every(id => !!imgs[id])""")

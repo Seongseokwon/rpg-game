@@ -80,6 +80,25 @@ def main() -> int:
         with sync_playwright() as p:
             browser = p.chromium.launch(executable_path=CHROME, headless=True)
 
+            # Freeze animation frames to inspect the very first painted battle.
+            first = browser.new_page(viewport={"width": 390, "height": 844})
+            first.add_init_script("window.requestAnimationFrame = () => 0")
+            first.goto(url + "?test")
+            first.wait_for_function("window.__gs && battle.phase === 'fight' && battle.mobs.length > 0")
+            opening = first.evaluate("""() => ({phase: battle.phase, wave: S.wave,
+              visible: battle.mobs.some(m => m.x < 430), scale: battleSpriteScale(), height: battle.viewH})""")
+            check(opening["wave"] == 1 and opening["visible"] and 1 < opening["scale"] <= 1.5,
+                  "first frame has a visible wave and larger sprites on a tall screen", opening)
+            sizes = first.evaluate("""() => {
+              const w = battle.viewW, h = battle.viewH;
+              battle.viewW = 390; battle.viewH = 200; const short = battleSpriteScale();
+              battle.viewH = 2000; const tall = battleSpriteScale();
+              battle.viewW = w; battle.viewH = h;
+              return {short, tall};
+            }""")
+            check(sizes == {"short": 1, "tall": 1.5}, "sprite scaling has compact and tall-screen limits", sizes)
+            first.close()
+
             def open_page(width: int, height: int):
                 ctx = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=1 if width >= 860 else 2)
                 pg = ctx.new_page()
