@@ -77,10 +77,10 @@ test('an edited save is caught', () => {
 
 test('rewards are paid only from server tables and only once', () => {
   const events = (prev, next) => R.econEventAllowance(prev, next, NOW);
-  const wish = R.MAIL_SEED.find(m => m.id === 'wish-star').rewards[0].amount;
+  const wish = R.MAIL_SEED.find(m => m.id === 'welcome-star').rewards[0].amount;
   // A welcome mail pays its server amount once; claimed before pays nothing; a made-up mail pays nothing.
-  assert.equal(events(save({ mail: { items: [] } }), save({ mail: { items: [{ id: 'wish-star', claimed: true, rewards: [{ typ: 'star', amount: 9e9 }] }] } })).star, wish);
-  assert.equal(events(save({ mail: { items: [{ id: 'wish-star', claimed: true }] } }), save({ mail: { items: [{ id: 'wish-star', claimed: true }] } })).star, 0);
+  assert.equal(events(save({ mail: { items: [] } }), save({ mail: { items: [{ id: 'welcome-star', claimed: true, rewards: [{ typ: 'star', amount: 9e9 }] }] } })).star, wish);
+  assert.equal(events(save({ mail: { items: [{ id: 'welcome-star', claimed: true }] } }), save({ mail: { items: [{ id: 'welcome-star', claimed: true }] } })).star, 0);
   assert.equal(events(save(), save({ mail: { items: [{ id: 'gift', claimed: true, rewards: [{ typ: 'star', amount: 5000 }] }] } })).star, 0);
   // An offline reward is recomputed from its hours: stored amounts are ignored and hours past 8 are not paid.
   const capped = events(save({ pendingOffline: { hours: 500, gold: 1e12, star: 1e9 } }), save()).star;
@@ -114,4 +114,29 @@ test('the shared day helpers match the game (Asia/Seoul days, Monday weeks)', ()
   assert.equal(R.weekKeyOf('2026-11-29'), '2026-11-23');
   assert.equal(R.weekKeyOf('2026-11-30'), '2026-11-30');
   assert.equal(R.dayShift('2026-12-31', 1), '2027-01-01');
+});
+
+test('GS-024: a welcome mail an older save still holds is paid at its old amount', () => {
+  const events = (prev, next) => R.econEventAllowance(prev, next, NOW);
+  const legacy = R.MAIL_SEED_LEGACY.find(m => m.id === 'open-gold');
+  assert.equal(legacy.rewards[0].amount, 100000);
+  const items = R.MAIL_SEED_LEGACY.map(m => ({ id: m.id, claimed: false, rewards: m.rewards }));
+  const prev = save({ mail: { seeded: true, items } });
+  const next = save({ mail: { seeded: true, items: items.map(m => ({ ...m, claimed: true })) } });
+  const total = k => R.MAIL_SEED_LEGACY.reduce((a, m) => a + m.rewards.filter(r => r.typ === k).reduce((b, r) => b + r.amount, 0), 0);
+  assert.deepEqual(events(prev, next), { gold: total('gold'), stone: total('stone'), star: total('star') });
+  assert.equal(check(prev, { ...next, gold: total('gold'), stone: total('stone'), star: total('star') }, MIN), null);
+  // New and old ids never overlap, so neither table can pay the other's amount.
+  assert.ok(R.MAIL_SEED.every(m => !R.MAIL_SEED_LEGACY.some(o => o.id === m.id)));
+});
+
+test('GS-024: first clears of stages 1-5 pay the bonus, and the server bound allows it', () => {
+  const events = (prev, next) => R.econEventAllowance(prev, next, NOW);
+  const cleared = { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true };
+  const want = { gold: 0, stone: 0, star: 0 };
+  for (const st of [1, 2, 3, 4, 5, 6]) { const r = R.firstClearRewardOf(st); want.gold += r.gold; want.stone += r.stone; want.star += r.star; }
+  assert.deepEqual(events(save(), save({ clearedStage: cleared })), want);
+  assert.deepEqual(R.firstClearRewardOf(6), { gold: 80 * 6, stone: 0, star: 5 });
+  assert.ok(R.firstClearRewardOf(1).stone > 0 && R.firstClearRewardOf(5).gold > 80 * 5);
+  assert.deepEqual(events(save({ clearedStage: cleared }), save({ clearedStage: cleared })), { gold: 0, stone: 0, star: 0 });
 });

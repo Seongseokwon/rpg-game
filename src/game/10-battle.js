@@ -823,9 +823,12 @@ function stageFirstClearReward(stage) {
   if (!S.clearedStage) S.clearedStage = {};
   if (S.clearedStage[stage]) return;
   S.clearedStage[stage] = true;
-  // Documented first-clear bonus so 1,200-step totals stay consistent.
-  S.gold += FIRST_CLEAR_GOLD_PER_STAGE * stage;
-  S.star += FIRST_CLEAR_STAR;
+  // Documented first-clear reward (80 x stage gold, 5 star), plus the early-stage bonus (GS-024).
+  const r = firstClearRewardOf(stage);
+  S.gold += r.gold; S.stone += r.stone; S.star += r.star;
+  if (STAGE_FIRST_CLEAR_BONUS[stage]) {
+    toast(stage + '스테이지 첫 클리어 보상 · 골드 ' + fmt(r.gold) + (r.stone ? ' · 샘빛돌 ' + fmt(r.stone) : '') + ' · 별 구슬 ' + fmt(r.star));
+  }
 }
 
 function markHighest() {

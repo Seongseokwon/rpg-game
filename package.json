@@ -13,6 +13,7 @@
     "test:balance": "node --test tests/balance.test.mjs",
     "test:deploy": "node --test tests/deploy.test.mjs tests/game-source.test.mjs",
     "balance": "node src/balance.mjs",
+    "balance:newplayer": "node src/newplayer.mjs",
     "check": "node scripts/check.mjs",
     "deploy:server": "node scripts/deploy-server.mjs",
     "release": "node scripts/release.mjs"
