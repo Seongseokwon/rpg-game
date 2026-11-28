@@ -82,7 +82,7 @@ export function createPlayer() {
     const need = D.SHARD_NEED[2][o.star];
     if (need && o.shards >= need) { o.shards -= need; o.star++; }
   };
-  const summon = () => { while (w.star >= 100) { w.star -= 100; pull(); } };
+  const summon = () => { while (w.star >= D.SUMMON_PRICE) { w.star -= D.SUMMON_PRICE; pull(); } };
 
   const spend = () => {
     for (;;) {
