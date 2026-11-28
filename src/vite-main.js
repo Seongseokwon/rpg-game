@@ -7,9 +7,11 @@ import { holdTabLock } from './tab-lock.js';
 import { CloudEmail } from './cloud-email.mjs';
 import * as rules from './rules.js';
 import * as gameData from './game-data.js';
+import * as saveMigrations from './save-migrations.js';
 import { art } from 'virtual:game-art';
 import splashUrl from '../art/splash-well.webp';
 
+window.__saveMigrations = saveMigrations;
 window.__ART = art;
 Object.assign(window, rules); // game.js reads the shared rules as globals, same as the packed build
 Object.assign(window, gameData); // #67 B-2: balance tables the game script reads as globals
