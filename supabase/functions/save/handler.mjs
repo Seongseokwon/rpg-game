@@ -182,6 +182,24 @@ export async function handleSave(request, env, fetcher = fetch) {
       // The snapshot came from the server's own history, so no currency bound or ranking runs on this write.
       return reply(outcome, outcome.conflict || outcome.error === 'session_replaced' ? 409 : 200);
     }
+    if (operation === 'client_error') {
+      // GS-070: an uncaught error from the player's device. Any session of the account may report (a replaced
+      // device's error is still worth knowing); the database keeps one row per error and limits the rate.
+      if (request.method !== 'POST') return reply({ error: 'method_not_allowed' }, 405);
+      if (Number(request.headers.get('content-length') || 0) > 4096) return reply({ error: 'invalid_request' }, 400);
+      const bytes = await request.arrayBuffer();
+      if (bytes.byteLength > 4096) return reply({ error: 'invalid_request' }, 400);
+      let body;
+      try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return reply({ error: 'invalid_json' }, 400); }
+      const text = (v, max, optional = true) => (v == null && optional) || (typeof v === 'string' && v.length <= max);
+      if (!body || typeof body.signature !== 'string' || !/^[0-9a-z]{1,64}$/.test(body.signature) || !text(body.message, 500, false)
+        || !text(body.stack, 2000) || !text(body.app_version, 32) || !text(body.screen, 32) || !text(body.user_agent, 256)) return reply({ error: 'invalid_request' }, 400);
+      const result = await rpc('record_client_error', { p_user_id: user.id, p_signature: body.signature, p_message: body.message,
+        p_stack: body.stack ?? null, p_app_version: body.app_version ?? null, p_screen: body.screen ?? null, p_user_agent: body.user_agent ?? null });
+      if (!result.ok) return reply({ error: 'storage_error' }, 502);
+      const outcome = await result.json();
+      return reply(outcome, outcome.error === 'rate_limited' ? 429 : 200);
+    }
     if (operation !== null) return reply({ error: 'invalid_request' }, 400);
     if (request.method === 'GET') {
       const active = await rpc('is_game_session_active', {p_user_id:user.id, p_session_id:sessionId});

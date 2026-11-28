@@ -13,6 +13,7 @@
 | `migrations/20261124020000_bound_save_history.sql` | 자동 백업을 계정별 최신 720개로 제한 |
 | `migrations/20261124030000_activity_days.sql` | `saves` 트리거로 계정·서울 날짜별 저장 횟수와 최고 스테이지 기록 (D1/D7, 이탈 스테이지) |
 | `migrations/20261124040000_leaderboard.sql` | 닉네임, `leaderboard_entries`(보드별 최고 기록, 그림자 숨김), `cheat_flags`, 서비스 역할 전용 함수 |
+| `migrations/20261128020000_client_errors.sql` | `client_errors`(플레이어 기기의 처리되지 않은 오류 요약), 서비스 역할 전용 `record_client_error`(계정·오류당 1행, 계정당 시간당 10건, 계정당 100건, 90일 보관) (GS-070) |
 | `functions/save/handler.mjs` | Edge Function 본체. `index.ts`가 환경변수를 넣어 실행. 배포할 때 CLI가 `src/rules.js`를 함께 묶음 |
 | `tests/` | 핸들러 Node 테스트, SQL 테스트 |
 
@@ -27,6 +28,7 @@
 | `POST` (본문 `base_revision`, `save_ver`, `data`, `client_version`) | 앱 버전이 `MIN_CLIENT_VERSION`(`src/rules.js`)보다 낮으면 `426 {error:'CLIENT_VERSION_UNSUPPORTED', minClientVersion}`로 거절(#37, `client_version`이 없는 옛 클라이언트는 1.0.0으로 봄). 크기(64KB)·형식·게임 값 범위(`validGameData`, 벗어나면 422) 확인 후 revision 기반 저장. 게스트가 아니면 `src/rules.js`로 전투력을 다시 계산해 랭킹 기록 |
 | `GET ?operation=leaderboard&board=stage\|power` | 상위 100명과 내 순위 |
 | `POST ?operation=delete_account` (본문 `{"confirm":"delete"}`) | 활성 세션에서만 인증 사용자를 서비스 키로 삭제. 모든 게임 테이블이 `auth.users`를 `on delete cascade`로 참조하므로 저장·백업·세션·활동·랭킹·의심 기록이 함께 지워짐 (#34) |
+| `POST ?operation=client_error` (본문 `signature`, `message`, `stack`, `app_version`, `screen`, `user_agent`) | 게임의 `onGameError`가 잡은 오류 요약을 `client_errors`에 기록(GS-070). 본문 4KB, 메시지 500자, 스택 2000자 제한. 같은 계정의 같은 오류는 `{recorded:false}`, 시간당 10건을 넘으면 429. 기기도 같은 오류(메시지·스택 앞부분·앱 버전)는 한 번만, 페이지당 최대 3건만 보냄 |
 | `POST ?operation=nickname` | 닉네임 등록 (한글 2~10자, 영문·숫자 4~16자, 중복 409, 게스트 403) |
 
 - 클라이언트는 5초마다 기기에 저장하고, 서버에는 중요한 행동 직후(3초 디바운스), 바뀐 내용이 있을 때 60초마다, 화면을 떠날 때(`keepalive`)만 보냅니다.
@@ -65,6 +67,16 @@
   - 게스트는 설정 → **이메일 계정 연결**에서 `updateUser({ email, password })`로 같은 사용자를 정식 계정으로 바꿉니다. 사용자 ID와 클라우드 저장이 그대로 이어지고, 연결 직후 토큰을 새로 받아 랭킹 닉네임을 등록할 수 있습니다. Confirm email이 켜져 있으면 확인 메일의 링크를 누른 뒤에 연결이 끝납니다.
   - 이메일 계정은 게스트가 아니므로(`is_anonymous=false`) 서버 변경 없이 닉네임 등록과 랭킹에 참여합니다.
 
+## 클라이언트 오류 보기 (GS-070)
+
+대시보드 SQL Editor에서 최근 오류를 봅니다. 같은 `message`가 여러 계정에서 나오면 우선 고칩니다.
+
+```sql
+select message, app_version, screen, count(*) as accounts, max(created_at) as last_seen, min(stack) as stack
+from public.client_errors where created_at > now() - interval '7 days'
+group by message, app_version, screen order by accounts desc, last_seen desc limit 50;
+```
+
 ## 배포 후 확인
 
 시크릿 창에서 게스트로 플레이해 「클라우드 저장됨」을 확인합니다. 게임 탭 콘솔에서 잘못된 저장을 보내면 422가 나와야 합니다(데이터는 바뀌지 않음).
@@ -91,7 +103,7 @@ console.log(r.status, await r.json());   // 422 invalid_game_data
 - `npm run test:cloud`: 클라우드 동기화와 `save` 핸들러(랭킹 포함)
 - `npm run test:rules`: 능력치·전투력·닉네임 규칙, 재화 증가 상한(`economyViolation`), 수치표
 - `npm run test:balance`: 몬스터 스케일링과 기획서 §13 밸런스 시나리오
-- SQL 테스트는 Docker Postgres에 최소 `auth` 스키마(`auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`, `anon`·`authenticated`·`service_role` 역할)를 만든 뒤 마이그레이션을 순서대로 적용하고 `tests/*.sql`을 실행합니다. 그대로 실행할 수 있는 파일은 `active_session.sql`, `activity_days.sql`, `economy_flag.sql`, `leaderboard.sql`, `save_history.sql`, `save_rate_limit.sql`입니다. 같은 계정으로 연달아 저장하는 테스트는 저장 간격 제한(#92, 2초)을 넘기려고 `saves.server_saved_at`을 1분 앞당긴 뒤 다시 저장합니다. `cloud_save.sql`만 세션 도입 전에 지워진 5인자 `write_game_save`를 호출해서, 전체 마이그레이션 뒤에는 `ON_ERROR_STOP`으로 중단됩니다(고쳐야 함).
+- SQL 테스트는 Docker Postgres에 최소 `auth` 스키마(`auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`, `anon`·`authenticated`·`service_role` 역할)를 만든 뒤 마이그레이션을 순서대로 적용하고 `tests/*.sql`을 실행합니다. 그대로 실행할 수 있는 파일은 `active_session.sql`, `activity_days.sql`, `economy_flag.sql`, `leaderboard.sql`, `save_history.sql`, `save_rate_limit.sql`, `client_errors.sql`입니다. 같은 계정으로 연달아 저장하는 테스트는 저장 간격 제한(#92, 2초)을 넘기려고 `saves.server_saved_at`을 1분 앞당긴 뒤 다시 저장합니다. `cloud_save.sql`만 세션 도입 전에 지워진 5인자 `write_game_save`를 호출해서, 전체 마이그레이션 뒤에는 `ON_ERROR_STOP`으로 중단됩니다(고쳐야 함).
 
 ## 남은 일
 

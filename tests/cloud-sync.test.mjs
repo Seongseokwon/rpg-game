@@ -254,3 +254,18 @@ test('#91: a restore refused by the server keeps the revision', async () => {
     assert.equal(sync.revision(), 0);
   }
 });
+test('GS-070: an error report goes to the save function and counts as done unless the server failed', async () => {
+  const calls = [];
+  let status = 200;
+  const { sync } = setup(async (url, opts) => { calls.push([url, opts]); return Response.json({ recorded: true }, { status }); });
+  const report = { signature:'abc123', message:'TypeError: boom', stack:null, app_version:'0.1.38', screen:'battle', user_agent:'test' };
+  assert.equal(await sync.reportError(report), true);
+  assert.equal(calls[0][0], 'https://example.test/save?operation=client_error');
+  assert.equal(calls[0][1].method, 'POST');
+  assert.equal(calls[0][1].keepalive, true);
+  assert.equal(calls[0][1].headers.Authorization, 'Bearer token');
+  assert.deepEqual(JSON.parse(calls[0][1].body), report);
+  status = 429; assert.equal(await sync.reportError(report), true, 'rate limited: do not resend');
+  status = 503; assert.equal(await sync.reportError(report), false, 'server failure: try again later');
+  assert.equal(sync.pending(), null, 'reports never touch the save queue');
+});

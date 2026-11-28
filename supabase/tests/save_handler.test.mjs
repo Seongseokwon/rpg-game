@@ -381,3 +381,32 @@ test('#103: an unexpected failure logs one line and still answers a generic 503'
   assert.equal(logged.mock.callCount(), 1);
   assert.match(String(logged.mock.calls[0].arguments[1]), /db exploded/);
 });
+
+test('GS-070: client errors are recorded for the verified account through the service-role function', async () => {
+  const m = mock({ recorded:true, id:1 });
+  const req = (body, method = 'POST') => new Request('https://api.test/save?operation=client_error', { method, headers:auth, ...(method === 'POST' ? { body:JSON.stringify(body) } : {}) });
+  const good = { user_id:'other', signature:'0a1b2c3d4e5f6a7b', message:'TypeError: x is undefined', stack:'TypeError\n  at frame (game.js:1:2)', app_version:'0.1.38', screen:'battle', user_agent:'Mozilla/5.0' };
+  const r = await handleSave(req(good), env, m.fetcher);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { recorded:true, id:1 });
+  const [url, opts] = m.calls.find(([u]) => u.includes('/rpc/'));
+  assert.ok(url.endsWith('/rest/v1/rpc/record_client_error'));
+  assert.equal(opts.headers.Authorization, 'Bearer private-key');
+  assert.deepEqual(JSON.parse(opts.body), { p_user_id:uid, p_signature:good.signature, p_message:good.message, p_stack:good.stack, p_app_version:'0.1.38', p_screen:'battle', p_user_agent:'Mozilla/5.0' });
+  // Only the message and signature are required.
+  assert.equal((await handleSave(req({ signature:'abc', message:'boom' }), env, m.fetcher)).status, 200);
+});
+test('GS-070: malformed or oversized error reports never reach the database; the rate limit answers 429', async () => {
+  const m = mock();
+  const req = body => new Request('https://api.test/save?operation=client_error', { method:'POST', headers:auth, body:typeof body === 'string' ? body : JSON.stringify(body) });
+  for (const body of ['{', { message:'boom' }, { signature:'ABC', message:'boom' }, { signature:'abc' }, { signature:'abc', message:'m'.repeat(501) },
+    { signature:'abc', message:'boom', stack:'s'.repeat(2001) }, { signature:'abc', message:'boom', screen:7 }, { signature:'abc', message:'boom', pad:'p'.repeat(5000) }]) {
+    assert.ok([400].includes((await handleSave(req(body), env, m.fetcher)).status), JSON.stringify(body).slice(0, 60));
+  }
+  assert.equal((await handleSave(new Request('https://api.test/save?operation=client_error', { headers:auth }), env, m.fetcher)).status, 405);
+  assert.equal(m.calls.filter(([url]) => url.includes('/rpc/')).length, 0);
+  const limited = mock({ error:'rate_limited' });
+  assert.equal((await handleSave(req({ signature:'abc', message:'boom' }), env, limited.fetcher)).status, 429);
+  const duplicate = mock({ recorded:false, reason:'duplicate' });
+  assert.equal((await handleSave(req({ signature:'abc', message:'boom' }), env, duplicate.fetcher)).status, 200);
+});
