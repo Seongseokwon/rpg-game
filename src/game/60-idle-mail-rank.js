@@ -28,9 +28,15 @@ function grantIdle(r) {
   const gear = storeGearList(Array.isArray(r.gear) ? r.gear.filter(it => validGearItem(it) && SLOTS.includes(it.slot)) : []);
   return { gear, learned };
 }
+let offlineWaitsServer = false;
+// cloud-runtime calls this after each server clock sync.
+window.__onServerClock = () => { if (offlineWaitsServer) { offlineWaitsServer = false; grantOffline(); } };
 function grantOffline() {
   if (S.pendingOffline) { showOfflineModal(); return; }
   const now = gameNow();
+  // GS-005: the device clock ran ahead of the monotonic bound (forwarded, or a sleeping phone paused it): settle
+  // on the next server time instead of paying a cheat or underpaying a real absence.
+  if (deviceNow() - now >= OFFLINE_MIN_MS) { offlineWaitsServer = true; return; }
   const last = S.lastSeen || now;
   if (now < last) return;   // clock rolled back: no reward and lastSeen stays put
   // Never pay more than the server saw pass since its last save (a forwarded device clock or edited lastSeen).

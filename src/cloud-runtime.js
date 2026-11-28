@@ -57,9 +57,13 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   // Server time drives offline rewards and Seoul-day resets in game.js (#34); RTT error (~0.1s) is irrelevant at that scale.
   function syncClock(serverTime, savedAt) {
     const t = Date.parse(serverTime);
-    if (Number.isFinite(t)) window.__clockOffset = t - Date.now();
+    if (Number.isFinite(t)) {
+      window.__clockOffset = t - Date.now();
+      window.__serverClock = { at: t, perf: performance.now() };   // GS-005: bounds gameNow() until the next contact
+    }
     const s = Date.parse(savedAt);
     if (Number.isFinite(s)) window.__serverSavedAt = s;
+    if (Number.isFinite(t) && window.__onServerClock) window.__onServerClock();
   }
   async function revokeLocalSession() {
     if (revoked) return;

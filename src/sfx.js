@@ -91,6 +91,7 @@ const SYNTHS = {
   meteorCast() { noise(0.46, { filter: 'bandpass', freq: 850, to: 260, vol: 0.16 }); tone(390, 0.44, { type: 'triangle', to: 110, vol: 0.09 }); },
   meteorImpact() { noise(0.46, { freq: 2400, to: 110, vol: 0.34 }); tone(118, 0.48, { to: 39, vol: 0.4 }); },
   kingSplit()  { tone(360, 0.13, { type: 'triangle', to: 595, vol: 0.14 }); tone(545, 0.19, { to: 312, vol: 0.12, delay: 0.07 }); },
+  armorBreak() { noise(0.22, { freq: 2400, to: 450, vol: 0.16 }); tone(520, 0.18, { type: 'triangle', to: 230, vol: 0.1 }); },
   bossAppear() { tone(110, 0.6, { type: 'sawtooth', to: 70, vol: 0.12, attack: 0.05 }); tone(165, 0.6, { type: 'sawtooth', to: 104, vol: 0.08, attack: 0.05 }); },
   bossClear()  { arp([523, 659, 784, 1047], 0.09, { type: 'triangle', vol: 0.16, dur: 0.3 }); },
   bossFail()   { arp([392, 330, 262], 0.14, { type: 'triangle', vol: 0.12, dur: 0.3 }); },

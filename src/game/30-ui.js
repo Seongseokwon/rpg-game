@@ -100,6 +100,7 @@ function renderBattleStatus() {
       (key.startsWith('forest-boss-') ? FOREST_BOSS_NAMES[boss.type] : null) || boss.name;
     document.getElementById('boss-time').textContent = battle.bossTicking ? '남은 시간 ' + sec + '초' : '접근 중';
     document.getElementById('boss-hp').value = Math.max(0, Math.ceil(100 * boss.hp / boss.maxhp));
+    document.getElementById('boss-armor').hidden = boss.mineRole !== 'king' || boss.hp <= boss.maxhp * MINE_KING_ARMOR_HP;
     bossBanner.classList.toggle('urgent', battle.bossTicking && sec <= 10);
   } else {
     waveTag.textContent = '웨이브 ' + S.wave + ' / 3';

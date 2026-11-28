@@ -177,6 +177,31 @@ def main() -> int:
         check(not errs, "no errors in the hidden-tab check", errs)
         ctx.close()
 
+        # GS-005: after a server contact, network off + device clock 8h ahead pays nothing beyond real time
+        pg, errs = page()
+        js = pg.evaluate
+        js("(() => { const s=__gs.state(); s.stage=10; s.step=5; s.pendingOffline=null; s.lastSeen=Date.now(); document.getElementById('offline-modal').close(); })()")
+        server = "t => { window.__clockOffset = t - Date.now(); window.__serverClock = { at: t, perf: performance.now() }; window.__onServerClock(); }"
+        js(f"({server})(Date.now())")   # what cloud-runtime's syncClock does on a server response
+        day0 = js("seoulDay()")
+        pg.context.set_offline(True)
+        js(f"(() => {{ window.__realNow = Date.now.bind(Date); Date.now = () => __realNow() + 8*{H}; document.dispatchEvent(new Event('visibilitychange')); save(); }})()")
+        r = js("(() => { const s=__gs.state(); return { pending: s.pendingOffline, ahead: s.lastSeen - __realNow(), day: seoulDay() }; })()")
+        check(r["pending"] is None and r["ahead"] < 1000 and r["day"] == day0, "offline, clock +8h: no reward, lastSeen and day stay on real time", r)
+        pg.context.set_offline(False)
+        js(f"({server})(__realNow())")   # back online: the server tells the real time
+        check(js("__gs.state().pendingOffline") is None, "reconnecting settles only the real (few seconds) elapsed time")
+        # A real absence the monotonic clock missed (phone asleep) is paid in full once the server answers.
+        js(f"(() => {{ Date.now = __realNow; const s=__gs.state(); s.lastSeen = Date.now() - 3*{H}; window.__clockOffset = 0;"
+           f" window.__serverClock = {{ at: s.lastSeen, perf: performance.now() }}; grantOffline(); }})()")
+        check(js("__gs.state().pendingOffline") is None, "sleeping phone: waits for the server instead of underpaying")
+        js(f"({server})(Date.now())")
+        r = js("__gs.state().pendingOffline")
+        check(r is not None and abs(r["hours"] - 3) < 0.01, "sleeping phone: server time pays the full 3h", r and r["hours"])
+        errs = [e for e in errs if "ERR_INTERNET_DISCONNECTED" not in e]   # the update check while offline
+        check(not errs, "no errors in the offline clock check", errs)
+        pg.context.close()
+
         # old save without new fields keeps party; recent lastSeen -> no popup
         old = {"ver": 4, "gold": 500, "party": ["roro", "miri"], "owned": {"roro": {"star": 1, "shards": 0}, "miri": {"star": 2, "shards": 1}},
                "train": {"atk": 0, "hp": 0, "crit": 0, "cdmg": 0, "aspd": 0}}

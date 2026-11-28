@@ -116,7 +116,8 @@ function spawnWave() {
     const kind = bossKindAt(stage, step);
     const miniBoss = kind === 'mini' ? forestStage?.miniBoss : null;
     const type = miniBoss?.type ?? bossTypeAt(stage, step);
-    const name = miniBoss?.name ?? (kind === 'king' ? '왕슬라임' : (kind === 'mini' ? '중간 보스' : '스테이지 보스'));
+    const mineBossName = stage >= 21 && stage <= 40 ? (kind === 'king' ? '바위왕' : '큰 골렘') : null;
+    const name = miniBoss?.name ?? mineBossName ?? (kind === 'king' ? '왕슬라임' : (kind === 'mini' ? '중간 보스' : '스테이지 보스'));
     const hp = bossHpAt(stage, step);
     mobs.push(makeMob({
       type, elite: false, boss: true, kind, name,
@@ -133,6 +134,7 @@ function spawnWave() {
     battle.bossTimer = bossTimeLimit(stage, step);
     battle.bossActive = true;
     sfx('bossAppear');
+    showMineStory('boss', stage, kind);
     battle.bossTicking = false;
   } else {
     const n = waveCount(step, wave);
@@ -163,13 +165,17 @@ let _mobSeq = 1;
 
 function makeMob(o) {
   const startX = MOB_START_X + Math.random()*MOB_START_JITTER;
+  const mine = !battle.dungeon && S.stage >= 21 && S.stage <= 40;
+  const mineRole = mine && !o.boss ? {slime:'bat', mushroom:'goblin', wolf:'golem'}[o.type]
+    : (mine && S.stage === 40 && S.step === 20 && o.boss && o.kind === 'king' ? 'king' : null);
+  const speedMul = mineRole === 'bat' ? MINE_BAT_SPEED_MUL : mineRole === 'golem' ? MINE_GOLEM_SPEED_MUL : 1;
   return {
     bob: Math.random()*6, hit: 0, dead: 0, arrived: false,
     ...o,
     _id: _mobSeq++,
     x: startX,
     homeX: o.homeX,
-    speed: o.speed || MOB_WALK_SPEED,
+    speed: (o.speed || MOB_WALK_SPEED) * speedMul, mineRole,
   };
 }
 
@@ -186,6 +192,9 @@ function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
 
 function hitMob(m, dmg, crit, color) {
   sfx(crit ? 'crit' : 'hit');
+  const armored = m.mineRole === 'king' && m.hp > m.maxhp * MINE_KING_ARMOR_HP;
+  const damageMul = armored ? MINE_KING_DAMAGE_MUL : m.mineRole === 'golem' ? MINE_GOLEM_DAMAGE_MUL : 1;
+  if (damageMul < 1) dmg = Math.max(1, Math.floor(dmg * damageMul));
   m.hp -= dmg;
   m.hit = 0.18;
   m.kb = (m.kb||0) + (crit ? 14 : 8);
@@ -193,6 +202,11 @@ function hitMob(m, dmg, crit, color) {
   addFloat(m.x, m.y - 28, dmg, crit);
   battle.hitstop = Math.max(battle.hitstop||0, crit ? 0.06 : 0.03);
   if (crit) battle.shake = Math.max(battle.shake, 0.2);
+  if (armored && m.hp > 0 && m.hp <= m.maxhp * MINE_KING_ARMOR_HP) {
+    addFloat(m.x, m.y - 65, 0, false);
+    battle.floats[battle.floats.length - 1].text = '외피 파괴!';
+    sfx('armorBreak');
+  }
   if (m.hp <= 0) {
     m.hp = 0;
     m.dead = 0.01;
@@ -510,6 +524,7 @@ function mobPose(m) {
     pose.rot = w*0.05; pose.oy = w*1.2;
     pose.shadow = 1-w*0.08;
   }
+  if (m.mineRole === 'bat') pose.hover = 7 + Math.sin(battle.time * 4 + (m.bob || 0)) * 2;
   if (m.kind === 'king') {
     const split = battle.parts.find(part => part.typ === 'king-split' && part.boss === m);
     if (split && !split.reduced && split.t < KING_SPLIT_WINDUP) {
@@ -980,6 +995,7 @@ function wipeOrTimer() {
 
 function beginAdvance(sec) {
   if (battle.stageClear) finishStageClear();
+  if (battle.dungeon || S.stage < 21 || S.stage > 40) clearMineStory();
   // A cast aimed at the departing wave cannot land on the next wave or a dungeon.
   battle.parts = battle.parts.filter(part => part.typ !== 'meteor' && part.typ !== 'king-split');
   if (isForestKingWave()) battle.bgx = 0;
@@ -1007,6 +1023,7 @@ function finishStageClear() {
   battle.stageClear.overlay.hidden = true;
   battle.stageClear = null;
   renderStageHeading();
+  showMineStory('stage', S.stage);
 }
 
 function tickStageClear(dt) {
@@ -1117,7 +1134,7 @@ function updateBattle(dt) {
             battle.shake = Math.max(battle.shake, m.boss?0.18:0.08);
           }
         }
-        if (m.mot.t >= 0.42) { m.mot = null; m.atkCd = m.boss ? 1.6 : 2.1; }
+        if (m.mot.t >= 0.42) { m.mot = null; m.atkCd = m.boss ? 1.6 : m.mineRole === 'goblin' ? MINE_GOBLIN_ATTACK_SEC : 2.1; }
         continue;
       }
       if (!m.arrived) continue;
