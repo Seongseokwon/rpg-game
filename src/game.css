@@ -1807,3 +1807,16 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 #save-warn[hidden] { display: none; }
 /* GS-003: another tab already runs the game; above the cloud start panel */
 #tab-lock { position: fixed; z-index: 10000; }
+
+/* GS-044: keep each button's actual clickable box large enough for touch. */
+button { min-width: 44px !important; min-height: 44px !important; }
+#settings-pop { top: 100%; }
+@media (max-width: 420px) {
+  #hud-actions { gap: 0; }
+  #hud-actions button { width: 44px; height: 44px; }
+  #hud-top { column-gap: 3px; }
+  #hud-top:has(#btn-rank:not([hidden])) #nameplate { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 340px) {
+  #hud-top:has(#btn-rank:not([hidden])) #avatar-wrap { display: none; }
+}
