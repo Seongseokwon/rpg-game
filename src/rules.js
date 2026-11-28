@@ -539,7 +539,13 @@ function firstClearRewardOf(stage) {
 const OFFLINE_STEPS_PER_HOUR = 100;
 const OFFLINE_STAR_PER_HOUR = 15;
 const OFFLINE_CAP_HOURS = 8;   // the offline popup pays at most this many hours
-const IDLE_GOLD_PER_STAGE = 110;   // per farmed step: step clear plus its kills
+const IDLE_GOLD_PER_STAGE = 110;   // linear rate for chests and the server's backwards-compatible bounds
+const OFFLINE_GOLD_KNEE = 20;
+const OFFLINE_GOLD_LATE_RATE = 0.5;
+function offlineGoldFor(hours, stage) {
+  const scaledStage = Math.min(stage, OFFLINE_GOLD_KNEE) + Math.max(0, stage - OFFLINE_GOLD_KNEE) * OFFLINE_GOLD_LATE_RATE;
+  return Math.floor(hours * OFFLINE_STEPS_PER_HOUR * IDLE_GOLD_PER_STAGE * scaledStage);
+}
 const CHEST_FILL_MS = 30 * 60000;
 const CHEST_MAX = 4;
 const GEAR_DROP = { normal: 0.004, elite: 0.015, mini: 0.15, stage: 0.25, king: 0.40 };
@@ -766,7 +772,8 @@ function econEventAllowance(prev, next, nowMs, linked = false) {
   const pending = obj(prev.pendingOffline);
   for (const it of (Array.isArray(pending.gear) ? pending.gear : [])) if (validGearItem(it)) addReward(sum, salvageRewardOf(it));
   // An offline reward settled before `prev` and claimed after it, recomputed from its hours (never trusting its
-  // amounts), ad-doubled, at most the 8-hour cap.
+  // amounts), ad-doubled, at most the 8-hour cap. Use the original linear rate so rewards already settled by
+  // older clients remain claimable. The hourly bound likewise still covers older clients and active chests.
   if (isNum(pending.hours) && pending.hours > 0) {
     const steps = 2 * Math.min(OFFLINE_CAP_HOURS, pending.hours) * OFFLINE_STEPS_PER_HOUR, st = econStageOf(prev);
     addReward(sum, { gold: steps * IDLE_GOLD_PER_STAGE * st, stone: steps * stepStoneOf(st), star: 2 * Math.min(OFFLINE_CAP_HOURS, pending.hours) * OFFLINE_STAR_PER_HOUR });
@@ -800,7 +807,7 @@ export {
   stepClearExp, expToNext, miniBossType, bossKindAt, bossTypeAt, bossHpAt,
   SAVE_VER, SAVE_MIN_INTERVAL_MS, MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
   KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, BOSS_REWARD, bossRewardOf, FIRST_CLEAR_GOLD_PER_STAGE, FIRST_CLEAR_STAR, STAGE_FIRST_CLEAR_BONUS, firstClearRewardOf,
-  OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE, CHEST_FILL_MS, CHEST_MAX, GEAR_DROP, GEAR_SALVAGE, salvageRewardOf,
+  OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE, offlineGoldFor, CHEST_FILL_MS, CHEST_MAX, GEAR_DROP, GEAR_SALVAGE, salvageRewardOf,
   DAILY_MISSIONS, DAILY_CHESTS, WEEKLY_MISSIONS, WEEKLY_CHESTS, ATTEND_7, ATTEND_MONTH, DUNGEON_TICKETS, DUNGEON_DIFFS, MAIL_DAY, MAIL_SEED, MAIL_SEED_LEGACY, LINK_MAIL,
   seoulDayOf, dayShift, weekKeyOf, ECON_BASELINE_MS, ACTIVE_STEP_MIN_SEC, econHourlyCap, econEventAllowance, economyViolation,
   PLUS_PRICE, SHOP_PRICES, ECON_ITEM_PRICE, ECON_REJECT_FACTOR,

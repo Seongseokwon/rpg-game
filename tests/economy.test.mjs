@@ -173,3 +173,10 @@ test('GS-022: an idle chest claim is an event, so a full chest fits right after 
   assert.equal(check(prev, { ...prev, chestStored: 0, star }, 3000), null);
   assert.equal(R.econEventAllowance(save({ chestStored: 0 }), save({ chestStored: 4 }), NOW).star, 0);
 });
+
+test('GS-027: 8-hour gold grows more slowly after stage 20; older pending rewards still fit', () => {
+  assert.deepEqual([19, 20, 21, 30, 40].map(stage => R.offlineGoldFor(8, stage)),
+    [1672000, 1760000, 1804000, 2200000, 2640000]);
+  const prev = save({ stage: 40, pendingOffline: { hours: 8, doubled: true } });
+  assert.equal(check(prev, { ...prev, pendingOffline: null, gold: 7040000 }, MIN), null);
+});
