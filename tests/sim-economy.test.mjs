@@ -14,3 +14,11 @@ test('a player who never plays stalls on the STALL_DAYS-th day', () => {
   assert.equal(r.rows[STALL_DAYS - 2].fail.includes('stall'), false);
   assert.equal(r.contentEnd, null);
 });
+
+test('GS-027: five or thirty minutes of active play per day can reach the end without an economy warning', () => {
+  for (const activeSec of [5 * 60, 30 * 60]) {
+    const { contentEnd, failures } = simulateEconomy({ activeSec });
+    assert.ok(contentEnd, `${activeSec / 60} min/day: did not clear all open stages`);
+    assert.deepEqual(failures, [], `${activeSec / 60} min/day`);
+  }
+});

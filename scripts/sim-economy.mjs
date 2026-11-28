@@ -52,6 +52,7 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
   const income = r => { add(r); summon(); spend(); };
 
   for (let day = 1; day <= days; day++) {
+    let offlineGold = 0;
     const daily = p.board(R.DAILY_MISSIONS, R.DAILY_CHESTS);
     if (day % 7 === 1) { if (weekly) p.endBoard(weekly); weekly = p.board(R.WEEKLY_MISSIONS, R.WEEKLY_CHESTS); }
 
@@ -61,7 +62,8 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
     } else {
       const hours = ABSENCES * R.OFFLINE_CAP_HOURS, steps = hours * R.OFFLINE_STEPS_PER_HOUR;
       p.addExp(Math.floor(steps * (8 + pos.stage)));   // same EXP per farmed step as idleReward
-      income({ gold: Math.floor(steps * R.IDLE_GOLD_PER_STAGE * pos.stage), stone: Math.floor(steps * R.stepStoneOf(pos.stage)),
+      offlineGold = ABSENCES * R.offlineGoldFor(R.OFFLINE_CAP_HOURS, pos.stage);
+      income({ gold: offlineGold, stone: Math.floor(steps * R.stepStoneOf(pos.stage)),
         star: Math.floor(hours * R.OFFLINE_STAR_PER_HOUR) });
     }
     mission('attend');
@@ -98,7 +100,7 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
     for (const kind of fail) if (!failures.some(f => f.kind === kind)) failures.push({ kind, day });
     rows.push({
       day, stage: pos.stage, step: pos.step, level: s.level, power: R.powerV1(s),
-      gold: Math.round(w.gold), stone: Math.round(w.stone), star: Math.round(w.star), openGold: Math.round(open),
+      gold: Math.round(w.gold), offlineGold, stone: Math.round(w.stone), star: Math.round(w.star), openGold: Math.round(open),
       pulls: p.pulls(), weapon: s.gear.weapon.lv, atkTrain: s.train.atk,
       party: s.party.map(id => id === 'roro' ? id : id + '★' + s.owned[id].star).join(' '),
       wall: walled ? `${walled.stage}-${walled.step}` : null, fail,
@@ -109,10 +111,10 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
 
 function printTable({ rows, failures, contentEnd }) {
   const n = x => x.toLocaleString('en-US');
-  const out = ['| 일 | 스테이지 | 레벨 | 전투력 | 골드 (살 것 합) | 샘빛돌 | 별 구슬 | 소환 누적 | 무기 | 공격 훈련 | 파티 | 벽 | 실패 |',
-    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |'];
+  const out = ['| 일 | 스테이지 | 레벨 | 전투력 | 골드 (살 것 합) | 자리 비움 골드 | 샘빛돌 | 별 구슬 | 소환 누적 | 무기 | 공격 훈련 | 파티 | 벽 | 실패 |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |'];
   for (const r of rows) {
-    out.push(`| ${r.day} | ${r.stage}-${r.step} | ${r.level} | ${n(r.power)} | ${n(r.gold)} (${n(r.openGold)}) | ${n(r.stone)} | ${n(r.star)} | ${r.pulls} | +${r.weapon} | ${r.atkTrain} | ${r.party} | ${r.wall || '—'} | ${r.fail.join(', ') || '—'} |`);
+    out.push(`| ${r.day} | ${r.stage}-${r.step} | ${r.level} | ${n(r.power)} | ${n(r.gold)} (${n(r.openGold)}) | ${n(r.offlineGold)} | ${n(r.stone)} | ${n(r.star)} | ${r.pulls} | +${r.weapon} | ${r.atkTrain} | ${r.party} | ${r.wall || '—'} | ${r.fail.join(', ') || '—'} |`);
   }
   const name = { stall: `정체 ${STALL_DAYS}일 이상`, gold: `골드가 살 것 합의 ${GOLD_GLUT}배 초과` };
   out.push('', contentEnd ? `열린 스테이지 끝(${R.STAGE_OPEN}-20) 도달: ${contentEnd}일째` : `열린 스테이지 끝(${R.STAGE_OPEN}-20) 미도달`);

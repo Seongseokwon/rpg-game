@@ -58,7 +58,7 @@ def main() -> int:
         r = js(f"__gs.away(90*1000)")
         check(r is None and not js("document.getElementById('offline-modal').open") and js(wealth) == w0, "under 2 minutes: no popup, no change", r)
 
-        # 3 hours at stage 10: 44,000 gold/h, 15 stars/h, not paid yet
+        # 3 hours at stage 10: 110,000 gold/h, 15 stars/h, not paid yet
         r = js(f"__gs.away(3*{H})")
         check(abs(r["hours"] - 3) < 0.01 and (r["stage"], r["step"]) == (10, 4), "3h away farms 10-4 for 3h", r)
         exp = js("__gs.idleReward(3, 10, 4)")
@@ -141,6 +141,32 @@ def main() -> int:
         r = js(f"(() => {{ const s=__gs.state(); s.chestAccMs=0; s.chestStored=0; __gs.tickChest(); __gs.tickChest(Date.now() + 3*{H}); return s.chestAccMs; }})()")
         check(0 < r <= 65000 + 2000, "a 3h gap between ticks adds at most 65 s to the chest (offline pays that time)", r)  # +2 s: the live 1 s ticker
         check(not errs, "no page/console errors", errs)
+        pg.context.close()
+
+        # GS-027: new offline gold grows at half the rate after stage 20.
+        pg, errs = page()
+        js = pg.evaluate
+        js("Object.assign(__gs.state(), { stage: 40, step: 5, farmBoss: false, pendingStage: false })")
+        r = js(f"__gs.away(9*{H})")
+        check((r['stage'], r['step'], r['hours'], r['gold'], r['stone'], r['star'], r['exp'])
+              == (40, 4, 8, 2640000, 3200, 120, 38400), "late absence scales only gold", r)
+        js("__gs.claimOffline()")
+        delta = js("""() => {
+          const s = __gs.state(), gold = s.gold;
+          s.chestStored = 1; __gs.claimChest();
+          return s.gold - gold;
+        }""")
+        check(delta == 220000, "late chest still pays the original gold rate", delta)
+
+        # An unclaimed reward already settled by an older client survives loading and claiming.
+        js("__gs.state().pendingOffline = idleReward(8, 40, 4); __gs.save()")
+        pg.reload(); pg.wait_for_function("document.getElementById('offline-modal').open")
+        delta = js("""() => {
+          const s = __gs.state(), gold = s.gold;
+          __gs.claimOffline();
+          return s.gold - gold;
+        }""")
+        check(delta == 3520000 and not errs, "older pending offline gold is paid at its saved amount", (delta, errs))
         pg.context.close()
 
         # ad slot outside ?test
