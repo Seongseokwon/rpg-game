@@ -18,7 +18,10 @@ with sync_playwright() as p:
   expected = {'16x16': 16, '32x32': 32, '180x180': 180}
   assert {link['size'] for link in links} == set(expected), (kind, links)
   files = [(link['href'], expected[link['size']]) for link in links]
-  files += [(urljoin(icon_url, 'app/' + name), size) for name, size in [('icon-192.png',192), ('icon-512.png',512), ('icon-maskable-512.png',512)]]
+  for name, size in [('icon-192',192), ('icon-512',512), ('icon-maskable-512',512)]:
+   matches = list((dist(kind) / 'assets').glob(name + '-*.png'))
+   assert len(matches) == 1, (kind, name, matches)
+   files.append((urljoin(icon_url, 'assets/' + matches[0].name), size))
   for path, size in files:
    response = icon_page.request.get(path)
    data = response.body()

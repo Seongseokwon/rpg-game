@@ -46,7 +46,7 @@ export default defineConfig(({ command, mode }) => {
         this.emitFile({ type: 'asset', fileName: 'version.json', source: manifest });
         // Keep the prepared app icons in both builds for a future installation manifest.
         for (const name of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) {
-          this.emitFile({ type: 'asset', fileName: `app/${name}`, source: readFileSync(new URL(`./art/app/${name}`, import.meta.url)) });
+          this.emitFile({ type: 'asset', name, source: readFileSync(new URL(`./art/app/${name}`, import.meta.url)) });
         }
       },
       configureServer(server) {
