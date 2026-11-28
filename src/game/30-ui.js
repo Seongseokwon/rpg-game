@@ -76,7 +76,7 @@ function renderUI() {
   renderUnlocks();
   renderTutor();
   const jobNav = document.querySelector('.navbtn[data-tab=skill]');
-  const jobReady = (S.job === 0 && reachedStageClear(10) && S.gold >= 2000) || (S.job === 1 && reachedStageClear(20) && S.gold >= 8000);
+  const jobReady = [1, 2].some(job => S.job === job - 1 && reachedStageClear(JOB_REQUIREMENTS[job].stage) && S.gold >= JOB_REQUIREMENTS[job].gold);
   jobNav.classList.toggle('job-ready', jobReady);
   // Safe-line recovery is a service on broken gear; restore stones can be stocked ahead of a break (GS-021).
   document.querySelector('[data-buy="safeline"]').closest('.shop-item').hidden = !SLOTS.some(s => S.gear[s].broken);
@@ -164,7 +164,6 @@ function renderBattleStatus() {
   document.getElementById('battle-detail').textContent = detail;
 }
 
-const PROTECT_FROM = 21;
 function enhanceItems(target) {
   const canProtect = target >= PROTECT_FROM && S.protect > 0;
   const canPlus = S.plusTicket > 0;
@@ -616,15 +615,15 @@ function renderJobs() {
   renderJobs.highest = S.highest;
   const need = [
     { job:0, title:'시작 · 샘의 견습', desc:'기본 스킬은 빛의 베기입니다. 검이 길게 빛나며 가장 가까운 적 3명을 벱니다.', need:null },
-    { job:1, title:'1차 전직 · 샘의 수호 검사', desc:'스테이지 10을 클리어하고 골드 2,000이 필요합니다. 파티 전체의 스킬 피해가 15% 오릅니다.', gold:2000, stg:10 },
-    { job:2, title:'2차 전직 · 가지 선택', desc:'스테이지 20을 클리어하고 골드 8,000이 필요합니다. 빛의 검사(스킬 재사용 대기 -15%), 샘의 수호자(방어 +20%), 원소 검사(원소 시너지 +10%p) 가운데 하나를 고릅니다. 계정 Lv.20부터 선택한 가지의 스킬을 쓰고, 계정 Lv.40에 여신의 일격을 배웁니다.', gold:8000, stg:20 },
+    { job:1, title:'1차 전직 · 샘의 수호 검사', desc:'스테이지 '+JOB_REQUIREMENTS[1].stage+'을 클리어하고 골드 '+fmt(JOB_REQUIREMENTS[1].gold)+'이 필요합니다. 파티 전체의 스킬 피해가 15% 오릅니다.', gold:JOB_REQUIREMENTS[1].gold, stg:JOB_REQUIREMENTS[1].stage },
+    { job:2, title:'2차 전직 · 가지 선택', desc:'스테이지 '+JOB_REQUIREMENTS[2].stage+'을 클리어하고 골드 '+fmt(JOB_REQUIREMENTS[2].gold)+'이 필요합니다. 빛의 검사(스킬 재사용 대기 -15%), 샘의 수호자(방어 +20%), 원소 검사(원소 시너지 +10%p) 가운데 하나를 고릅니다. 계정 Lv.20부터 선택한 가지의 스킬을 쓰고, 계정 Lv.40에 여신의 일격을 배웁니다.', gold:JOB_REQUIREMENTS[2].gold, stg:JOB_REQUIREMENTS[2].stage },
     { job:3, title:'3차 전직', desc:'광산 챕터(스테이지 40)에서 해금됩니다. 이 프로토타입에는 들어 있지 않습니다.', lock:true },
   ];
   const box = document.getElementById('job-list');
   const cards = need.map(j => {
     let can = false;
-    if (j.job===1) can = S.job===0 && reachedStageClear(10);
-    if (j.job===2) can = S.job===1 && reachedStageClear(20);
+    if (j.job===1) can = S.job===0 && reachedStageClear(j.stg);
+    if (j.job===2) can = S.job===1 && reachedStageClear(j.stg);
     let extra = '';
     const affordable = S.gold >= (j.gold || 0);
     if (j.job === S.job+1 && !j.lock && (!can || !affordable)) {
@@ -653,7 +652,7 @@ function reachedStageClear(st) {
   return S.highest.stage > st || (S.highest.stage===st && S.highest.step>=20);
 }
 function doJob(job, branch) {
-  const cost = job===1?2000:8000;
+  const cost = JOB_REQUIREMENTS[job].gold;
   if (S.gold < cost) { toast('골드가 부족합니다'); return; }
   const previous = { level:S.level, job:S.job, branch:S.branch };
   S.gold -= cost; S.job = job; if (branch) S.branch = branch;
