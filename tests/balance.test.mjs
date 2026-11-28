@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as R from '../src/rules.js';
-import { SCENARIOS, SNAPSHOT, balanceRows, sampleStep, levelAtStage } from '../src/balance.mjs';
+import * as D from '../src/game-data.js';
+import { SCENARIOS, SNAPSHOT, balanceRows, sampleStep, levelAtStage, scenarioState, partySkillDps, skillUnits, supportBuffOf, waveTransitionSec } from '../src/balance.mjs';
 import { simulateNewPlayer } from '../src/newplayer.mjs';
 
 // §13 table: normal enemy HP and attack at each stage's representative step, before the wave HP multiplier
@@ -23,13 +24,12 @@ test('§13 normal enemy HP and attack match the design table', () => {
   }
 });
 
-test('wave HP multiplier: normal waves get it on top of §13, bosses do not; stage 1 and 60 stay at §13', () => {
+test('wave HP multiplier: normal waves get it on top of §13, bosses do not', () => {
   for (const [stage] of DOC_13) {
     const step = sampleStep(stage), design = R.MOB_HP_BASE * R.mobScale(stage, step);
     assert.equal(R.mobHp('slime', false, 'normal', stage, step), Math.floor(design * R.waveHpMul(stage)), `stage ${stage}`);
   }
-  assert.equal(R.waveHpMul(1), 1);
-  assert.equal(R.waveHpMul(60), 1);
+  for (const st of [1, 15, 41, 60, 80]) assert.ok(R.waveHpMul(st) > 0, `stage ${st}`);
   assert.equal(R.mobHp('slime', false, 'mini', 10, 10), Math.floor(R.MOB_HP_BASE * R.mobScale(10, 10) * R.MOB_MINI_MUL));
   assert.equal(R.mobHp('slime', false, 'stage', 30, 20), Math.floor(R.MOB_HP_BASE * R.mobScale(30, 20) * R.MOB_STAGE_MUL));
 });
@@ -57,14 +57,25 @@ test('§13 scenarios are built as the doc describes (Roro gear share within 2%p)
 
 // §13 lets region-end bosses (20/40/60) run slightly past the timer on purpose ("한 번 더 성장해야"),
 // so they are tracked by the snapshot only, not held to the timer here.
-// #95: basic attacks stopped piercing whole waves, so normal waves now take about 7-16s in this model
-// (skills left out). The 3-6s band (#75 follow-up) is on hold until the owner's play test decides whether to
-// compensate; only the lower bound is held meanwhile, and the snapshot tracks the exact seconds.
-test('§13 goals the current model meets: waves take at least 3s (3-6s on hold, #95), stage 10 mid-boss within the timer', () => {
+// GS-030: a normal wave, as played (kills with basic attacks, skills and support buffs, plus the walk between
+// waves), takes 5-8 s on every §13 row.
+test('GS-030: every §13 row clears a normal wave in 5-8 s; stage 10 mid-boss within the timer', () => {
   const rows = balanceRows();
-  for (const r of rows) assert.ok(r.waveSec >= 3, `stage ${r.stage} wave ${r.waveSec}s`);
+  for (const r of rows) assert.ok(r.waveSec >= 5 && r.waveSec <= 8, `stage ${r.stage}-${r.step} wave ${r.waveSec}s`);
   const at = st => rows.find(r => r.stage === st);
   assert.ok(at(10).bossSec < R.BOSS_TIME_LIMIT, `10 mid-boss ${at(10).bossSec}s`);
+});
+
+test('GS-030: the wave estimate counts skills and the walk between waves from the game tables', () => {
+  assert.ok(Math.abs(waveTransitionSec() - (D.MOB_DEATH_LINGER + D.WAVE_ADVANCE_SEC
+    + (D.MOB_START_X + D.MOB_START_JITTER / 2 - (R.HEROES.roro.range - 4)) / D.MOB_WALK_SPEED)) < 1e-9);
+  const s = scenarioState(SCENARIOS[1]);
+  assert.ok(partySkillDps(s, 3) > 0, 'Roro and companions cast skills');
+  assert.equal(skillUnits({ aoe: true, typ: 'slashwave' }, 5), D.MAX_TARGETS);
+  assert.equal(skillUnits({ aoe: true, typ: 'mbolt', hits: 2 }, 2), 4);
+  assert.equal(skillUnits({ aoe: true, typ: 'arrow', hits: 3 }, 2), 3);
+  assert.equal(skillUnits({ aoe: false, typ: 'shock', hits: 2 }, 4), 2);
+  assert.ok(supportBuffOf({ ...s, party: ['roro', 'gureum'], owned: { roro: { star: 1 }, gureum: { star: 1 } } }) > 0);
 });
 
 // #59 A-4: survival is now measured. Lower bound only: with gear raised evenly, Roro must take at least

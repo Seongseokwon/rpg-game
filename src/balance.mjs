@@ -14,8 +14,12 @@
 // - Normal wave (#95): basic attacks hit only their own targets. A warrior (and Roro) hits 1 enemy, an archer
 //   1-3 by star (RANGED_BASIC_TARGETS), a mage up to MAX_TARGETS for CASTER_BASIC_MUL each. With k enemies of
 //   equal HP in the wave: seconds = k x one enemy's HP / sum of (hero DPS x min(targets, k) x share).
-//   k is the average wave size at the sampled step (WAVE_COUNTS, rolls averaged). Walking, wind-up,
-//   overkill and enemies dying unevenly are ignored.
+//   k is the average wave size at the sampled step (WAVE_COUNTS, rolls averaged). GS-030: the wave column uses
+//   each wave's expected HP (monster mix or forest lineup, elites) instead of k slimes.
+//   GS-030: the wave column also counts skills (every skill cast on cooldown at level 1, each multi-target
+//   skill on up to MAX_TARGETS, support attack buffs averaged over their cooldown) and the transition the
+//   player waits through (corpse fade, party walk, next wave walking in: game-data.js wave pacing), so it
+//   is the whole wave as played. Wind-up, hit-stop, overkill and enemies dying unevenly are ignored.
 // - Boss: the boss's HP (same rule as spawnWave) / party DPS.
 // - Survival (#59 A-4): hits Roro takes before falling = Roro's HP / one hit after defense, with the
 //   game's own damage rule (max(1, floor(atk * 100 / (100 + def)))). Roro is the party's lowest HP in
@@ -119,7 +123,7 @@ export function waveSize(step) {
   }).filter(n => n > 0);
   return sizes.reduce((a, b) => a + b, 0) / sizes.length;
 }
-// Party damage per second against a wave of k equal enemies, all of them counted.
+// Party damage per second against a wave of k equal enemies, all of them counted (basic attacks only).
 export function partyWaveDps(s, k) {
   let dps = 0;
   for (const id of s.party) {
@@ -127,6 +131,85 @@ export function partyWaveDps(s, k) {
     dps += c.atk / (R.HEROES[id].period || 1) * (1 + c.crit * (c.cdmg - 1)) / Math.max(0.3, 1 - c.aspd) * basicReach(s, id, k);
   }
   return dps;
+}
+
+// GS-030: the skills each hero casts in a normal wave, built by the game's own rules (game-data.js).
+export function heroSkillsOf(s, id) {
+  if (id === 'roro') {
+    return Object.keys(D.RORO_SKILLS).filter(sid => D.roroSkillLearned(s, sid))
+      .map(sid => ({ cd: R.HEROES.roro.cd, ...D.RORO_SKILLS[sid], aoe: true }));
+  }
+  const h = R.HEROES[id];
+  return [D.heroSkillDef(id, h, h.motion, D.skillRankOfStar(s.owned[id] && s.owned[id].star))];
+}
+// Shares of one skill hit a cast deals across a wave of k enemies (the game's fireSkill).
+export function skillUnits(def, k) {
+  const n = def.aoe ? Math.min(D.MAX_TARGETS, k) : 1;
+  if (def.typ === 'arrow') return Math.max(def.hits || 1, n);
+  if (def.typ === 'mbolt' || def.typ === 'shock') return n * (def.hits || 1);
+  return n;
+}
+// Skill damage per second against a wave of k equal enemies, at skill level 1 and every skill on cooldown.
+export function partySkillDps(s, k) {
+  let dps = 0;
+  for (const id of s.party) {
+    const c = R.heroCombatStatsOf(s, id);
+    for (const def of heroSkillsOf(s, id)) {
+      if (!def.mul) continue;
+      dps += c.atk * def.mul * (1.35 + c.sk) * (1 + c.crit * (c.cdmg - 1)) * skillUnits(def, k) / D.skillCooldownOf(s, def.cd);
+    }
+  }
+  return dps;
+}
+// Average party attack buff from support skills (they do not stack: the best one counts).
+export function supportBuffOf(s) {
+  let best = 0;
+  for (const id of s.party) for (const def of heroSkillsOf(s, id)) {
+    if (def.buff) best = Math.max(best, def.buff * Math.min(1, def.sec / D.skillCooldownOf(s, def.cd)));
+  }
+  return best;
+}
+// Seconds between two waves with nothing to hit: the last corpse fades, the party walks on, the next wave
+// walks in to Roro's reach.
+export function waveTransitionSec() {
+  const walk = (D.MOB_START_X + D.MOB_START_JITTER / 2 - (R.HEROES.roro.range - 4)) / D.MOB_WALK_SPEED;
+  return D.MOB_DEATH_LINGER + D.WAVE_ADVANCE_SEC + walk;
+}
+// GS-030: one normal wave as the player waits for it: kill time with basic attacks, skills and support buffs,
+// plus the transition.
+// Expected HP of one enemy in normal wave `wave` (1-3) of a step, the way spawnWave picks it: the early forest
+// lineup or the stage's monster mix (pickType: whatever the mix leaves over is a slime), and elites from the
+// wave's elite chance and the mix's eliteMix (none through ELITE_FREE_STAGE).
+export function expectedMobHp(stage, step, wave) {
+  const lineup = D.EARLY_FOREST_STAGES[stage]?.waves[wave - 1];
+  let types;
+  if (lineup) types = lineup.map(t => [t, 1 / lineup.length]);
+  else {
+    const mix = D.MOB_MIX.find(r => stage <= r.maxStage).mix;
+    types = Object.entries(mix).filter(([t]) => t !== 'eliteMix');
+    const left = 1 - types.reduce((a, [, p]) => a + p, 0);
+    if (left > 1e-9) types.push(['slime', left]);
+  }
+  const elP = D.ELITE_CHANCE.find(r => step <= r.maxStep).waves[wave - 1];
+  const mix = D.MOB_MIX.find(r => stage <= r.maxStage).mix;
+  const e = stage <= D.ELITE_FREE_STAGE ? 0 : 1 - (1 - elP) * (1 - (mix.eliteMix || 0));
+  return types.reduce((a, [t, p]) => a + p * ((1 - e) * R.mobHp(t, false, 'normal', stage, step) + e * R.mobHp(t, true, 'normal', stage, step)), 0);
+}
+// Average HP of one normal wave at a step (boss waves left out), and its average size.
+export function expectedWave(stage, step) {
+  const row = D.WAVE_COUNTS.find(r => step <= r.maxStep);
+  let hp = 0, n = 0, waves = 0;
+  row.base.forEach((base, i) => {
+    const roll = row.roll && row.roll[i + 1];
+    const size = roll ? (roll[0] + roll[1]) / 2 : base;
+    if (!size) return;
+    hp += size * expectedMobHp(stage, step, i + 1); n += size; waves++;
+  });
+  return { hp: hp / waves, size: n / waves };
+}
+export function waveKillSec(s, stage, step) {
+  const { hp, size } = expectedWave(stage, step);
+  return hp / ((partyWaveDps(s, size) + partySkillDps(s, size)) * (1 + supportBuffOf(s)));
 }
 
 const round = (x, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
@@ -174,7 +257,7 @@ export function estimate(sc) {
     mobHp, mobAtk: Math.round(mobAtk),
     dps: round(dps, 1),
     waveSize: round(waveSize(step), 1),
-    waveSec: round(waveSize(step) * mobHp / partyWaveDps(s, waveSize(step))),
+    waveSec: round(waveKillSec(s, sc.stage, step) + waveTransitionSec()),
     boss,
     bossHp,
     bossSec: bossHp ? round(bossHp / dps) : null,

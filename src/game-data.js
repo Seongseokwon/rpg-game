@@ -134,12 +134,45 @@ const RANGED_BASIC_TARGETS = { 5: 2, 8: 3 }; // archer basic: star -> enemies hi
 const CASTER_BASIC_MUL = 0.6;               // mage basic: each of up to MAX_TARGETS takes this share of a single hit
 const CASTER_BASIC_RADIUS = 70;             // px around the mage's main target the other basic targets come from
 
+// ---- Wave pacing (GS-030). src/balance.mjs adds these to each wave's kill time. ----
+const MOB_START_X = 470;          // px; a normal or elite monster enters at this x plus up to MOB_START_JITTER
+const MOB_START_JITTER = 40;
+const MOB_WALK_SPEED = 150;       // px/s a normal or elite monster walks in (bosses keep their own pace)
+const WAVE_ADVANCE_SEC = 0.7;     // the party walks on this long between the waves of a step
+const STEP_ADVANCE_SEC = 0.75;    // ... and between steps of the same stage
+const MOB_DEATH_LINGER = 0.25;    // a wave counts as cleared once its last monster has been dead this long
+
 // ---- Party roles (#76) ----
 // Support skills: heal the ally with the lowest HP ratio, or raise the whole party's attack for a while.
 const SUPPORT_SKILL = { danbi:'heal', chani:'heal', eunbit:'heal', haram:'buff', bulssi:'buff', nunhwa:'buff', gureum:'buff' };
 const SUPPORT_HEAL = { base: 0.25, perRank: 0.05 };          // share of the target's max HP
 const SUPPORT_BUFF = { base: 0.15, perRank: 0.03, sec: 6 };  // party attack; buffs do not stack, a new one refreshes
 const TAUNT_CHANCE = 0.7;   // a monster attacks a living guard (role 방어) this often instead of a random hero
+
+// Companion skill rank by star (0 below 3 stars ... 4 at 10 stars).
+function skillRankOfStar(star) {
+  const s = star || 1;
+  return s >= 10 ? 4 : s >= 8 ? 3 : s >= 5 ? 2 : s >= 3 ? 1 : 0;
+}
+// A companion's skill at rank r. `hero` is its HEROES entry and `motion` its motion role (melee, ranged, caster).
+// mul is a share of the hero's attack per target; hits is how many times each target is struck (mbolt, shock)
+// or the arrows shared out among the targets (arrow).
+function heroSkillDef(id, hero, motion, r) {
+  const h = hero || {};
+  const name = h.skill || '특기';
+  const cd = h.cd || 6;
+  if (id==='miri') return { name:'메테오', cd:6.5, mul:1.5+0.2*r, aoe:true, hits:1+r, splash:38+10*r, typ:'mbolt', effect:'meteor' };
+  if (id==='tani') return { name:'불꽃 망치', cd:5.5, mul:2.3+0.25*r, aoe:r>=2, hits: r>=4?2:1, splash:0, wave:280+30*r, typ:'shock' };
+  if (id==='haneul') return { name:'번개 창', cd:8.1, mul:2.8+0.25*r, aoe:true, hits:1+Math.floor((r+1)/2), splash:0, typ:'arrow', pick:'random' };
+  // #76: support role comes before motion, so supports no longer share the attack mage's skill (typ stays mbolt for their basic bolts).
+  const sup = SUPPORT_SKILL[id];
+  if (sup==='heal') return { name, cd, heal: SUPPORT_HEAL.base + SUPPORT_HEAL.perRank*r, typ:'mbolt' };
+  if (sup==='buff') return { name, cd, buff: SUPPORT_BUFF.base + SUPPORT_BUFF.perRank*r, sec: SUPPORT_BUFF.sec, typ:'mbolt' };
+  if (motion==='caster') return { name, cd, mul:1.5+0.2*r, aoe:true, hits:1+r, splash:38+10*r, typ:'mbolt' };
+  if (motion==='ranged') return { name, cd, mul:2.4+0.25*r, aoe:true, hits:1+Math.floor((r+1)/2), splash:0, typ:'arrow', pick:'random' };
+  if (h.role==='방어') return { name, cd, mul:2.2+0.25*r, aoe:r>=2, hits:r>=4?2:1, typ:'shock', wave:280+30*r };
+  return { name, cd, mul:1.9+0.2*r, aoe:true, hits:1, typ:'slashwave' };
+}
 
 // ---- Roro's account-level skills (#96) ----
 const RORO_SKILLS = {
@@ -173,6 +206,7 @@ export {
   ATK_PERIOD, ATK_RANGE, SKILL_LV_MAX, SKILL_LV_BONUS, TRAIN_MILE, TRAIN_TRACK,
   GEAR_GRADE_ODDS, WEAPON_QUALITY_ODDS, GEAR_PITY, GEAR_OFFLINE_RATE, GEAR_MAIL_DAYS, OFFLINE_MIN_MS, CHEST_TICK_CAP,
   MAX_TARGETS, RANGED_BASIC_TARGETS, CASTER_BASIC_MUL, CASTER_BASIC_RADIUS,
+  MOB_START_X, MOB_START_JITTER, MOB_WALK_SPEED, WAVE_ADVANCE_SEC, STEP_ADVANCE_SEC, MOB_DEATH_LINGER, skillRankOfStar, heroSkillDef,
   SUPPORT_SKILL, SUPPORT_HEAL, SUPPORT_BUFF, TAUNT_CHANCE,
   RORO_SKILLS, RORO_EXTRA_SKILLS, roroSkillLearned, skillCooldownOf,
 };
