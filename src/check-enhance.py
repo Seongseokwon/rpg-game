@@ -123,14 +123,39 @@ def main() -> int:
               "give up: +1, extra lost", paths["giveup"])
         check(paths["poor"] == [True, True, False], "broke and no items: only give up is enabled", paths["poor"])
 
-        # UI: toggle disabled at 0, shows reduced odds when on, default off
-        r = pg.evaluate("""() => { const s = __gs.state(); s.selSlot = 'weapon'; Object.assign(s.gear.weapon, { lv: 0, extra: 0 });
-          __gs.tab('enhance'); s.plusTicket = 0; __gs.setPlus(false);
-          const box = document.getElementById('use-plus'); const off = { disabled: box.disabled, text: document.getElementById('enh-chance').textContent };
-          s.plusTicket = 2; __gs.setPlus(true); const on = document.getElementById('enh-chance').textContent;
-          __gs.setPlus(false); return { off, on, n: document.getElementById('plus-n').textContent }; }""")
-        check(r["off"]["disabled"] and r["off"]["text"].startswith("성공 확률 100%"), "no tickets: toggle disabled, +1 shows 100%", r["off"])
-        check(r["on"].startswith("성공 확률 90%") and "플러스권: 성공 시" in r["on"], "toggle on: 90% and extra stat shown", r["on"])
+        # Toggle the actual controls and compare their preview to a deterministic real attempt.
+        pg.set_viewport_size({"width": 360, "height": 640})
+        pg.evaluate("""() => {
+          const s = __gs.state(); s.selSlot = 'weapon'; s.useProtect = true;
+          Object.assign(s.gear.weapon, { lv: 0, broken: false, pity: 0, extra: 0 });
+          s.protect = 1; s.plusTicket = 0;
+          __gs.setPlus(false); __gs.tab('enhance');
+        }""")
+        protect = pg.get_by_role("switch", name="보호 주문서")
+        ticket = pg.get_by_role("switch", name="강화 플러스권")
+        chance = pg.locator('#enh-chance')
+        check(protect.is_disabled() and not protect.is_checked() and "+21" in pg.locator('#enh-protect-note').inner_text()
+              and ticket.is_disabled() and chance.inner_text().startswith("성공 확률 100%"),
+              "low-level protection and empty tickets are unavailable")
+        pg.evaluate("__gs.state().plusTicket = 2; renderEnhance()")
+        ticket.click()
+        check(ticket.is_checked() and chance.inner_text().startswith("성공 확률 90%")
+              and "공격력" in chance.inner_text() and "보유 2장" in pg.locator('#plus-n').inner_text(),
+              "ticket shows the adjusted chance, extra stat and balance")
+        ticket.click()
+        pg.evaluate("__gs.state().gear.weapon.lv = 20; renderEnhance()")
+        check(protect.is_checked() and "하락·파손 방지" in chance.inner_text(), "protection applies to the +21 attempt")
+        protect.click()
+        check("파손 12%" in chance.inner_text() and pg.locator('#enh-risk').is_visible(), "switching off protection shows the risk")
+        protect.click()
+        pg.evaluate("""() => {
+          const random = Math.random; Math.random = () => 0.999999;
+          try { __gs.playEnhance(); __gs.skipEnhance(); __gs.closeEnhanceFx(); }
+          finally { Math.random = random; }
+        }""")
+        check(protect.is_disabled() and not protect.is_checked() and "보유 0장" in pg.locator('#protect-n').inner_text()
+              and pg.evaluate("S.gear.weapon.lv === 20 && !S.gear.weapon.broken"),
+              "protected attempt prevents breakage and consumes one scroll")
 
         # old save without extra loads with 0 bonus
         r = pg.evaluate("""() => { const s = __gs.state(); delete s.gear.helm.extra; s.gear.helm.lv = 5; s.gear.helm.broken = false;
