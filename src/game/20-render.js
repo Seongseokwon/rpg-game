@@ -38,6 +38,10 @@ function world() {
   const yOff = Math.max(0, (c.height / sx) - 268);
   return { sx, yOff };
 }
+function battleSpriteScale() {
+  const width = battle.viewW || 430, height = battle.viewH || 240;
+  return Math.max(1, Math.min(1.5, height / (width * 0.8)));
+}
 const LATE_FOREST_LOCATIONS = [
   { lastStage: 10, name: '깊은 숲', background: 'forest-deep' },
   { lastStage: 17, name: '뿌리 숲길', background: 'forest-roots' },
@@ -187,7 +191,7 @@ function draw() {
   function drawSprite(img, x, y, h, flip, hit, tint, acc, pose, fallbackColor) {
     pose = pose || { sx:1, sy:1, rot:0, ox:0, oy:0, shadow:1 };
     const dscale = pose.scale || 1;
-    h = h * sx / 2 * dscale;
+    h = h * sx / 2 * dscale * battleSpriteScale();
     const w = img ? img.width * (h/img.height) : h * 0.72;
     const feetX = X(x + (pose.ox||0));
     const feetY = Y(y);
