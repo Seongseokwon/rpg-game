@@ -54,7 +54,6 @@ function bind() {
   document.getElementById('offline-double').onclick = doubleOffline;
   document.getElementById('idle-chest').onclick = claimChest;
   document.querySelectorAll('.shop-item button').forEach(b => b.onclick = () => {
-    if (b.dataset.buy==='restore' && S.gear[S.selSlot].broken && S.restore>0) { useRestore(); return; }
     buy(b.dataset.buy);
   });
   document.querySelectorAll('.sk').forEach(b => b.onclick = () => {
@@ -68,7 +67,6 @@ function bind() {
       p.queued = true;
     }
   });
-  document.getElementById('btn-restore').onclick = useRestore;
   const setBtn = document.getElementById('btn-settings');
   const setPop = document.getElementById('settings-pop');
   const nameOpt = document.getElementById('opt-names');
