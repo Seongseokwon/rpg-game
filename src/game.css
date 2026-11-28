@@ -1787,3 +1787,9 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 #settings-pop label[hidden] { display: none; }
 /* The guide bubble waits while the settings menu is open, so it never covers the menu's buttons. */
 #phone.settings-open #tutor { display: none; }
+
+/* GS-001: shown while the save cannot be written to this device */
+#save-warn { position: absolute; left: 10px; right: 10px; top: 46px; z-index: 8; padding: 8px 12px; border-radius: 12px; background: #7a1f12; color: #fff3df; font-size: 13px; line-height: 1.4; text-align: center; box-shadow: 0 6px 18px #0008; }
+#save-warn[hidden] { display: none; }
+/* GS-003: another tab already runs the game; above the cloud start panel */
+#tab-lock { position: fixed; z-index: 10000; }
