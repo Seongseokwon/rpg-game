@@ -3,6 +3,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   const id = session.user.id;
   const localKey = 'goddess-spring-account-v1:' + id;
   window.__CLOUD_SAVE_KEY = localKey;
+  window.__cloudLinked = !session.user.is_anonymous;   // the game mails the #91 link reward to linked accounts
   const sync = createCloudSync({
     endpoint: window.__CLOUD_CONFIG.url + '/functions/v1/save',
     apiKey: window.__CLOUD_CONFIG.key,
@@ -205,6 +206,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   window.__cloudStage = (state, urgent = true) => {
     try { sync.stage(state); if (urgent && !blocked) schedule(); }
     catch { report('저장 공간을 확인해 주세요'); }
+    showBanner(state);
   };
   const accountLabel = document.getElementById('cloud-account-label');
   const connect = document.getElementById('cloud-connect');
@@ -213,11 +215,36 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   const connectEmail = document.getElementById('cloud-connect-email');
   const linkForm = document.getElementById('cloud-link-form');
   let user = session.user;
+  // #91 link banner (owner decision): guests only, from stage 10; closing it hides it on this device for 3 days.
+  const banner = document.getElementById('link-banner');
+  const bannerKey = 'goddess-spring-link-banner:' + id;
+  const BANNER_STAGE = 10, BANNER_SNOOZE_MS = 3 * 86400000;
+  function showBanner(state) {
+    if (!banner) return;
+    const stage = Math.max(Number(state?.highest?.stage) || 0, Number(state?.stage) || 0);
+    const closedAt = Number(localStorage.getItem(bannerKey)) || 0;
+    banner.hidden = !(user.is_anonymous && stage >= BANNER_STAGE && !(Date.now() - closedAt < BANNER_SNOOZE_MS));
+  }
+  if (banner) {
+    document.getElementById('link-banner-close').onclick = () => {
+      try { localStorage.setItem(bannerKey, String(Date.now())); } catch { /* shown again next time */ }
+      banner.hidden = true;
+    };
+    document.getElementById('link-banner-go').onclick = event => {
+      event.stopPropagation();   // the game closes the settings menu on any click outside it
+      document.querySelectorAll('dialog[open]').forEach(d => d.close());
+      const settings = document.getElementById('btn-settings');
+      if (settings && settings.getAttribute('aria-expanded') !== 'true') settings.click();
+      document.getElementById('cloud-account').scrollIntoView({ block: 'nearest' });
+      if (connect) connect.focus();
+    };
+  }
   function showAccount() {
     if (accountLabel) accountLabel.textContent = CloudEmail.accountLabel(user);
     if (connect) connect.hidden = !user.is_anonymous;
     if (connectEmail) connectEmail.hidden = !user.is_anonymous;
     if (linkForm && !user.is_anonymous) linkForm.hidden = true;
+    try { showBanner(JSON.parse(localStorage.getItem(localKey))); } catch { showBanner(null); }
   }
   showAccount();
   if (connectEmail && linkForm) {
@@ -248,6 +275,8 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
           const refreshed = await client.auth.refreshSession().catch(() => ({}));
           user = refreshed?.data?.session?.user?.id === id ? refreshed.data.session.user : data.user;
           showAccount();
+          window.__cloudLinked = true;
+          if (window.__grantLinkMail) window.__grantLinkMail();
           accountStatus.textContent = '이메일 계정을 연결했습니다. 같은 진행으로 랭킹에도 참여할 수 있습니다.';
         } else {
           accountStatus.textContent = '확인 메일을 보냈습니다. 메일의 링크를 누르면 연결이 끝나고 같은 진행으로 이어집니다.';
@@ -268,6 +297,75 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
       } catch {
         accountStatus.textContent = '연결하지 못했습니다. 진행은 기기에 보존됩니다.';
         connect.disabled = false;
+      }
+    };
+  }
+  // #91: the latest 10 server snapshots; restoring one goes through the server, which keeps the current progress
+  // as a new snapshot. Current progress is uploaded first, so nothing on this device is lost by the restore.
+  const historyBtn = document.getElementById('cloud-history');
+  const historyBox = document.getElementById('cloud-history-box');
+  const historyList = document.getElementById('cloud-history-list');
+  const restoreDialog = document.getElementById('cloud-restore-confirm');
+  if (historyBtn && historyBox && historyList && restoreDialog) {
+    const restoreSummary = document.getElementById('cloud-restore-summary');
+    const restoreStatus = document.getElementById('cloud-restore-status');
+    const yes = document.getElementById('cloud-restore-yes'), no = document.getElementById('cloud-restore-no');
+    let picked = null;
+    const backupText = b => new Date(b.saved_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+      + ` · ${b.stage ?? '?'}-${b.step ?? '?'} 스테이지` + (Number.isFinite(b.power) ? ` · 전투력 ${b.power.toLocaleString('ko-KR')}` : '');
+    async function showHistory() {
+      historyList.replaceChildren();
+      accountStatus.textContent = '저장 기록을 불러오는 중…';
+      try {
+        const list = await sync.backups(SAVE_VER);
+        accountStatus.textContent = list.length ? '' : '아직 되돌릴 저장 기록이 없습니다.';
+        for (const b of list) {
+          const row = document.createElement('li');
+          const text = document.createElement('span');
+          text.textContent = backupText(b);
+          const pick = document.createElement('button');
+          pick.type = 'button'; pick.textContent = '복구';
+          pick.setAttribute('aria-label', backupText(b) + ' 기록으로 복구');
+          pick.onclick = () => { picked = b; restoreSummary.textContent = backupText(b); restoreStatus.textContent = ''; restoreDialog.showModal(); };
+          row.append(text, pick);
+          historyList.append(row);
+        }
+      } catch (error) {
+        if (error.message === 'session_replaced') await revokeLocalSession();
+        else accountStatus.textContent = '저장 기록을 불러오지 못했습니다. 연결을 확인해 주세요.';
+      }
+    }
+    historyBtn.onclick = () => {
+      const open = historyBox.hidden;
+      historyBox.hidden = !open;
+      historyBtn.setAttribute('aria-expanded', String(open));
+      if (open) showHistory();
+    };
+    no.onclick = () => restoreDialog.close();
+    yes.onclick = async () => {
+      yes.disabled = no.disabled = true;
+      restoreStatus.textContent = '지금 진행을 저장하는 중…';
+      let halted = false;
+      try {
+        // Queue the latest progress, then freeze game saves so nothing new queues before the restore lands.
+        if (window.__persistGame) window.__persistGame();
+        if (window.__haltGameSaves) { window.__haltGameSaves(true); halted = true; }
+        for (let i = 0; i < 3 && sync.pending(); i++) await flush();
+        if (sync.pending()) throw new Error('unsynced');
+        restoreStatus.textContent = '기록을 되돌리는 중…';
+        const data = await sync.restore(picked.id);
+        blocked = true; clearTimeout(timer);
+        localStorage.setItem(localKey, JSON.stringify(data));
+        location.reload();
+      } catch (error) {
+        if (halted) window.__haltGameSaves(false);
+        yes.disabled = no.disabled = false;
+        if (error.message === 'session_replaced') { restoreDialog.close(); await revokeLocalSession(); return; }
+        if (error.message === 'conflict') { restoreDialog.close(); showConflict(); return; }
+        if (blocked) { restoreDialog.close(); return; }   // the upload before it hit a conflict; that dialog is open
+        restoreStatus.textContent = error.message === 'unsynced'
+          ? '지금 진행을 서버에 저장하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.'
+          : '되돌리지 못했습니다. 진행은 그대로 있습니다. 다시 시도해 주세요.';
       }
     };
   }

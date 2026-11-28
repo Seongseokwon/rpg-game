@@ -303,3 +303,71 @@ test('#92: a save too soon after the last one is answered 429 with the wait, and
   const after = m.calls.map(([url]) => url).filter(url => url.includes('save_backups') || /record_(scores|cheat_flag)/.test(url));
   assert.deepEqual(after, [], 'no currency check, cheat flag or score write for a refused save');
 });
+// --- save history restore and link reward (#91) ---
+test('#91: history lists the latest 10 snapshots of the client format with server-computed power', async () => {
+  const seen = [];
+  const m = rankMock({ backups:url => { seen.push(url); return [{ id:7, data:save({ stage:9, step:4, power:1 }), server_saved_at:'2026-11-23T23:00:00Z' }, { id:6, data:'broken', server_saved_at:'2026-11-23T22:00:00Z' }]; },
+    rpc:{ is_game_session_active:true } });
+  const r = await handleSave(new Request('https://api.test/save?operation=backups&save_ver=4', { headers:auth }), env, m.fetcher);
+  assert.equal(r.status, 200);
+  const { backups } = await r.json();
+  assert.equal(backups.length, 2);
+  assert.deepEqual({ ...backups[0], power:undefined }, { id:7, saved_at:'2026-11-23T23:00:00Z', stage:9, step:4, power:undefined });
+  assert.ok(backups[0].power > 1, 'power comes from the server, not the save');
+  assert.equal(backups[1].stage, null, 'an unreadable snapshot is still listed');
+  assert.equal(seen[0].searchParams.get('save_ver'), 'eq.4');
+  assert.equal(seen[0].searchParams.get('limit'), '10');
+  assert.equal(seen[0].searchParams.get('order'), 'created_at.desc,id.desc');
+  assert.equal((await handleSave(new Request('https://api.test/save?operation=backups', { headers:auth }), env, m.fetcher)).status, 400);
+  const replaced = rankMock({ rpc:{ is_game_session_active:false } });
+  assert.equal((await handleSave(new Request('https://api.test/save?operation=backups&save_ver=4', { headers:auth }), env, replaced.fetcher)).status, 409);
+  assert.equal(replaced.calls.some(([url]) => url.includes('save_backups')), false);
+});
+test('#91: restore goes through the server function with the session and revision, without a currency check', async () => {
+  const data = save({ gold:9e9 });
+  const m = rankMock({ rpc:{ restore_game_save:{ conflict:false, revision:9, server_time:'2026-11-24T00:00:00Z', data } } });
+  const r = await handleSave(post({ backup_id:7, base_revision:8 }, '?operation=restore'), env, m.fetcher);
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).revision, 9);
+  assert.deepEqual(JSON.parse(m.rpcCall('restore_game_save')[1].body), { p_user_id:uid, p_session_id:sessionId, p_backup_id:7, p_base_revision:8 });
+  assert.equal(m.rpcCall('record_cheat_flag'), undefined);
+  assert.equal(m.rpcCall('record_scores'), undefined);
+  for (const [outcome, status] of [[{ error:'backup_not_found' }, 404], [{ error:'session_replaced' }, 409], [{ conflict:true, revision:10 }, 409], [{ error:'rate_limited', retry_after_ms:800 }, 429]]) {
+    assert.equal((await handleSave(post({ backup_id:7, base_revision:8 }, '?operation=restore'), env, rankMock({ rpc:{ restore_game_save:outcome } }).fetcher)).status, status);
+  }
+  for (const bad of [{ backup_id:'7', base_revision:8 }, { backup_id:0, base_revision:8 }, { backup_id:7 }]) {
+    assert.equal((await handleSave(post(bad, '?operation=restore'), env, m.fetcher)).status, 400);
+  }
+  assert.equal((await handleSave(new Request('https://api.test/save?operation=restore', { headers:auth }), env, m.fetcher)).status, 405);
+});
+test('#91: after a restore the currency bound ignores snapshots from before it', async () => {
+  // The old timeline spent the gold the restore brought back; comparing against it would look like a huge gain.
+  const restoredAt = '2026-11-23T23:58:00Z';
+  const seen = [];
+  const backups = url => {
+    seen.push(url);
+    const since = url.searchParams.getAll('server_saved_at').find(v => v.startsWith('gte.'));
+    if (!since) return old(save({ gold:1000 }), 15);
+    return url.searchParams.getAll('server_saved_at').some(v => v.startsWith('lte.')) ? [] : [{ data:save({ gold:5e8 }), server_saved_at:restoredAt }];
+  };
+  const fetcher = rankMock({ backups }).fetcher;
+  const m = { calls:[] };
+  const wrapped = async (url, opts) => { m.calls.push(url); return url.includes('/rest/v1/profiles?') ? Response.json([{ restored_at:restoredAt }]) : fetcher(url, opts); };
+  assert.equal((await handleSave(post({ base_revision:9, save_ver:4, data:save({ gold:5e8 + 1000 }) }), env, wrapped)).status, 200);
+  assert.equal(m.calls.some(url => url.endsWith('/rpc/record_cheat_flag')), false);
+  assert.deepEqual(seen[0].searchParams.getAll('server_saved_at'), ['lte.2026-11-23T23:50:00.000Z', 'gte.' + restoredAt]);
+  // Without a restore the same gain is caught against the old snapshot.
+  const plain = rankMock({ backups });
+  await handleSave(post({ base_revision:9, save_ver:4, data:save({ gold:5e8 + 1000 }) }), env, plain.fetcher);
+  assert.equal(JSON.parse(plain.rpcCall('record_cheat_flag')[1].body).p_detail.currency, 'gold');
+});
+test('#91: the link reward mail is paid to linked accounts only', async () => {
+  const { LINK_MAIL } = await import('../../src/rules.js');
+  const mail = claimed => ({ seeded:true, items:[{ id:LINK_MAIL.id, claimed, rewards:LINK_MAIL.rewards }] });
+  for (const anonymous of [false, true]) {
+    // A minute after the last save: the 2-minute floor allows about 1,000 star of play, the mail another 1,000.
+    const m = rankMock({ anonymous, backups:() => old(save({ star:0, mail:mail(false) }), 1) });
+    await handleSave(post({ base_revision:1, save_ver:4, data:save({ star:2000, mail:mail(true) }) }), env, m.fetcher);
+    assert.equal(!!m.rpcCall('record_cheat_flag'), anonymous);
+  }
+});

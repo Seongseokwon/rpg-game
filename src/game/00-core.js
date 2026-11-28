@@ -252,7 +252,7 @@ let skillPreviewTimer = 0;
 let rosterFilter = '전체';
 let curAnim = { gold:null, stone:null, star:null };
 
-let savesHalted = false;   // the account was deleted; nothing may write its save back before the reload
+let savesHalted = false;   // the account was deleted or a restore is writing the save; nothing may write it back before the reload
 function save(urgent = true) {
   if (loadFailed || savesHalted) return;
   const now = gameNow();
