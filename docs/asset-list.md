@@ -671,11 +671,11 @@ art/
 | 숲 중간·스테이지 보스 3종(큰 슬라임, 우두머리 버섯·늑대) | 전투 1~20, 스텝 10·20 | 있음 | `forest-boss-{slime,mushroom,wolf}` (`mobArtKey`) | `boss/forest-boss-{slime,mushroom,wolf}.png` |
 | 왕슬라임 | 숲 20, 일일 던전 | 있음 | `kingslime` → `art/kingslime.webp` | `boss/forest-king.png` |
 | 작은 슬라임 | 숲 20 마지막 보스전 | 있음(축소) | `slime` → 체력 65%·30% 분열 시 기존 그림 2개를 축소해 연출 | `mob/forest-slime-small.png` |
-| 광산 박쥐·고블린·돌 골렘 | 전투 21~40 | 대체 표현 | 숲 `slime`·`mushroom`·`wolf`를 씀. 그림은 #80에서 제작 중 | `mob/mine-{bat,goblin,golem}.png` |
-| 광산 엘리트 2종 | 전투 21~40 | 대체 표현 | 숲 그림 확대 + '엘리트'. #80 | `mob/mine-{goblin,golem}-elite.png` |
-| 큰 골렘(광산 중간·스테이지 보스) | 전투 21~39 | 대체 표현 | 숲 `wolf`를 보스 크기로. #80 | `boss/mine-boss-golem.png` |
-| 바위왕(광산 지역 보스) | 전투 40 | 대체 표현 | `kingslime`(`bossTypeAt`). #80 | `boss/mine-king.png` |
-| 하늘 몬스터 6장(3-1-2 순서 2) | 전투 41~60 | 없음 | 41이 열리지 않아(`STAGE_OPEN = 40`) 화면에 나오지 않음 | `mob/sky-*`, `boss/sky-*` |
+| 광산 박쥐·고블린·돌 골렘 | 전투 21~40 | 매핑 완료, 그림 대기 | `mine-{bat,goblin,golem}`, 없으면 숲 `slime`·`mushroom`·`wolf`. 그림은 #80 | `mob/mine-{bat,goblin,golem}.png` |
+| 광산 엘리트 2종 | 전투 21~40 | 매핑 완료, 그림 대기 | `mine-{goblin,golem}-elite` → 광산 일반 → 숲 일반. #80 | `mob/mine-{goblin,golem}-elite.png` |
+| 큰 골렘(광산 중간·스테이지 보스) | 전투 21~39 | 매핑 완료, 그림 대기 | `mine-boss-golem`, 없으면 `wolf`. #80 | `boss/mine-boss-golem.png` |
+| 바위왕(광산 지역 보스) | 전투 40 | 매핑 완료, 그림 대기 | `mine-king`, 없으면 `kingslime`. #80 | `boss/mine-king.png` |
+| 하늘 몬스터 6장(3-1-2 순서 2) | 전투 41~60 | 매핑 완료, 그림 대기 | 41이 열리지 않아(`STAGE_OPEN = 40`) 화면에 나오지 않음 | `mob/sky-*`, `boss/sky-*` |
 | ③ 편성 변경용 11장(3-1-2 순서 3) | — | 없음 | — | 3-1-2 표 |
 | 몬스터 투사체 4종 | 전투 | 없음 | 지금은 몬스터가 투사체를 쏘지 않음 | `fx/` |
 | 사망 연기, 보스 등장 배너, 엘리트 표식 | 전투 | 대체 표현 | Canvas 투명도·글자(`src/game/20-render.js`) | `fx/`, `ui/` |

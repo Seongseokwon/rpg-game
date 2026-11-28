@@ -278,6 +278,48 @@ def main() -> int:
         check(late_forest["elites"] == ["forest-slime-elite", "forest-mushroom-elite", "forest-wolf-elite"]
               and late_forest["fallback"] == "slime" and late_forest["dungeon"] == [True, "kingslime"],
               "forest elites use their sprites and missing art falls back; dungeon art still resolves", late_forest)
+        regions = pg.evaluate("""() => {
+          const keys = ['mine-bat', 'mine-goblin', 'mine-goblin-elite', 'mine-boss-golem', 'mine-king',
+                        'sky-cloudslime', 'sky-boss-wingwolf', 'sky-king'];
+          const previous = keys.map(key => [key, ART[key], imgs[key]]);
+          for (const key of keys) { ART[key] = ART.slime; imgs[key] = imgs.slime; }
+          S.stage = 25;
+          const bat = mobArtKey({type: 'slime'});
+          const elite = mobArtKey({type: 'mushroom', elite: true});
+          delete imgs['mine-goblin-elite'];
+          const eliteFallback = mobArtKey({type: 'mushroom', elite: true});
+          delete imgs['mine-goblin'];
+          const forestFallback = mobArtKey({type: 'mushroom', elite: true});
+          const boss = mobArtKey({type: 'wolf', boss: true});
+          battle.bossActive = true;
+          battle.mobs = [{type: 'wolf', boss: true, name: '중간 보스', hp: 10, maxhp: 10}];
+          renderBattleStatus();
+          const bossName = document.getElementById('boss-name').textContent;
+          S.stage = 40;
+          const king = mobArtKey({type: 'kingslime', boss: true});
+          battle.mobs = [{type: 'kingslime', boss: true, name: '왕슬라임', hp: 10, maxhp: 10}];
+          renderBattleStatus();
+          const kingName = document.getElementById('boss-name').textContent;
+          battle.dungeon = {};
+          const dungeon = mobArtKey({type: 'kingslime', boss: true});
+          battle.dungeon = null;
+          S.stage = 41;
+          const sky = [mobArtKey({type: 'slime'}), mobArtKey({type: 'wolf', boss: true})];
+          S.stage = 60;
+          const skyKing = mobArtKey({type: 'kingslime', boss: true});
+          const early = mobArtKey({type: 'forest-boss-stump', boss: true});
+          for (const [key, art, image] of previous) {
+            if (art === undefined) delete ART[key]; else ART[key] = art;
+            if (image === undefined) delete imgs[key]; else imgs[key] = image;
+          }
+          return {bat, elite, eliteFallback, forestFallback, boss, bossName, king, kingName, dungeon, sky, skyKing, early};
+        }""")
+        check(regions == {"bat": "mine-bat", "elite": "mine-goblin-elite", "eliteFallback": "mine-goblin",
+                          "forestFallback": "mushroom", "boss": "mine-boss-golem", "bossName": "큰 골렘",
+                          "king": "mine-king", "kingName": "바위왕",
+                          "dungeon": "kingslime", "sky": ["sky-cloudslime", "sky-boss-wingwolf"],
+                          "skyKing": "sky-king", "early": "forest-boss-stump"},
+              "regional art and elite fallbacks resolve without changing combat types", regions)
         check(not errs, "no page errors in the late forest", errs)
         finale = pg.evaluate("""() => {
           const backdrop = key => currentBgImg() === imgs[key];
