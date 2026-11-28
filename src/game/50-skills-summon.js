@@ -288,7 +288,7 @@ function showGachaResult(got) {
     return `<div class="${cls}"><div class="flip" style="animation-delay:${delay}s">
       <div class="back"></div>
       <div class="face">
-        <div class="art"><img ${artAttrs(spriteKeyFor(u.id))} alt="${u.name}"></div>
+        <div class="art"><img ${artAttrs(u.id)} alt="${u.name}"></div>
         <div class="cn">${u.name}</div>
         <div class="elr"><span class="el">${elementLabel(el, true)} · ${roleLabel(h.role || '')}</span><span class="rb">${RARE_KR[u.rare]}</span></div>
         ${starRowHtml(u.star)}

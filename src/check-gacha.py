@@ -168,9 +168,18 @@ def main() -> int:
           const loaded = await Promise.all([1, 2, 3, 4].flatMap(g => ['frame-card', 'card-bg', 'badge']
             .map(name => fetch(ART[`grade-g${g}-${name}`]).then(r => r.ok))));
           document.getElementById('gacha-result').close();
-          return {applied, loaded};
+          const oldSkin = S.skinEq.saebyeol;
+          S.skinEq.saebyeol = 'saebyeol-xmas';
+          showGachaResult([{id: 'saebyeol', name: HEROES.saebyeol.name, rare: 4, isNew: false, shard: 10, star: 1}]);
+          await loadArt('saebyeol');
+          const portrait = document.querySelector('#gacha-cards .art img');
+          const basePortrait = portrait.dataset.art === 'saebyeol' && portrait.src === imgs.saebyeol.src;
+          S.skinEq.saebyeol = oldSkin;
+          document.getElementById('gacha-result').close();
+          return {applied, loaded, basePortrait};
         }""")
         check(all(themes["applied"]) and all(themes["loaded"]), "each summon rarity loads its matching frame, background and badge", themes)
+        check(themes["basePortrait"], "summon results show the base companion even when a skin is equipped", themes)
         check(not errs, "no page/console errors", errs)
         pg.context.close()
 
