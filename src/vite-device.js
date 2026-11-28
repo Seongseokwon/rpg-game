@@ -3,10 +3,12 @@ import './game.css';
 import './sfx.js'; // #74: window.Sfx, before game.js
 import * as rules from './rules.js';
 import * as gameData from './game-data.js';
+import * as saveMigrations from './save-migrations.js';
 import { art } from 'virtual:game-art';
 import gameUrl from 'virtual:game-script-url';
 import { holdTabLock } from './tab-lock.js';
 
+window.__saveMigrations = saveMigrations;
 window.__ART = art;
 Object.assign(window, rules); // game.js reads the shared rules as globals
 Object.assign(window, gameData); // #67 B-2: balance tables the game script reads as globals
