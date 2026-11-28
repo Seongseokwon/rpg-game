@@ -174,6 +174,8 @@ def main() -> int:
           'forest-boss-stump', 'forest-boss-thorn', 'forest-deep', 'forest-roots',
           'forest-clearing', 'forest-slime-elite', 'forest-mushroom-elite', 'forest-wolf-elite',
           'forest-boss-slime', 'forest-boss-mushroom', 'forest-boss-wolf', 'bgMine',
+          'mine-bat', 'mine-goblin', 'mine-golem', 'mine-goblin-elite', 'mine-golem-elite',
+          'mine-boss-golem', 'mine-king',
           'forest-king-sanctuary', 'forest-king-ground',
         ].map(key => loadArt(key)))""")
         forest = pg.evaluate("""() => {
@@ -273,11 +275,25 @@ def main() -> int:
         check(late_forest["bosses"] == [
             ["slime", "forest-boss-slime", True], ["mushroom", "forest-boss-mushroom", True],
             ["wolf", "forest-boss-wolf", True], ["wolf", "forest-boss-wolf", True],
-            ["kingslime", "kingslime", True], ["wolf", "wolf", True],
+            ["kingslime", "kingslime", True], ["wolf", "mine-boss-golem", True],
         ], "forest bosses use their art with the existing combat types and HP", late_forest["bosses"])
         check(late_forest["elites"] == ["forest-slime-elite", "forest-mushroom-elite", "forest-wolf-elite"]
               and late_forest["fallback"] == "slime" and late_forest["dungeon"] == [True, "kingslime"],
               "forest elites use their sprites and missing art falls back; dungeon art still resolves", late_forest)
+        mine_art = pg.evaluate("""() => {
+          S.stage = 25;
+          const types = ['slime', 'mushroom', 'wolf'];
+          const normal = types.map(type => mobArtKey({type}));
+          const elite = types.map(type => mobArtKey({type, elite: true}));
+          const boss = mobArtKey({type: 'wolf', boss: true});
+          S.stage = 40;
+          const king = mobArtKey({type: 'kingslime', boss: true});
+          return {normal, elite, boss, king};
+        }""")
+        check(mine_art == {"normal": ["mine-bat", "mine-goblin", "mine-golem"],
+                           "elite": ["mine-bat", "mine-goblin-elite", "mine-golem-elite"],
+                           "boss": "mine-boss-golem", "king": "mine-king"},
+              "mine sprites load and appear for their campaign types", mine_art)
         regions = pg.evaluate("""() => {
           const keys = ['mine-bat', 'mine-goblin', 'mine-goblin-elite', 'mine-boss-golem', 'mine-king',
                         'sky-cloudslime', 'sky-boss-wingwolf', 'sky-king'];
