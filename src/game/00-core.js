@@ -278,11 +278,17 @@ window.addEventListener('error', e => {
   onGameError(e.error || e.message);
 });
 window.addEventListener('unhandledrejection', e => onGameError(e.reason));
+let hideStamped = false;
 function save(urgent = true) {
   if (loadFailed || savesHalted) return;
   const now = gameNow();
   // Frozen while an offline reward is unclaimed; never moves backwards when the clock is rolled back.
-  if (!S.pendingOffline && now >= (S.lastSeen || 0)) S.lastSeen = now;
+  // GS-004: a hidden tab keeps saving on desktop; only the first save after hiding stamps the time, so the
+  // hidden stretch is settled as offline time on return (as it is on phones, where the page freezes).
+  if (!S.pendingOffline && now >= (S.lastSeen || 0) && !(document.hidden && hideStamped)) {
+    S.lastSeen = now;
+    hideStamped = document.hidden;
+  }
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); if (window.__cloudStage) window.__cloudStage(S, urgent); } catch (e) {}
 }
 // Historical formats need no destructive conversion; preserve existing player data.
