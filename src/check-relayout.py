@@ -244,8 +244,11 @@ def main() -> int:
             pg.wait_for_timeout(300)
             assert_ground(pg, "wide train tab compact", errs)
             check(pg.locator("#field-wrap").is_visible() and pg.locator('#nav [data-tab="shop"]').is_visible()
-                  and not pg.locator("#btn-shop").is_visible() and pg.locator("#btn-boss-challenge").is_hidden(),
-                  "wide view keeps the battle and bottom shop but hides the challenge on a growth tab")
+                  and not pg.locator("#btn-shop").is_visible() and pg.locator("#btn-boss-challenge").is_visible(),
+                  "wide view keeps the battle, bottom shop and challenge button on a growth tab")
+            pg.locator("#btn-boss-challenge").click()
+            check(pg.evaluate("S.tab === 'battle' && S.step === 20 && !S.pendingStage"),
+                  "wide challenge from a growth tab starts the boss and returns to battle")
             pg.evaluate("() => __gs.tab('battle')")
             pg.wait_for_timeout(300)
             assert_ground(pg, "wide back to battle", errs)
