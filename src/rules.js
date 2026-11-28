@@ -332,12 +332,13 @@ function mobScale(stage, step) {
 // players outgrow the §13 table early on. Wave monsters (normal and elite, kind 'normal') get extra HP by
 // stage, read off these [stage, multiplier] points with straight lines between them; bosses do not.
 // GS-030: every §13 row of src/balance.mjs (one normal wave as played: kills with skills, monster mix and
-// elites, plus the walk between waves) must take 5-8 s. Rows over 7 s came down to 7 s (1, 20, 21, 30, 40, 50,
-// 60); 10 and 41 were already inside. 41 got its own point so lowering 40 does not move it. Each row samples a
-// different step (1, 10 or 20), so neighbouring points differ more than the stages' difficulty does.
+// elites, plus the walk between waves) is set to about 5.5 s, inside the 5-8 s goal. Measured in the game at
+// 7 s in this model, waves ran about 8 s (wind-up, hit-stop and uneven deaths are not modelled), so 5.5 s here
+// lands near 6.5 s in play. 41 has its own point so lowering 40 does not move it. Each row samples a different
+// step (1, 10 or 20), so neighbouring points differ more than the stages' difficulty does.
 // GS-024: stage 10 went 2.7 -> 2.1 once the welcome mail shrank; a new player clears stage-10 waves as fast as
 // with the old mail (src/newplayer.mjs, about 1.8 s), the rest of the old bump only covered the mail.
-const WAVE_HP_KNOTS = [[1, 0.82], [10, 2.1], [20, 0.93], [21, 1.89], [30, 1.14], [40, 0.63], [41, 1.245], [50, 0.85], [60, 0.47]];
+const WAVE_HP_KNOTS = [[1, 0.59], [10, 1.96], [20, 0.66], [21, 1.35], [30, 0.81], [40, 0.44], [41, 0.91], [50, 0.61], [60, 0.34]];
 function waveHpMul(stage) {
   const s = Math.max(1, stage || 1), k = WAVE_HP_KNOTS;
   for (let i = 1; i < k.length; i++) {
