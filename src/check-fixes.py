@@ -68,6 +68,15 @@ def main() -> int:
         check(not errs, "no page errors on corrupt save", errs)
         pg.context.close()
 
+        # only the newest 3 corrupt backups are kept (GS-010)
+        old = "".join(f"localStorage.setItem('{SAVE_KEY}-corrupt-{t}', 'old{t}');" for t in (1, 2, 3, 10))
+        pg, errs = page(init=f"if(!sessionStorage.s){{{old} localStorage.setItem('{SAVE_KEY}', {bad!r}); sessionStorage.s=1;}}")
+        pg.wait_for_timeout(1500)
+        backups = pg.evaluate(f"Object.keys(localStorage).filter(k => k.startsWith('{SAVE_KEY}-corrupt-')).map(k => localStorage.getItem(k)).sort()")
+        check(backups == sorted([bad, "old10", "old3"]), "corrupt backups capped at newest 3", backups)
+        check(not errs, "no page errors on backup prune", errs)
+        pg.context.close()
+
         pg, errs = page("?test")
         # skill level raises damage multiplier and caps at 10
         r = pg.evaluate("""() => {

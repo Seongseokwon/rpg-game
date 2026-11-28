@@ -432,7 +432,12 @@ function load() {
     ensureGear();
     if (!saveTooNew && raw) {
       try {
-        localStorage.setItem(SAVE_KEY + '-corrupt-' + Date.now(), raw);
+        const corruptPrefix = SAVE_KEY + '-corrupt-';
+        localStorage.setItem(corruptPrefix + Date.now(), raw);
+        // Keep only the newest 3 backups (GS-010); pruned after the new one is written so it is never lost.
+        Object.keys(localStorage).filter(k => k.startsWith(corruptPrefix))
+          .sort((a, b) => b.slice(corruptPrefix.length) - a.slice(corruptPrefix.length))
+          .slice(3).forEach(k => localStorage.removeItem(k));
         localStorage.setItem(SAVE_KEY, JSON.stringify(S));
         corruptRecovered = true;
         loadFailed = false;
