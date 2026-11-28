@@ -24,8 +24,9 @@ function idleReward(hours, stage, step) {
 function grantIdle(r) {
   sfx('reward');
   S.gold += r.gold; S.stone += r.stone; S.star += r.star;
-  addExp(r.exp);
-  return storeGearList(Array.isArray(r.gear) ? r.gear.filter(it => validGearItem(it) && SLOTS.includes(it.slot)) : []);
+  const learned = addExp(r.exp, { announce:false });
+  const gear = storeGearList(Array.isArray(r.gear) ? r.gear.filter(it => validGearItem(it) && SLOTS.includes(it.slot)) : []);
+  return { gear, learned };
 }
 function grantOffline() {
   if (S.pendingOffline) { showOfflineModal(); return; }
@@ -67,12 +68,12 @@ function showOfflineModal() {
 function claimOffline() {
   const r = S.pendingOffline;
   if (!r) return;
-  const gear = grantIdle(r);
+  const { gear, learned } = grantIdle(r);
   S.pendingOffline = null;
   S.lastSeen = gameNow();
   save();
   document.getElementById('offline-modal').close();
-  toast('자리 비움 보상을 받았습니다' + (gear.count ? ' · ' + gearSummaryText(gear) : ''));
+  toast('자리 비움 보상을 받았습니다' + (gear.count ? ' · ' + gearSummaryText(gear) : '') + (learned ? ' · ' + learned : ''));
   renderUI();
 }
 // Ad slot only: no SDK yet. Succeeds instantly in ?test builds.
@@ -133,11 +134,11 @@ function claimChest() {
   const r = idleReward(0.5 * n, stage, step);
   r.star = n * Math.floor(0.5 * OFFLINE_STAR_PER_HOUR);   // 7 per charge, as the spec rounds per 30 min
   r.gear = rollIdleGear(r.hours, stage, step);
-  const gear = grantIdle(r);
+  const { gear, learned } = grantIdle(r);
   S.chestStored = 0;
   save();
   renderChest();
-  toast('방치 상자 ' + n + '회분: 골드 ' + fmt(r.gold) + ' · 샘빛돌 ' + fmt(r.stone) + ' · 별 구슬 ' + r.star + (gear.count ? ' · ' + gearSummaryText(gear) : ''));
+  toast('방치 상자 ' + n + '회분: 골드 ' + fmt(r.gold) + ' · 샘빛돌 ' + fmt(r.stone) + ' · 별 구슬 ' + r.star + (gear.count ? ' · ' + gearSummaryText(gear) : '') + (learned ? ' · ' + learned : ''));
   renderUI();
 }
 

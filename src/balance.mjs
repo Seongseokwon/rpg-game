@@ -7,7 +7,10 @@
 // Model (deliberately simple, so a change in any rule shows up as a change here):
 // - Level: EXP from first-time campaign step clears only (no offline, no farming) on arrival at the stage.
 // - Party damage per second against one target = sum over heroes of
-//   atk / period x crit factor x attack-speed factor. Basic attacks only; skills are left out.
+//   atk / period x crit factor x attack-speed factor. Basic attacks only for the §13 columns.
+// - #96 reports Roro's skills separately, with first and second jobs taken immediately after clearing
+//   stages 10 and 20. DPS is per enemy in range, with skills on cooldown at rank 1 and no animation delays.
+//   Fountain's Blessing estimates the average incoming damage reduction across its active and inactive time.
 // - Normal wave (#95): basic attacks hit only their own targets. A warrior (and Roro) hits 1 enemy, an archer
 //   1-3 by star (RANGED_BASIC_TARGETS), a mage up to MAX_TARGETS for CASTER_BASIC_MUL each. With k enemies of
 //   equal HP in the wave: seconds = k x one enemy's HP / sum of (hero DPS x min(targets, k) x share).
@@ -128,6 +131,31 @@ export function partyWaveDps(s, k) {
 
 const round = (x, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
 
+function roroSkillImpact(s, stage) {
+  const job = stage > 20 ? 2 : stage > 10 ? 1 : 0;
+  const skillDps = (id, branch = null) => {
+    const state = { ...s, job, branch };
+    if (!D.roroSkillLearned(state, id)) return 0;
+    const skill = D.RORO_SKILLS[id];
+    const c = R.heroCombatStatsOf(state, 'roro');
+    return c.atk * skill.mul * (1.35 + c.sk) * (1 + c.crit * (c.cdmg - 1))
+      / D.skillCooldownOf(state, skill.cd ?? R.HEROES.roro.cd);
+  };
+  const guard = { ...s, job, branch:'guard' };
+  const blessing = D.RORO_SKILLS['job-guard'];
+  const def = R.playerStatsOf(guard).def;
+  const guardReduction = D.roroSkillLearned(guard, 'job-guard')
+    ? (1 - (100 + def) / (100 + def * (1 + blessing.defBuff))) * blessing.sec / D.skillCooldownOf(guard, blessing.cd)
+    : 0;
+  return {
+    signatureDps: round(skillDps('roro-sig'), 1),
+    bladeDanceDps: round(skillDps('job-light', 'light'), 1),
+    elementalChainDps: round(skillDps('job-elem', 'elem'), 1),
+    ultimateDps: round(skillDps('roro-ult'), 1),
+    guardReductionPct: round(guardReduction * 100, 1),
+  };
+}
+
 export function estimate(sc) {
   const s = scenarioState(sc);
   const stats = R.playerStatsOf(s);
@@ -155,6 +183,7 @@ export function estimate(sc) {
     hits: round(hitsToSurvive(s, mobAtk), 1),
     hitsEven: round(hitsToSurvive(even, mobAtk), 1),
     bossHitsEven: bossStep ? round(hitsToSurvive(even, bossAtk), 1) : null,
+    roroSkills: roroSkillImpact(s, sc.stage),
   };
 }
 
@@ -170,6 +199,11 @@ function printTable(rows) {
     const d = SCENARIOS[i].doc;
     out.push(`| ${r.stage}-${r.step} | ${r.level} | ${n(r.mobHp)} / ${n(r.mobAtk)} | ${n(r.power)} (${n(d.power)}) | ${r.gearPct}% (${d.gearPct}%) | ${r.waveSec} (${d.waveSec}) | ${r.boss || '—'} | ${n(r.bossSec)} (${n(d.bossSec)}) | ${n(r.bossLimit)} | ${n(r.bossRatio)} | ${r.hits} / ${r.hitsEven} / ${n(r.bossHitsEven)} |`);
   });
+  out.push('', '| 스테이지 | 계정 레벨 | 빛의 베기 DPS | 빛의 검무 추가 DPS | 원소 연쇄 추가 DPS | 여신의 일격 추가 DPS | 샘의 가호 평균 피해 감소 |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
+  for (const { stage, level, roroSkills: skill } of rows) {
+    out.push(`| ${stage} | ${level} | ${skill.signatureDps} | ${skill.bladeDanceDps} | ${skill.elementalChainDps} | ${skill.ultimateDps} | ${skill.guardReductionPct}% |`);
+  }
   console.log(out.join('\n'));
 }
 

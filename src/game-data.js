@@ -141,6 +141,26 @@ const SUPPORT_HEAL = { base: 0.25, perRank: 0.05 };          // share of the tar
 const SUPPORT_BUFF = { base: 0.15, perRank: 0.03, sec: 6 };  // party attack; buffs do not stack, a new one refreshes
 const TAUNT_CHANCE = 0.7;   // a monster attacks a living guard (role 방어) this often instead of a random hero
 
+// ---- Roro's account-level skills (#96) ----
+const RORO_SKILLS = {
+  'roro-sig': { name:'빛의 베기', mul:1.9, typ:'slashwave' },
+  'job-light': { name:'빛의 검무', level:20, branch:'light', cd:9, mul:2.6, typ:'slashwave' },
+  'job-guard': { name:'샘의 가호', level:20, branch:'guard', cd:9, defBuff:0.20, sec:5 },
+  'job-elem': { name:'원소 연쇄', level:20, branch:'elem', cd:9, mul:2.4, typ:'mbolt' },
+  'roro-ult': { name:'여신의 일격', level:40, cd:14, mul:4.2, typ:'slashwave' },
+};
+const RORO_EXTRA_SKILLS = Object.keys(RORO_SKILLS).filter(id => id !== 'roro-sig');
+
+function roroSkillLearned(state, id) {
+  const skill = RORO_SKILLS[id];
+  return (!skill.level || state.level >= skill.level)
+    && (!skill.branch || (state.job >= 2 && state.branch === skill.branch));
+}
+
+function skillCooldownOf(state, seconds) {
+  return seconds * (state.branch === 'light' ? 0.85 : 1);
+}
+
 // ---- Idle ----
 const OFFLINE_MIN_MS = 2 * 60000;   // shorter absences pay no offline reward
 // Idle chest: each tick adds at most this, so time spent frozen/closed is paid only by the offline popup, never twice.
@@ -154,4 +174,5 @@ export {
   GEAR_GRADE_ODDS, WEAPON_QUALITY_ODDS, GEAR_PITY, GEAR_OFFLINE_RATE, GEAR_MAIL_DAYS, OFFLINE_MIN_MS, CHEST_TICK_CAP,
   MAX_TARGETS, RANGED_BASIC_TARGETS, CASTER_BASIC_MUL, CASTER_BASIC_RADIUS,
   SUPPORT_SKILL, SUPPORT_HEAL, SUPPORT_BUFF, TAUNT_CHANCE,
+  RORO_SKILLS, RORO_EXTRA_SKILLS, roroSkillLearned, skillCooldownOf,
 };

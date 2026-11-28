@@ -8,27 +8,36 @@ function josa(word, withBatchim, without) { return word + (hasBatchim(word) ? wi
 // #95: what the skill tab says a skill hits.
 function skillTargetText(def, h) {
   if (def.heal) return '체력이 가장 낮은 아군';
-  if (def.buff) return '아군 전체';
+  if (def.buff || def.defBuff) return '아군 전체';
   if (!def.aoe) return TARGET_KR[h.target] || '전열';
   if (def.pick === 'random') return '무작위 최대 ' + MAX_TARGETS + '명';
-  if (def.typ === 'mbolt') return '밀집 범위 · 최대 ' + MAX_TARGETS + '명';
+  if (def.typ === 'mbolt' && def.pick !== 'nearest') return '밀집 범위 · 최대 ' + MAX_TARGETS + '명';
   return '가까운 적 ' + MAX_TARGETS + '명';
 }
 function skillDamageText(def) {
   if (def.heal) return '최대 체력 ' + Math.round(def.heal * 100) + '% 회복';
   if (def.buff) return '공격력 +' + Math.round(def.buff * 100) + '% · ' + def.sec + '초';
+  if (def.defBuff) return '방어력 +' + Math.round(def.defBuff * 100) + '% · ' + def.sec + '초';
   const multiplier = def.effect === 'meteor' ? def.mul * def.hits : def.mul;
   return '공격력 ' + Math.round(multiplier * 100) + '%';
 }
+function roroSkillCard(id, kind, kindKr, size, unlock, desc) {
+  const def = skillDef('roro', id);
+  return {
+    id, name:def.name, size, kind, kindKr, desc, unlock,
+    learned: roroSkillLearned(S, id), cd:Math.round(def.cd * 100) / 100,
+    dmg:skillDamageText(def), dmgLabel:def.defBuff ? '효과' : '피해량',
+    target:skillTargetText(def, HEROES.roro),
+  };
+}
 function skillList() {
   const lv = (id) => S.skillLv[id] || 1;
+  const branchUnlock = (id, title) => '계정 Lv.' + RORO_SKILLS[id].level + ' 달성 · 2차 전직에서 ' + title + ' 선택';
   return [
-    { id:'roro-ult', name:'여신의 일격', size:'large', kind:'ultimate', kindKr:'궁극기',
-      learned: S.job>=2, unlock:'2차 전직을 마치면 배웁니다 전투 사용은 다음 업데이트에서 열립니다.',
-      dmg:'공격력 420%', cd:18, target:'전방 전체', desc:'여신의 빛을 모아 전방을 가르는 큰 일격입니다.' },
-    { id:'roro-sig', name:'빛의 베기', size:'large', kind:'signature', kindKr:'전직 대표',
-      learned: true, unlock:'기본으로 배웁니다.',
-      dmg:'공격력 190%', cd:HEROES.roro.cd, target:'가까운 적 3명', desc:'검이 길게 빛나며 가장 가까운 적 3명을 벱니다.' },
+    roroSkillCard('roro-ult', 'ultimate', '궁극기', 'large', '계정 Lv.' + RORO_SKILLS['roro-ult'].level + '에 배웁니다.',
+      '여신의 빛을 모아 가까운 적을 강하게 벱니다.'),
+    roroSkillCard('roro-sig', 'signature', '전직 대표', 'large', '기본으로 배웁니다.',
+      '검이 길게 빛나며 가장 가까운 적 3명을 벱니다.'),
     { id:'miri-rain', name:skillDef('miri').name, size:'small', kind:'party', kindKr:'동료 스킬',
       learned: !!S.owned.miri, unlock:'미리를 획득해 파티에 편성하면 전투에서 사용합니다. 이 화면에서 연출을 미리 볼 수 있습니다.',
       cd:skillDef('miri').cd, target:'밀집 범위 · 최대 3명', desc:'하늘에서 메테오를 떨어뜨려 낙하지점 주변의 적에게 충돌 피해를 줍니다.', heroId:'miri' },
@@ -49,15 +58,12 @@ function skillList() {
         heroId: g.id
       };
     }),
-    { id:'job-light', name:'빛의 검무', size:'small', kind:'job', kindKr:'전직 가지',
-      learned: S.branch==='light', unlock:'2차 전직에서 빛의 검사를 고르면 배웁니다 전투 사용은 다음 업데이트에서 열립니다.',
-      dmg:'공격력 260%', cd:7, target:'전방 연속', desc:'빛이 감긴 검무로 앞줄을 여러 번 벤다.' },
-    { id:'job-guard', name:'샘의 가호', size:'small', kind:'job', kindKr:'전직 가지',
-      learned: S.branch==='guard', unlock:'2차 전직에서 샘의 수호자를 고르면 배웁니다 전투 사용은 다음 업데이트에서 열립니다.',
-      dmg:'방어 강화', cd:12, target:'아군 전체', desc:'샘의 빛으로 파티의 방어를 잠시 올립니다.' },
-    { id:'job-elem', name:'원소 연쇄', size:'small', kind:'job', kindKr:'전직 가지',
-      learned: S.branch==='elem', unlock:'2차 전직에서 원소 검사를 고르면 배웁니다 전투 사용은 다음 업데이트에서 열립니다.',
-      dmg:'공격력 240%', cd:8, target:'범위', desc:'불, 번개, 빛이 차례로 퍼집니다.' },
+    roroSkillCard('job-light', 'job', '전직 가지', 'small', branchUnlock('job-light', '빛의 검사'),
+      '빛을 두른 검으로 가까운 적을 벱니다.'),
+    roroSkillCard('job-guard', 'job', '전직 가지', 'small', branchUnlock('job-guard', '샘의 수호자'),
+      '샘의 빛으로 파티의 방어력을 잠시 올립니다.'),
+    roroSkillCard('job-elem', 'job', '전직 가지', 'small', branchUnlock('job-elem', '원소 검사'),
+      '원소의 힘을 모아 가까운 적들을 공격합니다.'),
   ].map(s => {
     const hid = heroOfSkill(s.id);
     if (hid) {
@@ -65,7 +71,6 @@ function skillList() {
       s.dmg = skillDamageText(d);
       if (d.heal || d.buff) s.dmgLabel = '효과';
     }
-    // job/ultimate skills are not cast in battle yet, so they cannot be levelled
     return Object.assign(s, { level: lv(s.id), cost: 600 * (lv(s.id) + 1), upgradable: !!hid });
   });
 }
@@ -81,7 +86,7 @@ function renderSkills() {
       ${locked?'<img class="lock" '+artAttrs('iconLock')+' alt="잠김">':''}
       <div class="sk-kind">${s.kindKr}</div>
       <div class="sk-name">${s.name}</div>
-      <div class="sk-meta">${s.learned ? ('Lv.'+s.level+' · '+s.cd+'초 · '+s.target) : ''}</div>
+      <div class="sk-meta">${s.learned ? ((s.upgradable ? 'Lv.'+s.level+' · ' : '')+s.cd+'초 · '+s.target) : ''}</div>
       ${s.learned?'':'<div class="sk-cond">'+(meteor ? '연출 미리보기' : s.unlock)+'</div>'}
     </button>`;
   }).join('');
@@ -102,7 +107,7 @@ function openSkillSheet(id) {
   document.getElementById('sheet-ico').textContent = s.name[0];
   document.getElementById('sheet-stats').innerHTML =
     `<li>${s.dmgLabel || '피해량'} ${s.dmg}</li><li>재사용 대기 ${s.cd}초</li>`+
-    `<li>대상 ${s.target}</li><li>레벨 ${s.level}</li>`;
+    `<li>대상 ${s.target}</li>` + (s.upgradable ? `<li>레벨 ${s.level}</li>` : '');
   const hid = s.heroId || (s.id.startsWith('miri')?'miri': s.id.startsWith('tani')?'tani': s.id.startsWith('haneul')?'haneul': null);
   let extra = '';
   if (hid && skillStarNotes(hid)) {
@@ -127,7 +132,7 @@ function openSkillSheet(id) {
     up.disabled = true;
     up.textContent = '아직 배우지 못했습니다';
   } else {
-    if (!s.upgradable) { up.disabled = true; up.textContent = '아직 전투에 나오지 않는 스킬입니다'; }
+    if (!s.upgradable) { up.disabled = true; up.textContent = '스킬 레벨 강화 대상이 아닙니다'; }
     else if (s.level >= SKILL_LV_MAX) { up.disabled = true; up.textContent = '최고 레벨'; }
     else {
       up.disabled = S.gold < s.cost;
