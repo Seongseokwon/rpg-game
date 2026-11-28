@@ -43,6 +43,18 @@ def hold_optional_art(page, critical):
     return held, allowed, release
 
 
+def assert_critical_first(page, held, allowed):
+    """Only critical art (at most 10 files) loads before play; the rest waits behind it.
+
+    A slow runner can re-request an image it already fetched, and the optional art can start
+    just after the first mobs appear, so count distinct files and give the held art a moment.
+    """
+    deadline = time.time() + 3
+    while not held and time.time() < deadline:
+        page.wait_for_timeout(50)
+    assert held and 0 < len(set(allowed)) <= 10, (len(held), allowed)
+
+
 def main():
     url = game_url()
     hud = ["avatar-roro", "cur-gold", "cur-stone", "cur-star", "nav-battle", "nav-enhance"]
@@ -54,10 +66,7 @@ def main():
         held, allowed, release = hold_optional_art(page, ["bg-forest", "roro", "slime", *hud])
         page.goto(url + "?test", wait_until="domcontentloaded")
         page.wait_for_function("window.__gs && battle.mobs.length > 0")
-        for _ in range(20):
-            if held: break
-            page.wait_for_timeout(50)
-        assert held and 0 < len(allowed) <= 10, (len(held), allowed)
+        assert_critical_first(page, held, allowed)
         assert page.evaluate("currentBgImg() === imgs.bg && !!imgs.roro && !!imgs.slime")
         page.locator("#btn-auto").click()
         assert page.locator("#btn-auto").get_attribute("aria-pressed") == "false"
@@ -98,10 +107,7 @@ def main():
             page, ["bg-mine", "slime", "mushroom", "wolf", *heroes, *hud[:2]])
         page.goto(url, wait_until="domcontentloaded")
         page.wait_for_function("window.__gs && battle.mobs.length > 0")
-        for _ in range(20):
-            if held: break
-            page.wait_for_timeout(50)
-        assert held and 0 < len(allowed) <= 10, (len(held), allowed)
+        assert_critical_first(page, held, allowed)
         assert page.evaluate("""() => S.stage === 21 && currentBgImg() === imgs.bgMine
           && S.party.length === 4 && S.party.every(id => !!imgs[id])""")
         release()

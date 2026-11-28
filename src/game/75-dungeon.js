@@ -171,6 +171,7 @@ function renderDungeon() {
   body.querySelectorAll('[data-sweep]').forEach(b => b.onclick = () => sweepDungeon(b.dataset.sweep, dungeonSel[b.dataset.sweep]));
 }
 function openDungeon() {
+  if (!tabOpen('dungeon')) { toast('일일 던전은 ' + UNLOCKS.dungeon.when + ' 열립니다'); return; }
   if (missionOpen) closeMission();
   if (summonOpen) closeSummon();
   dungeonOpen = true;

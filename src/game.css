@@ -1773,7 +1773,7 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 .mail-chip.g4 { border-color: var(--g4); }
 
 /* #59 C-4: locked tabs and the new-player guide. */
-.navbtn.locked { opacity: .45; filter: grayscale(1); }
+.navbtn.locked, #btn-dungeon.locked { opacity: .45; filter: grayscale(1); }
 #tutor[hidden] { display: none; }
 #tutor { position: absolute; inset: 0; z-index: 34; pointer-events: none; }
 #tutor-ring { position: absolute; border: 3px solid #ffd166; border-radius: 12px; box-shadow: 0 0 0 4px #ffd16655, 0 0 18px #ffd166; animation: tutor-pulse 1.2s ease-in-out infinite; }
