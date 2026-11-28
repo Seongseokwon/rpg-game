@@ -283,7 +283,12 @@ function save(urgent = true) {
   const now = gameNow();
   // Frozen while an offline reward is unclaimed; never moves backwards when the clock is rolled back.
   if (!S.pendingOffline && now >= (S.lastSeen || 0)) S.lastSeen = now;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); if (window.__cloudStage) window.__cloudStage(S, urgent); } catch (e) {}
+  // GS-001: a full or blocked storage must not fail silently, and must not stop the cloud copy either.
+  let ok = true;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { ok = false; }
+  const warn = document.getElementById('save-warn');
+  if (warn) warn.hidden = ok;
+  try { if (window.__cloudStage) window.__cloudStage(S, urgent); } catch (e) {}
 }
 // Historical formats need no destructive conversion; preserve existing player data.
 const SAVE_MIGRATIONS = {
