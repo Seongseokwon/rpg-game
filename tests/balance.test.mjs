@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as R from '../src/rules.js';
 import * as D from '../src/game-data.js';
-import { SCENARIOS, SNAPSHOT, balanceRows, sampleStep, levelAtStage, scenarioState, partySkillDps, skillUnits, supportBuffOf, waveTransitionSec } from '../src/balance.mjs';
+import { SCENARIOS, SNAPSHOT, balanceRows, sampleStep, levelAtStage, scenarioState, partySkillDps, skillUnits, supportBuffOf, waveTransitionSec, waveKillSec } from '../src/balance.mjs';
 import { simulateNewPlayer } from '../src/newplayer.mjs';
 
 // §13 table: normal enemy HP and attack at each stage's representative step, before the wave HP multiplier
@@ -59,9 +59,10 @@ test('§13 scenarios are built as the doc describes (Roro gear share within 2%p)
 // so they are tracked by the snapshot only, not held to the timer here.
 // GS-030: a normal wave, as played (kills with basic attacks, skills and support buffs, plus the walk between
 // waves), takes 5-8 s on every §13 row.
-test('GS-030: every §13 row clears a normal wave in 5-8 s; stage 10 mid-boss within the timer', () => {
+test('GS-030: every §13 row clears a normal wave in 5-8 s (barrier rows from 4.5 s); stage 10 mid-boss within the timer', () => {
   const rows = balanceRows();
-  for (const r of rows) assert.ok(r.waveSec >= 5 && r.waveSec <= 8, `stage ${r.stage}-${r.step} wave ${r.waveSec}s`);
+  // GS-023: the barrier rows (21-1, 41-1) may sit a little lower, at 4.5 s or more.
+  for (const r of rows) assert.ok(r.waveSec >= (r.stage === 21 || r.stage === 41 ? 4.5 : 5) && r.waveSec <= 8, `stage ${r.stage}-${r.step} wave ${r.waveSec}s`);
   const at = st => rows.find(r => r.stage === st);
   assert.ok(at(10).bossSec < R.BOSS_TIME_LIMIT, `10 mid-boss ${at(10).bossSec}s`);
 });
@@ -89,19 +90,35 @@ test('survival: with even gear Roro takes at least 5 hits from normals and bosse
   }
 });
 
-// #75 (F-2): the end-of-region wall used to grow 1.0x -> 2.0x -> 3.0x the timer. Region bosses now lose a
-// little HP and gain a little time each region, and their kill-time / timer ratios stay close together.
-test('region boss walls: less HP and more time each region, kill/timer ratios within 1.0-1.3 and close together', () => {
+// #75 (F-2): the end-of-region wall used to grow 1.0x -> 2.0x -> 3.0x the timer. Region bosses lose a little HP
+// and gain a little time each region. GS-023: with the §13 growth (skills left out) every boss on a §13 row now
+// dies within 0.9 of its timer, and the region walls stay close together.
+test('GS-023: bosses die within 0.9 of their timer; region bosses lose HP and gain time each region', () => {
   const H = R.REGION_BOSS_HP_MUL, T = R.REGION_BOSS_TIME;
   assert.ok(H[0] > H[1] && H[1] > H[2], `region boss HP multipliers go down: ${H}`);
   assert.ok(T[0] < T[1] && T[1] < T[2], `region boss timers go up: ${T}`);
   assert.equal(T[0], R.BOSS_TIME_LIMIT, 'region 1 keeps the 30 s timer');
   for (const st of [20, 40, 60]) assert.equal(R.bossTimeLimit(st, 20), T[R.regionIndexOf(st)]);
   for (const [st, step] of [[10, 10], [30, 20], [50, 10], [40, 10]]) assert.equal(R.bossTimeLimit(st, step), R.BOSS_TIME_LIMIT, `stage ${st}-${step} keeps 30 s`);
-  const walls = balanceRows().filter(r => r.boss === 'king').map(r => r.bossRatio);
+  const rows = balanceRows().filter(r => r.bossRatio != null);
+  for (const r of rows) assert.ok(r.bossRatio <= 0.9, `stage ${r.stage}-${r.step} ${r.boss} boss ${r.bossRatio} of the timer`);
+  const walls = rows.filter(r => r.boss === 'king').map(r => r.bossRatio);
   assert.equal(walls.length, 3);
-  for (const w of walls) assert.ok(w >= 1.0 && w <= 1.3, `region wall ratio ${w}`);
   assert.ok(Math.max(...walls) / Math.min(...walls) <= 1.3, `region walls stay close: ${walls}`);
+});
+
+// GS-023: the barrier (x1.6) and the wave HP bump no longer stack into a wall at 21 / 41. With the previous
+// region's growth, the first step of the new region is a little heavier than the last normal step before it,
+// and its middle steps stay under 8 s.
+test('GS-023: no double wall at 21 / 41', () => {
+  const T = waveTransitionSec();
+  for (const [sc, st] of [[2, 20], [5, 40]]) {
+    const s = scenarioState(SCENARIOS[sc]);
+    const before = waveKillSec(s, st, 19) + T, first = waveKillSec(s, st + 1, 1) + T, mid = waveKillSec(s, st + 1, 10) + T;
+    assert.ok(first > before && first < before * 1.2, `${st + 1}-1 ${first.toFixed(2)}s vs ${st}-19 ${before.toFixed(2)}s`);
+    assert.ok(mid < 8, `${st + 1}-10 ${mid.toFixed(2)}s`);
+    assert.ok(R.waveHpMul(st + 1) / R.waveHpMul(st) <= 1.7, `wave HP bump at ${st + 1}`);
+  }
 });
 
 test('estimates match tests/balance.snapshot.json (after an intended change: npm run balance -- --write)', () => {
@@ -109,12 +126,14 @@ test('estimates match tests/balance.snapshot.json (after an intended change: npm
   assert.deepEqual(balanceRows(), snap);
 });
 
-test('§13 region bosses use the region multiplier (x16 on stage 20, lower later: #75); stage and mid bosses keep x11 / x7.5', () => {
+test('§13 region bosses use the region multiplier (lower each region: #75, GS-023); stage and mid bosses keep x11 / x7.5 through region 2', () => {
   [20, 40, 60].forEach((st, i) => {
     assert.equal(R.bossHpAt(st, 20), R.mobHp('slime', false, 'king', st, 20), `stage ${st} region boss HP`);
     assert.equal(R.bossHpAt(st, 20), Math.floor(R.MOB_HP_BASE * R.mobScale(st, 20) * R.REGION_BOSS_HP_MUL[i]));
   });
-  assert.equal(R.REGION_BOSS_HP_MUL[0], R.MOB_REGION_MUL);
+  assert.ok(R.REGION_BOSS_HP_MUL[0] <= R.MOB_REGION_MUL);
+  assert.equal(R.bossHpAt(50, 10), R.mobHp('wolf', false, 'mini', 50, 10));
+  assert.equal(R.mobHp('slime', false, 'mini', 50, 10), Math.floor(R.MOB_HP_BASE * R.mobScale(50, 10) * R.MOB_MINI_MUL * R.BOSS_HP_REGION_MUL[2]));
   assert.equal(R.bossHpAt(30, 20), R.mobHp('wolf', false, 'stage', 30, 20));
   assert.equal(R.bossHpAt(30, 10), R.mobHp('wolf', false, 'mini', 30, 10));
 });

@@ -12,23 +12,47 @@ const board = (defs, chests) => ({ tasks: Object.fromEntries(defs.map(d => [d.id
 const sumOf = (list, k) => list.reduce((a, r) => a + ((r.reward || r)[k] || 0), 0);
 
 test('the fastest play the game allows for an hour fits the bound at every stage', () => {
-  // Every step at the minimum step time, the most mobs per step, every kill dropping stone, a region boss every
-  // other step, and the idle chest plus an ad-doubled offline reward on top.
+  // Every step at the minimum step time, the most mobs per step, every kill dropping stone, a mini and a stage
+  // boss every 20 steps (GS-022: a cleared stage's boss pays nothing), and the idle chest plus an ad-doubled
+  // offline reward on top.
   for (const stage of [1, 5, 19, 20, 40]) {
-    const steps = Math.floor(3600 / R.ACTIVE_STEP_MIN_SEC);
-    const gold = steps * (15 * R.KILL_GOLD_PER_STAGE * stage + R.STEP_GOLD_PER_STAGE * stage) + Math.floor(steps / 2) * R.BOSS_REWARD.region.gold
+    const steps = Math.floor(3600 / R.ACTIVE_STEP_MIN_SEC), bosses = Math.ceil(steps / 20);
+    const boss = k => bosses * (R.BOSS_REWARD.mini[k] + R.BOSS_REWARD.stage[k]);
+    const gold = steps * (15 * R.KILL_GOLD_PER_STAGE * stage + R.STEP_GOLD_PER_STAGE * stage) + boss('gold')
       + 3 * R.OFFLINE_STEPS_PER_HOUR * R.IDLE_GOLD_PER_STAGE * stage;
-    const stone = steps * (15 + R.stepStoneOf(stage)) + Math.floor(steps / 2) * R.BOSS_REWARD.region.stone;
-    const star = Math.floor(steps / 2) * R.BOSS_REWARD.region.star + 3 * R.OFFLINE_STAR_PER_HOUR;
+    const stone = steps * (15 + R.stepStoneOf(stage)) + boss('stone');
+    const star = boss('star') + 3 * R.OFFLINE_STAR_PER_HOUR;
     const prev = save({ stage, highest: { stage, step: 1 } });
     assert.equal(check(prev, { ...prev, gold, stone, star }, HOUR), null, `stage ${stage}`);
   }
 });
 
+test('GS-022: farming the last region boss again (a boss every other step) is over the bound', () => {
+  const steps = Math.floor(3600 / R.ACTIVE_STEP_MIN_SEC);
+  const r = R.BOSS_REWARD.region;
+  const cleared = Object.fromEntries(Array.from({ length: R.STAGE_OPEN }, (_, i) => [i + 1, true]));
+  const prev = save({ stage: R.STAGE_OPEN, step: 19, highest: { stage: R.STAGE_OPEN, step: 20 }, clearedStage: cleared });
+  // Star has no other fast source, so the loop's star is far over the bound (stone and gold hide under the
+  // field kill and salvage allowance).
+  assert.equal(check(prev, { ...prev, star: Math.floor(steps / 2) * r.star }, HOUR).currency, 'star');
+  assert.ok(R.econHourlyCap(R.STAGE_OPEN).star < Math.floor(steps / 2) * r.star / 20);
+  // The game pays nothing for it either.
+  assert.equal(R.bossRewardOf(R.STAGE_OPEN, 20, true), null);
+  assert.deepEqual(R.bossRewardOf(R.STAGE_OPEN, 20, false), r);
+  assert.deepEqual(R.bossRewardOf(30, 20, false), R.BOSS_REWARD.stage);
+  assert.deepEqual(R.bossRewardOf(30, 10, false), R.BOSS_REWARD.mini);
+  assert.equal(R.bossRewardOf(30, 7, false), null);
+});
+
 test('a single boss clear right after the last save fits the short-window floor', () => {
+  // A region boss is a one-time event, proven by the stage's first clear in the same save.
   const prev = save({ stage: 20, step: 20, highest: { stage: 20, step: 19 } });
   const r = R.BOSS_REWARD.region;
-  assert.equal(check(prev, { ...prev, gold: r.gold + 600, stone: r.stone + 3, star: r.star }, 3000), null);
+  assert.equal(check(prev, { ...prev, clearedStage: { 20: true }, gold: r.gold + 600 + 1600, stone: r.stone + 3, star: r.star + 5 }, 3000), null);
+  // A stage boss needs no event.
+  const p30 = save({ stage: 30, step: 20, highest: { stage: 30, step: 19 } });
+  const b = R.BOSS_REWARD.stage;
+  assert.equal(check(p30, { ...p30, gold: b.gold + 900, stone: b.stone + 4, star: b.star }, 3000), null);
 });
 
 test('one day of every claimable reward at once fits, even seconds after the last save', () => {
@@ -139,4 +163,11 @@ test('GS-024: first clears of stages 1-5 pay the bonus, and the server bound all
   assert.deepEqual(R.firstClearRewardOf(6), { gold: 80 * 6, stone: 0, star: 5 });
   assert.ok(R.firstClearRewardOf(1).stone > 0 && R.firstClearRewardOf(5).gold > 80 * 5);
   assert.deepEqual(events(save({ clearedStage: cleared }), save({ clearedStage: cleared })), { gold: 0, stone: 0, star: 0 });
+});
+
+test('GS-022: an idle chest claim is an event, so a full chest fits right after a boss', () => {
+  const prev = save({ stage: 30, step: 20, highest: { stage: 30, step: 19 }, chestStored: 4 });
+  const star = R.BOSS_REWARD.stage.star + 4 * Math.floor(0.5 * R.OFFLINE_STAR_PER_HOUR);
+  assert.equal(check(prev, { ...prev, chestStored: 0, star }, 3000), null);
+  assert.equal(R.econEventAllowance(save({ chestStored: 0 }), save({ chestStored: 4 }), NOW).star, 0);
 });
