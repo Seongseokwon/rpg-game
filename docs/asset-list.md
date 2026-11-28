@@ -706,7 +706,7 @@ art/
 | 파손 오버레이 | 대장간 | 대체 표현 | CSS 흑백 필터(`.gslot.broken`) | `gear/_broken.png` |
 | 잠금·NEW 표시 | 장비 가방 | 대체 표현 | CSS(`.glock` 인라인 SVG, `.gnew` 글자) | `icon/`, `ui/` |
 | 장비 가방 아이콘 | 대장간 버튼 | 대체 표현 | 무기 그림을 빌려 씀(`data-art="weapon"`) | `icon/hud-gearbag.png` |
-| 등급 테마 세트 g1~g4 | 장비, 뽑기 카드, 확률표, 우편 칩, 드롭 빛기둥 | 있음(미적용) | `grade/g{n}/*`, `grade-g{n}-*` 맵 키. 현재 화면은 CSS `--g1..--g4`, `.rcard.r1..r4`, `.rb.r1..r4`, Canvas `GEAR_GLOW` 사용 | `grade/g{n}/*` |
+| 등급 테마 세트 g1~g4 | 장비, 뽑기 카드, 확률표, 우편 칩, 드롭 빛기둥 | 일부 적용 | 대장간 부위 칸·가방 아이콘에 `grade/g{n}/frame-slot.png` 적용. 나머지는 CSS `--g1..--g4`, `.rcard.r1..r4`, `.rb.r1..r4`, Canvas `GEAR_GLOW` 사용 | `grade/g{n}/*` |
 | 대체 이미지(`_fallback`) | 전체 | 없음 | 키가 없으면 빈 `src`(`ART[k] \|\| ''`) | `gear/_fallback.png` 등 카테고리별 1장 |
 
 ### 15-5. 재화·아이템
