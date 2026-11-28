@@ -258,9 +258,47 @@ let savesHalted = false;   // the account was deleted or a restore is writing th
 // #103: every uncaught error lands here. The state may be half-updated, so saving stops (the last good save stays
 // on the device and the server) and the player is asked to reload. ?test pages also show the error itself.
 let gameErrors = 0;
+// GS-070: cloud builds send a short summary of each uncaught error to the save server (client_errors table).
+// The same error (message, first stack lines, app version) goes once per device; a page sends at most 3.
+const ERROR_REPORT_KEY = 'goddess-spring-reported-errors';
+let errorReports = 0;
+function errorSignature(text) {
+  let a = 0x811c9dc5, b = 0x01000193;   // two FNV-1a style hashes, 16 hex characters together
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c, 0x5bd1e995) >>> 0;
+  }
+  return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
+}
+function reportGameError(err) {
+  try {
+    if (typeof window.__cloudReportError !== 'function' || errorReports >= 3) return;
+    const message = String((err && err.message) ? (err.name ? err.name + ': ' : '') + err.message : (err || 'unknown')).slice(0, 500);
+    const stack = (err && typeof err.stack === 'string') ? err.stack.split('\n').slice(0, 12).join('\n').slice(0, 2000) : null;
+    const appVersion = typeof window.__APP_VERSION === 'string' ? window.__APP_VERSION.slice(0, 32) : null;
+    const signature = errorSignature([message, (stack || '').split('\n').slice(0, 3).join('\n'), appVersion].join('|'));
+    let sent = [];
+    try { sent = JSON.parse(localStorage.getItem(ERROR_REPORT_KEY) || '[]'); } catch (e) {}
+    if (!Array.isArray(sent)) sent = [];
+    if (sent.includes(signature)) return;
+    errorReports++;
+    const screen = String((S && S.tab) || 'start').slice(0, 32);
+    Promise.resolve(window.__cloudReportError({ signature, message, stack, app_version: appVersion, screen, user_agent: String(navigator.userAgent || '').slice(0, 256) }))
+      .then(done => {
+        if (!done) return;
+        let now = [];
+        try { now = JSON.parse(localStorage.getItem(ERROR_REPORT_KEY) || '[]'); } catch (e) {}
+        if (!Array.isArray(now)) now = [];
+        if (!now.includes(signature)) now.push(signature);
+        try { localStorage.setItem(ERROR_REPORT_KEY, JSON.stringify(now.slice(-50))); } catch (e) {}
+      }, () => {});   // offline: the error is sent again the next time it happens
+  } catch (e) {}
+}
 function onGameError(err) {
   savesHalted = true;
   console.error('[game] uncaught error', err);
+  reportGameError(err);
   if (gameErrors++) return;   // one notice is enough; later errors usually follow from the first
   try { toast('문제가 생겼습니다. 새로고침해 주세요.'); clearTimeout(toastTimer); } catch (e) {}   // the notice stays up
   if (TEST_MODE) {

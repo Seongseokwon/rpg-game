@@ -176,7 +176,13 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     saveMeta();
     return result.data;
   }
-  return { stage, pending, activate, deleteAccount, backups, restore, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, setNickname, revision: () => meta.revision };
+  // GS-070: one uncaught error report. Resolves true when the server answered for good (recorded, already known,
+  // refused or rate limited), so the device does not send it again; false when it should try another time.
+  async function reportError(report) {
+    const r = await fetcher(`${endpoint}?operation=client_error`, { method: 'POST', headers: await headers(), body: JSON.stringify(report), keepalive: true });
+    return r.status < 500;
+  }
+  return { stage, pending, activate, reportError, deleteAccount, backups, restore, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, setNickname, revision: () => meta.revision };
 }
 
 function sameJson(a, b) {
