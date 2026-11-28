@@ -167,9 +167,22 @@ def main() -> int:
         pg.locator('.gslot[data-slot="boots"]').click()
         pg.locator("#btn-gear-bag").click()
         check(js("document.getElementById('gear-bag').open") and pg.locator("#gear-bag-list .gear-card").count() == 3, "bag opens on the selected slot with worn + 2 items")
+        theme = js("""async () => {
+          const src = node => getComputedStyle(node, '::before').borderImageSource;
+          const base = document.querySelector('.gear-card.base .gico');
+          const rare = document.querySelector('.gear-card.g2 .gico');
+          const common = document.querySelector('.gear-card.g1 .gico');
+          const images = await Promise.all([1, 2, 3, 4].map(g => fetch(ART[`grade-g${g}-frame-slot`]).then(r => r.ok)));
+          return {base: src(base), rare: src(rare), common: src(common), images};
+        }""")
+        check(theme["base"] == "none" and theme["rare"] != "none" and theme["common"] != "none"
+              and theme["rare"] != theme["common"] and all(theme["images"]),
+              "graded bag icons use available theme frames and base gear keeps its appearance", theme)
         pg.locator("#gear-bag-list [data-equip]").first.click()
         r = js("({ item: __gs.state().gear.boots.item, bag: __gs.state().bag.map(it => it.grade) })")
         check(r["item"] == {"grade": 2, "ilv": 8} and r["bag"] == [1], "equip button wears the best item", r)
+        check(js("getComputedStyle(document.querySelector('.gslot[data-slot=boots]'), '::before').borderImageSource") == theme["rare"],
+              "equipping the item applies its grade frame in the forge")
         pg.locator("#gear-bag-list [data-lock]").first.click()
         check(pg.locator("#gear-bag-list [data-salvage]").first.is_disabled(), "a locked item cannot be salvaged")
         pg.locator("#gear-bag-list [data-lock]").first.click()
