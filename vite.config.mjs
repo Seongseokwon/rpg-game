@@ -42,7 +42,13 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [{
       name: 'goddess-game-shell',
-      generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: manifest }); },
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: manifest });
+        // Keep the prepared app icons in both builds for a future installation manifest.
+        for (const name of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) {
+          this.emitFile({ type: 'asset', fileName: `app/${name}`, source: readFileSync(new URL(`./art/app/${name}`, import.meta.url)) });
+        }
+      },
       configureServer(server) {
         server.middlewares.use('/version.json', (_req, res) => { res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); res.end(manifest); });
         server.middlewares.use(GAME_SCRIPT_DEV_URL, (_req, res) => { res.setHeader('Content-Type', 'text/javascript'); res.setHeader('Cache-Control', 'no-store'); res.end(gameSource()); });

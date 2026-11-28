@@ -1,4 +1,5 @@
-import json,os,time,base64
+import json,os,time,base64,struct
+from urllib.parse import urljoin
 from playwright.sync_api import sync_playwright
 from check_env import chrome_path
 from check_build import dist,serve
@@ -7,6 +8,23 @@ def b64(o):return base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstr
 uid='00000000-0000-0000-0000-000000000014';token=b64({'alg':'none'})+'.'+b64({'sub':uid,'exp':int(time.time())+3600,'session_id':'00000000-0000-0000-0000-000000000015'})+'.test'
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=chrome_path());page=b.new_page(viewport={'width':390,'height':844});errors=[];writes=[];page.on('pageerror',lambda x:errors.append(str(x)))
+ # Both builds must serve their browser icons and retain the prepared app icons.
+ for kind in ('device', 'cloud'):
+  icon_server = serve(dist(kind))
+  icon_url = f'http://127.0.0.1:{icon_server.server_port}/'
+  icon_page = b.new_page()
+  icon_page.goto(icon_url, wait_until='domcontentloaded')
+  links = icon_page.evaluate("""() => [...document.querySelectorAll('link[rel=icon], link[rel=apple-touch-icon]')].map(link => ({href: link.href, size: link.sizes.value}))""")
+  expected = {'16x16': 16, '32x32': 32, '180x180': 180}
+  assert {link['size'] for link in links} == set(expected), (kind, links)
+  files = [(link['href'], expected[link['size']]) for link in links]
+  files += [(urljoin(icon_url, 'app/' + name), size) for name, size in [('icon-192.png',192), ('icon-512.png',512), ('icon-maskable-512.png',512)]]
+  for path, size in files:
+   response = icon_page.request.get(path)
+   data = response.body()
+   assert response.ok and data[:8] == b'\x89PNG\r\n\x1a\n' and struct.unpack('>II', data[16:24]) == (size,size), (kind, path, response.status)
+  icon_page.close(); icon_server.shutdown()
+ print('PASS device and cloud app icons are served at the expected sizes')
  rank={'nick':None}
  def route(r):
   u=r.request.url
