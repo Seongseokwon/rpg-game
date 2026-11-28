@@ -106,7 +106,8 @@ function renderBattleStatus() {
 
   const challengeButton = document.getElementById('btn-boss-challenge');
   const challengeReady = !battle.dungeon && (S.pendingStage || S.farmBoss);
-  challengeButton.hidden = !challengeReady || S.tab !== 'battle';
+  // Phones hide the whole field on other tabs; wide screens keep it, so the button stays reachable there.
+  challengeButton.hidden = !challengeReady;
   const navStatus = document.getElementById('nav-battle-status');
   const navMessage = S.tab === 'battle' ? '' : boss ? '보스전 중' : challengeReady ? '도전 가능' : '';
   if (navStatus.textContent !== navMessage) navStatus.textContent = navMessage;
