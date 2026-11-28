@@ -15,6 +15,7 @@ const battle = {
   shake: 0,
   hitstop: 0,
   pendingAdvance: false,
+  defenseBuffUntil: 0,
 };
 
 const GROUND_TOP = 0.62;
@@ -68,9 +69,16 @@ function isFrontliner(id) {
   const h = HEROES[id];
   return !!h && (h.motion === 'melee' || h.role === '방어');
 }
-function resetPartyCombat() {
+function resetPartyCombat(keepRoroSkills = false) {
+  const roro = keepRoroSkills && battle.party.find(p => p.id === 'roro');
+  if (!keepRoroSkills) battle.defenseBuffUntil = 0;
   battle.party = [];
   syncPartyCombat();
+  if (roro) {
+    const next = battle.party.find(p => p.id === 'roro');
+    next.skillCd = roro.skillCd;
+    next.roroSkillCd = roro.roroSkillCd;
+  }
 }
 function syncPartyCombat(joinId) {
   const keep = new Map((battle.party||[]).map(p => [p.id, p]));
@@ -88,6 +96,7 @@ function syncPartyCombat(joinId) {
       ...slot, hp: st.hp, maxhp: st.hp,
       atkCd: 0.15+Math.random()*(atkPeriodOf(slot.id))*0.5,
       skillCd: 0.6 + Math.random()*0.8, down: 0, recoil: 0,
+      ...(slot.id === 'roro' ? { roroSkillCd: {} } : {}),
       bob: Math.random()*6, target: null, mot: null,
       joinT: joinId===slot.id ? 0.85 : 0,
     };
@@ -229,11 +238,15 @@ function heroOfSkill(sid) {
 function skillIdOf(hid) {
   return Object.keys(SKILL_HERO).find(k => SKILL_HERO[k]===hid) || hid+'-sig';
 }
-function skillDef(id) {
-  const d = baseSkillDef(id);
-  const lvMul = 1 + SKILL_LV_BONUS * ((S.skillLv[skillIdOf(id)] || 1) - 1);
-  for (const k of ['mul', 'heal', 'buff']) if (d[k]) d[k] *= lvMul;
-  if (S.branch==='light') d.cd *= 0.85;
+function skillDef(id, skillId = skillIdOf(id)) {
+  const d = id === 'roro'
+    ? { cd:HEROES.roro.cd, ...RORO_SKILLS[skillId], aoe:true, pick:'nearest' }
+    : baseSkillDef(id);
+  const lvMul = 1 + SKILL_LV_BONUS * ((S.skillLv[skillId] || 1) - 1);
+  if (id !== 'roro' || skillId === 'roro-sig') {
+    for (const k of ['mul', 'heal', 'buff']) if (d[k]) d[k] *= lvMul;
+  }
+  d.cd = skillCooldownOf(S, d.cd);
   return d;
 }
 function baseSkillDef(id) {
@@ -242,8 +255,6 @@ function baseSkillDef(id) {
   const mot = h.motion || motionRoleOf(id);
   const name = h.skill || '특기';
   const cd = h.cd || 6;
-  // #95: Roro's skill hits the nearest MAX_TARGETS enemies; HEROES.roro.cd (5s) leaves room for basic attacks.
-  if (id==='roro') return { name:'빛의 베기', cd, mul:1.9, aoe:true, hits:1, splash:0, typ:'slashwave', pick:'nearest' };
   if (id==='miri') return { name:'메테오', cd:6.5, mul:1.5+0.2*r, aoe:true, hits:1+r, splash:38+10*r, typ:'mbolt', effect:'meteor' };
   if (id==='tani') return { name:'불꽃 망치', cd:5.5, mul:2.3+0.25*r, aoe:r>=2, hits: r>=4?2:1, splash:0, wave:280+30*r, typ:'shock' };
   if (id==='haneul') return { name:'번개 창', cd:8.1, mul:2.8+0.25*r, aoe:true, hits:1+Math.floor((r+1)/2), splash:0, typ:'arrow', pick:'random' };
@@ -411,8 +422,8 @@ function elemColor(id) {
 }
 const MOT_ANT = 0.14, MOT_REL = 0.08, MOT_REC = 0.18;
 
-function startAttackMotion(p, kind) {
-  p.mot = { kind, role: motionRoleOf(p.id), t: 0, fired: false };
+function startAttackMotion(p, kind, skillId) {
+  p.mot = { kind, skillId, role: motionRoleOf(p.id), t: 0, fired: false };
 }
 function tickHeroMotion(p, dt) {
   if (p.joinT > 0) p.joinT = Math.max(0, p.joinT - dt);
@@ -420,7 +431,7 @@ function tickHeroMotion(p, dt) {
   p.mot.t += dt;
   if (!p.mot.fired && p.mot.t >= MOT_ANT) {
     p.mot.fired = true;
-    if (p.mot.kind==='skill') fireSkill(p);
+    if (p.mot.kind==='skill') fireSkill(p, p.mot.skillId);
     else fireBasic(p);
     spawnAttackTrail(p);
   }
@@ -641,18 +652,46 @@ function readyMobs() {
   return battle.mobs.filter(m => m.hp > 0 && m.x < 450);
 }
 
-function castSkill(hid) {
+function castSkill(hid, skillId = skillIdOf(hid)) {
   const caster = battle.party.find(p => p.id===hid && p.down<=0);
   if (!caster || caster.mot) return false;
+  if (hid === 'roro' && !roroSkillLearned(S, skillId)) return false;
   if (!pickTarget(caster)) return false;
-  if (skillDef(hid).heal && !healTarget()) return false;   // nobody hurt: hold the heal
-  startAttackMotion(caster, 'skill');
+  if (skillDef(hid, skillId).heal && !healTarget()) return false;   // nobody hurt: hold the heal
+  startAttackMotion(caster, 'skill', skillId);
   return true;
+}
+
+function tryPrimarySkill(p) {
+  if (p.skillCd > 0 || p.mot || (!S.auto && !p.queued)) return;
+  if (castSkill(p.id)) {
+    p.skillCd = skillDef(p.id).cd;
+    p.queued = false;
+  } else {
+    p.skillCd = 0.12;
+  }
+}
+
+function tickRoroSkills(p, dt) {
+  for (const id of RORO_EXTRA_SKILLS) {
+    if (!roroSkillLearned(S, id)) continue;
+    const remaining = Math.max(0, (p.roroSkillCd[id] || 0) - dt);
+    p.roroSkillCd[id] = remaining;
+    if (remaining === 0 && S.auto && castSkill('roro', id)) {
+      p.roroSkillCd[id] = skillDef('roro', id).cd;
+    }
+  }
+}
+
+function newRoroSkillsText(previous) {
+  const learned = RORO_EXTRA_SKILLS.filter(id => !roroSkillLearned(previous, id) && roroSkillLearned(S, id));
+  return learned.length ? '새 스킬 습득 · ' + learned.map(id => RORO_SKILLS[id].name).join(', ') : '';
 }
 // #95: who a skill hits. Single-target skills hit the main target; every multi-target skill stops at MAX_TARGETS.
 function skillTargets(caster, def, main) {
   if (!def.aoe) return [main];
   const inR = mobsInRange(caster);
+  if (def.pick === 'nearest') return nearestMobs(caster, inR, MAX_TARGETS);
   if (def.pick === 'random') return randomMobs(inR, MAX_TARGETS);      // archers: random, no repeats
   if (def.typ === 'mbolt') return mobsAround(main, inR, MAX_TARGETS, Math.max(70, def.splash || 0)); // mages: around the main target
   return nearestMobs(caster, inR, MAX_TARGETS);                        // Roro and warriors: the nearest
@@ -678,13 +717,22 @@ function fireSupport(caster, def) {
   battle.floats.push({ x: caster.x, y: caster.y-40, text: '공격력 +'+Math.round(def.buff*100)+'%', t: 0, vy: -28 });
   return true;
 }
-function fireSkill(caster) {
+function fireSkill(caster, skillId = skillIdOf(caster.id)) {
   const hid = caster.id;
-  const st = heroCombatStats(hid);
-  const def = skillDef(hid);
+  const def = skillDef(hid, skillId);
   if (def.heal || def.buff) return fireSupport(caster, def);
+  if (def.defBuff) {
+    sfx('skill');
+    battle.defenseBuffUntil = battle.time + def.sec;
+    battle.floats.push({ x:caster.x, y:caster.y-40, text:def.name, t:0, vy:-28 });
+    return true;
+  }
   const main = pickTarget(caster);
   if (!main) return false;
+  const st = heroCombatStats(hid);
+  if (hid === 'roro' && skillId !== 'roro-sig') {
+    battle.floats.push({ x:caster.x, y:caster.y-40, text:def.name, t:0, vy:-28 });
+  }
   sfx(def.effect === 'meteor' ? 'meteorCast' : 'skill');
   const shots = skillTargets(caster, def, main).map(m => {
     const crit = Math.random() < st.crit;
@@ -694,9 +742,10 @@ function fireSkill(caster) {
     launchMeteor(main, shots, def);
     return true;
   }
-  if (hid==='roro') {
-    launchWave('slashwave', caster, caster.y, 280, 0.7, shots);
-    addPart({ typ:'arc', x: caster.x+30, y: caster.y, t:0, life:0.35 });
+  if (hid==='roro' && def.typ==='slashwave') {
+    const ultimate = skillId === 'roro-ult';
+    launchWave('slashwave', caster, caster.y, ultimate ? 340 : 280, 0.7, shots);
+    addPart({ typ:'arc', x: caster.x+30, y: caster.y, t:0, life:ultimate ? 0.5 : 0.35 });
   } else if (hid==='tani' || def.typ==='shock') {
     const times = def.hits || 1;
     for (let i=0;i<times;i++) launchWave('shock', caster, caster.y, def.wave||300, 0.75+0.08*i, shots);
@@ -794,14 +843,14 @@ function stepClearReward() {
   missionAdd('step', 1);
   S.gold += STEP_GOLD_PER_STAGE * S.stage;
   S.stone += stepStoneOf(S.stage);
-  addExp(stepClearExp(S.stage));
+  return addExp(stepClearExp(S.stage), { announce:false });
 }
 let levelUpTimer;
-function addExp(n) {
+function addExp(n, { announce = true } = {}) {
   const previousLevel = S.level;
   S.exp += n;
   while (S.exp >= expToNext(S.level)) { S.exp -= expToNext(S.level); S.level++; }
-  if (S.level === previousLevel) return;
+  if (S.level === previousLevel) return '';
   const hero = battle.party.find(member => member.id === 'roro');
   if (hero) battle.floats.push({x: hero.x, y: hero.y - 85, text: `레벨 업! Lv.${S.level}`, t: 0, vy: -28});
   const avatar = document.getElementById('avatar-wrap');
@@ -811,6 +860,9 @@ function addExp(n) {
   clearTimeout(levelUpTimer);
   levelUpTimer = setTimeout(() => avatar.classList.remove('level-up'), 1600);
   sfx('levelUp');
+  const learned = newRoroSkillsText({ level:previousLevel, job:S.job, branch:S.branch });
+  if (learned && announce) toast(learned);
+  return learned;
 }
 
 function bossClearReward() {
@@ -837,7 +889,13 @@ function markHighest() {
 function advanceStep() {
   const previousStage = S.stage;
   const previousScroll = battle.bgx;
-  stepClearReward();
+  const learned = stepClearReward();
+  const isLastStageClear = S.step === 20 && S.stage >= STAGE_OPEN;
+  if (isLastStageClear) {
+    toast(learned ? '열린 스테이지를 모두 클리어했습니다! · ' + learned : '열린 스테이지를 모두 클리어했습니다!');
+  } else if (learned) {
+    toast(learned);
+  }
   const wasBoss = S.step===10 || S.step===20;
   if (wasBoss) { bossClearReward(); sfx('bossClear'); }
   if (S.step === 20) {
@@ -850,7 +908,6 @@ function advanceStep() {
       if (forestLocation(S.stage) !== location) battle.bgx = 0;
     } else {
       S.step = 19; S.wave = 1; S.pendingStage = true;
-      toast('열린 스테이지를 모두 클리어했습니다!');
     }
   } else if (S.step === 19) {
     S.pendingStage = true;
@@ -1034,18 +1091,15 @@ function updateBattle(dt) {
       p.target = pickTarget(p);
       p.atkCd -= dt;
       p.skillCd -= dt;
+      if (p.id === 'roro') {
+        tickRoroSkills(p, dt);
+        tryPrimarySkill(p);
+      }
       if (p.atkCd <= 0 && !p.mot) {
         if (p.target && basicAttack(p)) p.atkCd = atkPeriod(p);
         else p.atkCd = 0.12;
       }
-      if (p.skillCd <= 0 && !p.mot && (S.auto || p.queued)) {
-        if (castSkill(p.id)) {
-          p.skillCd = skillDef(p.id).cd;
-          p.queued = false;
-        } else {
-          p.skillCd = 0.12;
-        }
-      }
+      if (p.id !== 'roro') tryPrimarySkill(p);
     }
     // mob attacks only after they stop at the line
     const aliveP = battle.party.filter(p=>p.down<=0);
@@ -1060,10 +1114,13 @@ function updateBattle(dt) {
           m.mot.fired = true;
           const tgt = m.mot.tgt && m.mot.tgt.down<=0 ? m.mot.tgt : (aliveP[0]||null);
           if (tgt) {
-            tgt.hp -= m.mot.dmg;
+            const bonus = battle.time < battle.defenseBuffUntil ? RORO_SKILLS['job-guard'].defBuff : 0;
+            const defense = playerStats().def * (1 + bonus);
+            const dmg = Math.max(1, Math.floor(m.mot.rawD * (100 / (100 + defense))));
+            tgt.hp -= dmg;
             sfx('hurt');
             punchRecoil(tgt);
-            addFloat(tgt.x, tgt.y-30, m.mot.dmg, false);
+            addFloat(tgt.x, tgt.y-30, dmg, false);
             if (tgt.hp<=0) { tgt.hp=0; tgt.down=8; }
             battle.shake = Math.max(battle.shake, m.boss?0.18:0.08);
           }
@@ -1079,9 +1136,7 @@ function updateBattle(dt) {
         const tgt = pool[Math.floor(Math.random()*pool.length)];
         const kind = m.boss ? (isRegionBossStage(S.stage) && S.step===20 ? 'king' : (S.step===20 ? 'stage' : 'mini')) : 'normal';
         const rawD = m.atk != null ? m.atk : mobAtkValue(!!m.elite, !!m.boss, kind, S.stage, S.step);
-        const stt = playerStats();
-        const dmg = Math.max(1, Math.floor(rawD * (100/(100+stt.def))));
-        m.mot = { kind:'atk', t:0, fired:false, tgt, dmg };
+        m.mot = { kind:'atk', t:0, fired:false, tgt, rawD };
       }
     }
     if (battle.bossActive) {
@@ -1103,7 +1158,7 @@ function updateBattle(dt) {
         beginAdvance(0.7);
       } else {
         advanceStep();
-        resetPartyCombat();
+        resetPartyCombat(true);
       }
     }
   }

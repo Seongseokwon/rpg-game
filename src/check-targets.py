@@ -27,7 +27,7 @@ HARNESS = """([hid, kind, xs, ys, party, star]) => {
     _id: 900000 + i, dead: undefined, arrived: true, boss: false, mot: null }));
   battle.parts = [];
   const p = battle.party.find(q => q.id === hid);
-  if (kind === 'basic') fireBasic(p); else fireSkill(p);
+  if (kind === 'basic') fireBasic(p); else fireSkill(p, kind === 'skill' ? undefined : kind);
   const aimed = battle.parts.filter(pr => pr.typ === 'mbolt' || pr.typ === 'arrow');
   for (const pr of battle.parts) {
     if (pr.typ === 'slashwave' || pr.typ === 'shock') applyWaveHits(pr, pr.x - 40, pr.x + pr.vx * pr.life + 40);
@@ -80,6 +80,90 @@ def main() -> int:
         check(pg.evaluate("skillDef('roro').cd") == 5, "Roro's skill cooldown is 5 s", pg.evaluate("skillDef('roro').cd"))
         r = fire("roro", "skill", xs=[300, 330])
         check(r["hit"] == [0, 1], "Roro's skill hits both when only two are near", r["hit"])
+
+        for skill in ["job-light", "job-elem", "roro-ult"]:
+            r = fire("roro", skill, xs=[360, 330, 300, 380, 350])
+            check(r["hit"] == [1, 2, 4], f"{skill} hits the nearest 3 enemies", r["hit"])
+
+        unlocks = pg.evaluate("""() => {
+          const learned = id => skillList().find(s => s.id === id).learned;
+          const toastText = () => document.getElementById('toast').textContent;
+          const previous = { level:S.level, exp:S.exp, job:S.job, branch:S.branch, gold:S.gold, pendingOffline:S.pendingOffline, lastSeen:S.lastSeen };
+          Object.assign(S, {level:19, exp:0, job:2, branch:'elem'});
+          const before20 = learned('job-elem');
+          addExp(expToNext(19));
+          const at20 = learned('job-elem') && !learned('job-light') && toastText().includes('원소 연쇄');
+          Object.assign(S, {job:1, branch:null, gold:8000});
+          const beforeJob = learned('job-guard');
+          doJob(2, 'guard');
+          const afterJob = learned('job-guard') && !learned('job-elem') && toastText().includes('샘의 가호');
+          Object.assign(S, {level:39, exp:0, job:0, branch:null});
+          const before40 = learned('roro-ult');
+          S.pendingOffline = {gold:0, stone:0, star:0, exp:expToNext(39)};
+          claimOffline();
+          const at40 = learned('roro-ult') && toastText().includes('여신의 일격');
+          const upgradeable = skillList().filter(s => s.kind !== 'party' && s.upgradable).map(s => s.id);
+          Object.assign(S, previous);
+          save();
+          return {before20, at20, beforeJob, afterJob, before40, at40, upgradeable};
+        }""")
+        check(unlocks == {"before20": False, "at20": True, "beforeJob": False, "afterJob": True,
+                          "before40": False, "at40": True, "upgradeable": ["roro-sig"]},
+              "Roro's level and job unlocks, toast, and upgrade eligibility", unlocks)
+
+        cadence = pg.evaluate("""() => {
+          const previous = { level:S.level, job:S.job, branch:S.branch, auto:S.auto, party:S.party };
+          Object.assign(S, { level:40, job:2, branch:'guard', auto:false, party:['roro', 'toto'] });
+          resetPartyCombat();
+          const [roro, ally] = battle.party;
+          for (const p of battle.party) { p.atkCd = 99; p.skillCd = 2; }
+          battle.phase = 'fight'; battle.bossActive = false; battle.hitstop = 0;
+          battle.parts = [];
+          const mob = makeMob({ hp:1e9, maxhp:1e9, homeX:330, y:groundY(0.58), atkCd:99, boss:false });
+          mob.x = 330; mob.arrived = true; battle.mobs = [mob];
+
+          updateBattle(0.01);
+          const manual = !roro.mot;
+          S.auto = true;
+          updateBattle(0.01);
+          const guardCast = roro.mot?.skillId === 'job-guard' && roro.roroSkillCd['job-guard'] === 9;
+          updateBattle(MOT_ANT + 0.01);
+          const duration = battle.defenseBuffUntil - battle.time;
+
+          const incoming = () => {
+            const hp = ally.hp;
+            mob.mot = {t:0.22, fired:false, tgt:ally, rawD:500};
+            battle.hitstop = 0;
+            updateBattle(0.001);
+            return hp - ally.hp;
+          };
+          const protectedHit = incoming();
+          battle.time = battle.defenseBuffUntil;
+          const plainHit = incoming();
+          mob.mot = null;
+          const def = playerStats().def;
+          const expected = [Math.floor(500 * 100 / (100 + def * 1.2)), Math.floor(500 * 100 / (100 + def))];
+
+          updateBattle(MOT_REL + MOT_REC + 0.01);
+          const ultCast = roro.mot?.skillId === 'roro-ult' && roro.roroSkillCd['roro-ult'] === 14;
+          const guardRemaining = roro.roroSkillCd['job-guard'];
+          const signatureIndependent = roro.skillCd > 0 && roro.skillCd < 2;
+          resetPartyCombat(true);
+          const next = battle.party[0];
+          const carriesAcrossSteps = next.roroSkillCd['job-guard'] === guardRemaining
+            && next.roroSkillCd['roro-ult'] === 14 && next.skillCd === roro.skillCd;
+          Object.assign(S, previous);
+          resetPartyCombat();
+          beginAdvance(0.25);
+          return {manual, guardCast, duration, expected, protectedHit, plainHit, ultCast,
+            guardRemaining, signatureIndependent, carriesAcrossSteps};
+        }""")
+        check(cadence["manual"] and cadence["guardCast"] and cadence["ultCast"] and
+              0 < cadence["guardRemaining"] < 9 and cadence["signatureIndependent"] and cadence["carriesAcrossSteps"],
+              "Roro auto casts on independent timers that survive a step transition", cadence)
+        check(abs(cadence["duration"] - 5) < 1e-9 and
+              [cadence["protectedHit"], cadence["plainHit"]] == cadence["expected"],
+              "Fountain's Blessing raises allied defense by 20% for 5 seconds", cadence)
 
         # Archers: basic targets 1 / 2 / 3 by star, picked at random without repeats.
         for star, want in [(1, 1), (4, 1), (5, 2), (7, 2), (8, 3), (10, 3)]:
