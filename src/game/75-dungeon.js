@@ -5,13 +5,22 @@ const DUNGEONS = [
   { id:'shard', name:'동료 조각 던전', desc:'동료 조각을 얻습니다. 아직 없는 동료의 조각은 모아 두었다가 합류할 때 들어갑니다.' },
 ];
 let dungeonOpen = false;
-const dungeonSel = { gold:'easy', stone:'easy', shard:'easy' };
+const dungeonSel = { gold:0, stone:0, shard:'easy' };   // 0: the next level to clear (dungeonPick)
+// Gold and stone dungeons use levels 1-100 (DUNGEON_LEVEL_MAX); the shard dungeon keeps DUNGEON_DIFFS.
+const LEVEL_KINDS = ['gold', 'stone'];
+// Saves from before the levels: an old tier clear counts as the level whose boss is that tier's boss stage.
+const LEGACY_LEVEL = { easy:8, normal:25, hard:42, master:75 };
 function ensureDungeon() {
   const today = seoulDay();
   if (!S.dungeon || typeof S.dungeon !== 'object') S.dungeon = {};
   const d = S.dungeon;
   if (!d.cleared || typeof d.cleared !== 'object') d.cleared = {};
   for (const x of DUNGEONS) if (!Array.isArray(d.cleared[x.id])) d.cleared[x.id] = [];
+  if (!d.best || typeof d.best !== 'object') d.best = {};
+  for (const k of LEVEL_KINDS) {
+    const b = d.best[k];
+    if (!Number.isInteger(b) || b < 0 || b > DUNGEON_LEVEL_MAX) d.best[k] = Math.max(0, ...d.cleared[k].map(id => LEGACY_LEVEL[id] || 0));
+  }
   // Refill only when real today passes the stored key (a rolled-back clock never refills).
   if (!d.dayKey || today > d.dayKey || !d.tickets) {
     d.dayKey = today;
@@ -21,7 +30,22 @@ function ensureDungeon() {
   return d;
 }
 function diffDef(id) { return DUNGEON_DIFFS.find(x => x.id === id); }
-function diffUnlocked(diff) { return !diff.need || !!(S.clearedStage && S.clearedStage[diff.need]); }
+// One difficulty of a dungeon: a level (gold, stone) or a tier (shard). id is the level number or tier id.
+function dungeonDef(kind, id) {
+  if (!LEVEL_KINDS.includes(kind)) return diffDef(id);
+  const n = Number(id);
+  if (!Number.isInteger(n) || n < 1 || n > DUNGEON_LEVEL_MAX) return null;
+  return { id: n, name: n + '단계', ref: dungeonLevelStage(n), time: dungeonLevelTime(n) };
+}
+function dungeonBest(kind) { return ensureDungeon().best[kind]; }
+function dungeonPick(kind) { return dungeonSel[kind] || Math.min(DUNGEON_LEVEL_MAX, dungeonBest(kind) + 1); }
+function diffUnlocked(diff, kind) {
+  if (LEVEL_KINDS.includes(kind)) return diff.id <= dungeonBest(kind) + 1;
+  return !diff.need || !!(S.clearedStage && S.clearedStage[diff.need]);
+}
+function diffCleared(kind, diff) {
+  return LEVEL_KINDS.includes(kind) ? diff.id <= dungeonBest(kind) : ensureDungeon().cleared[kind].includes(diff.id);
+}
 function dungeonBossHp(diff) { return mobHp('kingslime', false, 'stage', diff.ref, 20); }
 // Same attack rule as campaign stage bosses so difficulty matches the campaign (see PR note).
 function dungeonBossAtk(diff) { return mobAtkValue(false, true, 'stage', diff.ref, 20); }
@@ -30,8 +54,8 @@ function addShards(id, n) {
   else S.shardBank[id] = (S.shardBank[id]||0) + n;   // not joined yet: kept until the companion joins
 }
 function rollDungeonReward(kind, diff) {
-  if (kind === 'gold') return { gold: diff.gold };
-  if (kind === 'stone') return { stone: diff.stone };
+  if (kind === 'gold') return { gold: dungeonLevelReward('gold', diff.id) };
+  if (kind === 'stone') return { stone: dungeonLevelReward('stone', diff.id) };
   const shards = [];
   for (const [rare, n] of diff.shard) shards.push({ id: pickFromGrade(rare).id, n, rare });
   return { shards };
@@ -47,25 +71,25 @@ function dungeonRewardText(r) {
   return r.shards.map(s => uiIcon('shard-g' + s.rare) + HEROES[s.id].name + '(' + RARE_KR[s.rare] + ') 조각 ' + s.n + '개').join(', ');
 }
 function diffRewardLabel(kind, diff) {
-  if (kind === 'gold') return '골드 ' + fmt(diff.gold);
-  if (kind === 'stone') return '샘빛돌 ' + fmt(diff.stone);
+  if (kind === 'gold') return '골드 ' + fmt(dungeonLevelReward('gold', diff.id));
+  if (kind === 'stone') return '샘빛돌 ' + fmt(dungeonLevelReward('stone', diff.id));
   return diff.shard.map(([r, n]) => uiIcon('shard-g' + r) + RARE_KR[r] + ' 조각 ' + n).join(', ');
 }
 function canEnterDungeon(kind, diffId, sweep) {
-  const d = ensureDungeon(), diff = diffDef(diffId);
+  const d = ensureDungeon(), diff = dungeonDef(kind, diffId);
   if (battle.dungeon) return '던전 전투 중입니다';
-  if (!diff || !diffUnlocked(diff)) return '아직 잠긴 난이도입니다';
+  if (!diff || !diffUnlocked(diff, kind)) return '아직 잠긴 난이도입니다';
   if ((d.tickets[kind]||0) <= 0) return '오늘 입장권을 모두 썼습니다';
-  if (sweep && !d.cleared[kind].includes(diffId)) return '한 번 클리어한 난이도만 소탕할 수 있습니다';
+  if (sweep && !diffCleared(kind, diff)) return '한 번 클리어한 난이도만 소탕할 수 있습니다';
   return '';
 }
 function startDungeon(kind, diffId) {
   const why = canEnterDungeon(kind, diffId, false);
   if (why) { toast(why); return false; }
-  const diff = diffDef(diffId);
+  const diff = dungeonDef(kind, diffId);
   S.dungeon.tickets[kind]--;              // spent at start; defeat or giving up does not refund
   save();
-  battle.dungeon = { kind, diff: diffId, time: diff.time };
+  battle.dungeon = { kind, diff: diff.id, time: diff.time };
   clearMineStory();
   if (dungeonOpen) closeDungeon(true);
   resetPartyCombat();
@@ -75,7 +99,7 @@ function startDungeon(kind, diffId) {
   return true;
 }
 function spawnDungeonBoss() {
-  const dg = battle.dungeon, diff = diffDef(dg.diff), def = DUNGEONS.find(x => x.id === dg.kind);
+  const dg = battle.dungeon, diff = dungeonDef(dg.kind, dg.diff), def = DUNGEONS.find(x => x.id === dg.kind);
   const hp = dungeonBossHp(diff);
   battle.mobs = [makeMob({ type:'kingslime', elite:false, boss:true, name: def.name + ' ' + diff.name,
     hp, maxhp: hp, atk: dungeonBossAtk(diff), homeX: 338, y: groundY(0.58), scale: depthScale(0.58), groundT: 0.58, atkCd: 1.2, speed: 110 })];
@@ -93,10 +117,13 @@ function finishDungeon(won) {
   sfx(won ? 'bossClear' : 'bossFail');
   let msg;
   if (won) {
-    const diff = diffDef(dg.diff), r = rollDungeonReward(dg.kind, diff);
+    const diff = dungeonDef(dg.kind, dg.diff), r = rollDungeonReward(dg.kind, diff);
     grantDungeonReward(r);
-    if (!S.dungeon.cleared[dg.kind].includes(dg.diff)) S.dungeon.cleared[dg.kind].push(dg.diff);
-    msg = { title:'던전 클리어', body:'<p>' + DUNGEONS.find(x => x.id === dg.kind).name + ' ' + diff.name + '을 클리어했습니다.</p><p><b>' + dungeonRewardText(r) + '</b></p><p>이제 이 난이도는 소탕할 수 있습니다.</p>' };
+    const level = LEVEL_KINDS.includes(dg.kind), first = !diffCleared(dg.kind, diff);
+    if (level) { if (first) S.dungeon.best[dg.kind] = diff.id; dungeonSel[dg.kind] = 0; }
+    else if (first) S.dungeon.cleared[dg.kind].push(dg.diff);
+    const next = level && first && diff.id < DUNGEON_LEVEL_MAX ? ' 다음 ' + (diff.id + 1) + '단계가 열렸습니다.' : '';
+    msg = { title:'던전 클리어', body:'<p>' + DUNGEONS.find(x => x.id === dg.kind).name + ' ' + josa(diff.name, '을', '를') + ' 클리어했습니다.</p><p><b>' + dungeonRewardText(r) + '</b></p><p>이제 이 ' + (level ? '단계' : '난이도') + '는 소탕할 수 있습니다.' + next + '</p>' };
   } else {
     msg = { title:'던전 실패', body:'<p>' + (dg.gaveUp ? '도전을 포기했습니다.' : '제한 시간 안에 보스를 쓰러뜨리지 못했습니다.') + ' 입장권은 돌아오지 않습니다.</p>' };
   }
@@ -123,7 +150,7 @@ function sweepDungeon(kind, diffId) {
   const why = canEnterDungeon(kind, diffId, true);
   if (why) { toast(why); return null; }
   S.dungeon.tickets[kind]--;
-  const r = rollDungeonReward(kind, diffDef(diffId));
+  const r = rollDungeonReward(kind, dungeonDef(kind, diffId));
   grantDungeonReward(r);
   sfx('reward');
   save();
@@ -141,13 +168,21 @@ function dungeonHtml() {
   const d = ensureDungeon();
   const busy = !!battle.dungeon;
   return (busy ? '<p class="dg-busy">던전 전투가 진행 중입니다. 끝난 뒤에 다시 도전할 수 있습니다.</p>' : '') + DUNGEONS.map(x => {
-    const sel = diffDef(dungeonSel[x.id]);
-    const diffs = DUNGEON_DIFFS.map(df => {
-      const open = diffUnlocked(df), on = df.id === sel.id;
-      return `<button type="button" class="dg-diff${on ? ' on' : ''}" data-kind="${x.id}" data-diff="${df.id}" ${open ? '' : 'disabled'} aria-pressed="${on}">${df.name}${open ? (d.cleared[x.id].includes(df.id) ? '<small>클리어</small>' : '') : '<small>스테이지 ' + df.need + ' 클리어</small>'}</button>`;
-    }).join('');
-    const t = d.tickets[x.id], cleared = d.cleared[x.id].includes(sel.id);
-    const canGo = !busy && t > 0 && diffUnlocked(sel);
+    const level = LEVEL_KINDS.includes(x.id);
+    const sel = level ? dungeonDef(x.id, dungeonPick(x.id)) : diffDef(dungeonSel[x.id]);
+    const best = level ? d.best[x.id] : 0, top = Math.min(DUNGEON_LEVEL_MAX, best + 1);
+    const diffs = level
+      ? `<div class="dg-level" data-kind="${x.id}">
+        ${[-10, -1].map(k => `<button type="button" class="dg-step" data-step="${k}" ${sel.id + k >= 1 ? '' : 'disabled'} aria-label="${-k}단계 아래">${k === -1 ? '◀' : '−10'}</button>`).join('')}
+        <span class="dg-lv"><b>${sel.name}</b><small>${best ? '최고 ' + best + '단계 클리어' : '첫 도전'}</small></span>
+        ${[1, 10].map(k => `<button type="button" class="dg-step" data-step="${k}" ${sel.id < top ? '' : 'disabled'} aria-label="${k}단계 위">${k === 1 ? '▶' : '+10'}</button>`).join('')}
+      </div>`
+      : DUNGEON_DIFFS.map(df => {
+        const open = diffUnlocked(df, x.id), on = df.id === sel.id;
+        return `<button type="button" class="dg-diff${on ? ' on' : ''}" data-kind="${x.id}" data-diff="${df.id}" ${open ? '' : 'disabled'} aria-pressed="${on}">${df.name}${open ? (d.cleared[x.id].includes(df.id) ? '<small>클리어</small>' : '') : '<small>스테이지 ' + df.need + ' 클리어</small>'}</button>`;
+      }).join('');
+    const t = d.tickets[x.id], cleared = diffCleared(x.id, sel);
+    const canGo = !busy && t > 0 && diffUnlocked(sel, x.id);
     return `<section class="dg-card" data-card="${x.id}">
       <div class="dg-head"><h3>${x.name}</h3><span class="dg-ticket">${uiIcon('ticket-' + x.id, '', 'ticket-icon')}입장권 ${t}/${DUNGEON_TICKETS}</span></div>
       <p class="dg-desc">${x.desc}</p>
@@ -166,8 +201,14 @@ function renderDungeon() {
   const body = document.getElementById('dungeon-body');
   if (!updatePaneMarkup(body, dungeonHtml())) return;
   body.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => { dungeonSel[b.dataset.kind] = b.dataset.diff; renderDungeon(); });
-  body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => startDungeon(b.dataset.go, dungeonSel[b.dataset.go]));
-  body.querySelectorAll('[data-sweep]').forEach(b => b.onclick = () => sweepDungeon(b.dataset.sweep, dungeonSel[b.dataset.sweep]));
+  body.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
+    const kind = b.closest('[data-kind]').dataset.kind, top = Math.min(DUNGEON_LEVEL_MAX, dungeonBest(kind) + 1);
+    dungeonSel[kind] = Math.max(1, Math.min(top, dungeonPick(kind) + Number(b.dataset.step)));
+    renderDungeon();
+  });
+  const pick = kind => LEVEL_KINDS.includes(kind) ? dungeonPick(kind) : dungeonSel[kind];
+  body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => startDungeon(b.dataset.go, pick(b.dataset.go)));
+  body.querySelectorAll('[data-sweep]').forEach(b => b.onclick = () => sweepDungeon(b.dataset.sweep, pick(b.dataset.sweep)));
 }
 function openDungeon() {
   if (!tabOpen('dungeon')) { toast('일일 던전은 ' + UNLOCKS.dungeon.when + ' 열립니다'); return; }

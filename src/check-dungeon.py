@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Acceptance checks for daily boss dungeons (issue #16) on the device Vite build:
-tickets and Seoul-midnight refill, unlocks, boss HP formula, win/timeout/give-up, sweep,
+tickets and Seoul-midnight refill, gold/stone levels 1-100 and shard tiers, old-save level migration, boss HP formula, win/timeout/give-up, sweep,
 shard rewards (no Roro, unowned banked, ~10% legend), campaign state untouched, campaign boss still works.
 """
 from __future__ import annotations
@@ -61,15 +61,21 @@ def main() -> int:
         r = js("({ open: !document.getElementById('dungeon-overlay').hidden, cards: document.querySelectorAll('.dg-card').length, tickets: [...document.querySelectorAll('.dg-ticket')].map(e=>e.textContent) })")
         check(r == {"open": True, "cards": 3, "tickets": ["입장권 2/2"] * 3}, "dungeon screen: 3 cards with 2 tickets each", r)
 
-        # unlocks
-        r = js("[...document.querySelectorAll('.dg-card[data-card=gold] .dg-diff')].map(b => [b.textContent, b.disabled])")
-        check([d for _, d in r] == [False, True, True, True] and "스테이지 10 클리어" in r[1][0] and "스테이지 40 클리어" in r[3][0], "only 초급 open at start; locks show conditions", r)
+        # gold/stone: levels; only level 1 open at start
+        r = js("(() => { const c = document.querySelector('.dg-card[data-card=gold]'); return { lv: c.querySelector('.dg-lv').textContent, steps: [...c.querySelectorAll('.dg-step')].map(b => b.disabled), tiers: c.querySelectorAll('.dg-diff').length }; })()")
+        check(r == {"lv": "1단계첫 도전", "steps": [True, True, True, True], "tiers": 0}, "gold dungeon starts at level 1 with no other level open", r)
+        check(js("canEnterDungeon('gold',2,false)") == "아직 잠긴 난이도입니다" and js("canEnterDungeon('gold',101,false)") == "아직 잠긴 난이도입니다", "an unopened level cannot be entered")
+        r = js("[1, 8, 25, 100].map(n => { const d = dungeonDef('gold', n); return [d.ref, d.time, dungeonLevelReward('gold', n), dungeonLevelReward('stone', n)]; })")
+        check(r == [[1, 45, 8000, 40], [5, 45, 13100, 54], [15, 45, 25500, 88], [60, 60, 80000, 240]], "level n fights the stage 0.6n boss; rewards rise from 8,000 to 80,000 gold", r)
+        # shard: tiers by campaign stage, as before
+        r = js("[...document.querySelectorAll('.dg-card[data-card=shard] .dg-diff')].map(b => [b.textContent, b.disabled])")
+        check([d for _, d in r] == [False, True, True, True] and "스테이지 10 클리어" in r[1][0] and "스테이지 40 클리어" in r[3][0], "shard: only 초급 open at start; locks show conditions", r)
         js("__gs.state().clearedStage = {10:true}; renderDungeon()")
-        r1 = js("[...document.querySelectorAll('.dg-card[data-card=gold] .dg-diff')].map(b => b.disabled)")
+        r1 = js("[...document.querySelectorAll('.dg-card[data-card=shard] .dg-diff')].map(b => b.disabled)")
         js("__gs.state().clearedStage = {10:true, 20:true}; renderDungeon()")
-        r2 = js("[...document.querySelectorAll('.dg-card[data-card=gold] .dg-diff')].map(b => b.disabled)")
-        check(r1 == [False, False, True, True] and r2 == [False, False, False, True], "중급 after stage 10, 고급 after 20, 최상급 stays locked", (r1, r2))
-        check(js("canEnterDungeon('gold','master',false)") == "아직 잠긴 난이도입니다", "locked difficulty cannot be entered")
+        r2 = js("[...document.querySelectorAll('.dg-card[data-card=shard] .dg-diff')].map(b => b.disabled)")
+        check(r1 == [False, False, True, True] and r2 == [False, False, False, True], "shard 중급 after stage 10, 고급 after 20, 최상급 stays locked", (r1, r2))
+        check(js("canEnterDungeon('shard','master',false)") == "아직 잠긴 난이도입니다", "locked tier cannot be entered")
 
         # win easy gold
         w0 = js(W)
@@ -77,9 +83,9 @@ def main() -> int:
         check(js("S.dungeon.tickets.gold") == 1 and js("document.getElementById('dungeon-overlay').hidden && S.tab === 'battle'")
               and pg.locator("#field-wrap").is_visible(), "challenge spends a ticket and switches to the field")
         wait_boss()
-        r = js("(() => { const b = battle.mobs.find(m => m.boss); return { hp: b.maxhp, expect: mobHp('kingslime', false, 'stage', 5, 20), timer: battle.bossTimer, camp: [S.stage, S.step, S.wave, S.farmBoss, S.pendingStage] }; })()")
-        check(r["hp"] == r["expect"] and r["timer"] == 45 and r["camp"] == camp0, "easy boss HP = mobHp('kingslime',false,'stage',5,20), 45 s, campaign untouched", r)
-        check(js("canEnterDungeon('stone','easy',false)") == "던전 전투 중입니다", "cannot start another dungeon during a dungeon fight")
+        r = js("(() => { const b = battle.mobs.find(m => m.boss); return { hp: b.maxhp, expect: mobHp('kingslime', false, 'stage', 1, 20), timer: battle.bossTimer, camp: [S.stage, S.step, S.wave, S.farmBoss, S.pendingStage] }; })()")
+        check(r["hp"] == r["expect"] and r["timer"] == 45 and r["camp"] == camp0, "level 1 boss HP = mobHp('kingslime',false,'stage',1,20), 45 s, campaign untouched", r)
+        check(js("canEnterDungeon('stone',1,false)") == "던전 전투 중입니다", "cannot start another dungeon during a dungeon fight")
         js("__gs.openDungeon()")
         r = js("({ busy: !!document.querySelector('.dg-busy'), go: [...document.querySelectorAll('.dg-go')].every(b => b.disabled) })")
         check(r == {"busy": True, "go": True}, "dungeon screen shows busy state and disables 도전 mid-fight", r)
@@ -89,27 +95,33 @@ def main() -> int:
         js("__gs.state().farmBoss=false")
         js("__gs.winDungeon()")
         wait_done()
-        r = js("({ gold: __gs.state().gold, cleared: S.dungeon.cleared.gold, res: document.getElementById('dungeon-result').open, camp: [S.stage, S.step, S.wave, S.farmBoss, S.pendingStage] })")
-        check(r["gold"] - w0["gold"] == 8000 and r["cleared"] == ["easy"] and r["res"] and r["camp"] == camp0, "win pays gold 8,000, records clear, campaign restored", r)
+        r = js("({ gold: __gs.state().gold, best: S.dungeon.best.gold, res: document.getElementById('dungeon-result').open, body: document.getElementById('dungeon-result-body').textContent, camp: [S.stage, S.step, S.wave, S.farmBoss, S.pendingStage] })")
+        check(r["gold"] - w0["gold"] == 8000 and r["best"] == 1 and r["res"] and "다음 2단계가 열렸습니다" in r["body"] and r["camp"] == camp0, "win pays gold 8,000, opens level 2, campaign restored", r)
         js("document.getElementById('dungeon-result').close()")
+        js("__gs.openDungeon()")
+        r = js("(() => { const c = document.querySelector('.dg-card[data-card=gold]'); return { lv: c.querySelector('.dg-lv').textContent, steps: [...c.querySelectorAll('.dg-step')].map(b => b.disabled) }; })()")
+        pg.click(".dg-card[data-card=gold] .dg-step[data-step='-1']")
+        lv1 = js("document.querySelector('.dg-card[data-card=gold] .dg-lv b').textContent")
+        check(r == {"lv": "2단계최고 1단계 클리어", "steps": [True, False, True, True]} and lv1 == "1단계", "after the clear the card picks level 2 and can step back to 1", (r, lv1))
+        js("__gs.closeDungeon(true)")
 
         # timeout: no reward, ticket kept spent
         w0 = js(W)
-        js("startDungeon('stone','easy')")
+        js("startDungeon('stone',1)")
         wait_boss()
         js("battle.bossTicking = true; battle.bossTimer = 0.01; battle.mobs.forEach(m => m.arrived = true)")
         wait_done()
-        r = js("({ stone: __gs.state().stone, t: S.dungeon.tickets.stone, cleared: S.dungeon.cleared.stone, title: document.getElementById('dungeon-result-title').textContent })")
-        check(r["stone"] == w0["stone"] and r["t"] == 1 and r["cleared"] == [] and r["title"] == "던전 실패", "time out: defeat, no reward, ticket not refunded", r)
+        r = js("({ stone: __gs.state().stone, t: S.dungeon.tickets.stone, best: S.dungeon.best.stone, title: document.getElementById('dungeon-result-title').textContent })")
+        check(r["stone"] == w0["stone"] and r["t"] == 1 and r["best"] == 0 and r["title"] == "던전 실패", "time out: defeat, no reward, ticket not refunded", r)
         js("document.getElementById('dungeon-result').close()")
 
         # sweep
-        check(js("sweepDungeon('stone','easy')") is None, "uncleared difficulty cannot be swept")
+        check(js("sweepDungeon('stone',1)") is None, "uncleared level cannot be swept")
         w0 = js(W)
-        r = js("sweepDungeon('gold','easy')")
+        r = js("sweepDungeon('gold',1)")
         check(r == {"gold": 8000} and js(W)["gold"] - w0["gold"] == 8000 and js("S.dungeon.tickets.gold") == 0, "sweep pays the same reward and uses a ticket", r)
         js("document.getElementById('dungeon-result').close()")
-        check(js("sweepDungeon('gold','easy')") is None and js("canEnterDungeon('gold','easy',false)") == "오늘 입장권을 모두 썼습니다", "no tickets: sweep and challenge blocked")
+        check(js("sweepDungeon('gold',1)") is None and js("canEnterDungeon('gold',1,false)") == "오늘 입장권을 모두 썼습니다", "no tickets: sweep and challenge blocked")
 
         # give up asks twice
         js("startDungeon('shard','easy')")
@@ -136,11 +148,17 @@ def main() -> int:
 
         # Seoul-midnight refill and rollback
         pg.clock.set_fixed_time(seoul("2026-11-24", "00:00"))
-        r = js("(() => { ensureDungeon(); return { t: S.dungeon.tickets, cleared: S.dungeon.cleared.gold }; })()")
-        check(r == {"t": {"gold": 2, "stone": 2, "shard": 2}, "cleared": ["easy"]}, "Seoul midnight refills 2 tickets each, clears kept", r)
+        r = js("(() => { ensureDungeon(); return { t: S.dungeon.tickets, best: S.dungeon.best.gold }; })()")
+        check(r == {"t": {"gold": 2, "stone": 2, "shard": 2}, "best": 1}, "Seoul midnight refills 2 tickets each, clears kept", r)
         js("S.dungeon.tickets.gold = 0")
         pg.clock.set_fixed_time(seoul("2026-11-23", "20:00"))
         check(js("(() => { ensureDungeon(); return S.dungeon.tickets.gold; })()") == 0, "rolled-back clock does not refill tickets")
+
+        # saves from before the levels: old tier clears become levels, the old list stays
+        r = js("""(() => { const keep = S.dungeon; S.dungeon = { dayKey: keep.dayKey, tickets: keep.tickets, cleared: { gold:['easy','master'], stone:['normal'], shard:['hard'] } };
+          ensureDungeon(); const out = { best: S.dungeon.best, cleared: S.dungeon.cleared }; S.dungeon = keep; return out; })()""")
+        check(r == {"best": {"gold": 75, "stone": 25}, "cleared": {"gold": ["easy", "master"], "stone": ["normal"], "shard": ["hard"]}},
+              "old save: 초급/중급/고급/최상급 clears map to levels 8/25/42/75 (same boss stage), old lists kept", r)
 
         # campaign boss challenge still works
         pg.clock.set_fixed_time(seoul("2026-11-24", "09:00"))

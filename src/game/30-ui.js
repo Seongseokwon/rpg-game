@@ -148,7 +148,7 @@ function renderBattleStatus() {
     mode = 'boss';
     status = '일일 던전';
     goal = boss ? boss.name : '던전 입장 중';
-    detail = '제한 ' + diffDef(battle.dungeon.diff).time + '초 안에 보스를 쓰러뜨리세요. 캠페인 진행은 그대로입니다.';
+    detail = '제한 ' + battle.dungeon.time + '초 안에 보스를 쓰러뜨리세요. 캠페인 진행은 그대로입니다.';
   } else if (boss) {
     mode = 'boss';
     status = battle.bossTicking ? '보스전' : '보스 접근 중';

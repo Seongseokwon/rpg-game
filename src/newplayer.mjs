@@ -9,7 +9,7 @@
 //   STAGE_FIRST_CLEAR_BONUS. Kills per step use the average wave size (balance.mjs waveSize), boss waves 1.
 // - Day one, as a new player plays it: every welcome mail (MAIL_SEED) claimed before the first step, attendance
 //   day 1, the daily free summon, each daily mission paid when its counter reaches the goal plus the point chests,
-//   and both daily dungeons (easy, 2 tickets each) once the dungeon opens at stage 5. The whole run fits in day one.
+//   and both daily dungeons (each: its 2 tickets clear levels 1 and 2) once the dungeon opens at stage 5. The whole run fits in day one.
 // - Spending, after every step: repeatedly buy the affordable action with the most combat power per gold, among
 //   the next level of each gear slot (paid at the expected cost of one level: cost per try / success chance) and
 //   the next level of each training. Stone only gates enhancing. Gear drops are left out.
@@ -150,8 +150,7 @@ export function simulateNewPlayer({ until = 10, mail = R.MAIL_SEED, dayOne = tru
   let dungeonDone = false;
   for (let stage = 1; stage < until; stage++) {
     if (dayOne && stage >= DUNGEON_OPEN_STAGE && !dungeonDone) {
-      const easy = R.DUNGEON_DIFFS[0];
-      add({ gold: easy.gold * R.DUNGEON_TICKETS, stone: easy.stone * R.DUNGEON_TICKETS });
+      for (let n = 1; n <= R.DUNGEON_TICKETS; n++) add({ gold: R.dungeonLevelReward('gold', n), stone: R.dungeonLevelReward('stone', n) });
       dungeonDone = true; spend();
     }
     log.arrivals.push({ stage, power: R.powerV1(s), level: s.level, weapon: s.gear.weapon.lv, atkTrain: s.train.atk, party: s.party.length });

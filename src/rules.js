@@ -590,12 +590,25 @@ const ATTEND_MONTH = [
 ];
 // Daily boss dungeons (#16). Tickets refill at 00:00 Asia/Seoul.
 const DUNGEON_TICKETS = 2;
+// The shard dungeon keeps four tiers: unlocked by campaign stage `need`, boss of stage `ref`.
 const DUNGEON_DIFFS = [
-  { id:'easy',   name:'초급',   need:0,  ref:5,  time:45, gold:8000,  stone:40,  shard:[[1,2]] },
-  { id:'normal', name:'중급',   need:10, ref:15, time:45, gold:20000, stone:80,  shard:[[2,2]] },
-  { id:'hard',   name:'고급',   need:20, ref:25, time:50, gold:40000, stone:140, shard:[[3,1]] },
-  { id:'master', name:'최상급', need:40, ref:45, time:60, gold:80000, stone:240, shard:[[3,3],[4,2]] },
+  { id:'easy',   name:'초급',   need:0,  ref:5,  time:45, shard:[[1,2]] },
+  { id:'normal', name:'중급',   need:10, ref:15, time:45, shard:[[2,2]] },
+  { id:'hard',   name:'고급',   need:20, ref:25, time:50, shard:[[3,1]] },
+  { id:'master', name:'최상급', need:40, ref:45, time:60, shard:[[3,3],[4,2]] },
 ];
+// Gold and stone dungeons: levels 1-100 (owner, 2026-11-28; the old tiers fought a boss 5 stages past their
+// unlock). Level n opens when n-1 is cleared and fights the stage boss of stage 0.6n (level 100 = stage 60).
+// Rewards rise evenly from the old easy to the old master reward, so the server cap below stays the same.
+const DUNGEON_LEVEL_MAX = 100;
+const DUNGEON_LEVEL_REWARD = { gold:[8000, 80000], stone:[40, 240] };
+const DUNGEON_LEVEL_TIME = [45, 50, 60];   // seconds, by the region of the boss stage (as the old tiers)
+function dungeonLevelStage(n) { return Math.max(1, Math.round(n * 0.6)); }
+function dungeonLevelTime(n) { return DUNGEON_LEVEL_TIME[regionIndexOf(dungeonLevelStage(n))]; }
+function dungeonLevelReward(kind, n) {
+  const [lo, hi] = DUNGEON_LEVEL_REWARD[kind], f = (n - 1) / (DUNGEON_LEVEL_MAX - 1);
+  return kind === 'gold' ? Math.round((lo + (hi - lo) * f) / 100) * 100 : Math.round(lo + (hi - lo) * f);
+}
 // The welcome mails every new save gets once. The server pays a claimed mail only by these ids and amounts.
 // GS-024: kept small (the first enhances, a few training levels and one summon); the rest of the early boost is
 // paid as STAGE_FIRST_CLEAR_BONUS so growth comes from playing. New ids, so a mail an older save already holds
@@ -733,11 +746,11 @@ function econEventAllowance(prev, next, nowMs, linked = false) {
     const months = pMonth ? (Number(nMonth.slice(0, 4)) - Number(pMonth.slice(0, 4))) * 12 + Number(nMonth.slice(5)) - Number(pMonth.slice(5)) : 0;
     if (months > 1) for (const c of ATTEND_MONTH) addReward(sum, c.reward, months - 1);
   }
-  // Dungeons: each spent ticket pays the best difficulty's reward.
+  // Dungeons: each spent ticket pays the top level's reward.
   const pd = obj(prev.dungeon), nd = obj(next.dungeon);
   const dMoves = keyMoves(pd.dayKey, nd.dayKey, today, 1);
   if (dMoves >= 0) {
-    const best = { gold: Math.max(...DUNGEON_DIFFS.map(x => x.gold)), stone: Math.max(...DUNGEON_DIFFS.map(x => x.stone)) };
+    const best = { gold: dungeonLevelReward('gold', DUNGEON_LEVEL_MAX), stone: dungeonLevelReward('stone', DUNGEON_LEVEL_MAX) };
     for (const kind of ['gold', 'stone']) {
       const left = t => (t && Number.isInteger(t[kind]) ? Math.max(0, Math.min(DUNGEON_TICKETS, t[kind])) : DUNGEON_TICKETS);
       const start = dMoves === 0 ? left(pd.tickets) : DUNGEON_TICKETS;
@@ -808,7 +821,7 @@ export {
   SAVE_VER, SAVE_MIN_INTERVAL_MS, MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
   KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, BOSS_REWARD, bossRewardOf, FIRST_CLEAR_GOLD_PER_STAGE, FIRST_CLEAR_STAR, STAGE_FIRST_CLEAR_BONUS, firstClearRewardOf,
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE, offlineGoldFor, CHEST_FILL_MS, CHEST_MAX, GEAR_DROP, GEAR_SALVAGE, salvageRewardOf,
-  DAILY_MISSIONS, DAILY_CHESTS, WEEKLY_MISSIONS, WEEKLY_CHESTS, ATTEND_7, ATTEND_MONTH, DUNGEON_TICKETS, DUNGEON_DIFFS, MAIL_DAY, MAIL_SEED, MAIL_SEED_LEGACY, LINK_MAIL,
+  DAILY_MISSIONS, DAILY_CHESTS, WEEKLY_MISSIONS, WEEKLY_CHESTS, ATTEND_7, ATTEND_MONTH, DUNGEON_TICKETS, DUNGEON_DIFFS, DUNGEON_LEVEL_MAX, dungeonLevelStage, dungeonLevelTime, dungeonLevelReward, MAIL_DAY, MAIL_SEED, MAIL_SEED_LEGACY, LINK_MAIL,
   seoulDayOf, dayShift, weekKeyOf, ECON_BASELINE_MS, ACTIVE_STEP_MIN_SEC, econHourlyCap, econEventAllowance, economyViolation,
   PLUS_PRICE, SHOP_PRICES, ECON_ITEM_PRICE, ECON_REJECT_FACTOR,
 };

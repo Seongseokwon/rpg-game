@@ -17,7 +17,8 @@
 //   wall: the step before it is farmed instead (kills and step reward, no boss or first-clear bonus), and the
 //   boss is tried again after each farmed step. Nobody dies. After the last open stage (STAGE_OPEN-20) the
 //   player farms the 19 <-> 20 loop, which pays the step reward only (GS-022): step 19 farmed.
-// - After play: the gold and stone dungeons, both tickets, on the hardest difficulty unlocked (won).
+// - After play: the gold and stone dungeons, both tickets. A ticket clears the next level when its boss stage is
+//   no higher than the last cleared stage (won), else sweeps the best level cleared.
 // Left out: shard dungeon, gear drops and salvage, the idle chest, ad doubles, job advances, companion levels.
 // Failures (§7): the stage-step reached is unchanged for STALL_DAYS days in a row before the content end, or
 // gold left after spending is over GOLD_GLUT x the gold every open purchase would take (gold with nothing to buy).
@@ -47,7 +48,7 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
   const p = createPlayer();
   const { s, w, add, mission, summon, spend } = p;
   const pos = { stage: 1, step: 1 };   // the next step to clear
-  let cleared = 0, weekly = null, stall = 0, contentEnd = null;
+  let cleared = 0, weekly = null, stall = 0, contentEnd = null, dungeonBest = 0;
   const rows = [], failures = [];
   const income = r => { add(r); summon(); spend(); };
 
@@ -86,8 +87,11 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
     }
 
     if (pos.stage >= DUNGEON_OPEN_STAGE) {
-      const diff = R.DUNGEON_DIFFS.filter(x => !x.need || cleared >= x.need).at(-1);
-      income({ gold: diff.gold * R.DUNGEON_TICKETS, stone: diff.stone * R.DUNGEON_TICKETS });
+      for (let k = 0; k < R.DUNGEON_TICKETS; k++) {
+        const next = dungeonBest + 1;
+        if (next <= R.DUNGEON_LEVEL_MAX && R.dungeonLevelStage(next) <= Math.max(1, cleared)) dungeonBest = next;
+        if (dungeonBest) income({ gold: R.dungeonLevelReward('gold', dungeonBest), stone: R.dungeonLevelReward('stone', dungeonBest) });
+      }
     }
     p.endBoard(daily);
 
