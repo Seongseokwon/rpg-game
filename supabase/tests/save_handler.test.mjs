@@ -411,3 +411,22 @@ test('GS-070: malformed or oversized error reports never reach the database; the
   const duplicate = mock({ recorded:false, reason:'duplicate' });
   assert.equal((await handleSave(req({ signature:'abc', message:'boom' }), env, duplicate.fetcher)).status, 200);
 });
+test('GS-071: behaviour events are recorded for the verified account through the service-role function', async () => {
+  const m = mock({ recorded:2 });
+  const req = body => new Request('https://api.test/save?operation=events', { method:'POST', headers:auth, body:typeof body === 'string' ? body : JSON.stringify(body) });
+  const events = [{ name:'session_start', detail:{ stage:3 }, at:'2026-11-28T00:00:00.000Z' }, { name:'first_run' }];
+  const r = await handleSave(req({ app_version:'0.1.44', events }), env, m.fetcher);
+  assert.equal(r.status, 200);
+  const [url, opts] = m.calls.find(([u]) => u.includes('/rpc/'));
+  assert.ok(url.endsWith('/rest/v1/rpc/record_game_events'));
+  assert.equal(opts.headers.Authorization, 'Bearer private-key');
+  assert.deepEqual(JSON.parse(opts.body), { p_user_id:uid, p_app_version:'0.1.44', p_events:[events[0], { name:'first_run', detail:{}, at:null }] });
+  const bad = mock();
+  for (const body of ['{', {}, { events:[] }, { events:[{ name:'purchase' }] }, { events:[{ name:'summon', detail:'x' }] }, { events:[{ name:'summon', detail:{ p:'p'.repeat(200) } }] },
+    { events:Array(51).fill({ name:'summon' }) }, { app_version:7, events:[{ name:'summon' }] }, { events:[{ name:'summon', at:5 }] }, { events:[{ name:'summon' }], pad:'p'.repeat(9000) }]) {
+    assert.equal((await handleSave(req(body), env, bad.fetcher)).status, 400, JSON.stringify(body).slice(0, 60));
+  }
+  assert.equal((await handleSave(new Request('https://api.test/save?operation=events', { headers:auth }), env, bad.fetcher)).status, 405);
+  assert.equal(bad.calls.filter(([u]) => u.includes('/rpc/')).length, 0);
+  assert.equal((await handleSave(req({ events:[{ name:'summon' }] }), env, mock({ error:'rate_limited' }).fetcher)).status, 429);
+});

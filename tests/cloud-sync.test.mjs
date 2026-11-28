@@ -269,3 +269,16 @@ test('GS-070: an error report goes to the save function and counts as done unles
   status = 503; assert.equal(await sync.reportError(report), false, 'server failure: try again later');
   assert.equal(sync.pending(), null, 'reports never touch the save queue');
 });
+test('GS-071: an event batch goes to the save function and counts as done unless the server failed', async () => {
+  const calls = [];
+  let status = 200;
+  const { sync } = setup(async (url, opts) => { calls.push([url, opts]); return Response.json({ recorded: 1 }, { status }); });
+  const batch = { app_version:'0.1.44', events:[{ name:'session_end', detail:{ sec:30 }, at:'2026-11-28T00:00:00.000Z' }] };
+  assert.equal(await sync.sendEvents(batch), true);
+  assert.equal(calls[0][0], 'https://example.test/save?operation=events');
+  assert.equal(calls[0][1].keepalive, true);
+  assert.deepEqual(JSON.parse(calls[0][1].body), batch);
+  status = 429; assert.equal(await sync.sendEvents(batch), true, 'rate limited: drop');
+  status = 503; assert.equal(await sync.sendEvents(batch), false, 'server failure: keep for later');
+  assert.equal(sync.pending(), null);
+});

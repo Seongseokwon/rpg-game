@@ -266,6 +266,7 @@ function pull(n, forced, free) {
   // 10-pull guarantee: hero or better. Does not touch the legend pity counter.
   if (n===10 && !forced && !units.some(u => u.rare>=3)) units[9] = pickFromGrade(3);
   const got = units.map(applyPullUnit);
+  if (!forced) track('summon', { count: n, free: !!free, best: Math.max(...got.map(u => u.rare || 1)) });
   const joins = got.filter(g => g.joined);
   showGachaResult(got);
   if (joins.length) {

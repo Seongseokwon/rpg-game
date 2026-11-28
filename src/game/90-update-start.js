@@ -201,6 +201,7 @@ window.__gs = {
 
 function initializeStoredGame() {
   SAVE_KEY = window.__CLOUD_SAVE_KEY || SAVE_KEY;
+  if (!localStorage.getItem(SAVE_KEY)) track('first_run');   // cloud runtime has already put a server save here
   load();
   ensureSkins();
   ensureMail();
@@ -240,6 +241,14 @@ async function startGame() {
   // stops moving lastSeen once hidden). No save on hide here: it would also run on unload and overwrite saves that
   // restore flows write just before reloading; the cloud runtime already saves on hide.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { chestLastTick = Date.now(); grantOffline(); } });
+  // GS-071: a session is one visible stretch of the page; hiding (including closing) ends it and sends the batch.
+  let sessionAt = Date.now();
+  track('session_start', { stage: S.highest.stage });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { track('session_end', { sec: Math.round((Date.now() - sessionAt) / 1000) }); flushEvents(); }
+    else { sessionAt = Date.now(); track('session_start', { stage: S.highest.stage }); }
+  });
+  setInterval(flushEvents, 30000);
   startUpdateWatch();
   requestAnimationFrame(() => requestAnimationFrame(loadBackgroundArt));
 }
