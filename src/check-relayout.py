@@ -84,7 +84,7 @@ def main() -> int:
             first = browser.new_page(viewport={"width": 390, "height": 844})
             first.add_init_script("window.requestAnimationFrame = () => 0")
             first.goto(url + "?test")
-            first.wait_for_function("window.__gs && battle.phase === 'fight' && battle.mobs.length > 0")
+            first.wait_for_function("window.__gs && battle.phase === 'fight' && battle.mobs.length > 0", polling=50)
             opening = first.evaluate("""() => ({phase: battle.phase, wave: S.wave,
               visible: battle.mobs.some(m => m.x < 430), scale: battleSpriteScale(), height: battle.viewH})""")
             check(opening["wave"] == 1 and opening["visible"] and 1 < opening["scale"] <= 1.5,

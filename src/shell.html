@@ -135,14 +135,27 @@
           <div class="enh-item-text"><b id="enh-item-name"></b><small id="enh-item-stat"></small></div>
           <div id="enh-title"></div>
         </div>
+        <div id="enh-opts" role="group" aria-label="강화 보조 아이템">
+          <label class="enh-option">
+            <img data-art="shopProtect" alt="">
+            <span class="enh-option-copy"><b id="enh-protect-name">보호 주문서</b><small id="protect-n"></small></span>
+            <input type="checkbox" id="use-protect" role="switch" aria-labelledby="enh-protect-name" aria-describedby="protect-n enh-protect-note">
+            <span class="enh-switch" aria-hidden="true"></span>
+            <span class="enh-option-note" id="enh-protect-note"></span>
+          </label>
+          <label class="enh-option">
+            <img data-art="shopPlus" alt="">
+            <span class="enh-option-copy"><b id="enh-ticket-name">강화 플러스권</b><small id="plus-n"></small></span>
+            <input type="checkbox" id="use-plus" role="switch" aria-labelledby="enh-ticket-name" aria-describedby="plus-n enh-ticket-note">
+            <span class="enh-switch" aria-hidden="true"></span>
+            <span class="enh-option-note" id="enh-ticket-note"></span>
+          </label>
+        </div>
         <div id="enh-chance">성공 확률 100%</div>
         <div id="enh-cost"></div>
-        <button id="btn-enh">강화</button>
+        <button id="btn-enh" aria-describedby="enh-chance enh-cost">강화</button>
+        <p id="enh-risk" hidden>파손 시 복원석, 안전선 복구(+20), 포기(+1) 중에서 고를 수 있습니다. 플러스권으로 얻은 능력치는 복원석으로만 지킬 수 있습니다.</p>
         <div id="enh-broken" hidden></div>
-        <div id="enh-opts">
-          <label><input type="checkbox" id="use-protect" checked> 보호 주문서 사용 (<span id="protect-n">0</span>)</label>
-          <label><input type="checkbox" id="use-plus"> 강화 플러스권 사용 (<span id="plus-n">0</span>)</label>
-        </div>
         <div id="enh-flash"></div>
       </section>
       <section class="pane" id="pane-party" aria-labelledby="party-title" tabindex="-1">
