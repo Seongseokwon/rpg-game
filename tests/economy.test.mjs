@@ -71,6 +71,8 @@ test('one day of every claimable reward at once fits, even seconds after the las
   next.gold = sumOf(all, 'gold') + mail('gold') + 2 * 80000 + 80 * 3;
   next.stone = sumOf(all, 'stone') + mail('stone') + 2 * 240;
   next.star = sumOf(all, 'star') + mail('star') + 10;
+  for (const k of ['protect', 'restore', 'safeTicket']) next[k] = sumOf(all, k);   // GS-006: reward scrolls count at shop price
+  assert.ok(next.protect > 0 && next.restore > 0 && next.safeTicket > 0);
   assert.equal(check(prev, next, 5000), null);
 });
 
@@ -170,4 +172,11 @@ test('GS-022: an idle chest claim is an event, so a full chest fits right after 
   const star = R.BOSS_REWARD.stage.star + 4 * Math.floor(0.5 * R.OFFLINE_STAR_PER_HOUR);
   assert.equal(check(prev, { ...prev, chestStored: 0, star }, 3000), null);
   assert.equal(R.econEventAllowance(save({ chestStored: 0 }), save({ chestStored: 4 }), NOW).star, 0);
+});
+
+test('GS-027: 8-hour gold grows more slowly after stage 20; older pending rewards still fit', () => {
+  assert.deepEqual([19, 20, 21, 30, 40].map(stage => R.offlineGoldFor(8, stage)),
+    [1672000, 1760000, 1804000, 2200000, 2640000]);
+  const prev = save({ stage: 40, pendingOffline: { hours: 8, doubled: true } });
+  assert.equal(check(prev, { ...prev, pendingOffline: null, gold: 7040000 }, MIN), null);
 });

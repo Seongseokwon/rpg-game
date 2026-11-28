@@ -1,5 +1,5 @@
 // Pure request handler; injected dependencies make authentication and error paths testable.
-import { HEROES, SLOTS, STAR_MAX, GEAR_BAG_MAX, validGearItem, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError, MIN_CLIENT_VERSION, clientVersionSupported, ECON_BASELINE_MS, economyViolation } from '../../../src/rules.js';
+import { HEROES, SLOTS, STAR_MAX, GEAR_BAG_MAX, validGearItem, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError, MIN_CLIENT_VERSION, clientVersionSupported, ECON_BASELINE_MS, economyViolation, ECON_REJECT_FACTOR, TRAIN_KEYS, trainCapLevel, CHEST_MAX, CHEST_FILL_MS, OFFLINE_CAP_HOURS, DUNGEON_TICKETS } from '../../../src/rules.js';
 const HERO_IDS = new Set(Object.keys(HEROES));
 // GS-071: the behaviour events the game sends (same list as the game_events.name check).
 const GAME_EVENTS = new Set(['first_run', 'tutorial_step', 'stage_reach', 'boss_fail', 'summon', 'offline_claim', 'session_start', 'session_end']);
@@ -49,7 +49,17 @@ export async function economyFlag(env, auth, userId, data, nowIso, fetcher = fet
   } catch { return null; }
 }
 export function validGameData(d) {
-  for (const k of ['gold', 'stone', 'star', 'exp', 'protect', 'restore']) if (k in d && !isAmount(d[k])) return false;
+  for (const k of ['gold', 'stone', 'star', 'exp', 'protect', 'restore', 'plusTicket', 'safeTicket']) if (k in d && !isAmount(d[k])) return false;
+  // GS-006: the remaining fields that feed rewards or power. The game clamps these on load, so a real save fits.
+  if ('gachaPity' in d && !isInt(d.gachaPity, 0, 50)) return false;   // PITY_HARD (src/game-data.js)
+  if ('train' in d && !(isObj(d.train) && TRAIN_KEYS.every(k => !(k in d.train) || isInt(d.train[k], 0, trainCapLevel(k))))) return false;
+  if ('skillLv' in d && !(isObj(d.skillLv) && Object.values(d.skillLv).every(v => isInt(v, 1, 10)))) return false;   // SKILL_LV_MAX
+  if ('chestStored' in d && !isInt(d.chestStored, 0, CHEST_MAX)) return false;
+  if ('chestAccMs' in d && !(isAmount(d.chestAccMs) && d.chestAccMs <= CHEST_FILL_MS)) return false;
+  const po = d.pendingOffline;
+  if (po != null && !(isObj(po) && (!('hours' in po) || (isAmount(po.hours) && po.hours <= OFFLINE_CAP_HOURS)))) return false;
+  for (const k of ['mission', 'attend', 'dungeon']) if (d[k] != null && !isObj(d[k])) return false;
+  if (isObj(d.dungeon) && 'tickets' in d.dungeon && !(isObj(d.dungeon.tickets) && Object.values(d.dungeon.tickets).every(v => isInt(v, 0, DUNGEON_TICKETS)))) return false;
   if ('stage' in d && !isInt(d.stage, 1, 60)) return false;
   if ('step' in d && !isInt(d.step, 1, 20)) return false;
   if ('level' in d && !isInt(d.level, 1, 10000)) return false;
@@ -63,13 +73,13 @@ export function validGameData(d) {
   if ('bag' in d && !(Array.isArray(d.bag) && d.bag.length <= GEAR_BAG_MAX && d.bag.every(it => validGearItem(it) && SLOTS.includes(it.slot)))) return false;
   if ('owned' in d) {
     if (!isObj(d.owned)) return false;
-    for (const [id, o] of Object.entries(d.owned)) if (!HERO_IDS.has(id) || !isObj(o) || !isInt(o.star, 1, STAR_MAX)) return false;
+    for (const [id, o] of Object.entries(d.owned)) if (!HERO_IDS.has(id) || !isObj(o) || !isInt(o.star, 1, STAR_MAX) || (o.shards != null && !isInt(o.shards, 0, Number.MAX_SAFE_INTEGER))) return false;
   }
   if ('party' in d && !(Array.isArray(d.party) && d.party.length <= 4 && d.party.every(id => HERO_IDS.has(id)))) return false;
   return true;
 }
 
-export async function handleSave(request, env, fetcher = fetch) {
+export async function handleSave(request, env, fetcher = fetch, now = Date.now) {
   const origin = request.headers.get('origin');
   const origins = (env.allowedOrigin || '').split(',').map(value => value.trim()).filter(Boolean);
   const allowedOrigin = origin && origins.includes(origin) ? origin : (origin ? '' : (origins[0] || ''));
@@ -242,12 +252,18 @@ export async function handleSave(request, env, fetcher = fetch) {
     // #37: old app builds must not overwrite saves written by a newer format; they are told to update.
     if (!clientVersionSupported(body.client_version)) return reply({ error: 'CLIENT_VERSION_UNSUPPORTED', minClientVersion: MIN_CLIENT_VERSION }, 426);
     if (!validGameData(body.data)) return reply({ error: 'invalid_game_data' }, 422);
+    // GS-006 (#146): the currency bound runs before the write. At ECON_REJECT_FACTOR times the bound or more the save
+    // is refused (the device keeps it queued; it fits once enough real time has passed), below that it only flags.
+    const econ = await economyFlag(env, auth, user.id, body.data, new Date(now()).toISOString(), fetcher, user.is_anonymous !== true);
+    if (econ && econ[1].gain >= ECON_REJECT_FACTOR * econ[1].limit) {
+      await rpc('record_cheat_flag', { p_user_id: user.id, p_rule: econ[0], p_detail: { ...econ[1], rejected: true } }).catch(() => {});
+      return reply({ error: 'economy_rejected' }, 422);
+    }
     const result = await rpc('write_game_save', { p_user_id: user.id, p_session_id: sessionId, p_base_revision: body.base_revision, p_save_ver: body.save_ver, p_data: body.data, p_device_id: body.device_id ?? null });
     if (!result.ok) return reply({ error: 'storage_error' }, 502);
     const outcome = await result.json();
     if (!outcome.conflict && !outcome.error) {
       // Ranking and cheat flags are best effort: a failure here must never fail the save that already landed.
-      const econ = await economyFlag(env, auth, user.id, body.data, outcome.server_time || new Date().toISOString(), fetcher, user.is_anonymous !== true);
       if (econ) await rpc('record_cheat_flag', { p_user_id: user.id, p_rule: econ[0], p_detail: econ[1] }).catch(() => {});
       const score = user.is_anonymous !== true && scoreSave(body.data);
       const flag = score && (score.flag || econ);

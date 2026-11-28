@@ -240,7 +240,7 @@ function applyPullUnit(unit) {
   return res;
 }
 function pull(n, forced, free) {
-  const cost = n===10?1000:100;
+  const cost = n * SUMMON_PRICE;
   if (free) {
     if (!freeSummonReady()) { toast('오늘 무료 소환은 이미 사용했습니다'); return null; }
     S.gachaFreeDay = seoulDay();
@@ -318,6 +318,8 @@ function renderSummonBadge() {
   btn.setAttribute('aria-label', ready ? '소환, 오늘 무료 소환 가능' : '소환');
 }
 function renderSummon() {
+  document.querySelector('#btn-pull1 small').textContent = '별 구슬 ' + fmt(SUMMON_PRICE);
+  document.querySelector('#btn-pull10 small').textContent = '별 구슬 ' + fmt(10 * SUMMON_PRICE);
   renderSummonBadge();
   if (!summonOpen) return;
   document.getElementById('summon-star-n').textContent = fmt(S.star);

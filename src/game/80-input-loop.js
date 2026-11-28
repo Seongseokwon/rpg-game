@@ -26,8 +26,7 @@ function bind() {
   document.getElementById('gear-auto-salvage').onchange = e => { S.gearOpt.autoSalvage = +e.target.value; save(false); };
   document.querySelectorAll('[data-bulk]').forEach(b => b.onclick = () => { if (!salvageUpTo(+b.dataset.bulk)) toast('분해할 장비가 없습니다 · 잠근 장비는 분해되지 않습니다'); });
 
-  document.getElementById('use-protect').onchange = (e) => { S.useProtect = e.target.checked; };
-  document.getElementById('use-protect').checked = !!S.useProtect;
+  document.getElementById('use-protect').onchange = (e) => { S.useProtect = e.target.checked; renderEnhance(); };
   document.getElementById('use-plus').onchange = (e) => { usePlus = e.target.checked; renderEnhance(); };
   document.getElementById('btn-pull1').onclick = () => pull(1);
   document.getElementById('btn-pull10').onclick = () => pull(10);

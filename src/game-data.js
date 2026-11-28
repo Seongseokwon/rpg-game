@@ -2,6 +2,11 @@
 // (vite-main.js, vite-device.js) put these on the page as globals, like src/rules.js, so src/game/ reads them
 // by name. Rules the save server also needs (rewards, stats, monster scaling) live in src/rules.js instead.
 
+// Shared client progression costs and requirements.
+const SUMMON_PRICE = 100;
+const JOB_REQUIREMENTS = { 1: { stage: 10, gold: 2000 }, 2: { stage: 20, gold: 8000 } };
+const PROTECT_FROM = 21;
+
 // ---- Enhancement (#31) ----
 // Odds in percent per target level: g great, s success, k fail-keep, d drop, x break; cost per try.
 const ENHANCE = [null,
@@ -37,12 +42,6 @@ const PITY_N = {11:5,12:5,13:5,14:5,15:5,16:7,17:7,18:7,19:7,20:7,21:8,22:8,23:1
 const PLUS_ODDS_MUL = 0.9, PLUS_BONUS = 0.5;
 
 // ---- Shop. The item texts in src/shell.html repeat these prices (tests/game-data.test.mjs keeps them in step). ----
-const PLUS_PRICE = { gold: 5000, stone: 100 };
-const SHOP_PRICES = {
-  protect:  { gold: 1500, stone: 50 },
-  restore:  { gold: 5000, stone: 150 },
-  safeline: { gold: 1000, stone: 40 },   // free with a monthly attendance voucher
-};
 
 // ---- Wishing well (#10). The odds dialog is built from these, so the shown numbers match the code. ----
 const GACHA_RATE = { 1:58, 2:30, 3:10, 4:2 };   // percent, before soft pity
@@ -203,7 +202,7 @@ const OFFLINE_MIN_MS = 2 * 60000;   // shorter absences pay no offline reward
 const CHEST_TICK_CAP = 65000;
 
 export {
-  ENHANCE, PITY_N, PLUS_ODDS_MUL, PLUS_BONUS, PLUS_PRICE, SHOP_PRICES,
+  ENHANCE, PITY_N, PLUS_ODDS_MUL, PLUS_BONUS, SUMMON_PRICE, JOB_REQUIREMENTS, PROTECT_FROM,
   GACHA_RATE, PITY_SOFT, PITY_STEP, PITY_HARD, DUP_SHARDS, SHARD_NEED, ULT_GOLD_BASE,
   EARLY_FOREST_STAGES, MOB_MIX, WAVE_COUNTS, ELITE_FREE_STAGE, ELITE_CHANCE,
   ATK_PERIOD, ATK_RANGE, SKILL_LV_MAX, SKILL_LV_BONUS, TRAIN_MILE, TRAIN_TRACK,

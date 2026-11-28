@@ -69,13 +69,13 @@ Chrome 경로가 다르면 `CHROME` 환경 변수로 지정합니다(`CHROME=pla
 |---|---|
 | `test:cloud` | 클라우드 동기화, 저장 서버 핸들러(랭킹 포함) |
 | `test:rules` | 능력치·전투력·닉네임 규칙, 무기 품질, 서버 재화 증가 상한(`economyViolation`), `src/game-data.js` 수치표 |
-| `test:balance` | 기획서 §13 밸런스 시나리오 |
+| `test:balance` | 기획서 §13 밸런스 시나리오, 30일 경제 시뮬레이션 스냅숏 |
 | `test:deploy` | 버전 올리기, `FORCE_UPDATE` 자동 끄기, 마이그레이션 기준선, 허용 주소 형식, 빌드 종류, Vercel 건너뛰기, `src/game/` 이어 붙이기 |
 | `check-*.py` 21개 | 전투, 공격 대상 규칙(로로·전사 평타 1마리, 궁수 평타 별 등급에 따라 1·2·3마리, 마법사 평타 최대 3마리, 스킬 최대 3마리), 탭 순차 해금과 새 플레이어 안내, 강화(확률 10만 회 시뮬레이션), 장비 드롭(등급 분포 10만 회 시뮬레이션, 무기 품질, 가방·분해·우편 보관), 소환, 던전, 훈련, 미션, 오프라인 보상, 효과음과 진동, 첫 화면과 지연 이미지 로딩, 반응형 레이아웃과 모바일 탭 화면, 모바일 조작·스킨 보유 규칙, UI 버그 수정. `check-vite`, `check-cloud-start`, `check-cloud-email`, `check-cloud-restore`는 운영 빌드로 로그인·클라우드 저장·랭킹·계정 삭제·이메일 로그인·저장 기록 복구·계정 연결 안내를 가짜 서버로, `check-update`는 버전 확인과 강제 업데이트, 캐시 헤더를, `check-cloud-prep`은 저장 마이그레이션과 운영 빌드에 테스트 진입점이 없는지 확인합니다. |
 
 검사 목록은 `scripts/check.mjs`의 `CHECKS`입니다. 새 검사를 만들면 여기에 추가해야 CI가 돌립니다.
 
-`npm run balance`는 기획서 §13의 성장 시나리오 9개에 대해 몬스터 수치, 전투력, 웨이브·보스 처치 예상 시간을 기획서 값과 나란히 표로 보여 줍니다. 계산 모델은 `src/balance.mjs` 첫머리에 있습니다. 수치를 일부러 바꿨다면 `npm run balance -- --write`로 `tests/balance.snapshot.json`을 다시 만들고, PR에서 그 차이를 함께 검토합니다. `npm run balance:newplayer`는 새 저장으로 1-1부터 10스테이지에 도착할 때까지를 실제 보상표로 따라가(`src/newplayer.mjs`) 웰컴 우편이 있을 때·없을 때·예전 우편일 때의 전투력을 비교합니다. `npm run test:balance`는 우편이 10스테이지 전투력을 30% 넘게 올리지 않는지 확인합니다(GS-024).
+`npm run balance`는 기획서 §13의 성장 시나리오 9개에 대해 몬스터 수치, 전투력, 웨이브·보스 처치 예상 시간을 기획서 값과 나란히 표로 보여 줍니다. 계산 모델은 `src/balance.mjs` 첫머리에 있습니다. 수치를 일부러 바꿨다면 `npm run balance -- --write`로 `tests/balance.snapshot.json`을 다시 만들고, PR에서 그 차이를 함께 검토합니다. `npm run balance:newplayer`는 새 저장으로 1-1부터 10스테이지에 도착할 때까지를 실제 보상표로 따라가(`src/newplayer.mjs`) 웰컴 우편이 있을 때·없을 때·예전 우편일 때의 전투력을 비교합니다. `npm run test:balance`는 우편이 10스테이지 전투력을 30% 넘게 올리지 않는지 확인합니다(GS-024). `npm run sim:economy`는 하루 30분 접속·8시간 오프라인 2회·미션과 출석을 하는 플레이어를 30일 동안 따라가(`scripts/sim-economy.mjs`) 날마다 스테이지, 전투력, 재화 잔액, 소환 수를 보여 주고, 3일 이상 정체나 골드 과잉을 실패로 표시합니다(GS-033). 보상표를 일부러 바꿨다면 `npm run sim:economy -- --write`로 `tests/economy.snapshot.json`을 다시 만듭니다.
 
 ## 버전과 업데이트 (#37, #55)
 
@@ -120,7 +120,7 @@ rpg-game/
 │   ├── cloud-*.js/.mjs  # 로그인 화면, 클라우드 저장·동기화, 랭킹 API (cloud-*.html: 시작·계정·충돌 화면 조각)
 │   ├── vendor/          # Supabase JS (cloud 빌드가 씀)
 │   ├── check-*.py       # Playwright 검사 (check_build.py: 빌드와 로컬 서버, check_env.py: Chrome 경로)
-├── scripts/             # check(검사), deploy-server(서버 배포), release(버전), vercel-ignore
+├── scripts/             # check(검사), deploy-server(서버 배포), release(버전), vercel-ignore, sim-economy(경제 시뮬레이션)
 ├── supabase/            # 마이그레이션, Edge Function `save`, 서버 테스트
 ├── tests/               # Node 단위 테스트
 ├── art/                 # 게임 아트. 새 파일은 bg/ mob/ boss/ gear/ icon/ illust/ 같은 하위 폴더에 둡니다(docs/asset-list.md 0-2)

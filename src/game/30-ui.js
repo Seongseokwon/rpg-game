@@ -76,10 +76,8 @@ function renderUI() {
   renderUnlocks();
   renderTutor();
   const jobNav = document.querySelector('.navbtn[data-tab=skill]');
-  const jobReady = (S.job === 0 && reachedStageClear(10) && S.gold >= 2000) || (S.job === 1 && reachedStageClear(20) && S.gold >= 8000);
+  const jobReady = [1, 2].some(job => S.job === job - 1 && reachedStageClear(JOB_REQUIREMENTS[job].stage) && S.gold >= JOB_REQUIREMENTS[job].gold);
   jobNav.classList.toggle('job-ready', jobReady);
-  document.getElementById('protect-n').textContent = S.protect;
-  document.getElementById('plus-n').textContent = S.plusTicket;
   // Safe-line recovery is a service on broken gear; restore stones can be stocked ahead of a break (GS-021).
   document.querySelector('[data-buy="safeline"]').closest('.shop-item').hidden = !SLOTS.some(s => S.gear[s].broken);
 }
@@ -166,6 +164,28 @@ function renderBattleStatus() {
   document.getElementById('battle-detail').textContent = detail;
 }
 
+function enhanceItems(target) {
+  const canProtect = target >= PROTECT_FROM && S.protect > 0;
+  const canPlus = S.plusTicket > 0;
+  return { canProtect, canPlus, protect: canProtect && S.useProtect, plus: canPlus && usePlus };
+}
+
+function renderEnhanceItems(target, available, items) {
+  document.getElementById('enh-opts').hidden = !available;
+  const protect = document.getElementById('use-protect');
+  const plus = document.getElementById('use-plus');
+  protect.disabled = !available || !items.canProtect;
+  protect.checked = available && !!items.protect;
+  plus.disabled = !available || !items.canPlus;
+  plus.checked = available && items.plus;
+  document.getElementById('protect-n').textContent = `보유 ${fmt(S.protect)}장`;
+  document.getElementById('plus-n').textContent = `보유 ${fmt(S.plusTicket)}장`;
+  document.getElementById('enh-protect-note').textContent = target < PROTECT_FROM ? `+${PROTECT_FROM} 강화부터`
+    : !items.canProtect ? '주문서 없음' : items.protect ? '1장 사용 · 하락·파손 방지' : '하락·파손 방지';
+  document.getElementById('enh-ticket-note').textContent = !items.canPlus ? '플러스권 없음'
+    : items.plus ? '1장 사용 · 성공 확률 감소' : '추가 능력치 · 성공 확률 감소';
+}
+
 function renderEnhance() {
   for (const s of SLOTS) {
     const el = document.querySelector('.gslot[data-slot="'+s+'"]');
@@ -193,9 +213,9 @@ function renderEnhance() {
   const t = Math.min(25, lv+1);
   document.getElementById('enh-title').textContent = `${SLOT_KR[S.selSlot]} ${g.broken ? '파손 ' : ''}+${lv}` +
     (g.extra ? ` · 플러스권 추가 ${SLOT_STAT_KR[S.selSlot]} +${fmtSlotStat(S.selSlot, g.extra)}` : '');
-  const plusBox = document.getElementById('use-plus');
-  plusBox.disabled = !S.plusTicket;
-  plusBox.checked = usePlus && S.plusTicket > 0;
+  const items = enhanceItems(t);
+  renderEnhanceItems(t, !g.broken && lv < 25, items);
+  document.getElementById('enh-risk').hidden = g.broken || lv >= 25 || !ENHANCE[t].x || items.protect;
   const btn = document.getElementById('btn-enh');
   renderBrokenChoices(document.getElementById('enh-broken'), S.selSlot);
   const row = ENHANCE[t];
@@ -211,14 +231,13 @@ function renderEnhance() {
     btn.disabled = true;
   } else {
     const pity = PITY_N[t];
-    const o = enhanceOdds(t, plusBox.checked);
+    const o = enhanceOdds(t, items.plus);
     const pc = v => (Math.round(v*10)/10) + '%';
     let msg = '성공 확률 ' + pc(o.s + o.g);
     if (o.g) msg += '  ·  대성공 ' + pc(o.g);
-    if (o.d||o.x) msg += '  ·  하락 ' + pc(o.d) + '  ·  파괴 ' + pc(o.x);
+    if (o.d||o.x) msg += items.protect ? '  ·  하락·파손 방지' : '  ·  하락 ' + pc(o.d) + '  ·  파손 ' + pc(o.x);
     if (pity) msg += '  ·  천장 ' + S.gear[S.selSlot].pity + '/' + pity;
-    if (plusBox.checked) msg += '  ·  플러스권: 성공 시 ' + SLOT_STAT_KR[S.selSlot] + ' +' + fmtSlotStat(S.selSlot, plusGain(S.selSlot, lv, t)) + ' 추가';
-    if (o.x) msg += '  ·  파괴되면 복원석(+' + lv + ' 유지), 안전선 복구(+20), 포기(+1) 중에서 고릅니다. 플러스권 추가 능력치는 복원석으로만 지켜집니다';
+    if (items.plus) msg += '  ·  성공 시 ' + SLOT_STAT_KR[S.selSlot] + ' +' + fmtSlotStat(S.selSlot, plusGain(S.selSlot, lv, t)) + ' 추가';
     document.getElementById('enh-chance').textContent = msg;
     document.getElementById('enh-cost').innerHTML =
       `<img ${artAttrs('stone')} alt=""> 샘빛돌 ${fmt(row.stone)}  +  <img ${artAttrs('gold')} alt=""> 골드 ${fmt(row.gold)}`;
@@ -596,15 +615,15 @@ function renderJobs() {
   renderJobs.highest = S.highest;
   const need = [
     { job:0, title:'시작 · 샘의 견습', desc:'기본 스킬은 빛의 베기입니다. 검이 길게 빛나며 가장 가까운 적 3명을 벱니다.', need:null },
-    { job:1, title:'1차 전직 · 샘의 수호 검사', desc:'스테이지 10을 클리어하고 골드 2,000이 필요합니다. 파티 전체의 스킬 피해가 15% 오릅니다.', gold:2000, stg:10 },
-    { job:2, title:'2차 전직 · 가지 선택', desc:'스테이지 20을 클리어하고 골드 8,000이 필요합니다. 빛의 검사(스킬 재사용 대기 -15%), 샘의 수호자(방어 +20%), 원소 검사(원소 시너지 +10%p) 가운데 하나를 고릅니다. 계정 Lv.20부터 선택한 가지의 스킬을 쓰고, 계정 Lv.40에 여신의 일격을 배웁니다.', gold:8000, stg:20 },
+    { job:1, title:'1차 전직 · 샘의 수호 검사', desc:'스테이지 '+JOB_REQUIREMENTS[1].stage+'을 클리어하고 골드 '+fmt(JOB_REQUIREMENTS[1].gold)+'이 필요합니다. 파티 전체의 스킬 피해가 15% 오릅니다.', gold:JOB_REQUIREMENTS[1].gold, stg:JOB_REQUIREMENTS[1].stage },
+    { job:2, title:'2차 전직 · 가지 선택', desc:'스테이지 '+JOB_REQUIREMENTS[2].stage+'을 클리어하고 골드 '+fmt(JOB_REQUIREMENTS[2].gold)+'이 필요합니다. 빛의 검사(스킬 재사용 대기 -15%), 샘의 수호자(방어 +20%), 원소 검사(원소 시너지 +10%p) 가운데 하나를 고릅니다. 계정 Lv.20부터 선택한 가지의 스킬을 쓰고, 계정 Lv.40에 여신의 일격을 배웁니다.', gold:JOB_REQUIREMENTS[2].gold, stg:JOB_REQUIREMENTS[2].stage },
     { job:3, title:'3차 전직', desc:'광산 챕터(스테이지 40)에서 해금됩니다. 이 프로토타입에는 들어 있지 않습니다.', lock:true },
   ];
   const box = document.getElementById('job-list');
   const cards = need.map(j => {
     let can = false;
-    if (j.job===1) can = S.job===0 && reachedStageClear(10);
-    if (j.job===2) can = S.job===1 && reachedStageClear(20);
+    if (j.job===1) can = S.job===0 && reachedStageClear(j.stg);
+    if (j.job===2) can = S.job===1 && reachedStageClear(j.stg);
     let extra = '';
     const affordable = S.gold >= (j.gold || 0);
     if (j.job === S.job+1 && !j.lock && (!can || !affordable)) {
@@ -633,7 +652,7 @@ function reachedStageClear(st) {
   return S.highest.stage > st || (S.highest.stage===st && S.highest.step>=20);
 }
 function doJob(job, branch) {
-  const cost = job===1?2000:8000;
+  const cost = JOB_REQUIREMENTS[job].gold;
   if (S.gold < cost) { toast('골드가 부족합니다'); return; }
   const previous = { level:S.level, job:S.job, branch:S.branch };
   S.gold -= cost; S.job = job; if (branch) S.branch = branch;
@@ -660,9 +679,8 @@ function rollEnhance(forceResult) {
   const row = ENHANCE[t];
   if (!forceResult && (S.stone < row.stone || S.gold < row.gold)) { toast('재화가 부족합니다'); return null; }
   if (!forceResult) { S.stone -= row.stone; S.gold -= row.gold; }
-  const useP = S.useProtect && t>=21 && S.protect>0;
+  const { protect: useP, plus } = enhanceItems(t);
   if (useP && !forceResult) S.protect--;
-  const plus = usePlus && S.plusTicket > 0;
   if (plus) { S.plusTicket--; if (!S.plusTicket) usePlus = false; } // spent per attempt, whatever the result
   let result = forceResult || 'fail';
   if (!forceResult) {

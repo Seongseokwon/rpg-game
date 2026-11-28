@@ -17,6 +17,8 @@
 //   until the party has four; later pulls add one shard to the companion with the fewest stars (SHARD_NEED[2]).
 //   Rarity-2 is close to the pool's average grade (0.94).
 // - Walls: a boss the party cannot beat in its time limit (balance.mjs partyDps) stops the run there.
+// createPlayer() is the shared player (wallet, spending, summons, mission boards, step clears); the multi-day
+// economy simulation (scripts/sim-economy.mjs, GS-033) plays the same player.
 import { fileURLToPath } from 'node:url';
 import * as R from './rules.js';
 import * as D from './game-data.js';
@@ -41,21 +43,33 @@ export function enhanceStepCost(lv) {
   return { gold: row.gold / p, stone: row.stone / p, tries: 1 / p };
 }
 
-export function simulateNewPlayer({ until = 10, mail = R.MAIL_SEED, dayOne = true } = {}) {
+// Kills in one step: normal steps three waves, boss steps two waves and the boss.
+export const stepKills = step => (step === 10 || step === 20 ? 1 + waveSize(step) * 2 : waveSize(step) * 3);
+
+// Seconds a step-10/20 boss takes, or null when the party beats it in time.
+export function bossWall(s, stage, step) {
+  const sec = R.bossHpAt(stage, step) / partyDps(s), limit = R.bossTimeLimit(stage, step);
+  return sec > limit ? { stage, step, sec: Math.round(sec * 10) / 10, limit } : null;
+}
+
+export function createPlayer() {
   const s = freshState();
   const w = { gold: 0, stone: 0, star: 0 };
   const add = r => { for (const k of ['gold', 'stone', 'star']) w[k] += r[k] || 0; };
-  const count = { kill: 0, step: 0, enhance: 0, train: 0, summon: 0, mail: 0 };
-  const paid = new Set();
-  let points = 0, shardsLeft = 0, pulls = 0;
-  const log = { mail: { gold: 0, stone: 0, star: 0 }, arrivals: [], wall: null };
+  const boards = [];
+  let pulls = 0;
 
+  // A mission board (daily or weekly): counters, missions paid once at their goal, chests by points.
+  const board = (missions, chests) => { const b = { missions, chests, count: {}, paid: new Set(), points: 0 }; boards.push(b); return b; };
+  const endBoard = b => { const i = boards.indexOf(b); if (i >= 0) boards.splice(i, 1); };
   const mission = (id, n = 1) => {
-    count[id] += n;
-    const m = R.DAILY_MISSIONS.find(x => x.id === id);
-    if (!dayOne || !m || paid.has(id) || count[id] < m.goal) return;
-    paid.add(id); add(m.reward); points += m.pt;
-    for (const c of R.DAILY_CHESTS) if (points >= c.pt && !paid.has('chest' + c.pt)) { paid.add('chest' + c.pt); add(c.reward); }
+    for (const b of boards) {
+      b.count[id] = (b.count[id] || 0) + n;
+      const m = b.missions.find(x => x.id === id);
+      if (!m || b.paid.has(id) || b.count[id] < m.goal) continue;
+      b.paid.add(id); add(m.reward); b.points += m.pt;
+      for (const c of b.chests) if (b.points >= c.pt && !b.paid.has('chest' + c.pt)) { b.paid.add('chest' + c.pt); add(c.reward); }
+    }
   };
   const pull = () => {
     pulls++; mission('summon');
@@ -68,7 +82,7 @@ export function simulateNewPlayer({ until = 10, mail = R.MAIL_SEED, dayOne = tru
     const need = D.SHARD_NEED[2][o.star];
     if (need && o.shards >= need) { o.shards -= need; o.star++; }
   };
-  const summon = () => { while (w.star >= 100) { w.star -= 100; pull(); } };
+  const summon = () => { while (w.star >= D.SUMMON_PRICE) { w.star -= D.SUMMON_PRICE; pull(); } };
 
   const spend = () => {
     for (;;) {
@@ -96,6 +110,36 @@ export function simulateNewPlayer({ until = 10, mail = R.MAIL_SEED, dayOne = tru
       }
     }
   };
+  // Gold the next purchase of every open action costs (stone ignored): what gold could be spent on right now.
+  const openGoldCost = () => R.SLOTS.reduce((a, k) => a + (enhanceStepCost(s.gear[k].lv)?.gold || 0), 0)
+    + R.TRAIN_KEYS.reduce((a, k) => a + (s.train[k] < R.trainCapLevel(k) ? R.trainCost(k, s.train[k]) : 0), 0);
+
+  const addExp = n => { s.exp += n; while (s.exp >= R.expToNext(s.level)) { s.exp -= R.expToNext(s.level); s.level++; } };
+  // One step clear. first: the first time through (boss bonus on 10/20, first-clear reward on 20); a farmed
+  // step pays only its kills and step reward.
+  const clearStep = (stage, step, first) => {
+    const kills = stepKills(step);
+    add({ gold: kills * R.KILL_GOLD_PER_STAGE * stage, stone: kills * R.KILL_STONE_CHANCE });
+    mission('kill', Math.round(kills));
+    add({ gold: R.STEP_GOLD_PER_STAGE * stage, stone: R.stepStoneOf(stage) });
+    mission('step');
+    addExp(R.stepClearExp(stage));
+    if (!first) return;
+    if (step === 10) add(R.BOSS_REWARD.mini);
+    if (step === 20) {
+      add(R.isRegionBossStage(stage) ? R.BOSS_REWARD.region : R.BOSS_REWARD.stage);
+      add(R.firstClearRewardOf(stage));
+    }
+  };
+
+  return { s, w, add, addExp, board, endBoard, mission, pull, summon, spend, openGoldCost, clearStep, pulls: () => pulls };
+}
+
+export function simulateNewPlayer({ until = 10, mail = R.MAIL_SEED, dayOne = true } = {}) {
+  const p = createPlayer();
+  const { s, w, add, mission, pull, summon, spend } = p;
+  const log = { mail: { gold: 0, stone: 0, star: 0 }, arrivals: [], wall: null };
+  if (dayOne) p.board(R.DAILY_MISSIONS, R.DAILY_CHESTS);
 
   // Day one before the first step: mail, attendance day 1, the free summon.
   for (const m of mail) for (const r of m.rewards) if (r.typ in w) { w[r.typ] += r.amount; log.mail[r.typ] += r.amount; }
@@ -112,23 +156,11 @@ export function simulateNewPlayer({ until = 10, mail = R.MAIL_SEED, dayOne = tru
     }
     log.arrivals.push({ stage, power: R.powerV1(s), level: s.level, weapon: s.gear.weapon.lv, atkTrain: s.train.atk, party: s.party.length });
     for (let step = 1; step <= 20; step++) {
-      const boss = step === 10 || step === 20;
-      if (boss) {
-        const sec = R.bossHpAt(stage, step) / partyDps(s), limit = R.bossTimeLimit(stage, step);
-        if (sec > limit) { log.wall = { stage, step, sec: Math.round(sec * 10) / 10, limit }; return finish(); }
+      if (step === 10 || step === 20) {
+        const wall = bossWall(s, stage, step);
+        if (wall) { log.wall = wall; return finish(); }
       }
-      const kills = boss ? 1 + waveSize(step) * 2 : waveSize(step) * 3;
-      add({ gold: kills * R.KILL_GOLD_PER_STAGE * stage, stone: kills * R.KILL_STONE_CHANCE });
-      mission('kill', Math.round(kills));
-      add({ gold: R.STEP_GOLD_PER_STAGE * stage, stone: R.stepStoneOf(stage) });
-      mission('step');
-      s.exp += R.stepClearExp(stage);
-      while (s.exp >= R.expToNext(s.level)) { s.exp -= R.expToNext(s.level); s.level++; }
-      if (step === 10) add(R.BOSS_REWARD.mini);
-      if (step === 20) {
-        add(R.isRegionBossStage(stage) ? R.BOSS_REWARD.region : R.BOSS_REWARD.stage);
-        add(R.firstClearRewardOf(stage));
-      }
+      p.clearStep(stage, step, true);
       summon(); spend();
     }
   }
@@ -137,7 +169,7 @@ export function simulateNewPlayer({ until = 10, mail = R.MAIL_SEED, dayOne = tru
   function finish() {
     const k = waveSize(1);
     return {
-      until, reached: !log.wall, power: R.powerV1(s), level: s.level, pulls,
+      until, reached: !log.wall, power: R.powerV1(s), level: s.level, pulls: p.pulls(),
       weapon: s.gear.weapon.lv, gear: Object.fromEntries(R.SLOTS.map(x => [x, s.gear[x].lv])), train: { ...s.train },
       party: s.party.map(id => id === 'roro' ? id : id + '★' + s.owned[id].star),
       waveSec: Math.round(k * R.mobHp('slime', false, 'normal', until, 1) / partyWaveDps(s, k) * 100) / 100,

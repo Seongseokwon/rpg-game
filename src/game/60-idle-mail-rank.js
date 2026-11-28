@@ -9,7 +9,7 @@ function farmStepForOffline() {
   return { stage, step };
 }
 
-// Rewards for farming already-cleared normal steps for `hours` (offline popup and idle chest share this).
+// Rewards for farming already-cleared normal steps. Offline claims use their own gold curve.
 function idleReward(hours, stage, step) {
   const steps = hours * OFFLINE_STEPS_PER_HOUR;
   return {
@@ -45,6 +45,7 @@ function grantOffline() {
   const hours = Math.min(S.offlineCapHours || OFFLINE_CAP_HOURS, ms / 3600000);
   const { stage, step } = farmStepForOffline();
   S.pendingOffline = idleReward(hours, stage, step);
+  S.pendingOffline.gold = offlineGoldFor(hours, stage);
   // Rolled once and saved with the reward, so reopening the popup never changes the result (#33).
   S.pendingOffline.gear = rollIdleGear(hours, stage, step);
   save();
