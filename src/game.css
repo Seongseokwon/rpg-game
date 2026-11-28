@@ -728,8 +728,8 @@ button:focus-visible, input:focus-visible {
   #game-main.pane-mode #panel .pane.on { height: 100%; overflow: auto; overscroll-behavior-y: contain; }
   #btn-shop { display: block; }
   #nav [data-tab="shop"] { display: none; }
-  #nav [data-tab="battle"] { background: #423d25; border: 1px solid #9f854d; color: #ffe5a8; }
-  #nav [data-tab="battle"].on { background: #32503d; border-color: #c9a36a; }
+  /* Gold only when a boss is ready to fight; otherwise the battle tab looks like any other tab (GS-043). */
+  #nav [data-tab="battle"].ready:not(.on) { background: #423d25; box-shadow: inset 0 0 0 1px #9f854d; color: #ffe5a8; }
   #nav-battle-status:not([hidden]) {
     display: block; position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
     padding: 1px 4px; border: 1px solid #d5ad68; border-radius: 5px;
