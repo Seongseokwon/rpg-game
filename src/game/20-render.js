@@ -338,6 +338,13 @@ function draw() {
       const laid = drawSprite(img, m.x, m.y, h, !!SPRITE_FLIP[key], m.hit>0, null, null, pose, '#925457');
       ctx.globalAlpha = 1;
       if (m.hp>0 && laid) {
+        if (m.mineRole === 'king' && m.hp > m.maxhp * MINE_KING_ARMOR_HP) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255,207,112,.8)'; ctx.lineWidth = 2 * sx / 2;
+          ctx.fillStyle = 'rgba(255,190,70,.10)';
+          ctx.beginPath(); ctx.ellipse(laid.bodyX, laid.bodyY - laid.h * 0.5, laid.w * 0.57, laid.h * 0.53, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke(); ctx.restore();
+        }
         const bw = (m.boss ? 90 : 48) * sx/2;
         const bx = laid.feetX, by = laid.bodyY - laid.h - 10;
         ctx.fillStyle = '#2a1a10'; ctx.fillRect(bx-bw/2, by, bw, 7);

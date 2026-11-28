@@ -68,6 +68,7 @@ function startDungeon(kind, diffId) {
   S.dungeon.tickets[kind]--;              // spent at start; defeat or giving up does not refund
   save();
   battle.dungeon = { kind, diff: diffId, time: diff.time };
+  clearMineStory();
   if (dungeonOpen) closeDungeon(true);
   resetPartyCombat();
   battle.bossActive = false;

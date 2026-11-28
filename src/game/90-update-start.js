@@ -218,6 +218,7 @@ async function startGame() {
   bind();
   setTab('battle');
   resetPartyCombat();
+  showMineStory('stage', S.stage);
   spawnWave();
   // The opening encounter is already entering the field on the first frame.
   battle.mobs.forEach((mob, i) => { mob.x = Math.max(mob.homeX, 390 + i * 20); });

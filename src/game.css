@@ -565,6 +565,13 @@ button:focus-visible, input:focus-visible {
 #st-fill::-webkit-progress-value { background: var(--amber); }
 #st-fill::-moz-progress-bar { background: var(--amber); }
 #battle-scene { position: relative; flex: 1 1 auto; min-height: clamp(195px, 59vw, 300px); }
+#mine-story { position: absolute; z-index: 4; left: 50%; top: 72px; transform: translateX(-50%); width: min(84%, 340px); box-sizing: border-box; padding: 9px 12px; border: 1px solid #d3a45d; border-radius: 10px; background: #211a15ed; color: #fff2d7; box-shadow: 0 3px 12px #0007; pointer-events: none; font-size: 12px; line-height: 1.45; }
+#mine-story[hidden] { display: none; }
+#mine-story strong, #mine-story span { display: block; }
+#mine-story strong { color: #ffd78c; margin-bottom: 2px; }
+#mine-story span { white-space: pre-line; }
+#boss-armor { display: block; color: #ffdb97; font-size: 11px; }
+#boss-armor[hidden] { display: none; }
 #field-wrap.compact #battle-scene { min-height: clamp(170px, 52vw, 265px); }
 #stage-clear {
   position: absolute; inset: 0; z-index: 8;

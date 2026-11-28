@@ -20,7 +20,9 @@
 //   skill on up to MAX_TARGETS, support attack buffs averaged over their cooldown) and the transition the
 //   player waits through (corpse fade, party walk, next wave walking in: game-data.js wave pacing), so it
 //   is the whole wave as played. Wind-up, hit-stop, overkill and enemies dying unevenly are ignored.
-// - Boss: the boss's HP (same rule as spawnWave) / party DPS.
+// - Mine waves include golem armor and average bat/golem walk speeds. The rock king estimate includes its
+//   opening armor; hit rounding and one-hit threshold overshoot are ignored.
+// - Boss: effective boss HP / party DPS.
 // - Survival (#59 A-4): hits Roro takes before falling = Roro's HP / one hit after defense, with the
 //   game's own damage rule (max(1, floor(atk * 100 / (100 + def)))). Roro is the party's lowest HP in
 //   these scenarios (companions get her gear HP times stars, and nobody trains HP). Measured twice:
@@ -171,13 +173,20 @@ export function supportBuffOf(s) {
 }
 // Seconds between two waves with nothing to hit: the last corpse fades, the party walks on, the next wave
 // walks in to Roro's reach.
-export function waveTransitionSec() {
-  const walk = (D.MOB_START_X + D.MOB_START_JITTER / 2 - (R.HEROES.roro.range - 4)) / D.MOB_WALK_SPEED;
+export function waveTransitionSec(stage = 1) {
+  const distance = D.MOB_START_X + D.MOB_START_JITTER / 2 - (R.HEROES.roro.range - 4);
+  let walk = distance / D.MOB_WALK_SPEED;
+  if (stage >= 21 && stage <= 40) {
+    const mix = D.MOB_MIX.find(row => stage <= row.maxStage).mix;
+    const goblin = mix.mushroom || 0, golem = mix.wolf || 0;
+    const bat = 1 - goblin - golem;
+    walk *= bat / D.MINE_BAT_SPEED_MUL + goblin + golem / D.MINE_GOLEM_SPEED_MUL;
+  }
   return D.MOB_DEATH_LINGER + D.WAVE_ADVANCE_SEC + walk;
 }
 // GS-030: one normal wave as the player waits for it: kill time with basic attacks, skills and support buffs,
 // plus the transition.
-// Expected HP of one enemy in normal wave `wave` (1-3) of a step, the way spawnWave picks it: the early forest
+// Expected effective HP of one enemy in normal wave `wave` (1-3) of a step, the way spawnWave picks it: the early forest
 // lineup or the stage's monster mix (pickType: whatever the mix leaves over is a slime), and elites from the
 // wave's elite chance and the mix's eliteMix (none through ELITE_FREE_STAGE).
 export function expectedMobHp(stage, step, wave) {
@@ -193,7 +202,10 @@ export function expectedMobHp(stage, step, wave) {
   const elP = D.ELITE_CHANCE.find(r => step <= r.maxStep).waves[wave - 1];
   const mix = D.MOB_MIX.find(r => stage <= r.maxStage).mix;
   const e = stage <= D.ELITE_FREE_STAGE ? 0 : 1 - (1 - elP) * (1 - (mix.eliteMix || 0));
-  return types.reduce((a, [t, p]) => a + p * ((1 - e) * R.mobHp(t, false, 'normal', stage, step) + e * R.mobHp(t, true, 'normal', stage, step)), 0);
+  return types.reduce((a, [t, p]) => {
+    const armor = stage >= 21 && stage <= 40 && t === 'wolf' ? D.MINE_GOLEM_DAMAGE_MUL : 1;
+    return a + p * ((1 - e) * R.mobHp(t, false, 'normal', stage, step) + e * R.mobHp(t, true, 'normal', stage, step)) / armor;
+  }, 0);
 }
 // Average HP of one normal wave at a step (boss waves left out), and its average size.
 export function expectedWave(stage, step) {
@@ -249,6 +261,8 @@ export function estimate(sc) {
   const mobAtk = R.mobAtkValue(false, false, 'normal', sc.stage, step);
   const boss = bossStep ? R.bossKindAt(sc.stage, bossStep) : null;
   const bossAtk = bossStep ? R.mobAtkValue(false, true, boss, sc.stage, bossStep) : null;
+  const bossArmor = sc.stage === 40 && boss === 'king'
+    ? 1 + (1 - D.MINE_KING_ARMOR_HP) * (1 / D.MINE_KING_DAMAGE_MUL - 1) : 1;
   const even = evenGearState(sc);
   return {
     stage: sc.stage, step, level: s.level,
@@ -257,12 +271,12 @@ export function estimate(sc) {
     mobHp, mobAtk: Math.round(mobAtk),
     dps: round(dps, 1),
     waveSize: round(waveSize(step), 1),
-    waveSec: round(waveKillSec(s, sc.stage, step) + waveTransitionSec()),
+    waveSec: round(waveKillSec(s, sc.stage, step) + waveTransitionSec(sc.stage)),
     boss,
     bossHp,
-    bossSec: bossHp ? round(bossHp / dps) : null,
+    bossSec: bossHp ? round(bossHp * bossArmor / dps) : null,
     bossLimit: bossStep ? R.bossTimeLimit(sc.stage, bossStep) : null,
-    bossRatio: bossHp ? round(bossHp / dps / R.bossTimeLimit(sc.stage, bossStep)) : null,
+    bossRatio: bossHp ? round(bossHp * bossArmor / dps / R.bossTimeLimit(sc.stage, bossStep)) : null,
     hits: round(hitsToSurvive(s, mobAtk), 1),
     hitsEven: round(hitsToSurvive(even, mobAtk), 1),
     bossHitsEven: bossStep ? round(hitsToSurvive(even, bossAtk), 1) : null,
