@@ -869,6 +869,7 @@ function stageFirstClearReward(stage) {
 }
 
 function markHighest() {
+  if (S.stage > S.highest.stage) track('stage_reach', { stage: S.stage });
   if (S.stage > S.highest.stage || (S.stage===S.highest.stage && S.step > S.highest.step)) {
     S.highest = { stage:S.stage, step:S.step };
   }
@@ -923,6 +924,7 @@ function advanceStep() {
 
 function failBoss() {
   sfx('bossFail');
+  track('boss_fail', { stage: S.stage, step: S.step });
   toast(S.step===10 ? '중간 보스에 실패했습니다' : '스테이지 보스에 실패했습니다');
   if (S.step === 20) {
     S.pendingStage = true;

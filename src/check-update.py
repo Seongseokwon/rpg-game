@@ -144,6 +144,7 @@ with sync_playwright() as p:
         if '/auth/v1/signup' in u:
             r.fulfill(status=200, json={'access_token': token, 'refresh_token': 'test-refresh', 'expires_in': 3600, 'expires_at': int(time.time()) + 3600, 'token_type': 'bearer', 'user': {'id': uid, 'is_anonymous': True, 'app_metadata': {}, 'user_metadata': {}, 'aud': 'authenticated'}})
         elif 'operation=activate' in u: r.fulfill(status=200, json={'active': True})
+        elif 'operation=events' in u: r.fulfill(status=200, json={'recorded': 1})   # GS-071 batches are not save uploads
         elif '/functions/v1/save' in u and r.request.method == 'GET': r.fulfill(status=200, json={'save': None, 'server_time': time.strftime('%Y-%m-%dT%H:%M:%S.000Z', time.gmtime())})
         elif '/functions/v1/save' in u:
             body = r.request.post_data_json; cloud['writes'].append(body); events.append(('write', cloud['write']))

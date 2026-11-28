@@ -182,7 +182,12 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     const r = await fetcher(`${endpoint}?operation=client_error`, { method: 'POST', headers: await headers(), body: JSON.stringify(report), keepalive: true });
     return r.status < 500;
   }
-  return { stage, pending, activate, reportError, deleteAccount, backups, restore, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, setNickname, revision: () => meta.revision };
+  // GS-071: one batch of behaviour events, same answer rule as reportError.
+  async function sendEvents(batch) {
+    const r = await fetcher(`${endpoint}?operation=events`, { method: 'POST', headers: await headers(), body: JSON.stringify(batch), keepalive: true });
+    return r.status < 500;
+  }
+  return { stage, pending, activate, reportError, sendEvents, deleteAccount, backups, restore, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, setNickname, revision: () => meta.revision };
 }
 
 function sameJson(a, b) {

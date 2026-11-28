@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""GS-071: the production (cloud) build sends behaviour events to the save server (operation=events) in batches:
+a new account's first run and session start, the session end when the page is hidden, the account token and
+keepalive, and a batch the server could not take is sent again on the next flush."""
+import json
+from playwright.sync_api import sync_playwright
+from check_env import chrome_path
+from check_build import dist, serve
+
+server = serve(dist('cloud'))
+fails = []
+
+
+def check(ok, name, info=''):
+    print(('PASS ' if ok else 'FAIL ') + name, info)
+    if not ok:
+        fails.append(name)
+
+
+INIT = '''(() => {
+  const id = 'test-account';
+  localStorage.setItem('mock-login', '1');
+  const session = () => ({access_token:'fake', user:{id, is_anonymous:true}});
+  window.__fakeSDK = {createClient: () => ({auth:{
+    getSession: async () => ({data:{session:session()}}),
+    refreshSession: async () => ({data:{session:session()}}),
+    signOut: async () => ({error:null})
+  }})};
+  let hidden = false;
+  Object.defineProperty(document, 'hidden', {configurable:true, get: () => hidden});
+  Object.defineProperty(document, 'visibilityState', {configurable:true, get: () => hidden ? 'hidden' : 'visible'});
+  window.__setHidden = h => { hidden = h; document.dispatchEvent(new Event('visibilitychange')); };
+  const reply = (body, status = 200) => Promise.resolve(new Response(JSON.stringify(body), {status}));
+  const oldFetch = window.fetch;
+  window.fetch = (url, options = {}) => {
+    url = String(url);
+    if (!url.startsWith('https://example.invalid/functions/v1/save')) return oldFetch(url, options);
+    if (url.includes('operation=events')) {
+      const sent = JSON.parse(localStorage.getItem('mock-events') || '[]');
+      sent.push({body: JSON.parse(options.body), auth: options.headers.Authorization, keepalive: options.keepalive === true});
+      localStorage.setItem('mock-events', JSON.stringify(sent));
+      return sessionStorage.getItem('mock-events-down') ? reply({error:'storage_error'}, 502) : reply({recorded: JSON.parse(options.body).events.length});
+    }
+    if (url.includes('operation=activate')) return reply({active:true});
+    if (options.method === 'POST') return reply({revision:1, server_time:new Date().toISOString()});
+    return reply({save:null, server_time:new Date().toISOString()});
+  };
+})()'''
+
+SENT = "JSON.parse(localStorage.getItem('mock-events') || '[]')"
+
+try:
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=chrome_path())
+        page = browser.new_page(viewport={'width': 390, 'height': 844})
+        page.add_init_script(INIT)
+        page.goto(f'http://127.0.0.1:{server.server_port}/')
+        page.wait_for_function("document.getElementById('cloud-start').hidden && !!window.__persistGame", timeout=15000)
+        page.wait_for_timeout(1500)
+        check(page.evaluate(f"{SENT}.length") == 0, 'nothing is sent while the page stays open (batched)')
+
+        page.evaluate("sessionStorage.setItem('mock-events-down', '1')")
+        page.evaluate("__setHidden(true)")
+        page.wait_for_function(f"{SENT}.length === 1")
+        first = page.evaluate(f"{SENT}[0]")
+        body = first['body']
+        names = [e['name'] for e in body['events']]
+        print('batch', json.dumps(body, ensure_ascii=False)[:400])
+        check(names[:2] == ['first_run', 'session_start'] and names[-1] == 'session_end', 'first run, session start and end are sent on hide', names)
+        check(body['app_version'] == page.evaluate('window.__APP_VERSION') and bool(body['app_version']), 'app version is sent', body['app_version'])
+        end = body['events'][-1]
+        check(isinstance(end['detail'].get('sec'), int) and end['detail']['sec'] >= 1, 'session end carries its length in seconds', end)
+        check(all(isinstance(e['at'], str) and e['at'].endswith('Z') for e in body['events']), 'each event carries its time', [e['at'] for e in body['events']])
+        check(first['auth'] == 'Bearer fake' and first['keepalive'], 'sent with the session token, surviving a page close', first)
+        check(not any(k in json.dumps(body) for k in ('userAgent', 'user_agent', 'test-account')), 'no browser info or account id in the body (the server takes the id from the token)')
+
+        # The server failed: the same events wait on the page and go with the next batch.
+        page.evaluate("sessionStorage.removeItem('mock-events-down')")
+        page.evaluate("__setHidden(false)")
+        page.wait_for_timeout(300)
+        page.evaluate("__setHidden(true)")
+        page.wait_for_function(f"{SENT}.length === 2")
+        again = [e['name'] for e in page.evaluate(f"{SENT}[1].body.events")]
+        check(again[:len(names)] == names and again[len(names):] == ['session_start', 'session_end'], 'a failed batch is sent again with the new events', again)
+
+        # A returning account (save already on the device) has no first run.
+        page.evaluate("__setHidden(false)")
+        page.reload()
+        page.wait_for_function("document.getElementById('cloud-start').hidden && !!window.__persistGame", timeout=15000)
+        page.evaluate("__setHidden(true)")
+        page.wait_for_function(f"{SENT}.length === 3")
+        later = [e['name'] for e in page.evaluate(f"{SENT}[2].body.events")]
+        check(later == ['session_start', 'session_end'], 'a returning account sends no first run', later)
+        browser.close()
+finally:
+    server.shutdown()
+
+print('---')
+print('ALL PASS' if not fails else f'{len(fails)} FAIL: {fails}')
+raise SystemExit(1 if fails else 0)

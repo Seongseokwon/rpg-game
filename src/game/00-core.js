@@ -295,6 +295,24 @@ function reportGameError(err) {
       }, () => {});   // offline: the error is sent again the next time it happens
   } catch (e) {}
 }
+// GS-071: behaviour events for the MVP funnel. Cloud builds send them in batches to the save server (game_events
+// table, account id only); device-only and ?test builds collect nothing. Unsent events wait in memory (at most 100).
+let gameEvents = [];
+let eventsSending = false;
+function track(name, detail) {
+  if (TEST_MODE || typeof window.__cloudTrack !== 'function') return;
+  gameEvents.push({ name, detail: detail || {}, at: new Date(gameNow()).toISOString() });
+  if (gameEvents.length > 100) gameEvents.splice(0, gameEvents.length - 100);
+}
+function flushEvents() {
+  if (eventsSending || !gameEvents.length || typeof window.__cloudTrack !== 'function') return;
+  const batch = gameEvents.splice(0, 50);
+  eventsSending = true;
+  const appVersion = typeof window.__APP_VERSION === 'string' ? window.__APP_VERSION.slice(0, 32) : null;
+  Promise.resolve(window.__cloudTrack({ app_version: appVersion, events: batch }))
+    .then(done => { if (!done) gameEvents.unshift(...batch); }, () => { gameEvents.unshift(...batch); })   // offline: next flush
+    .finally(() => { eventsSending = false; });
+}
 function onGameError(err) {
   savesHalted = true;
   console.error('[game] uncaught error', err);

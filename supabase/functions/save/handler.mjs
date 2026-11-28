@@ -1,6 +1,8 @@
 // Pure request handler; injected dependencies make authentication and error paths testable.
 import { HEROES, SLOTS, STAR_MAX, GEAR_BAG_MAX, validGearItem, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError, MIN_CLIENT_VERSION, clientVersionSupported, ECON_BASELINE_MS, economyViolation } from '../../../src/rules.js';
 const HERO_IDS = new Set(Object.keys(HEROES));
+// GS-071: the behaviour events the game sends (same list as the game_events.name check).
+const GAME_EVENTS = new Set(['first_run', 'tutorial_step', 'stage_reach', 'boss_fail', 'summon', 'offline_claim', 'session_start', 'session_end']);
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 // #67: past MAX_SAFE_INTEGER a currency loses precision, which no real save reaches.
@@ -196,6 +198,24 @@ export async function handleSave(request, env, fetcher = fetch) {
         || !text(body.stack, 2000) || !text(body.app_version, 32) || !text(body.screen, 32) || !text(body.user_agent, 256)) return reply({ error: 'invalid_request' }, 400);
       const result = await rpc('record_client_error', { p_user_id: user.id, p_signature: body.signature, p_message: body.message,
         p_stack: body.stack ?? null, p_app_version: body.app_version ?? null, p_screen: body.screen ?? null, p_user_agent: body.user_agent ?? null });
+      if (!result.ok) return reply({ error: 'storage_error' }, 502);
+      const outcome = await result.json();
+      return reply(outcome, outcome.error === 'rate_limited' ? 429 : 200);
+    }
+    if (operation === 'events') {
+      // GS-071: a batch of behaviour events from the device. Any session of the account may send; the database
+      // checks names and detail size and limits the rate.
+      if (request.method !== 'POST') return reply({ error: 'method_not_allowed' }, 405);
+      if (Number(request.headers.get('content-length') || 0) > 8192) return reply({ error: 'invalid_request' }, 400);
+      const bytes = await request.arrayBuffer();
+      if (bytes.byteLength > 8192) return reply({ error: 'invalid_request' }, 400);
+      let body;
+      try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return reply({ error: 'invalid_json' }, 400); }
+      const events = body?.events;
+      if (!Array.isArray(events) || !events.length || events.length > 50 || (body.app_version != null && (typeof body.app_version !== 'string' || body.app_version.length > 32))
+        || !events.every(e => isObj(e) && GAME_EVENTS.has(e.name) && (e.detail == null || (isObj(e.detail) && JSON.stringify(e.detail).length <= 200)) && (e.at == null || typeof e.at === 'string'))) return reply({ error: 'invalid_request' }, 400);
+      const result = await rpc('record_game_events', { p_user_id: user.id, p_app_version: body.app_version ?? null,
+        p_events: events.map(e => ({ name: e.name, detail: e.detail ?? {}, at: typeof e.at === 'string' ? e.at.slice(0, 40) : null })) });
       if (!result.ok) return reply({ error: 'storage_error' }, 502);
       const outcome = await result.json();
       return reply(outcome, outcome.error === 'rate_limited' ? 429 : 200);

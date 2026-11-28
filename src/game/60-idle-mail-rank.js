@@ -69,6 +69,7 @@ function claimOffline() {
   const r = S.pendingOffline;
   if (!r) return;
   const { gear, learned } = grantIdle(r);
+  track('offline_claim', { hours: Math.round(r.hours * 10) / 10, doubled: !!r.doubled });
   S.pendingOffline = null;
   S.lastSeen = gameNow();
   save();

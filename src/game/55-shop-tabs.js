@@ -91,11 +91,11 @@ const TUTORIAL = [
   { tab:'battle', wait:true, at:'#stagebar', say:'5스테이지에서 일일 던전이, 10스테이지에서 전직이 열립니다.', done: () => tabOpen('skill') },
   { tab:'skill', ack:true, at:'#pane-skill .sec-title', say:'전직 조건을 확인해 보세요. 안내는 여기까지입니다.', done: () => false },
 ];
-function endTutorial() { S.tutorial = TUTORIAL.length; save(); renderTutor(); }
+function endTutorial() { track('tutorial_step', { step: S.tutorial, skip: true }); S.tutorial = TUTORIAL.length; save(); renderTutor(); }
 function renderTutor() {
   const box = document.getElementById('tutor');
   let moved = false;
-  while (S.tutorial >= 0 && S.tutorial < TUTORIAL.length && TUTORIAL[S.tutorial].done()) { S.tutorial++; moved = true; }
+  while (S.tutorial >= 0 && S.tutorial < TUTORIAL.length && TUTORIAL[S.tutorial].done()) { S.tutorial++; moved = true; track('tutorial_step', { step: S.tutorial }); }
   if (moved) save();
   const step = S.tutorial >= 0 && TUTORIAL[S.tutorial];
   const away = step && step.tab && S.tab !== step.tab;
