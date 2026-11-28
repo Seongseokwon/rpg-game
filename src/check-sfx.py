@@ -53,6 +53,22 @@ def main() -> int:
         check(any(n in names for n in ("hit", "crit")), "battle hits ask for hit sounds", names[-12:])
         check("kill" in names, "kills ask for the kill sound", names[-12:])
 
+        level_up = pg.evaluate("""() => {
+          const level = S.level, exp = S.exp, floats = battle.floats;
+          S.level = 1; S.exp = 0; battle.floats = []; Sfx.recent.length = 0;
+          addExp(1);
+          const noLevel = Sfx.recent.filter(name => name === 'levelUp').length === 0 && battle.floats.length === 0;
+          addExp(expToNext(1) + expToNext(2));
+          const result = {noLevel, level: S.level,
+            sounds: Sfx.recent.filter(name => name === 'levelUp').length,
+            text: battle.floats.map(f => f.text), glow: document.getElementById('avatar-wrap').classList.contains('level-up')};
+          S.level = level; S.exp = exp; battle.floats = floats;
+          return result;
+        }""")
+        check(level_up["noLevel"] and level_up["level"] == 3 and level_up["sounds"] == 1
+              and level_up["text"] == ["레벨 업! Lv.3"] and level_up["glow"],
+              "level up shows one final-level cue with avatar glow and sound", level_up)
+
         def asked(js: str, want: str, label: str) -> None:
             pg.evaluate("() => { Sfx.recent.length = 0; }")
             pg.evaluate(js)
