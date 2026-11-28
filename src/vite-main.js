@@ -3,6 +3,7 @@ import './cloud-start.css';
 import './sfx.js'; // #74: window.Sfx, before game.js
 import { createClient } from '@supabase/supabase-js';
 import { createCloudSync } from './cloud-sync.mjs';
+import { holdTabLock } from './tab-lock.js';
 import { CloudEmail } from './cloud-email.mjs';
 import * as rules from './rules.js';
 import * as gameData from './game-data.js';
@@ -20,6 +21,7 @@ window.createCloudSync = createCloudSync;
 window.CloudEmail = CloudEmail;
 document.getElementById('cloud-start').style.setProperty('--cloud-splash', `url("${splashUrl}")`);
 (async () => {
+  await holdTabLock();
   await import('./cloud-runtime.js');
   await import('./cloud-start.js');
   await import('virtual:game-script');

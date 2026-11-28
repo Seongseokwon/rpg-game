@@ -530,6 +530,7 @@ function draw() {
 }
 
 const GEAR_GLOW = [null, '#dfe8e2', '#5aa8ff', '#c070ff', '#ffd040'];
+const gearLootMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function drawGearLoot(ctx, l, X, Y, sx) {
   const it = l.item, col = GEAR_GLOW[it.grade];
   const held = Math.min(1, (l.t - l.delay) / Math.max(0.01, l.hold));
@@ -539,16 +540,35 @@ function drawGearLoot(ctx, l, X, Y, sx) {
     // light pillar: taller and brighter by grade; fades as the item lifts off
     const h = (130 + it.grade * 45) * u, w = (18 + it.grade * 7) * u;
     const a = Math.sin(Math.PI * Math.min(1, held * 1.1)) * (0.35 + it.grade * 0.13);
-    const gr = ctx.createLinearGradient(0, y - h, 0, y + 8 * u);
-    gr.addColorStop(0, col + '00'); gr.addColorStop(0.7, col); gr.addColorStop(1, col + '00');
     ctx.save();
     ctx.globalAlpha = Math.max(0, a);
     ctx.globalCompositeOperation = 'lighter';
+    const pillar = getArt(`grade-g${it.grade}-pillar_8f`);
+    const gr = ctx.createLinearGradient(0, y - h, 0, y + 8 * u);
+    gr.addColorStop(0, col + '00'); gr.addColorStop(0.7, col); gr.addColorStop(1, col + '00');
+    ctx.save();
+    if (pillar) ctx.globalAlpha *= 0.35;
     ctx.fillStyle = gr;
     ctx.fillRect(x - w / 2, y - h, w, h + 8 * u);
+    ctx.restore();
+    if (pillar) {
+      const frame = gearLootMotion.matches ? 0 : Math.floor((l.t - l.delay) * 8) % 8;
+      const frameWidth = pillar.naturalWidth / 8;
+      ctx.drawImage(pillar, frame * frameWidth, 0, frameWidth, pillar.naturalHeight,
+        x - w, y - h, w * 2, h + 8 * u);
+    }
     if (it.grade >= 3) {
       ctx.beginPath(); ctx.ellipse(x, y + 4 * u, w * 1.6, w * 0.45, 0, 0, Math.PI * 2);
       ctx.fillStyle = col; ctx.fill();
+    }
+    if (it.grade === 4) {
+      const sparkle = getArt('grade-g4-sparkle_6f');
+      if (sparkle) {
+        const frame = gearLootMotion.matches ? 3 : Math.floor((l.t - l.delay) * 6) % 6;
+        const frameWidth = sparkle.naturalWidth / 6, size = 44 * u;
+        ctx.drawImage(sparkle, frame * frameWidth, 0, frameWidth, sparkle.naturalHeight,
+          x + 8 * u, y - h * 0.55, size, size);
+      }
     }
     ctx.restore();
   }
@@ -557,7 +577,6 @@ function drawGearLoot(ctx, l, X, Y, sx) {
   ctx.save();
   ctx.shadowColor = col; ctx.shadowBlur = (6 + it.grade * 5) * u;
   ctx.beginPath(); ctx.arc(x, y + bob, r, 0, Math.PI * 2);
-  ctx.fillStyle = '#fff8e8'; ctx.fill();
   ctx.lineWidth = 3 * u; ctx.strokeStyle = col; ctx.stroke();
   ctx.restore();
   const im = getArt(gearItemArtKey(it)) || getArt(it.slot);

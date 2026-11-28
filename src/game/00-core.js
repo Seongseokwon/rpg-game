@@ -289,7 +289,12 @@ function save(urgent = true) {
     S.lastSeen = now;
     hideStamped = document.hidden;
   }
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); if (window.__cloudStage) window.__cloudStage(S, urgent); } catch (e) {}
+  // GS-001: a full or blocked storage must not fail silently, and must not stop the cloud copy either.
+  let ok = true;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { ok = false; }
+  const warn = document.getElementById('save-warn');
+  if (warn) warn.hidden = ok;
+  try { if (window.__cloudStage) window.__cloudStage(S, urgent); } catch (e) {}
 }
 // Historical formats need no destructive conversion; preserve existing player data.
 const SAVE_MIGRATIONS = {

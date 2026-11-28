@@ -14,7 +14,7 @@ import { gameSource } from '../src/game-source.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Every src/check-*.py. A new check must be added here, or CI will not run it.
 export const CHECKS = ['agreed', 'cloud-email', 'cloud-prep', 'cloud-restore', 'cloud-start', 'dungeon', 'enhance', 'fixes', 'gacha', 'gear-drop',
-  'idle', 'load-art', 'missions', 'relayout', 'sfx', 'summon', 'targets', 'train', 'unlock', 'update', 'vite'];
+  'idle', 'load-art', 'missions', 'relayout', 'sfx', 'summon', 'tabs', 'targets', 'train', 'unlock', 'update', 'vite'];
 const FAKE_CLOUD_ENV = { SUPABASE_URL: 'https://example.invalid', SUPABASE_PUBLISHABLE_KEY: 'public-test-key', GAME_TEST_SDK: '1' };
 
 const args = process.argv.slice(2);

@@ -94,6 +94,52 @@ def main() -> int:
               and r["helm"]["slot"] == "helm" and "quality" not in r["helm"], "weapon-only quality thresholds follow the declared odds", r)
         check(None not in r["icons"] and len(set(r["icons"])) == 16, "all 16 weapon icons load at 160px", r["icons"])
 
+        pillars = js("""async () => {
+          const keys = [1, 2, 3, 4].map(g => `grade-g${g}-pillar_8f`);
+          await Promise.all([...keys, 'grade-g4-sparkle_6f'].map(key => loadArt(key)));
+          const ctx = document.createElement('canvas').getContext('2d');
+          const originalDraw = ctx.drawImage.bind(ctx), calls = [];
+          ctx.drawImage = (...args) => { calls.push(args); originalDraw(...args); };
+          const fill = ctx.fillRect.bind(ctx), fills = [];
+          ctx.fillRect = (...args) => { fills.push(ctx.globalAlpha); fill(...args); };
+          const item = {slot: 'helm', grade: 4, ilv: 1};
+          const loot = {item, t: 0.5, delay: 0, hold: 1.2, cx: 100, cy: 100};
+          drawGearLoot(ctx, loot, x => x, y => y, 2);
+          const animated = calls.some(args => args[0] === imgs[keys[3]] && args[1] === 256);
+          const sparkle = calls.some(args => args[0] === imgs['grade-g4-sparkle_6f']);
+          const loadedAlpha = fills[0];
+          calls.length = 0;
+          loot.t = 1.3;
+          drawGearLoot(ctx, loot, x => x, y => y, 2);
+          const flight = !calls.some(args => args[0] === imgs[keys[3]]);
+          const image = imgs[keys[3]];
+          delete imgs[keys[3]];
+          calls.length = 0; fills.length = 0;
+          loot.t = 0.5;
+          drawGearLoot(ctx, loot, x => x, y => y, 2);
+          const fallback = fills[0] > loadedAlpha && !calls.some(args => args[0] === image);
+          imgs[keys[3]] = image;
+          let circleFills = 0;
+          const fillShape = ctx.fill.bind(ctx);
+          ctx.fill = (...args) => { circleFills++; fillShape(...args); };
+          loot.item = {slot: 'helm', grade: 1, ilv: 1};
+          drawGearLoot(ctx, loot, x => x, y => y, 2);
+          const transparentIcon = circleFills === 0;
+          return {loaded: keys.every(key => !!imgs[key]), animated, sparkle, flight, fallback, transparentIcon};
+        }""")
+        check(all(pillars.values()), "gear drop uses grade pillar frames, legendary sparkle and a loading fallback", pillars)
+        pg.emulate_media(reduced_motion="reduce")
+        reduced = js("""() => {
+          const ctx = document.createElement('canvas').getContext('2d'), calls = [];
+          const draw = ctx.drawImage.bind(ctx);
+          ctx.drawImage = (...args) => { calls.push(args); draw(...args); };
+          drawGearLoot(ctx, {item: {slot: 'helm', grade: 4, ilv: 1}, t: 0.8, delay: 0, hold: 1.2, cx: 100, cy: 100}, x => x, y => y, 2);
+          return gearLootMotion.matches && calls.some(args => args[0] === imgs['grade-g4-pillar_8f'] && args[1] === 0)
+            && calls.some(args => args[0] === imgs['grade-g4-sparkle_6f'] && args[1] === 192);
+        }""")
+        check(reduced, "reduced motion uses still pillar and sparkle frames")
+        pg.emulate_media(reduced_motion="no-preference")
+
         r = js("""() => { const s = __gs.state(); let low = 0; for (let i = 0; i < 2000; i++) { s.gearDropPity = 0; const d = __gs.rollKillDrop('king', 20, true); if (!d || d.grade < 2) low++; } return low; }""")
         check(r == 0, "first king kill always drops rare or better", r)
         r = js("""() => { const s = __gs.state(); let low = 0, reset = 0; for (let i = 0; i < 2000; i++) { s.gearDropPity = __gs.GEAR_PITY; const d = __gs.rollKillDrop('mini', 5, false) || (s.gearDropPity = __gs.GEAR_PITY, null);
