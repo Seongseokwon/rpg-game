@@ -53,6 +53,12 @@ try:
             r = policy.goto(f'http://127.0.0.1:{root.server_port}/privacy.html')
             assert r.ok and policy.locator('h1').inner_text() == '개인정보 처리방침', 'privacy page missing'
             assert policy.evaluate('document.scrollingElement.scrollWidth <= innerWidth'), 'privacy page scrolls sideways on a phone'
+            assert policy.locator('a[href="/licenses.html"]').count() == 1
+            notice = policy.goto(f'http://127.0.0.1:{root.server_port}/licenses.html')
+            assert notice.ok and 'SIL OPEN FONT LICENSE Version 1.1' in policy.inner_text('body')
+            assert 'Copyright (c) 2020 Supabase' in policy.inner_text('body')
+            assert policy.evaluate('document.scrollingElement.scrollWidth <= innerWidth'), 'license page scrolls sideways on a phone'
+            policy.goto(f'http://127.0.0.1:{root.server_port}/privacy.html')
         policy.screenshot(path='/tmp/rpg-privacy-390.png', full_page=True)
         policy.close()
         page.locator('#cloud-google').click()
