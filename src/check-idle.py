@@ -151,6 +151,32 @@ def main() -> int:
               "without ?test the 2x button only says the ad is not ready")
         pg.context.close()
 
+        # GS-004: a hidden desktop tab keeps its timers (throttled to ~1/min); 10 min hidden settles 10 min on return
+        ctx = browser.new_context(viewport={"width": 390, "height": 844})
+        ctx.add_init_script("Object.defineProperty(Document.prototype, 'hidden', { get: () => !!window.__hidden, configurable: true })")
+        pg = ctx.new_page()
+        errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.clock.install()
+        pg.goto(url + "?test")
+        pg.wait_for_function("!document.getElementById('app-version').hidden")   # set after the timers start
+        js = pg.evaluate
+        js("(() => { const s=__gs.state(); s.pendingOffline=null; s.lastSeen=Date.now(); s.chestStored=0; s.chestAccMs=0; document.getElementById('offline-modal').close(); })()")
+        flip = "v => { window.__hidden = v; document.dispatchEvent(new Event('visibilitychange')); }"
+        js(f"({flip})(true)")
+        js("save()")   # the save on hide (cloud runtime) or the first autosave after hiding
+        hid_at = js("Date.now()")
+        while js("Date.now()") - hid_at < 600_000:   # fast_forward occasionally skips a step, so loop on page time
+            pg.clock.fast_forward(60_000)   # timers of a hidden tab are throttled to about once a minute
+            js("save(false)")               # the autosave keeps running while hidden
+        js(f"({flip})(false)")
+        r = js("(() => { const s=__gs.state(); return { hours: s.pendingOffline && s.pendingOffline.hours, chest: s.chestAccMs + s.chestStored * CHEST_FILL_MS, now: Date.now() }; })()")
+        away_h = (r["now"] - hid_at) / 3_600_000
+        check(r["hours"] is not None and away_h >= 10 / 60 and abs(r["hours"] - away_h) < 0.001, "~10 min hidden: the whole hidden time is paid on return", (r, away_h))
+        check(r["chest"] < 5_000, "hidden time does not also fill the idle chest", r)
+        check(not errs, "no errors in the hidden-tab check", errs)
+        ctx.close()
+
         # old save without new fields keeps party; recent lastSeen -> no popup
         old = {"ver": 4, "gold": 500, "party": ["roro", "miri"], "owned": {"roro": {"star": 1, "shards": 0}, "miri": {"star": 2, "shards": 1}},
                "train": {"atk": 0, "hp": 0, "crit": 0, "cdmg": 0, "aspd": 0}}

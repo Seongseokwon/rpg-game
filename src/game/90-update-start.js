@@ -232,8 +232,10 @@ async function startGame() {
   loop(performance.now());
   setInterval(() => save(false), 5000);
   renderChest();
-  setInterval(() => tickChest(), 1000);
-  // Returning to a tab the browser froze: settle the gap like a fresh boot.
+  setInterval(() => { if (!document.hidden) tickChest(); }, 1000);   // hidden time is paid as offline reward instead (GS-004)
+  // Returning settles the hidden gap like a fresh boot, whether or not the browser froze the tab (GS-004: save()
+  // stops moving lastSeen once hidden). No save on hide here: it would also run on unload and overwrite saves that
+  // restore flows write just before reloading; the cloud runtime already saves on hide.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { chestLastTick = Date.now(); grantOffline(); } });
   startUpdateWatch();
   requestAnimationFrame(() => requestAnimationFrame(loadBackgroundArt));
