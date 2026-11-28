@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regression checks on the device Vite build for:
 corrupt saves are backed up (not overwritten), no dev wealth without ?test,
-skill level raises skill damage and caps at 10, broken gear grants no stats.
+skill level raises skill damage and caps at 10, broken gear grants no stats, uncaught errors stop saving (#103).
 """
 from __future__ import annotations
 
@@ -333,6 +333,30 @@ def main() -> int:
           return [reducedSplit, clear, S.stage, currentBgImg() === imgs.bgMine, document.getElementById('stage-clear').hidden];
         }""")
         check(reduced == [True, True, 21, True, True], "reduced motion softens the split and shows CLEAR without a fade", reduced)
+        pg.context.close()
+
+        # #103: an uncaught error asks the player to reload and stops saving; ?test pages also show the error
+        for query in ("", "?test"):
+            pg, errs = page(query)
+            pg.wait_for_function("!!localStorage.getItem('%s')" % SAVE_KEY, timeout=10000)   # the first autosave
+            before = pg.evaluate("JSON.parse(localStorage.getItem('%s') || '{}').gold ?? null" % SAVE_KEY)
+            pg.evaluate("setTimeout(() => { throw new Error('boom-103'); })")
+            pg.wait_for_function("document.getElementById('toast').classList.contains('show')")
+            toast_text = pg.evaluate("document.getElementById('toast').textContent")
+            check(toast_text == "문제가 생겼습니다. 새로고침해 주세요.", f"error notice shown{query}", toast_text)
+            log = pg.evaluate("document.getElementById('error-log')?.textContent || ''")
+            check(("boom-103" in log) == (query == "?test"), f"error text on screen only in ?test{query}", log[:80])
+            pg.evaluate("__gs.state().gold = 987654321")
+            pg.wait_for_timeout(5600)   # past the 5 s autosave
+            after = pg.evaluate("JSON.parse(localStorage.getItem('%s') || '{}').gold ?? null" % SAVE_KEY)
+            check(after == before and after != 987654321, f"saving stops after an error{query}", [before, after])
+            check(pg.evaluate("document.getElementById('toast').classList.contains('show')"), f"error notice stays up{query}")
+            pg.context.close()
+        pg, errs = page("?test")
+        pg.evaluate("setTimeout(() => { Promise.reject(new Error('boom-rejected')); })")
+        pg.wait_for_function("!!document.getElementById('error-log')")
+        check("boom-rejected" in pg.evaluate("document.getElementById('error-log').textContent"), "unhandled rejections are caught too")
+        pg.context.close()
         browser.close()
 
     print("---")

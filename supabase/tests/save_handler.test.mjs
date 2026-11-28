@@ -371,3 +371,13 @@ test('#91: the link reward mail is paid to linked accounts only', async () => {
     assert.equal(!!m.rpcCall('record_cheat_flag'), anonymous);
   }
 });
+
+test('#103: an unexpected failure logs one line and still answers a generic 503', async t => {
+  const logged = t.mock.method(console, 'error', () => {});
+  const fetcher = async () => { throw new Error('db exploded at secret-host:5432'); };
+  const r = await handleSave(new Request('https://api.test/save?save_ver=4', { headers:auth }), env, fetcher);
+  assert.equal(r.status, 503);
+  assert.deepEqual(await r.json(), { error:'service_unavailable' }, 'nothing internal in the reply');
+  assert.equal(logged.mock.callCount(), 1);
+  assert.match(String(logged.mock.calls[0].arguments[1]), /db exploded/);
+});
