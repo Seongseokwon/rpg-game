@@ -196,7 +196,7 @@ function dungeonHtml() {
 }
 function renderDungeon() {
   const gu = document.getElementById('dungeon-giveup');
-  if (gu) { gu.hidden = !battle.dungeon; if (!giveUpArmed || Date.now() - giveUpArmed > 3000) { giveUpArmed = 0; gu.textContent = '던전 포기'; } }
+  if (gu) { setHidden(gu, !battle.dungeon); if (!giveUpArmed || Date.now() - giveUpArmed > 3000) { giveUpArmed = 0; setText(gu, '던전 포기'); } }
   if (!dungeonOpen) return;
   const body = document.getElementById('dungeon-body');
   if (!updatePaneMarkup(body, dungeonHtml())) return;

@@ -69,11 +69,11 @@ function renderUnlocks() {
   document.querySelectorAll('button[data-tab]').forEach(b => {
     const on = tabOpen(b.dataset.tab);
     b.classList.toggle('locked', !on);
-    if (on) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true');
+    if (on) b.removeAttribute('aria-disabled'); else setAttr(b, 'aria-disabled', 'true');
   });
   const dg = document.getElementById('btn-dungeon');
   dg.classList.toggle('locked', !tabOpen('dungeon'));
-  if (tabOpen('dungeon')) dg.removeAttribute('aria-disabled'); else dg.setAttribute('aria-disabled', 'true');
+  if (tabOpen('dungeon')) dg.removeAttribute('aria-disabled'); else setAttr(dg, 'aria-disabled', 'true');
 }
 
 // Action steps point at the tab first when the player is elsewhere; wait steps only show on their own tab.
@@ -92,6 +92,11 @@ const TUTORIAL = [
   { tab:'skill', ack:true, at:'#pane-skill .sec-title', say:'전직 조건을 확인해 보세요. 안내는 여기까지입니다.', done: () => false },
 ];
 function endTutorial() { track('tutorial_step', { step: S.tutorial, skip: true }); S.tutorial = TUTORIAL.length; save(); renderTutor(); }
+// GS-048: measuring the target forces a layout. Measure again only when the target or text changes, the screen
+// resizes or scrolls, or half a second has passed (the target may move or be covered).
+let tutorKey = '', tutorAt = 0, tutorDirty = true;
+addEventListener('resize', () => { tutorDirty = true; });
+document.addEventListener('scroll', () => { tutorDirty = true; }, true);
 function renderTutor() {
   const box = document.getElementById('tutor');
   let moved = false;
@@ -100,16 +105,20 @@ function renderTutor() {
   const step = S.tutorial >= 0 && TUTORIAL[S.tutorial];
   const away = step && step.tab && S.tab !== step.tab;
   const sel = step && (away ? (step.wait ? null : '#nav [data-tab=' + step.tab + ']') : (typeof step.at === 'function' ? step.at() : step.at));
+  const say = step && (away ? TAB_LABEL[step.tab] + ' 탭을 눌러 보세요.' : (typeof step.say === 'function' ? step.say() : step.say));
+  const key = sel ? S.tutorial + '|' + sel + '|' + say : '';
+  const now = performance.now();
+  if (!tutorDirty && key === tutorKey && now - tutorAt < 500) return;
+  tutorKey = key; tutorAt = now; tutorDirty = false;
   const el = sel && document.querySelector(sel);
   const r = el && el.getBoundingClientRect();
   // Hide when the target is covered (another overlay, scrolled out of its pane) rather than pointing at nothing.
   const hit = r && r.width && document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 20));
-  if (!hit || !(el === hit || el.contains(hit))) { box.hidden = true; return; }
-  const say = away ? TAB_LABEL[step.tab] + ' 탭을 눌러 보세요.' : (typeof step.say === 'function' ? step.say() : step.say);
+  if (!hit || !(el === hit || el.contains(hit))) { setHidden(box, true); return; }
   const text = document.getElementById('tutor-text');
-  if (text.textContent !== say) text.textContent = say;
-  document.getElementById('tutor-ok').hidden = !(step.ack && !away);
-  box.hidden = false;
+  if (text.textContent !== say) setText(text, say);
+  setHidden(document.getElementById('tutor-ok'), !(step.ack && !away));
+  setHidden(box, false);
   const ph = document.getElementById('phone').getBoundingClientRect();
   const ring = document.getElementById('tutor-ring'), bub = document.getElementById('tutor-bubble');
   Object.assign(ring.style, { left: r.left - ph.left - 4 + 'px', top: r.top - ph.top - 4 + 'px', width: r.width + 8 + 'px', height: Math.min(r.height, 120) + 8 + 'px' });

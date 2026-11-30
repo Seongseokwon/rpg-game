@@ -4,7 +4,7 @@ function renderCurrencies() {
     const el = document.querySelector('#cur-'+k+' span');
     if (!el) continue;
     const anim = curAnim[k];
-    el.textContent = fmt(anim ? anim.shown : S[k]);
+    setText(el, fmt(anim ? anim.shown : S[k]));
   }
 }
 function renderStageHeading() {
@@ -14,23 +14,23 @@ function renderStageHeading() {
   const regionEl = document.getElementById('st-region');
   if (regionEl) {
     const location = battle.dungeon ? null : forestLocation(stage);
-    regionEl.textContent = location?.name ?? regionName(stage);
+    setText(regionEl, location?.name ?? regionName(stage));
   }
-  document.getElementById('st-name').textContent = stage + '스테이지';
-  document.getElementById('stage-count').textContent = step + ' / 20 단계';
-  document.getElementById('st-fill').value = fromStage == null ? (step-1)*3 + S.wave-1 : 60;
+  setText(document.getElementById('st-name'), stage + '스테이지');
+  setText(document.getElementById('stage-count'), step + ' / 20 단계');
+  setProp(document.getElementById('st-fill'), 'value', fromStage == null ? (step-1)*3 + S.wave-1 : 60);
 }
 function renderUI() {
   renderCurrencies();
   if (typeof renderMailBadge === 'function') renderMailBadge();
-  document.getElementById('lv-text').textContent = 'Lv.' + S.level;
+  setText(document.getElementById('lv-text'), 'Lv.' + S.level);
   renderStageHeading();
   renderBattleStatus();
 
   const auto = document.getElementById('btn-auto');
   auto.classList.toggle('off', !S.auto);
-  auto.setAttribute('aria-pressed', S.auto);
-  auto.querySelector('.chk').textContent = S.auto ? '켜짐' : '꺼짐';
+  setAttr(auto, 'aria-pressed', S.auto);
+  setText(auto.querySelector('.chk'), S.auto ? '켜짐' : '꺼짐');
 
   const partyHealth = document.querySelectorAll('#battle-party-list li');
   S.party.forEach((id, i) => {
@@ -40,8 +40,8 @@ function renderUI() {
     const pct = down ? 0 : Math.max(0, Math.min(100, Math.ceil(100 * p.hp / p.maxhp)));
     const health = partyHealth[i];
     if (health) {
-      health.querySelector('meter').value = pct;
-      health.querySelector('.health-value').textContent = down ? '회복 중' : pct + '%';
+      setProp(health.querySelector('meter'), 'value', pct);
+      setText(health.querySelector('.health-value'), down ? '회복 중' : pct + '%');
       health.classList.toggle('wounded', pct <= 25);
     }
     const skill = document.querySelector('.sk[data-hid="' + id + '"]');
@@ -57,8 +57,8 @@ function renderUI() {
     else if (ready) label = '사용 가능';
     skill.classList.toggle('ready', ready);
     skill.classList.toggle('queued', !down && !!p.queued);
-    skill.querySelector('.skill-state').textContent = remain > 0 ? String(Math.ceil(remain)) : '';
-    skill.setAttribute('aria-label', HEROES[id].name + ' 스킬, ' + label);
+    setText(skill.querySelector('.skill-state'), remain > 0 ? String(Math.ceil(remain)) : '');
+    setAttr(skill, 'aria-label', HEROES[id].name + ' 스킬, ' + label);
     skill.style.setProperty('--cooldown', Math.min(100, 100 * remain / skillDef(id).cd) + '%');
     skill.classList.toggle('cooling', remain > 0);
   });
@@ -79,7 +79,7 @@ function renderUI() {
   const jobReady = [1, 2].some(job => S.job === job - 1 && reachedStageClear(JOB_REQUIREMENTS[job].stage) && S.gold >= JOB_REQUIREMENTS[job].gold);
   jobNav.classList.toggle('job-ready', jobReady);
   // Safe-line recovery is a service on broken gear; restore stones can be stocked ahead of a break (GS-021).
-  document.querySelector('[data-buy="safeline"]').closest('.shop-item').hidden = !SLOTS.some(s => S.gear[s].broken);
+  setHidden(document.querySelector('[data-buy="safeline"]').closest('.shop-item'), !SLOTS.some(s => S.gear[s].broken));
 }
 
 function renderBattleStatus() {
@@ -87,38 +87,38 @@ function renderBattleStatus() {
   const clearing = battle.stageClear?.fromStage != null;
   const bossBanner = document.getElementById('boss-banner');
   const waveTag = document.getElementById('wave-tag');
-  bossBanner.hidden = !boss;
-  waveTag.hidden = !!boss || clearing;
+  setHidden(bossBanner, !boss);
+  setHidden(waveTag, !!boss || clearing);
   if (boss) {
     const sec = Math.max(0, Math.ceil(battle.bossTimer));
     const key = mobArtKey(boss);
     const names = { 'mine-boss-golem': '큰 골렘', 'mine-king': '바위왕',
       'sky-boss-wingwolf': '우두머리 날개 늑대', 'sky-king': '흰날개' };
-    document.getElementById('boss-name').textContent = names[key] ||
-      (key.startsWith('forest-boss-') ? FOREST_BOSS_NAMES[boss.type] : null) || boss.name;
-    document.getElementById('boss-time').textContent = battle.bossTicking ? '남은 시간 ' + sec + '초' : '접근 중';
-    document.getElementById('boss-hp').value = Math.max(0, Math.ceil(100 * boss.hp / boss.maxhp));
-    document.getElementById('boss-armor').hidden = boss.mineRole !== 'king' || boss.hp <= boss.maxhp * MINE_KING_ARMOR_HP;
+    setText(document.getElementById('boss-name'), names[key] ||
+      (key.startsWith('forest-boss-') ? FOREST_BOSS_NAMES[boss.type] : null) || boss.name);
+    setText(document.getElementById('boss-time'), battle.bossTicking ? '남은 시간 ' + sec + '초' : '접근 중');
+    setProp(document.getElementById('boss-hp'), 'value', Math.max(0, Math.ceil(100 * boss.hp / boss.maxhp)));
+    setHidden(document.getElementById('boss-armor'), boss.mineRole !== 'king' || boss.hp <= boss.maxhp * MINE_KING_ARMOR_HP);
     bossBanner.classList.toggle('urgent', battle.bossTicking && sec <= 10);
   } else {
-    waveTag.textContent = '웨이브 ' + S.wave + ' / 3';
+    setText(waveTag, '웨이브 ' + S.wave + ' / 3');
   }
 
   const challengeButton = document.getElementById('btn-boss-challenge');
   const challengeReady = !battle.dungeon && (S.pendingStage || S.farmBoss);
   // Phones hide the whole field on other tabs; wide screens keep it, so the button stays reachable there.
-  challengeButton.hidden = !challengeReady;
+  setHidden(challengeButton, !challengeReady);
   const navStatus = document.getElementById('nav-battle-status');
   const navMessage = S.tab === 'battle' ? '' : boss ? '보스전 중' : challengeReady ? '도전 가능' : '';
-  if (navStatus.textContent !== navMessage) navStatus.textContent = navMessage;
-  navStatus.hidden = !navMessage;
+  if (navStatus.textContent !== navMessage) setText(navStatus, navMessage);
+  setHidden(navStatus, !navMessage);
   navStatus.parentElement.classList.toggle('ready', navMessage === '도전 가능');
   if (!challengeButton.hidden) {
     const target = S.pendingStage ? (S.stage === 20 ? '왕슬라임' : '스테이지 보스') : '중간 보스';
     const action = S.pendingStage ? '도전하기' : '재도전';
     const label = challengeButton.querySelector('span');
-    if (label.textContent !== action) label.textContent = action;
-    challengeButton.setAttribute('aria-label', target + ' ' + action);
+    if (label.textContent !== action) setText(label, action);
+    setAttr(challengeButton, 'aria-label', target + ' ' + action);
   }
 
   const approaching = battle.phase === 'advance' || battle.mobs.some(m => m.hp>0 && !m.arrived);
@@ -157,11 +157,11 @@ function renderBattleStatus() {
     if (battle.bossTicking) detail = '제한 시간 안에 보스를 쓰러뜨리세요.';
   }
   const battleStatus = document.getElementById('battle-status');
-  battleStatus.textContent = status;
-  battleStatus.dataset.mode = mode;
-  document.getElementById('battle-goal').textContent = goal;
-  document.getElementById('stage-goal').textContent = goal;
-  document.getElementById('battle-detail').textContent = detail;
+  setText(battleStatus, status);
+  if (battleStatus.dataset.mode !== mode) battleStatus.dataset.mode = mode;
+  setText(document.getElementById('battle-goal'), goal);
+  setText(document.getElementById('stage-goal'), goal);
+  setText(document.getElementById('battle-detail'), detail);
 }
 
 function enhanceItems(target) {
@@ -171,64 +171,64 @@ function enhanceItems(target) {
 }
 
 function renderEnhanceItems(target, available, items) {
-  document.getElementById('enh-opts').hidden = !available;
+  setHidden(document.getElementById('enh-opts'), !available);
   const protect = document.getElementById('use-protect');
   const plus = document.getElementById('use-plus');
-  protect.disabled = !available || !items.canProtect;
-  protect.checked = available && !!items.protect;
-  plus.disabled = !available || !items.canPlus;
-  plus.checked = available && items.plus;
-  document.getElementById('protect-n').textContent = `보유 ${fmt(S.protect)}장`;
-  document.getElementById('plus-n').textContent = `보유 ${fmt(S.plusTicket)}장`;
-  document.getElementById('enh-protect-note').textContent = target < PROTECT_FROM ? `+${PROTECT_FROM} 강화부터`
-    : !items.canProtect ? '주문서 없음' : items.protect ? '1장 사용 · 하락·파손 방지' : '하락·파손 방지';
-  document.getElementById('enh-ticket-note').textContent = !items.canPlus ? '플러스권 없음'
-    : items.plus ? '1장 사용 · 성공 확률 감소' : '추가 능력치 · 성공 확률 감소';
+  setProp(protect, 'disabled', !available || !items.canProtect);
+  setProp(protect, 'checked', available && !!items.protect);
+  setProp(plus, 'disabled', !available || !items.canPlus);
+  setProp(plus, 'checked', !!(available && items.plus));
+  setText(document.getElementById('protect-n'), `보유 ${fmt(S.protect)}장`);
+  setText(document.getElementById('plus-n'), `보유 ${fmt(S.plusTicket)}장`);
+  setText(document.getElementById('enh-protect-note'), target < PROTECT_FROM ? `+${PROTECT_FROM} 강화부터`
+    : !items.canProtect ? '주문서 없음' : items.protect ? '1장 사용 · 하락·파손 방지' : '하락·파손 방지');
+  setText(document.getElementById('enh-ticket-note'), !items.canPlus ? '플러스권 없음'
+    : items.plus ? '1장 사용 · 성공 확률 감소' : '추가 능력치 · 성공 확률 감소');
 }
 
 function renderEnhance() {
   for (const s of SLOTS) {
     const el = document.querySelector('.gslot[data-slot="'+s+'"]');
     el.classList.toggle('on', S.selSlot===s);
-    el.setAttribute('aria-pressed', S.selSlot===s);
+    setAttr(el, 'aria-pressed', S.selSlot===s);
     el.classList.toggle('broken', S.gear[s].broken);
-    el.querySelector('.plus').textContent = (S.gear[s].broken?'파손 ':'') + '+' + S.gear[s].lv;
+    setText(el.querySelector('.plus'), (S.gear[s].broken?'파손 ':'') + '+' + S.gear[s].lv);
     const it = S.gear[s].item;
     const img = el.querySelector('img');
     setArt(img, gearItemArtKey(it, s));
     for (let g = 1; g <= 4; g++) el.classList.toggle('g' + g, !!it && it.grade === g);
     el.classList.toggle('has-new', gearNewCount(s) > 0);
-    el.setAttribute('aria-label', SLOT_KR[s] + ' +' + S.gear[s].lv + (it ? ', ' + gearItemName(it, s) : '') + (gearNewCount(s) ? ', 새 장비 있음' : ''));
+    setAttr(el, 'aria-label', SLOT_KR[s] + ' +' + S.gear[s].lv + (it ? ', ' + gearItemName(it, s) : '') + (gearNewCount(s) ? ', 새 장비 있음' : ''));
   }
   const worn = equippedItem(S.selSlot);
-  document.getElementById('enh-item-name').textContent = worn ? gearItemName(worn) : '무광의 기본 ' + SLOT_KR[S.selSlot];
-  document.getElementById('enh-item-name').className = worn ? 'g' + worn.grade : '';
+  setText(document.getElementById('enh-item-name'), worn ? gearItemName(worn) : '무광의 기본 ' + SLOT_KR[S.selSlot]);
+  setProp(document.getElementById('enh-item-name'), 'className', worn ? 'g' + worn.grade : '');
   const itemStatLabel = worn ? slotStatLabel(S.selSlot) + ' +' + fmtGearItemStat(S.selSlot, itemStat(worn)) + ' (강화와 별도)' : '사냥하면 장비가 떨어집니다';
   updatePaneMarkup(document.getElementById('enh-item-stat'), itemStatLabel);
   const bagBtn = document.getElementById('btn-gear-bag');
-  bagBtn.querySelector('span').textContent = '장비 가방 ' + S.bag.length + '/' + GEAR_BAG_MAX;
+  setText(bagBtn.querySelector('span'), '장비 가방 ' + S.bag.length + '/' + GEAR_BAG_MAX);
   bagBtn.classList.toggle('dot', gearNewCount() > 0);
   const g = S.gear[S.selSlot];
   const lv = g.lv;
   const t = Math.min(25, lv+1);
-  document.getElementById('enh-title').textContent = `${SLOT_KR[S.selSlot]} ${g.broken ? '파손 ' : ''}+${lv}` +
-    (g.extra ? ` · 플러스권 추가 ${SLOT_STAT_KR[S.selSlot]} +${fmtSlotStat(S.selSlot, g.extra)}` : '');
+  setText(document.getElementById('enh-title'), `${SLOT_KR[S.selSlot]} ${g.broken ? '파손 ' : ''}+${lv}` +
+    (g.extra ? ` · 플러스권 추가 ${SLOT_STAT_KR[S.selSlot]} +${fmtSlotStat(S.selSlot, g.extra)}` : ''));
   const items = enhanceItems(t);
   renderEnhanceItems(t, !g.broken && lv < 25, items);
-  document.getElementById('enh-risk').hidden = g.broken || lv >= 25 || !ENHANCE[t].x || items.protect;
+  setHidden(document.getElementById('enh-risk'), g.broken || lv >= 25 || !ENHANCE[t].x || items.protect);
   const btn = document.getElementById('btn-enh');
   renderBrokenChoices(document.getElementById('enh-broken'), S.selSlot);
   const row = ENHANCE[t];
   if (g.broken) {
-    document.getElementById('enh-chance').textContent = '파손된 장비는 강화할 수 없고, 강화 능력치도 적용되지 않습니다. 아래에서 복구 방법을 고르세요.';
-    document.getElementById('enh-cost').textContent = '';
-    btn.textContent = '장비 파손';
-    btn.disabled = true;
+    setText(document.getElementById('enh-chance'), '파손된 장비는 강화할 수 없고, 강화 능력치도 적용되지 않습니다. 아래에서 복구 방법을 고르세요.');
+    setText(document.getElementById('enh-cost'), '');
+    setText(btn, '장비 파손');
+    setProp(btn, 'disabled', true);
   } else if (lv>=25) {
-    document.getElementById('enh-chance').textContent = '이미 최고 단계입니다';
-    document.getElementById('enh-cost').textContent = '';
-    btn.textContent = g.broken ? '장비 파손' : '최고 강화 단계';
-    btn.disabled = true;
+    setText(document.getElementById('enh-chance'), '이미 최고 단계입니다');
+    setText(document.getElementById('enh-cost'), '');
+    setText(btn, g.broken ? '장비 파손' : '최고 강화 단계');
+    setProp(btn, 'disabled', true);
   } else {
     const pity = PITY_N[t];
     const o = enhanceOdds(t, items.plus);
@@ -238,14 +238,14 @@ function renderEnhance() {
     if (o.d||o.x) msg += items.protect ? '  ·  하락·파손 방지' : '  ·  하락 ' + pc(o.d) + '  ·  파손 ' + pc(o.x);
     if (pity) msg += '  ·  천장 ' + S.gear[S.selSlot].pity + '/' + pity;
     if (items.plus) msg += '  ·  성공 시 ' + SLOT_STAT_KR[S.selSlot] + ' +' + fmtSlotStat(S.selSlot, plusGain(S.selSlot, lv, t)) + ' 추가';
-    document.getElementById('enh-chance').textContent = msg;
+    setText(document.getElementById('enh-chance'), msg);
     document.getElementById('enh-cost').innerHTML =
       `<img ${artAttrs('stone')} alt=""> 샘빛돌 ${fmt(row.stone)}  +  <img ${artAttrs('gold')} alt=""> 골드 ${fmt(row.gold)}`;
     const short = [];
     if (S.stone < row.stone) short.push(`샘빛돌 ${fmt(row.stone-S.stone)}`);
     if (S.gold < row.gold) short.push(`골드 ${fmt(row.gold-S.gold)}`);
-    btn.textContent = g.broken ? '장비 파손' : short.length ? `${short.join(' · ')} 부족` : `+${t} 강화하기`;
-    btn.disabled = g.broken || short.length > 0;
+    setText(btn, g.broken ? '장비 파손' : short.length ? `${short.join(' · ')} 부족` : `+${t} 강화하기`);
+    setProp(btn, 'disabled', g.broken || short.length > 0);
   }
 }
 
@@ -313,9 +313,9 @@ function renderPartyPane() {
   })();
   if (synEl) {
     const bits = synergyInfo();
-    synEl.innerHTML = bits.length
+    updatePaneMarkup(synEl, bits.length
       ? bits.map(b => '<strong>'+b.el+' 속성 '+b.n+'명</strong> 시너지 · 해당 속성 공격력 +'+b.pct+'%').join('<br>')
-      : '같은 속성 동료를 둘 이상 넣으면 공격력 시너지가 생깁니다.';
+      : '같은 속성 동료를 둘 이상 넣으면 공격력 시너지가 생깁니다.');
   }
   const roster = document.getElementById('roster-list');
   if (roster) {
@@ -323,8 +323,8 @@ function renderPartyPane() {
     if (!filters) {
       filters = document.createElement('div');
       filters.id = 'roster-filters';
-      filters.setAttribute('role', 'group');
-      filters.setAttribute('aria-label', '동료 속성');
+      setAttr(filters, 'role', 'group');
+      setAttr(filters, 'aria-label', '동료 속성');
       roster.parentNode.insertBefore(filters, roster);
     }
     const tabs = ['전체', ...EL_ORDER];
@@ -335,7 +335,7 @@ function renderPartyPane() {
     filters.querySelectorAll('[data-elf]').forEach(b => {
       const selected = b.dataset.elf === rosterFilter;
       b.classList.toggle('on', selected);
-      b.setAttribute('aria-pressed', selected);
+      setAttr(b, 'aria-pressed', selected);
     });
     const shown = COMPANION_IDS.filter(id => rosterFilter==='전체' || (HEROES[id]&&HEROES[id].el===rosterFilter));
     const cards = shown.map(id => {
@@ -417,9 +417,9 @@ function renderTraining() {
   const span = Math.max(1, nextTrk - prevTrk);
   const tPct = tot >= TRAIN_TRACK[TRAIN_TRACK.length-1] ? 100 : Math.min(100, 100*(tot-prevTrk)/span);
   updatePaneMarkup(pow, '<div class="lab">'+uiIcon('stat-power')+'전투력</div><div class="num">'+fmt(pwr)+'</div>');
-  track.innerHTML = '<div class="trk-lab"><span>훈련 합계 '+tot+'단계</span><span>전체 보정 '+fmtPct(trainTrackPct())+'</span></div>'+
+  updatePaneMarkup(track, '<div class="trk-lab"><span>훈련 합계 '+tot+'단계</span><span>전체 보정 '+fmtPct(trainTrackPct())+'</span></div>'+
     '<div class="bar"><i style="width:'+tPct+'%"></i></div>'+
-    '<div class="marks">'+TRAIN_TRACK.map(x => '<span>'+x+'</span>').join('')+'</div>';
+    '<div class="marks">'+TRAIN_TRACK.map(x => '<span>'+x+'</span>').join('')+'</div>');
   document.querySelectorAll('#train-mult button').forEach(b => {
     const v = b.dataset.tm;
     const on = (v==='max' && (trainMult==='max'||trainMult===0)) || String(trainMult)===v;
@@ -448,16 +448,16 @@ function renderTraining() {
     const nextN = atCap ? 0 : (key==='atk' ? trainNextGain(key) * Math.max(1, n||1) : d.per * Math.min(n||1, cap-lv));
     const row = list.querySelector('.train-row[data-tk="'+key+'"]');
     if (!row) return;
-    row.querySelector('.lv').textContent = 'Lv.'+lv;
-    row.querySelector('.tv').textContent = fmtTrainVal(key, cur);
+    setText(row.querySelector('.lv'), 'Lv.'+lv);
+    setText(row.querySelector('.tv'), fmtTrainVal(key, cur));
     const capTxt = d.cap!=null || key==='atk' ? ' · 상한 '+(key==='atk' ? '250단계' : fmtTrainVal(key, d.cap)) : '';
-    row.querySelector('.next').textContent = atCap ? '최고 단계입니다' : ('다음 +'+fmtTrainVal(key, key==='atk' && n<=1 ? trainNextGain(key) : nextN))+capTxt;
+    setText(row.querySelector('.next'), atCap ? '최고 단계입니다' : ('다음 +'+fmtTrainVal(key, key==='atk' && n<=1 ? trainNextGain(key) : nextN))+capTxt);
     // Only milestones the stat can reach: crit, cdmg and aspd stop at 200, 166 and 166 levels (#59).
     const badgeHtml = TRAIN_MILE.filter(m => m <= trainCapLevel(key)).map(m => '<span class="badge'+(lv>=m?' on':'')+'">'+m+'</span>').join('');
     const badgeBox = row.querySelector('.badges');
     if (badgeBox.innerHTML !== badgeHtml) badgeBox.innerHTML = badgeHtml;
     const btn = row.querySelector('.buy');
-    btn.textContent = atCap ? '최대' : (!n ? '골드 부족' : (n>1?n+'회 ':'')+fmt(cost)+' 골드');
+    setText(btn, atCap ? '최대' : (!n ? '골드 부족' : (n>1?n+'회 ':'')+fmt(cost)+' 골드'));
     btn.disabled = !n || atCap;
   });
 }
@@ -536,7 +536,7 @@ function renderSkinPanel() {
   const panel = document.getElementById('skin-panel');
   if (!bonus || !panel) return;
   const sb = skinBonus();
-  bonus.innerHTML = '<div class="sum">보유 효과 합계</div>로로 적용 · 공격력 '+fmtPct(sb.atk)+' · 체력 '+fmtPct(sb.hp)+' · 치명타 '+fmtPct(sb.crit);
+  updatePaneMarkup(bonus, '<div class="sum">보유 효과 합계</div>로로 적용 · 공격력 '+fmtPct(sb.atk)+' · 체력 '+fmtPct(sb.hp)+' · 치명타 '+fmtPct(sb.crit));
   const cards = ['miri','tani','haneul'].map(hero => {
     const set = SKIN_SET[hero];
     const complete = hasSkinSet(hero);
@@ -780,7 +780,7 @@ function showEnhanceResult() {
 // GS-021: the three ways out of a broken slot, shared by the result card and the enhance pane.
 function renderBrokenChoices(box, slot, done) {
   const g = S.gear[slot];
-  box.hidden = !g.broken;
+  setHidden(box, !g.broken);
   if (!g.broken) { box.innerHTML = ''; return; }
   const r = SHOP_PRICES.restore, l = SHOP_PRICES.safeline;
   const cost = p => '샘빛돌 ' + fmt(p.stone) + ' · 골드 ' + fmt(p.gold);
@@ -793,7 +793,7 @@ function renderBrokenChoices(box, slot, done) {
   box.innerHTML = '';
   for (const [text, ok, run] of choices) {
     const b = document.createElement('button');
-    b.type = 'button'; b.textContent = text; b.disabled = !ok;
+    b.type = 'button'; setText(b, text); b.disabled = !ok;
     b.onclick = (e) => { e.stopPropagation(); if (run() && done) done(); };
     box.append(b);
   }

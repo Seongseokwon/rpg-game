@@ -82,8 +82,8 @@ function renderMissionBadge() {
   if (!badge) return;
   ensureMissions();
   const any = boardClaimable('daily') || boardClaimable('weekly') || attendClaimable();
-  badge.hidden = !any;
-  document.getElementById('btn-mission').setAttribute('aria-label', any ? '미션, 받을 보상 있음' : '미션');
+  setHidden(badge, !any);
+  setAttr(document.getElementById('btn-mission'), 'aria-label', any ? '미션, 받을 보상 있음' : '미션');
 }
 function boardHtml(kind) {
   const board = S.mission[kind], defs = kind === 'daily' ? DAILY_MISSIONS : WEEKLY_MISSIONS, chests = kind === 'daily' ? DAILY_CHESTS : WEEKLY_CHESTS;
@@ -127,7 +127,7 @@ function renderMission() {
   ensureMissions();
   document.querySelectorAll('#mission-tabs button').forEach(b => {
     const k = b.dataset.mtab, on = k === missionTab;
-    b.classList.toggle('on', on); b.setAttribute('aria-selected', on);
+    b.classList.toggle('on', on); setAttr(b, 'aria-selected', on);
     b.classList.toggle('dot', k === 'attend' ? attendClaimable() : boardClaimable(k));
   });
   const body = document.getElementById('mission-body');
