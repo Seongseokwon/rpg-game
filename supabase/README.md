@@ -27,7 +27,7 @@
 | `POST ?operation=activate` | 이 세션을 활성 세션으로 등록 (`replace`로 기존 세션 대체 여부 지정) |
 | `GET ?operation=ping` | 이 세션이 아직 활성인지와 `server_time`만 반환(저장 데이터 없음, GS-007). 다른 기기에서 로그인했으면 409. 클라이언트는 화면이 보일 때만 15초마다 부름 |
 | `GET ?save_ver=N` | 서버 저장과 `server_time` 반환. 클라이언트보다 새 버전 저장은 내려주지 않음 (409) |
-| `POST` (본문 `base_revision`, `save_ver`, `data`, `client_version`) | 앱 버전이 `MIN_CLIENT_VERSION`(`src/rules.js`)보다 낮으면 `426 {error:'CLIENT_VERSION_UNSUPPORTED', minClientVersion}`로 거절(#37, `client_version`이 없는 옛 클라이언트는 1.0.0으로 봄). 크기(64KB)·형식·게임 값 범위(`validGameData`, 벗어나면 422) 확인 후 재화 증가 상한(`economyViolation`, 주문서류는 상점 가격으로 환산)을 봅니다. 상한의 3배(`ECON_REJECT_FACTOR`) 이상이면 `422 {error:'economy_rejected'}`로 거절하고 치팅 기록을 남기며, 그 아래로 넘으면 기록만 남기고 받습니다(GS-006). 그다음 revision 기반 저장. 게스트가 아니면 `src/rules.js`로 전투력을 다시 계산해 랭킹 기록 |
+| `POST` (본문 `base_revision`, `save_ver`, `data`, `client_version`) | 앱 버전이 `MIN_CLIENT_VERSION`(`src/rules.js`)보다 낮으면 `426 {error:'CLIENT_VERSION_UNSUPPORTED', minClientVersion}`로 거절(#37, `client_version`이 없는 옛 클라이언트는 1.0.0으로 봄). 크기(64KB)·형식·게임 값 범위(`validGameData`, 벗어나면 422) 확인 후 재화 증가 상한(`economyViolation`, 주문서류는 상점 가격으로 환산)을 봅니다. 상한의 3배(`ECON_REJECT_FACTOR`) 이상이면 `422 {error:'economy_rejected'}`로 거절하고 치팅 기록을 남기며, 그 아래로 넘으면 기록만 남기고 받습니다(GS-006). 같은 기준 저장과 비교해 스테이지 진행 속도(`paceViolation`, 스텝당 최소 시간 기준)와 훈련 비용(`trainViolation`, 쓴 골드가 잃은 골드와 벌 수 있었던 골드보다 많음)도 보고, 넘으면 `progress_pace`·`train_unpaid`로 기록만 남깁니다(#92). 그다음 revision 기반 저장. 게스트가 아니면 `src/rules.js`로 전투력을 다시 계산해 랭킹 기록 |
 | `GET ?operation=leaderboard&board=stage\|power` | 상위 100명과 내 순위 |
 | `POST ?operation=delete_account` (본문 `{"confirm":"delete"}`) | 활성 세션에서만 인증 사용자를 서비스 키로 삭제. 모든 게임 테이블이 `auth.users`를 `on delete cascade`로 참조하므로 저장·백업·세션·활동·랭킹·의심 기록이 함께 지워짐 (#34) |
 | `POST ?operation=client_error` (본문 `signature`, `message`, `stack`, `app_version`, `screen`, `user_agent`) | 게임의 `onGameError`가 잡은 오류 요약을 `client_errors`에 기록(GS-070). 본문 4KB, 메시지 500자, 스택 2000자 제한. 같은 계정의 같은 오류는 `{recorded:false}`, 시간당 10건을 넘으면 429. 기기도 같은 오류(메시지·스택 앞부분·앱 버전)는 한 번만, 페이지당 최대 3건만 보냄 |
@@ -132,6 +132,6 @@ console.log(r.status, await r.json());   // 422 invalid_game_data
 
 ## 남은 일
 
-- 치팅 방지 강화: 진행 속도 검사, 랭킹 캐시, 메달, 시즌, 익명 가입 CAPTCHA (#92). 재화 증가 상한(`economyViolation`, #67, 3배 이상은 거절 GS-006)과 계정별 저장 간격 제한(2초, `write_game_save`가 `429`)은 들어가 있습니다.
+- 치팅 방지 강화: 강화 단계 타당성(강화 비용표가 `src/game-data.js`에 있어 서버가 아직 못 씀), 랭킹 캐시, 메달, 시즌, 익명 가입 CAPTCHA (#92). 재화 증가 상한(`economyViolation`, #67, 3배 이상은 거절 GS-006), 계정별 저장 간격 제한(2초, `write_game_save`가 `429`), 진행 속도·훈련 비용 검사(기록만)는 들어가 있습니다.
 - 저장 기록 복구 화면과 게스트 계정 연결 권유 (#91), 이전 기기의 미동기화 진행을 서버에 보류 저장하는 흐름
 - Apple 로그인, 유료 재화의 서버 권위 처리(결제 도입 시)

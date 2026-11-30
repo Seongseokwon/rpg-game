@@ -492,3 +492,21 @@ test('GS-007: ping answers the active check and server clock without reading the
   assert.equal((await replaced.json()).error, 'session_replaced');
   assert.equal((await handleSave(ping('POST'), env, fetcher(true))).status, 405);
 });
+test('#92: a stage jump faster than any real play and training never paid for are flagged; the save still lands', async () => {
+  const m = rankMock({ backups:() => old(save({ gold:1000 }), 15) });
+  // 15 minutes allow at most about 390 steps even at the bare minimum step time; 12-2 to 40-20 is 578.
+  // The training is worth far more gold than the account ever had.
+  const next = save({ gold:1000, stage:40, step:20, highest:{ stage:40, step:20 }, train:{ atk:150, hp:0, crit:0, cdmg:0, aspd:0 } });
+  const r = await handleSave(post({ base_revision:1, save_ver:4, data:next }), env, m.fetcher, at);
+  assert.equal(r.status, 200, 'flags never refuse a save');
+  const rules = m.calls.filter(([u]) => u.endsWith('/rpc/record_cheat_flag')).map(([, o]) => JSON.parse(o.body).p_rule);
+  assert.ok(rules.includes('progress_pace'), rules);
+  assert.ok(rules.includes('train_unpaid'), rules);
+  assert.ok(['progress_pace', 'train_unpaid'].includes(JSON.parse(m.rpcCall('record_scores')[1].body).p_flag), 'ranking rows stay hidden');
+});
+test('#92: honest progress and paid training raise no pace or training flag', async () => {
+  const m = rankMock({ backups:() => old(save({ gold:1000000 }), 15) });
+  const next = save({ gold:1000000 - 200, stage:12, step:6, highest:{ stage:12, step:5 }, train:{ atk:2, hp:0, crit:0, cdmg:0, aspd:0 } });
+  assert.equal((await handleSave(post({ base_revision:1, save_ver:4, data:next }), env, m.fetcher, at)).status, 200);
+  assert.equal(m.rpcCall('record_cheat_flag'), undefined);
+});
