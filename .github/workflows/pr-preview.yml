@@ -1,0 +1,54 @@
+name: pr-preview
+# A device-build preview of a PR (no login, ?test works), only when asked: add the "preview" label to the PR.
+# Vercel's own Git deploys are off for claude/** and codex/** branches (vercel.json) because every push used one of
+# the 100 daily Hobby deployments. To refresh after more pushes, remove and add the label again. Steps: DEPLOY.md.
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: pr-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    if: github.event.label.name == 'preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The PR's code runs here, without the Vercel token. Build Output API: a static site in .vercel/output.
+      - name: Device build
+        run: |
+          npm run build -- --mode device --outDir dist
+          mkdir -p .vercel/output/static
+          cp -R dist/. .vercel/output/static/
+          echo '{"version":3}' > .vercel/output/config.json
+      - name: Deploy preview
+        id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::error title=No preview::VERCEL_TOKEN, VERCEL_ORG_ID or VERCEL_PROJECT_ID is not set (DEPLOY.md)."
+            exit 1
+          fi
+          url=$(npx --yes vercel@65.9.0 deploy --prebuilt --token="$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Comment the address on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.deploy.outputs.url }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" \
+            --body "미리보기(device 빌드, 로그인 없음, \`${SHA::7}\`): $URL — 테스트 모드는 주소 뒤에 \`?test\`. 새 커밋을 반영하려면 \`preview\` 라벨을 뗐다가 다시 붙여 주세요."
