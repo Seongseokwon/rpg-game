@@ -1581,6 +1581,12 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 .dg-diff small { font-size: 10px; color: #7a6040; }
 .dg-diff.on { background: var(--amber); border-color: #a56010; color: #37280d; }
 .dg-diff:disabled { opacity: .55; cursor: not-allowed; }
+.dg-level { grid-column: 1 / -1; display: grid; grid-template-columns: 44px 44px minmax(0,1fr) 44px 44px; gap: 4px; align-items: center; }
+.dg-step { min-height: 44px; border-radius: 9px; border: 1px solid #b08a52; background: #fff8e8; color: #5a3a16; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.dg-step:disabled { opacity: .45; cursor: not-allowed; }
+.dg-lv { display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.dg-lv b { font-size: 17px; color: #5a3a16; font-variant-numeric: tabular-nums; }
+.dg-lv small { font-size: 11px; color: #7a6040; }
 .dg-info { font-size: 12px; margin: 6px 0; line-height: 1.4; word-break: keep-all; }
 .dg-btns { display: grid; grid-template-columns: 2fr 1fr; gap: 6px; }
 .dg-go, .dg-sweep { min-height: 44px; border: 0; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
