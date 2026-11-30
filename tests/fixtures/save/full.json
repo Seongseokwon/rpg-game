@@ -1,0 +1,2691 @@
+{
+ "gold": 9007199254740991,
+ "stone": 9007199254740991,
+ "star": 9007199254740991,
+ "protect": 9007199254740991,
+ "restore": 9007199254740991,
+ "plusTicket": 9007199254740991,
+ "level": 10000,
+ "exp": 9007199254740991,
+ "stage": 40,
+ "step": 20,
+ "wave": 3,
+ "farmBoss": false,
+ "pendingStage": false,
+ "auto": true,
+ "tab": "battle",
+ "selSlot": "weapon",
+ "useProtect": true,
+ "job": 2,
+ "branch": "light",
+ "ver": 5,
+ "party": [
+  "roro",
+  "danbi",
+  "toto",
+  "saebyeol"
+ ],
+ "owned": {
+  "roro": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "danbi": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "toto": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "saebyeol": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "iseul": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "haram": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "miri": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "tani": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "noel": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "bulssi": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "hwasan": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "seori": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "bingha": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "nunhwa": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "chani": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "sujeong": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "haneul": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "hari": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "byeorak": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "eunbit": {
+   "star": 10,
+   "shards": 999999999
+  },
+  "gureum": {
+   "star": 10,
+   "shards": 999999999
+  }
+ },
+ "gachaPity": 49,
+ "skillLv": {
+  "roro-sig": 10,
+  "job-light": 10,
+  "job-guard": 10,
+  "job-elem": 10,
+  "roro-ult": 10,
+  "miri-rain": 10,
+  "tani-hammer": 10,
+  "haneul-spear": 10,
+  "danbi-sig": 10,
+  "toto-sig": 10,
+  "saebyeol-sig": 10,
+  "iseul-sig": 10,
+  "haram-sig": 10,
+  "noel-sig": 10,
+  "bulssi-sig": 10,
+  "hwasan-sig": 10,
+  "seori-sig": 10,
+  "bingha-sig": 10,
+  "nunhwa-sig": 10,
+  "chani-sig": 10,
+  "sujeong-sig": 10,
+  "hari-sig": 10,
+  "byeorak-sig": 10,
+  "eunbit-sig": 10,
+  "gureum-sig": 10,
+  "roro": 10,
+  "danbi": 10,
+  "toto": 10,
+  "saebyeol": 10,
+  "iseul": 10,
+  "haram": 10,
+  "miri": 10,
+  "tani": 10,
+  "noel": 10,
+  "bulssi": 10,
+  "hwasan": 10,
+  "seori": 10,
+  "bingha": 10,
+  "nunhwa": 10,
+  "chani": 10,
+  "sujeong": 10,
+  "haneul": 10,
+  "hari": 10,
+  "byeorak": 10,
+  "eunbit": 10,
+  "gureum": 10
+ },
+ "skins": {
+  "miri-base": true,
+  "miri-rare": true,
+  "miri-lim": true,
+  "tani-base": true,
+  "tani-rare": true,
+  "tani-lim": true,
+  "haneul-base": true,
+  "haneul-rare": true,
+  "haneul-lim": true,
+  "saebyeol-xmas": true,
+  "noel-xmas": true,
+  "nunhwa-xmas": true,
+  "haneul-xmas": true
+ },
+ "skinEq": {
+  "miri": "miri-lim",
+  "tani": "tani-lim",
+  "haneul": "haneul-xmas",
+  "saebyeol": "saebyeol-xmas",
+  "noel": "noel-xmas",
+  "nunhwa": "nunhwa-xmas"
+ },
+ "train": {
+  "atk": 250,
+  "hp": 9999,
+  "crit": 200,
+  "cdmg": 166,
+  "aspd": 166
+ },
+ "gear": {
+  "helm": {
+   "lv": 25,
+   "broken": false,
+   "pity": 99,
+   "extra": 99,
+   "item": {
+    "grade": 4,
+    "ilv": 60
+   }
+  },
+  "armor": {
+   "lv": 25,
+   "broken": false,
+   "pity": 99,
+   "extra": 99,
+   "item": {
+    "grade": 4,
+    "ilv": 60
+   }
+  },
+  "weapon": {
+   "lv": 25,
+   "broken": false,
+   "pity": 99,
+   "extra": 99,
+   "item": {
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   }
+  },
+  "gloves": {
+   "lv": 25,
+   "broken": false,
+   "pity": 99,
+   "extra": 99,
+   "item": {
+    "grade": 4,
+    "ilv": 60
+   }
+  },
+  "boots": {
+   "lv": 25,
+   "broken": false,
+   "pity": 99,
+   "extra": 99,
+   "item": {
+    "grade": 4,
+    "ilv": 60
+   }
+  },
+  "cape": {
+   "lv": 25,
+   "broken": false,
+   "pity": 99,
+   "extra": 99,
+   "item": {
+    "grade": 4,
+    "ilv": 60
+   }
+  }
+ },
+ "highest": {
+  "stage": 40,
+  "step": 20
+ },
+ "clearedBoss": {
+  "1": true,
+  "2": true,
+  "3": true,
+  "4": true,
+  "5": true,
+  "6": true,
+  "7": true,
+  "8": true,
+  "9": true,
+  "10": true,
+  "11": true,
+  "12": true,
+  "13": true,
+  "14": true,
+  "15": true,
+  "16": true,
+  "17": true,
+  "18": true,
+  "19": true,
+  "20": true,
+  "21": true,
+  "22": true,
+  "23": true,
+  "24": true,
+  "25": true,
+  "26": true,
+  "27": true,
+  "28": true,
+  "29": true,
+  "30": true,
+  "31": true,
+  "32": true,
+  "33": true,
+  "34": true,
+  "35": true,
+  "36": true,
+  "37": true,
+  "38": true,
+  "39": true,
+  "40": true
+ },
+ "clearedStage": {
+  "1": true,
+  "2": true,
+  "3": true,
+  "4": true,
+  "5": true,
+  "6": true,
+  "7": true,
+  "8": true,
+  "9": true,
+  "10": true,
+  "11": true,
+  "12": true,
+  "13": true,
+  "14": true,
+  "15": true,
+  "16": true,
+  "17": true,
+  "18": true,
+  "19": true,
+  "20": true,
+  "21": true,
+  "22": true,
+  "23": true,
+  "24": true,
+  "25": true,
+  "26": true,
+  "27": true,
+  "28": true,
+  "29": true,
+  "30": true,
+  "31": true,
+  "32": true,
+  "33": true,
+  "34": true,
+  "35": true,
+  "36": true,
+  "37": true,
+  "38": true,
+  "39": true,
+  "40": true
+ },
+ "lastSeen": 1795999252143,
+ "showNames": false,
+ "mail": {
+  "items": [
+   {
+    "id": "welcome-gold",
+    "title": "모험 시작 선물",
+    "sender": "운영팀",
+    "message": "여신의 샘에 오신 것을 환영합니다. 첫 강화와 훈련에 쓸 골드를 보냅니다.",
+    "rewards": [
+     {
+      "typ": "gold",
+      "amount": 5000
+     }
+    ],
+    "createdAt": 1795999252143,
+    "expireAt": 1796604052143,
+    "claimed": false
+   },
+   {
+    "id": "welcome-stone",
+    "title": "강화 지원",
+    "sender": "운영팀",
+    "message": "장비 강화를 돕기 위해 샘빛돌을 보냅니다.",
+    "rewards": [
+     {
+      "typ": "stone",
+      "amount": 50
+     }
+    ],
+    "createdAt": 1795999252143,
+    "expireAt": 1796604052143,
+    "claimed": false
+   },
+   {
+    "id": "welcome-star",
+    "title": "소원 우물 지원",
+    "sender": "운영팀",
+    "message": "첫 동료를 만날 수 있도록 별 구슬을 보냅니다.",
+    "rewards": [
+     {
+      "typ": "star",
+      "amount": 100
+     }
+    ],
+    "createdAt": 1795999252143,
+    "expireAt": 1796604052143,
+    "claimed": false
+   },
+   {
+    "id": "link-star",
+    "title": "계정 연결 선물",
+    "sender": "운영팀",
+    "message": "계정을 연결해 주셔서 고맙습니다. 동료 소환 10회분 별 구슬을 보냅니다.",
+    "rewards": [
+     {
+      "typ": "star",
+      "amount": 1000
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-61",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "helm",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-62",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "armor",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-63",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "weapon",
+       "grade": 4,
+       "ilv": 60,
+       "quality": 4
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-64",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "gloves",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-65",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "boots",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-66",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "cape",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-67",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "helm",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-68",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "armor",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-69",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "weapon",
+       "grade": 4,
+       "ilv": 60,
+       "quality": 4
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-70",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "gloves",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-71",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "boots",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-72",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "cape",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-73",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "helm",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-74",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "armor",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-75",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "weapon",
+       "grade": 4,
+       "ilv": 60,
+       "quality": 4
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-76",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "gloves",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-77",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "boots",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-78",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "cape",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-79",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "helm",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-80",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "armor",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-81",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "weapon",
+       "grade": 4,
+       "ilv": 60,
+       "quality": 4
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-82",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "gloves",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-83",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "boots",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-84",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "cape",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-85",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "helm",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-86",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "armor",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-87",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "weapon",
+       "grade": 4,
+       "ilv": 60,
+       "quality": 4
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-88",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "gloves",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-89",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "boots",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   },
+   {
+    "id": "gear-90",
+    "title": "장비 보관",
+    "sender": "장비 가방",
+    "message": "가방이 가득 차서 이 장비를 우편함에 보관했습니다. 가방을 비운 뒤 받으세요.",
+    "rewards": [
+     {
+      "typ": "gear",
+      "item": {
+       "slot": "cape",
+       "grade": 4,
+       "ilv": 60
+      }
+     }
+    ],
+    "createdAt": 1795999252473,
+    "expireAt": 1798591252473,
+    "claimed": false
+   }
+  ],
+  "seeded": true,
+  "linkGiven": true
+ },
+ "offlineCapHours": 8,
+ "pendingOffline": {
+  "hours": 8,
+  "stage": 40,
+  "step": 20,
+  "gold": 3520000,
+  "stone": 3200,
+  "exp": 38400,
+  "star": 120,
+  "doubled": false,
+  "gear": [
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "weapon",
+    "grade": 4,
+    "ilv": 60,
+    "quality": 4
+   },
+   {
+    "slot": "gloves",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "boots",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "cape",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "helm",
+    "grade": 4,
+    "ilv": 60
+   },
+   {
+    "slot": "armor",
+    "grade": 4,
+    "ilv": 60
+   }
+  ]
+ },
+ "chestAccMs": 1799999,
+ "chestStored": 4,
+ "bag": [
+  {
+   "uid": 1,
+   "slot": "helm",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 2,
+   "slot": "armor",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 3,
+   "slot": "weapon",
+   "grade": 4,
+   "ilv": 60,
+   "quality": 4,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 4,
+   "slot": "gloves",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 5,
+   "slot": "boots",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 6,
+   "slot": "cape",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 7,
+   "slot": "helm",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 8,
+   "slot": "armor",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 9,
+   "slot": "weapon",
+   "grade": 4,
+   "ilv": 60,
+   "quality": 4,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 10,
+   "slot": "gloves",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 11,
+   "slot": "boots",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 12,
+   "slot": "cape",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 13,
+   "slot": "helm",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 14,
+   "slot": "armor",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 15,
+   "slot": "weapon",
+   "grade": 4,
+   "ilv": 60,
+   "quality": 4,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 16,
+   "slot": "gloves",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 17,
+   "slot": "boots",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 18,
+   "slot": "cape",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 19,
+   "slot": "helm",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 20,
+   "slot": "armor",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 21,
+   "slot": "weapon",
+   "grade": 4,
+   "ilv": 60,
+   "quality": 4,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 22,
+   "slot": "gloves",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 23,
+   "slot": "boots",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 24,
+   "slot": "cape",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 25,
+   "slot": "helm",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 26,
+   "slot": "armor",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 27,
+   "slot": "weapon",
+   "grade": 4,
+   "ilv": 60,
+   "quality": 4,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 28,
+   "slot": "gloves",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 29,
+   "slot": "boots",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 30,
+   "slot": "cape",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 31,
+   "slot": "helm",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 32,
+   "slot": "armor",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 33,
+   "slot": "weapon",
+   "grade": 4,
+   "ilv": 60,
+   "quality": 4,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 34,
+   "slot": "gloves",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 35,
+   "slot": "boots",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 36,
+   "slot": "cape",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 37,
+   "slot": "helm",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 38,
+   "slot": "armor",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 39,
+   "slot": "weapon",
+   "grade": 4,
+   "ilv": 60,
+   "quality": 4,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 40,
+   "slot": "gloves",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 41,
+   "slot": "boots",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 42,
+   "slot": "cape",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 43,
+   "slot": "helm",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 44,
+   "slot": "armor",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 45,
+   "slot": "weapon",
+   "grade": 4,
+   "ilv": 60,
+   "quality": 4,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 46,
+   "slot": "gloves",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 47,
+   "slot": "boots",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 48,
+   "slot": "cape",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 49,
+   "slot": "helm",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 50,
+   "slot": "armor",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 51,
+   "slot": "weapon",
+   "grade": 4,
+   "ilv": 60,
+   "quality": 4,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 52,
+   "slot": "gloves",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 53,
+   "slot": "boots",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 54,
+   "slot": "cape",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 55,
+   "slot": "helm",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 56,
+   "slot": "armor",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 57,
+   "slot": "weapon",
+   "grade": 4,
+   "ilv": 60,
+   "quality": 4,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 58,
+   "slot": "gloves",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  },
+  {
+   "uid": 59,
+   "slot": "boots",
+   "grade": 4,
+   "ilv": 60,
+   "locked": false,
+   "isNew": true
+  },
+  {
+   "uid": 60,
+   "slot": "cape",
+   "grade": 4,
+   "ilv": 60,
+   "locked": true,
+   "isNew": true
+  }
+ ],
+ "gearSeq": 999999,
+ "gearDropPity": 39,
+ "gearOpt": {
+  "autoEquip": true,
+  "autoSalvage": 0
+ },
+ "tutorial": -1,
+ "mission": {
+  "dayKey": "2026-11-30",
+  "daily": {
+   "tasks": {
+    "kill": {
+     "p": 999999,
+     "c": true
+    },
+    "enhance": {
+     "p": 999999,
+     "c": true
+    },
+    "train": {
+     "p": 999999,
+     "c": true
+    },
+    "summon": {
+     "p": 999999,
+     "c": true
+    },
+    "step": {
+     "p": 999999,
+     "c": true
+    },
+    "mail": {
+     "p": 999999,
+     "c": true
+    }
+   },
+   "points": 999,
+   "chests": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "weekKey": "2026-11-30",
+  "weekly": {
+   "tasks": {
+    "kill": {
+     "p": 999999,
+     "c": true
+    },
+    "enhance": {
+     "p": 999999,
+     "c": true
+    },
+    "train": {
+     "p": 999999,
+     "c": true
+    },
+    "summon": {
+     "p": 999999,
+     "c": true
+    },
+    "step": {
+     "p": 999999,
+     "c": true
+    },
+    "attend": {
+     "p": 999999,
+     "c": true
+    }
+   },
+   "points": 999,
+   "chests": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  }
+ },
+ "attend": {
+  "monthKey": "2026-11",
+  "monthDays": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31
+  ],
+  "monthChests": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "streak": 9999
+ },
+ "safeTicket": 9007199254740991,
+ "dungeon": {
+  "cleared": {
+   "gold": [
+    "easy",
+    "normal",
+    "hard",
+    "master"
+   ],
+   "stone": [
+    "easy",
+    "normal",
+    "hard",
+    "master"
+   ],
+   "shard": [
+    "easy",
+    "normal",
+    "hard",
+    "master"
+   ]
+  },
+  "best": {
+   "gold": 100,
+   "stone": 100
+  },
+  "dayKey": "2026-11-30",
+  "tickets": {
+   "gold": 2,
+   "stone": 2,
+   "shard": 2
+  }
+ },
+ "shardBank": {}
+}

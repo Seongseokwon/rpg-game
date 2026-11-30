@@ -166,6 +166,50 @@ try:
         }""")
         landed.reload(); landed.wait_for_function("document.getElementById('cloud-conflict').open")
         context.close()
+        # GS-007: the 15-second session check is a ping without save data, and a hidden tab sends none.
+        context = browser.new_context(viewport={'width':390,'height':844})
+        pinged = context.new_page()
+        pinged.on('pageerror', lambda e: errors.append(str(e)))
+        pinged.clock.install()
+        pinged.add_init_script('''(() => {
+          localStorage.setItem('mock-login','1');
+          const session = () => ({access_token:'fake', user:{id:'test-account',is_anonymous:true}});
+          window.__fakeSDK = {createClient: () => ({auth:{
+            getSession: async () => ({data:{session:session()}}),
+            refreshSession: async () => ({data:{session:session()}}),
+            signOut: async () => ({error:null})
+          }})};
+          window.__calls = [];
+          let hidden = false;
+          Object.defineProperty(document, 'hidden', { configurable:true, get: () => hidden });
+          window.__hide = v => { hidden = v; };
+          const reply = body => Promise.resolve(new Response(JSON.stringify(body), {status:200}));
+          const oldFetch = window.fetch;
+          window.fetch = (url, options = {}) => {
+            if (!String(url).startsWith('https://example.invalid/functions/v1/save')) return oldFetch(url, options);
+            const u = new URL(url), op = u.searchParams.get('operation');
+            window.__calls.push({ op, method: options.method || 'GET', read: u.searchParams.has('save_ver') });
+            if (op === 'activate') return reply({active:true});
+            if (op === 'ping') return reply({active:true, server_time:new Date().toISOString()});
+            if (op) return reply({});
+            return options.method === 'POST' ? reply({revision:1, server_time:new Date().toISOString()}) : reply({save:null, server_time:new Date().toISOString()});
+          };
+        })()''')
+        pinged.goto(f'http://127.0.0.1:{server.server_port}/')
+        pinged.wait_for_function("document.getElementById('cloud-start').hidden && !!window.__persistGame")
+        pinged.clock.run_for(4000)
+        start = pinged.evaluate('window.__calls.length')
+        pinged.clock.run_for(31000)
+        late = pinged.evaluate(f'window.__calls.slice({start})')
+        pings = [c for c in late if c['op'] == 'ping']
+        assert len(pings) >= 2, late
+        assert not [c for c in late if c['read']], ('periodic check still reads the save', late)
+        pinged.evaluate('window.__hide(true)')
+        start = pinged.evaluate('window.__calls.length')
+        pinged.clock.run_for(46000)
+        hidden_calls = pinged.evaluate(f'window.__calls.slice({start})')
+        assert not [c for c in hidden_calls if c['op'] == 'ping' or c['read']], ('hidden tab still checks the session', hidden_calls)
+        context.close()
         assert not errors, errors
         browser.close()
     print('PASS cloud start: first launch, guest session and restored session')

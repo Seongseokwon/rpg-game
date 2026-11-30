@@ -99,6 +99,12 @@ function bagPush(it, isNew) {
   S.bag.push(item);
   return item;
 }
+const isGearMail = m => !!m && typeof m.id === 'string' && m.id.startsWith('gear-');
+// GS-008: gear mails still waiting to be claimed; storeGear salvages instead once GEAR_MAIL_MAX are waiting.
+function gearMailWaiting(now = gameNow()) {
+  ensureMail();
+  return S.mail.items.filter(m => isGearMail(m) && !m.claimed && (m.expireAt||0) > now).length;
+}
 function mailGear(it) {
   ensureMail();
   const now = gameNow();
@@ -110,7 +116,7 @@ function mailGear(it) {
   });
 }
 // Stores a new item: auto-equip if better, then auto-salvage, the bag, or (bag full) salvage common/rare
-// and mail hero/legend. Returns what happened; `salvage` is already paid out.
+// and mail hero/legend (salvaged too once GEAR_MAIL_MAX gear mails are waiting). Returns what happened; `salvage` is already paid out.
 function storeGear(drop) {
   const res = { item: drop, equipped: false, salvage: { gold: 0, stone: 0 }, salvaged: 0, mailed: 0, bagged: 0 };
   let it = drop, isNew = true;
@@ -123,7 +129,7 @@ function storeGear(drop) {
   }
   if (it.grade <= S.gearOpt.autoSalvage) { addSalvage(res.salvage, it); res.salvaged++; }
   else if (!bagFull()) { bagPush(it, isNew); res.bagged++; }
-  else if (it.grade <= 2) { addSalvage(res.salvage, it); res.salvaged++; }
+  else if (it.grade <= 2 || gearMailWaiting() >= GEAR_MAIL_MAX) { addSalvage(res.salvage, it); res.salvaged++; }
   else { mailGear(it); res.mailed++; }
   S.gold += res.salvage.gold; S.stone += res.salvage.stone;
   return res;

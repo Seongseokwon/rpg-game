@@ -178,14 +178,15 @@ def main() -> int:
           const a = __gs.storeGear({ slot: 'helm', grade: 2, ilv: 10 });
           s.gearOpt.autoEquip = false;
           const b = __gs.storeGear({ slot: 'weapon', grade: 3, ilv: 10, quality: 4 });
-          const mail = s.mail.items[s.mail.items.length - 1];
+          const mail = s.mail.items[s.mail.items.length - 1], mails = s.mail.items.length - m0;
           const blocked = claimMail(mail.id);
           const held = !mail.claimed && s.bag.length === 60;
           __gs.salvageOne(s.bag[0].uid);
           const ok = claimMail(mail.id);
-          return { a: a.salvaged, gold: s.gold - g0, stone: s.stone - st0, b: b.mailed, mails: s.mail.items.length - m0, blocked, held, ok,
+          return { a: a.salvaged, gold: s.gold - g0, stone: s.stone - st0, b: b.mailed, mails, gone: !s.mail.items.includes(mail), blocked, held, ok,
             claimed: mail.claimed, bag: s.bag.length, last: s.bag[s.bag.length - 1] }; }""")
         check(r["a"] == 1 and r["b"] == 1 and r["mails"] == 1, "full bag: rare salvaged, hero mailed", r)
+        check(r["gone"], "a claimed gear mail leaves the save (GS-008)", r)
         check(r["gold"] == 30 * 10 + 10 * 1 and r["stone"] == 6 + 2, "salvage pays the table (rare Lv10 + one common Lv1)", r)
         check(not r["blocked"] and r["held"] and r["ok"] and r["claimed"] and r["bag"] == 60
               and r["last"]["grade"] == 3 and r["last"]["quality"] == 4,

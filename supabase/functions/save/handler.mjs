@@ -122,6 +122,14 @@ export async function handleSave(request, env, fetcher = fetch, now = Date.now) 
       if (!result.ok) return reply({ error: 'storage_error' }, 502);
       return await result.json() ? reply({ active: true }) : reply({ error: 'session_replaced' }, 409);
     }
+    if (operation === 'ping') {
+      // GS-007: the 15-second session check needs only "still the active session?" and the server clock, not the save.
+      if (request.method !== 'GET') return reply({ error: 'method_not_allowed' }, 405);
+      const active = await rpc('is_game_session_active', { p_user_id: user.id, p_session_id: sessionId });
+      if (!active.ok) return reply({ error: 'storage_error' }, 502);
+      if (!await active.json()) return reply({ error: 'session_replaced' }, 409);
+      return reply({ active: true, server_time: new Date(now()).toISOString() });
+    }
     if (operation === 'leaderboard') {
       if (request.method !== 'GET') return reply({ error: 'method_not_allowed' }, 405);
       const board = new URL(request.url).searchParams.get('board');

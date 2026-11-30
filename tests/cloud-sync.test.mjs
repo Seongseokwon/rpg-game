@@ -282,3 +282,23 @@ test('GS-071: an event batch goes to the save function and counts as done unless
   status = 503; assert.equal(await sync.sendEvents(batch), false, 'server failure: keep for later');
   assert.equal(sync.pending(), null);
 });
+test('GS-007: ping asks for the active check only and maps a replaced session', async () => {
+  const urls = [];
+  let status = 200;
+  const { sync } = setup(async u => { urls.push(u); return Response.json(status === 200 ? { active:true, server_time:'2026-11-30T00:00:00Z' } : { error:'session_replaced' }, { status }); });
+  assert.equal((await sync.ping()).server_time, '2026-11-30T00:00:00Z');
+  assert.equal(new URL(urls[0]).searchParams.get('operation'), 'ping');
+  assert.equal(new URL(urls[0]).searchParams.has('save_ver'), false);
+  status = 409;
+  await assert.rejects(sync.ping(), /session_replaced/);
+  status = 503;
+  await assert.rejects(sync.ping(), /cloud_ping_503/);
+});
+test('GS-007/GS-008: the runtime pings (not a full read) every 15 s and skips hidden tabs; oversized saves get their own status', () => {
+  const runtime = readFileSync(new URL('../src/cloud-runtime.js', import.meta.url), 'utf8');
+  const check = runtime.slice(runtime.indexOf('async function checkActive()'), runtime.indexOf('setInterval(checkActive'));
+  assert.match(check, /document\.hidden\) return;/);
+  assert.match(check, /sync\.ping\(\)/);
+  assert.doesNotMatch(check, /readServer/);
+  assert.match(runtime, /save_too_large[^\n]*report\('저장 용량 초과/);
+});

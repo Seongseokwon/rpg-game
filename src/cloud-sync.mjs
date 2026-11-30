@@ -51,6 +51,15 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     }
     return await r.json();
   }
+  // GS-007: the periodic session check. Resolves { active, server_time } without the save data.
+  async function ping() {
+    const r = await fetcher(`${endpoint}?operation=ping`, { headers: await headers() });
+    if (r.status === 409) throw new Error('session_replaced');
+    if (!r.ok) throw new Error(`cloud_ping_${r.status}`);
+    const result = await r.json();
+    if (result.active !== true) throw new Error('invalid_ping_response');
+    return result;
+  }
   async function flush({ keepalive = false } = {}) {
     if (inFlight) return inFlight;
     const raw = storage.getItem(key);
@@ -187,7 +196,7 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     const r = await fetcher(`${endpoint}?operation=events`, { method: 'POST', headers: await headers(), body: JSON.stringify(batch), keepalive: true });
     return r.status < 500;
   }
-  return { stage, pending, activate, reportError, sendEvents, deleteAccount, backups, restore, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, setNickname, revision: () => meta.revision };
+  return { stage, pending, activate, ping, reportError, sendEvents, deleteAccount, backups, restore, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, setNickname, revision: () => meta.revision };
 }
 
 function sameJson(a, b) {
