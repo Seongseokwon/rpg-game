@@ -124,7 +124,7 @@ rpg-game/
 ├── supabase/            # 마이그레이션, Edge Function `save`, 서버 테스트
 ├── tests/               # Node 단위 테스트
 ├── art/                 # 게임 아트. 새 파일은 bg/ mob/ boss/ gear/ icon/ illust/ 같은 하위 폴더에 둡니다(docs/asset-list.md 0-2)
-├── docs/                # 기획서(design-v0.3), 강화 수치표, 필요 에셋 목록과 대조표(asset-list.md)
+├── docs/                # 기획서(design-v0.4, 이전판 v0.3), 강화 수치표, 필요 에셋 목록과 대조표(asset-list.md)
 ├── index.html           # Vite 진입용 빈 페이지 (내용은 src/shell.html)
 ├── DEPLOY.md            # 배포 절차
 └── README.md

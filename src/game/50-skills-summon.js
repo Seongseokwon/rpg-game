@@ -314,19 +314,19 @@ function renderSummonBadge() {
   const btn = document.getElementById('btn-summon');
   if (!badge || !btn) return;
   const ready = freeSummonReady();
-  badge.hidden = !ready;
-  btn.setAttribute('aria-label', ready ? '소환, 오늘 무료 소환 가능' : '소환');
+  setHidden(badge, !ready);
+  setAttr(btn, 'aria-label', ready ? '소환, 오늘 무료 소환 가능' : '소환');
 }
 function renderSummon() {
-  document.querySelector('#btn-pull1 small').textContent = '별 구슬 ' + fmt(SUMMON_PRICE);
-  document.querySelector('#btn-pull10 small').textContent = '별 구슬 ' + fmt(10 * SUMMON_PRICE);
+  setText(document.querySelector('#btn-pull1 small'), '별 구슬 ' + fmt(SUMMON_PRICE));
+  setText(document.querySelector('#btn-pull10 small'), '별 구슬 ' + fmt(10 * SUMMON_PRICE));
   renderSummonBadge();
   if (!summonOpen) return;
-  document.getElementById('summon-star-n').textContent = fmt(S.star);
+  setText(document.getElementById('summon-star-n'), fmt(S.star));
   const free = document.getElementById('btn-pull-free');
   const ready = freeSummonReady();
   free.disabled = !ready;
-  free.textContent = ready ? '무료 1회 소환 (0/1)' : '무료 소환 1/1 사용 · 내일 다시';
+  setText(free, ready ? '무료 1회 소환 (0/1)' : '무료 소환 1/1 사용 · 내일 다시');
   renderGachaPity();
 }
 let summonOpen = false;

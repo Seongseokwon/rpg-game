@@ -808,6 +808,45 @@ function economyViolation(prev, next, elapsedMs, nowMs, linked = false) {
   return null;
 }
 
+// #92: progress and training plausibility, flag only (the save always lands; a flag hides the account from the
+// leaderboard). Both compare `next` with the server's baseline save `prev` over `elapsedMs` of server time.
+// Stage progress: every step needs its three waves, so no step is faster than ACTIVE_STEP_MIN_SEC even with instant
+// kills (bosses only take longer). Offline rewards repeat a cleared step and never raise `highest`.
+const PACE_SLACK = 1.25;
+const PACE_EXTRA_STEPS = 3;
+const stepIndexOf = h => (h && Number.isInteger(h.stage) && Number.isInteger(h.step)) ? (h.stage - 1) * 20 + h.step : 0;
+function paceViolation(prev, next, elapsedMs) {
+  if (!prev || !next || !isNum(elapsedMs) || elapsedMs < 0) return null;
+  const gained = stepIndexOf(next.highest) - stepIndexOf(prev.highest);
+  if (gained <= 0) return null;
+  const sec = Math.max(elapsedMs, ECON_MIN_WINDOW_MS) / 1000;
+  const limit = Math.ceil(PACE_SLACK * sec / ACTIVE_STEP_MIN_SEC) + PACE_EXTRA_STEPS;
+  return gained > limit ? { gained, limit, from: prev.highest, to: next.highest, elapsedSec: Math.round(elapsedMs / 1000) } : null;
+}
+// Gold the training levels gained since `prev` cost (trainCost(key, lv) buys lv -> lv + 1).
+function trainSpentOf(prev, next) {
+  const pt = obj(prev.train), nt = obj(next.train);
+  let gold = 0;
+  for (const k of TRAIN_KEYS) {
+    const from = Number.isInteger(pt[k]) ? Math.max(0, pt[k]) : 0;
+    const to = Number.isInteger(nt[k]) ? Math.min(trainCapLevel(k), nt[k]) : 0;
+    for (let lv = from; lv < to; lv++) gold += trainCost(k, lv);
+  }
+  return gold;
+}
+// Training bought with gold the account never had: what it cost is more than the gold it lost since `prev` plus the
+// most gold it could have earned meanwhile (the economy bound). Gold spent elsewhere only makes the real cost smaller.
+function trainViolation(prev, next, elapsedMs, nowMs, linked = false) {
+  if (!prev || !next || !isNum(elapsedMs) || elapsedMs < 0) return null;
+  const spent = trainSpentOf(prev, next);
+  if (!spent) return null;
+  const hours = Math.max(elapsedMs, ECON_MIN_WINDOW_MS) / 3600000;
+  const income = Math.ceil(ECON_SLACK * (econHourlyCap(Math.max(econStageOf(prev), econStageOf(next))).gold * hours
+    + econEventAllowance(prev, next, nowMs, linked).gold));
+  const available = econWorth(prev, 'gold') - econWorth(next, 'gold') + income;
+  return spent > available ? { spent, available, train: next.train, elapsedSec: Math.round(elapsedMs / 1000) } : null;
+}
+
 export {
   SLOTS, HEROES, GRADE_STAT, STAR_ATK_HP, STAR_ULT_ATK_HP, STAR_MAX, TRAIN_SHARE, SKINS, SKIN_SET, MILE, MS_LV,
   TRAIN_DEFS, TRAIN_KNEE, TRAIN_KEYS, POWER_VER, STAGE_OPEN,
@@ -822,6 +861,6 @@ export {
   KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, BOSS_REWARD, bossRewardOf, FIRST_CLEAR_GOLD_PER_STAGE, FIRST_CLEAR_STAR, STAGE_FIRST_CLEAR_BONUS, firstClearRewardOf,
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE, offlineGoldFor, CHEST_FILL_MS, CHEST_MAX, GEAR_DROP, GEAR_SALVAGE, salvageRewardOf,
   DAILY_MISSIONS, DAILY_CHESTS, WEEKLY_MISSIONS, WEEKLY_CHESTS, ATTEND_7, ATTEND_MONTH, DUNGEON_TICKETS, DUNGEON_DIFFS, DUNGEON_LEVEL_MAX, dungeonLevelStage, dungeonLevelTime, dungeonLevelReward, MAIL_DAY, MAIL_SEED, MAIL_SEED_LEGACY, LINK_MAIL,
-  seoulDayOf, dayShift, weekKeyOf, ECON_BASELINE_MS, ACTIVE_STEP_MIN_SEC, econHourlyCap, econEventAllowance, economyViolation,
+  seoulDayOf, dayShift, weekKeyOf, ECON_BASELINE_MS, ACTIVE_STEP_MIN_SEC, econHourlyCap, econEventAllowance, economyViolation, paceViolation, trainSpentOf, trainViolation,
   PLUS_PRICE, SHOP_PRICES, ECON_ITEM_PRICE, ECON_REJECT_FACTOR,
 };

@@ -218,13 +218,13 @@ function renderMailBadge() {
   if (!badge || !btn) return;
   const n = mailUnclaimedCount();
   if (n <= 0) {
-    badge.hidden = true;
-    badge.textContent = '0';
-    btn.setAttribute('aria-label', '우편함');
+    setHidden(badge, true);
+    setText(badge, '0');
+    setAttr(btn, 'aria-label', '우편함');
   } else {
-    badge.hidden = false;
-    badge.textContent = n > 9 ? '9+' : String(n);
-    btn.setAttribute('aria-label', '우편함, 받지 않은 우편 ' + n + '통');
+    setHidden(badge, false);
+    setText(badge, n > 9 ? '9+' : String(n));
+    setAttr(btn, 'aria-label', '우편함, 받지 않은 우편 ' + n + '통');
   }
 }
 

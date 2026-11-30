@@ -60,20 +60,7 @@ function equippedSkin(hero) {
 }
 
 let usePlus = false; // per session on purpose: a forgotten toggle would burn tickets
-function enhanceOdds(t, plus) {
-  const r = ENHANCE[t];
-  if (!plus) return { g:r.g, s:r.s, k:r.k, d:r.d, x:r.x };
-  const g = r.g*PLUS_ODDS_MUL, sv = r.s*PLUS_ODDS_MUL;
-  return { g, s:sv, k: r.k + (r.g + r.s - g - sv), d:r.d, x:r.x };
-}
-function rollOutcome(o, r = Math.random()*100) {
-  if (r < o.g) return 'great';
-  if (r < o.g+o.s) return 'success';
-  if (r < o.g+o.s+o.k) return 'fail';
-  if (r < o.g+o.s+o.k+o.d) return 'drop';
-  return 'break';
-}
-function plusGain(slot, from, to) { return PLUS_BONUS * (slotStat(slot, to) - slotStat(slot, from)); }
+// enhanceOdds, rollOutcome and plusGain live in src/domain/enhance.js (GS-060).
 // Per-sprite horizontal flip so the party looks right (toward monsters)
 // and monsters look left (toward the party).
 // Roro, Miri, Tani, and Haneul already face the party's attack direction.
@@ -423,6 +410,18 @@ function resetCompanions(fromMigrate) {
   }
 }
 
+// GS-048: the UI refreshes about 15 times a second, mostly with the values already shown. These write the DOM only
+// when the value changes, so unchanged text, flags and attributes cost no mutation, style recalc or screen-reader noise.
+function setText(el, v) {
+  if (!el) return;
+  v = String(v);
+  const f = el.firstChild;
+  if (f ? (f === el.lastChild && f.nodeType === 3 && f.data === v) : v === '') return;
+  el.textContent = v;
+}
+function setHidden(el, hidden) { if (el && el.hidden !== !!hidden) el.hidden = !!hidden; }
+function setAttr(el, name, v) { v = String(v); if (el && el.getAttribute(name) !== v) el.setAttribute(name, v); }
+function setProp(el, name, v) { if (el && el[name] !== v) el[name] = v; }
 function fmt(n) {
   n = Math.floor(n);
   if (n >= 100000000) {
@@ -516,7 +515,7 @@ function updatePartyBadge() {
   const btn = document.querySelector('.navbtn[data-tab="party"]');
   if (!btn) return;
   let dot = btn.querySelector('.tab-dot');
-  if (!dot) { dot = document.createElement('span'); dot.className='tab-dot'; dot.setAttribute('aria-hidden','true'); btn.appendChild(dot); }
+  if (!dot) { dot = document.createElement('span'); dot.className='tab-dot'; setAttr(dot, 'aria-hidden','true'); btn.appendChild(dot); }
   dot.classList.toggle('on', anyStarReady());
 }
 function elCount(el) { return elCountOf(S, el); }

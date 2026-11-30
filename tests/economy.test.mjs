@@ -180,3 +180,27 @@ test('GS-027: 8-hour gold grows more slowly after stage 20; older pending reward
   const prev = save({ stage: 40, pendingOffline: { hours: 8, doubled: true } });
   assert.equal(check(prev, { ...prev, pendingOffline: null, gold: 7040000 }, MIN), null);
 });
+
+test('#92: the fastest possible play never trips the pace check; a jump past it does', () => {
+  const h = (stage, step) => ({ highest: { stage, step } });
+  for (const min of [2, 10, 60, 600]) {
+    const fastest = Math.floor(min * 60 / R.ACTIVE_STEP_MIN_SEC);   // every step at the bare minimum, no boss time
+    const to = { stage: 1 + Math.floor(fastest / 20), step: fastest % 20 };
+    assert.equal(R.paceViolation(h(1, 0), h(to.stage, to.step), min * 60000), null, `${min} min`);
+  }
+  const v = R.paceViolation(h(5, 0), h(25, 0), 10 * 60000);
+  assert.ok(v && v.gained === 400 && v.gained > v.limit, JSON.stringify(v));
+  assert.equal(R.paceViolation(h(5, 3), h(5, 2), 1000), null, 'going back is not a violation');
+});
+
+test('#92: training paid with gold the save lost passes; training with no gold behind it is flagged', () => {
+  const base = { gold: 1e6, stage: 10, highest: { stage: 10, step: 0 }, train: { atk: 10, hp: 0, crit: 0, cdmg: 0, aspd: 0 } };
+  const cost = R.trainSpentOf(base, { train: { atk: 30 } });
+  assert.equal(cost, Array.from({ length: 20 }, (_, i) => R.trainCost('atk', 10 + i)).reduce((a, b) => a + b));
+  const paid = { ...base, gold: base.gold - cost, train: { ...base.train, atk: 30 } };
+  assert.equal(R.trainViolation(base, paid, 10 * 60000, Date.parse('2026-11-30T00:00:00Z')), null);
+  const free = { ...base, train: { ...base.train, atk: 200 } };
+  const v = R.trainViolation(base, free, 10 * 60000, Date.parse('2026-11-30T00:00:00Z'));
+  assert.ok(v && v.spent > v.available, JSON.stringify(v));
+  assert.equal(R.trainSpentOf(base, { train: { atk: 5 } }), 0, 'lower training costs nothing');
+});
