@@ -476,3 +476,19 @@ test('GS-071: behaviour events are recorded for the verified account through the
   assert.equal(bad.calls.filter(([u]) => u.includes('/rpc/')).length, 0);
   assert.equal((await handleSave(req({ events:[{ name:'summon' }] }), env, mock({ error:'rate_limited' }).fetcher)).status, 429);
 });
+test('GS-007: ping answers the active check and server clock without reading the save', async () => {
+  const calls = [];
+  const fetcher = active => async url => { calls.push(url); return url.endsWith('/auth/v1/user') ? Response.json({ id:uid }) : Response.json(active); };
+  const ping = (method = 'GET') => new Request('https://api.test/save?operation=ping', { method, headers:auth });
+  const ok = await handleSave(ping(), env, fetcher(true), () => Date.parse('2026-11-30T00:00:00Z'));
+  assert.equal(ok.status, 200);
+  const body = await ok.json();
+  assert.deepEqual(body, { active:true, server_time:'2026-11-30T00:00:00.000Z' });
+  assert.equal('data' in body || 'save' in body, false);
+  assert.ok(calls.some(u => u.endsWith('/rpc/is_game_session_active')));
+  assert.equal(calls.some(u => u.includes('/rest/v1/saves')), false, 'ping must not read the save');
+  const replaced = await handleSave(ping(), env, fetcher(false));
+  assert.equal(replaced.status, 409);
+  assert.equal((await replaced.json()).error, 'session_replaced');
+  assert.equal((await handleSave(ping('POST'), env, fetcher(true))).status, 405);
+});

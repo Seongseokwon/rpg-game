@@ -194,7 +194,13 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
       report('클라우드 저장됨');
       if (result.status === 'pending') { schedule(); return false; }
       return true;
-    } catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); else report('오프라인 · 기기에 저장 중'); return false; }
+    } catch (error) {
+      if (error.message === 'session_replaced') await revokeLocalSession();
+      // GS-008: an oversized save is not a network problem; say so instead of "offline". It stays queued on the device.
+      else if (error.message === 'save_too_large' || error.message === 'cloud_write_413') report('저장 용량 초과 · 기기에만 저장 중');
+      else report('오프라인 · 기기에 저장 중');
+      return false;
+    }
   }
   function schedule() { clearTimeout(timer); timer = setTimeout(flush, 3000); }
   // #37: an update reloads only after this resolves true. A refused old build counts as done:
@@ -413,9 +419,10 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     location.reload();
   };
   window.addEventListener('online', () => { if (!blocked) flush(); });
+  // GS-007: a light ping (no save data), and none while the tab is hidden; showing the tab checks at once below.
   async function checkActive() {
-    if (revoked || !activated) return;
-    try { const remote = await sync.readServer(SAVE_VER); syncClock(remote.server_time); }
+    if (revoked || !activated || document.hidden) return;
+    try { const remote = await sync.ping(); syncClock(remote.server_time); }
     catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); }
   }
   setInterval(checkActive, 15000);

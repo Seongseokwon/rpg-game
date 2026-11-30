@@ -188,6 +188,11 @@ function ensureMail() {
     S.mail.items = makeSeedMails();
     S.mail.seeded = true;
   }
+  // GS-008: a claimed or expired gear mail holds nothing more, so it leaves the save. Welcome and link mails stay:
+  // the server pays them by seeing them claimed (economyViolation), and they are few.
+  const now = gameNow();
+  if (S.mail.items.some(m => isGearMail(m) && (m.claimed || (m.expireAt||0) <= now)))
+    S.mail.items = S.mail.items.filter(m => !(isGearMail(m) && (m.claimed || (m.expireAt||0) <= now)));
 }
 
 function reseedMail() {

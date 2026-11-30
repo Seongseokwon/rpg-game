@@ -25,6 +25,7 @@
 | 요청 | 동작 |
 |---|---|
 | `POST ?operation=activate` | 이 세션을 활성 세션으로 등록 (`replace`로 기존 세션 대체 여부 지정) |
+| `GET ?operation=ping` | 이 세션이 아직 활성인지와 `server_time`만 반환(저장 데이터 없음, GS-007). 다른 기기에서 로그인했으면 409. 클라이언트는 화면이 보일 때만 15초마다 부름 |
 | `GET ?save_ver=N` | 서버 저장과 `server_time` 반환. 클라이언트보다 새 버전 저장은 내려주지 않음 (409) |
 | `POST` (본문 `base_revision`, `save_ver`, `data`, `client_version`) | 앱 버전이 `MIN_CLIENT_VERSION`(`src/rules.js`)보다 낮으면 `426 {error:'CLIENT_VERSION_UNSUPPORTED', minClientVersion}`로 거절(#37, `client_version`이 없는 옛 클라이언트는 1.0.0으로 봄). 크기(64KB)·형식·게임 값 범위(`validGameData`, 벗어나면 422) 확인 후 재화 증가 상한(`economyViolation`, 주문서류는 상점 가격으로 환산)을 봅니다. 상한의 3배(`ECON_REJECT_FACTOR`) 이상이면 `422 {error:'economy_rejected'}`로 거절하고 치팅 기록을 남기며, 그 아래로 넘으면 기록만 남기고 받습니다(GS-006). 그다음 revision 기반 저장. 게스트가 아니면 `src/rules.js`로 전투력을 다시 계산해 랭킹 기록 |
 | `GET ?operation=leaderboard&board=stage\|power` | 상위 100명과 내 순위 |

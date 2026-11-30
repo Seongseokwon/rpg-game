@@ -125,6 +125,9 @@ const WEAPON_QUALITY_ODDS = [55, 30, 12, 3]; // percent for qualities 1..4, afte
 const GEAR_PITY = 40;            // after 40 drops below hero in a row, the next drop is hero or better
 const GEAR_OFFLINE_RATE = 0.5;   // idle reward and chest: half the field rate of normal and elite kills, no bosses
 const GEAR_MAIL_DAYS = 30;
+// GS-008: gear waiting in mail at once. Past it a hero/legend item is salvaged like common/rare, so the save stays
+// bounded (claimed and expired gear mails are dropped from the save as well).
+const GEAR_MAIL_MAX = 30;
 
 // ---- Targeting (#95) ----
 // Basic attacks hit only their own targets; no wave or bolt hits anything else on its way.
@@ -206,7 +209,7 @@ export {
   GACHA_RATE, PITY_SOFT, PITY_STEP, PITY_HARD, DUP_SHARDS, SHARD_NEED, ULT_GOLD_BASE,
   EARLY_FOREST_STAGES, MOB_MIX, WAVE_COUNTS, ELITE_FREE_STAGE, ELITE_CHANCE,
   ATK_PERIOD, ATK_RANGE, SKILL_LV_MAX, SKILL_LV_BONUS, TRAIN_MILE, TRAIN_TRACK,
-  GEAR_GRADE_ODDS, WEAPON_QUALITY_ODDS, GEAR_PITY, GEAR_OFFLINE_RATE, GEAR_MAIL_DAYS, OFFLINE_MIN_MS, CHEST_TICK_CAP,
+  GEAR_GRADE_ODDS, WEAPON_QUALITY_ODDS, GEAR_PITY, GEAR_OFFLINE_RATE, GEAR_MAIL_DAYS, GEAR_MAIL_MAX, OFFLINE_MIN_MS, CHEST_TICK_CAP,
   MAX_TARGETS, RANGED_BASIC_TARGETS, CASTER_BASIC_MUL, CASTER_BASIC_RADIUS,
   MOB_START_X, MOB_START_JITTER, MOB_WALK_SPEED, WAVE_ADVANCE_SEC, STEP_ADVANCE_SEC, MOB_DEATH_LINGER, skillRankOfStar, heroSkillDef,
   MINE_BAT_SPEED_MUL, MINE_GOLEM_SPEED_MUL, MINE_GOBLIN_ATTACK_SEC, MINE_GOLEM_DAMAGE_MUL, MINE_KING_ARMOR_HP, MINE_KING_DAMAGE_MUL,
