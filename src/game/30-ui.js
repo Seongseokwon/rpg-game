@@ -674,7 +674,7 @@ function fmtSlotStat(slot, v) {
 function rollEnhance(forceResult) {
   const slot = S.selSlot;
   const g = S.gear[slot];
-  if (g.broken || g.lv>=25) return null;
+  if (g.broken || g.lv>=ENHANCE_MAX) return null;
   const t = g.lv+1;
   const row = ENHANCE[t];
   if (!forceResult && (S.stone < row.stone || S.gold < row.gold)) { toast('재화가 부족합니다'); return null; }
@@ -682,26 +682,8 @@ function rollEnhance(forceResult) {
   const { protect: useP, plus } = enhanceItems(t);
   if (useP && !forceResult) S.protect--;
   if (plus) { S.plusTicket--; if (!S.plusTicket) usePlus = false; } // spent per attempt, whatever the result
-  let result = forceResult || 'fail';
-  if (!forceResult) {
-    const pityNeed = PITY_N[t];
-    if (pityNeed && g.pity+1 >= pityNeed) result = 'success';
-    else result = rollOutcome(enhanceOdds(t, plus));
-    if ((result==='drop' || result==='break') && useP) result = 'fail';
-  }
-  const beforeLv = g.lv;
-  const extraBefore = g.extra || 0;
-  let afterLv = beforeLv;
-  if (result==='great') afterLv = Math.min(25, beforeLv+2);
-  else if (result==='success') afterLv = beforeLv+1;
-  else if (result==='drop') afterLv = Math.max(0, beforeLv-1);
-  // GS-021: break leaves the gear broken at its level; the player then picks restore, safe line or give up
-  const extra = plus && (result==='great' || result==='success') ? plusGain(slot, beforeLv, afterLv) : 0;
-  return {
-    slot, result, useP, plus, extra, beforeLv, afterLv, broken: result==='break',
-    beforeStat: slotStat(slot, beforeLv) + extraBefore,
-    afterStat: result==='break' ? 0 : slotStat(slot, afterLv) + extraBefore + extra,
-  };
+  // GS-060: the roll and its outcome are pure (src/domain/enhance.js); this function pays and keeps the session state.
+  return rollEnhancePlan(slot, g, { protect: useP, plus, forced: forceResult || null });
 }
 
 function startEnhanceFx(plan) {
@@ -754,11 +736,7 @@ function tickEnhance() {
 }
 
 function applyEnhancePlan(plan) {
-  const g = S.gear[plan.slot];
-  if (plan.result==='great' || plan.result==='success') { g.lv = plan.afterLv; g.pity=0; g.extra = (g.extra||0) + plan.extra; }
-  else if (plan.result==='drop') { g.lv = plan.afterLv; g.pity++; }
-  else if (plan.result==='break') { g.broken = true; g.pity = 0; } // lv and extra wait for the recovery choice
-  else g.pity++;
+  Object.assign(S.gear[plan.slot], enhancedGear(S.gear[plan.slot], plan));
   save();
 }
 
