@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Next app version for a deploy (#55). The release workflow runs this after every main merge, then commits
-// "release: v<version>"; Vercel builds production only from that commit (scripts/vercel-ignore.mjs).
+// "release: v<version>"; the release workflow then deploys that commit to Vercel production.
 //
 //   node scripts/release.mjs [--bump patch|minor|major] [--dry-run]
 //

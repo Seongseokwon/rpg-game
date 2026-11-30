@@ -120,7 +120,7 @@ rpg-game/
 │   ├── cloud-*.js/.mjs  # 로그인 화면, 클라우드 저장·동기화, 랭킹 API (cloud-*.html: 시작·계정·충돌 화면 조각)
 │   ├── vendor/          # Supabase JS (cloud 빌드가 씀)
 │   ├── check-*.py       # Playwright 검사 (check_build.py: 빌드와 로컬 서버, check_env.py: Chrome 경로)
-├── scripts/             # check(검사), deploy-server(서버 배포), release(버전), vercel-ignore, sim-economy(경제 시뮬레이션)
+├── scripts/             # check(검사), deploy-server(서버 배포), release(버전), sim-economy(경제 시뮬레이션)
 ├── supabase/            # 마이그레이션, Edge Function `save`, 서버 테스트
 ├── tests/               # Node 단위 테스트
 ├── art/                 # 게임 아트. 새 파일은 bg/ mob/ boss/ gear/ icon/ illust/ 같은 하위 폴더에 둡니다(docs/asset-list.md 0-2)

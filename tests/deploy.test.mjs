@@ -1,8 +1,7 @@
-// #55 deploy tooling: version bump, FORCE_UPDATE literal, migration baseline, allowed origins, build kind, Vercel skip.
+// #55 deploy tooling: version bump, FORCE_UPDATE literal, migration baseline, allowed origins, build kind, Vercel deploy settings.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { pickBump, bumpVersion, forceFlag } from '../scripts/release.mjs';
 import { BASELINE, baselineToRepair, checkOrigins } from '../scripts/deploy-server.mjs';
@@ -57,17 +56,22 @@ test('only production and the fixed preview branch get the cloud build', () => {
   assert.equal(buildKind('production', { VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'claude/some-pr' }), 'device');
 });
 
-test('Vercel builds production only from release commits', () => {
-  // A script that fails to start also exits 1, which reads as BUILD; the stdout line proves it ran (#59).
-  const script = fileURLToPath(new URL('../scripts/vercel-ignore.mjs', import.meta.url));
-  const run = env => {
-    const r = spawnSync(process.execPath, [script], { encoding: 'utf8', env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ...env } });
-    assert.match(r.stdout, r.status === 0 ? /^skip: / : /^build: /, r.stderr);
-    return r.status;
-  };
-  const BUILD = 1, SKIP = 0;
-  assert.equal(run({ VERCEL_ENV: 'production', VERCEL_GIT_COMMIT_MESSAGE: 'release: v1.0.1\n\npatch' }), BUILD);
-  assert.equal(run({ VERCEL_ENV: 'production', VERCEL_GIT_COMMIT_MESSAGE: 'Merge pull request #60 from x/y' }), SKIP);
-  assert.equal(run({ VERCEL_ENV: 'production', VERCEL_GIT_COMMIT_MESSAGE: 'Merge pull request #60', GAME_DEPLOY_ANY_COMMIT: '1' }), BUILD);
-  assert.equal(run({ VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_MESSAGE: 'wip' }), BUILD);
+test('Vercel Git deploys are off for main and agent branches; the release workflow deploys production', () => {
+  // Every Git-triggered deployment counts toward the 100-a-day Hobby limit, even one an ignore step cancels.
+  const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  const enabled = vercel.git?.deploymentEnabled || {};
+  for (const branch of ['main', 'claude/**', 'codex/**']) assert.equal(enabled[branch], false, branch);
+  assert.notEqual(enabled.preview, false, 'the fixed preview branch keeps its Git deploy (cloud build)');
+  assert.equal('ignoreCommand' in vercel, false);
+  const release = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8');
+  const push = release.indexOf('- name: Push release commit'), deploy = release.indexOf('vercel@');
+  assert.ok(push > 0 && deploy > push, 'production deploy runs after the release commit is pushed');
+  assert.match(release, /if: steps\.push\.outputs\.pushed == 'true'/);
+  assert.match(release, /vercel@\d+\.\d+\.\d+ deploy --prebuilt --prod/);
+  const preview = readFileSync(new URL('../.github/workflows/pr-preview.yml', import.meta.url), 'utf8');
+  assert.match(preview, /github\.event\.label\.name == 'preview'/);
+  assert.match(preview, /--mode device/);
+  // The PR's own code (npm ci, build) must run before the Vercel token is in the environment.
+  assert.ok(preview.indexOf('npm run build') < preview.indexOf('secrets.VERCEL_TOKEN'));
+  for (const file of [release, preview]) for (const v of file.match(/vercel@[^\s]+/g)) assert.match(v, /^vercel@\d+\.\d+\.\d+$/, 'pin the Vercel CLI');
 });

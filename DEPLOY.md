@@ -5,23 +5,25 @@
 ## 한눈에 보기
 
 ```
-PR 열기 ─▶ CI: npm run check (Node 테스트 + 빌드 2종 + Playwright 16개)
-        └▶ Vercel: PR마다 임시 미리보기 (device 빌드, 로그인 없음)
+PR 열기 ─▶ CI: npm run check (Node 테스트 + 빌드 2종 + Playwright 26개)
+        └▶ (원할 때만) PR에 preview 라벨 → pr-preview 워크플로가 임시 미리보기 (device 빌드, 로그인 없음)
 
 main 병합 ─▶ release 워크플로 (.github/workflows/release.yml)
               1. Node 테스트
               2. 서버 배포: 마이그레이션 → GAME_ALLOWED_ORIGIN → Edge Function   (npm run deploy:server)
               3. 버전 올리기: patch 자동 (라벨로 minor/major), FORCE_UPDATE 자동 끄기
               4. "release: vX.Y.Z" 커밋과 태그를 main에 푸시
-           ─▶ Vercel: 그 release 커밋만 운영으로 빌드·배포 (version.json도 빌드가 만듦)
+              5. Vercel CLI로 그 release 커밋을 운영에 빌드·배포 (version.json도 빌드가 만듦)
 ```
 
-서버가 먼저 올라가고, 서버 배포가 실패하면 release 커밋이 만들어지지 않아 클라이언트도 나가지 않습니다. Vercel은 release 커밋이 아닌 main 커밋(병합 커밋)을 운영으로 빌드하지 않습니다(`scripts/vercel-ignore.mjs`).
+서버가 먼저 올라가고, 서버 배포가 실패하면 release 커밋이 만들어지지 않아 클라이언트도 나가지 않습니다.
+
+**Vercel 배포 횟수**: Hobby 요금제는 하루 100회까지 배포를 만들 수 있고, Git 푸시로 생긴 배포는 빌드를 건너뛰어도(Ignored Build Step) 한 번으로 셉니다. 그래서 `vercel.json`의 `git.deploymentEnabled`로 `main`, `claude/**`, `codex/**` 브랜치의 Git 자동 배포를 끄고, 운영은 release 워크플로가, PR 미리보기는 라벨을 붙였을 때만 pr-preview 워크플로가 만듭니다. 병합 1번이 운영 배포 1번입니다. 고정 미리보기(`preview` 브랜치)는 지금처럼 Git 자동 배포를 씁니다. 다른 이름의 브랜치는 자동 배포가 켜져 있으니, 작업 브랜치는 `claude/`, `codex/`로 시작하거나 `vercel.json`에 접두어를 추가합니다.
 
 | 누가 | 할 일 |
 |---|---|
-| 자동 | 검사, 서버 배포, 버전 올리기, `version.json` 생성, `FORCE_UPDATE` 끄기, 운영 배포, PR 미리보기, 자산 해시 |
-| 사람 (매번) | PR 병합. 필요하면 PR에 `release:minor`/`release:major` 라벨, 심각한 수정이면 `src/rules.js`의 `FORCE_UPDATE = true` |
+| 자동 | 검사, 서버 배포, 버전 올리기, `version.json` 생성, `FORCE_UPDATE` 끄기, 운영 배포, 자산 해시 |
+| 사람 (매번) | PR 병합. 필요하면 PR에 `release:minor`/`release:major` 라벨, 심각한 수정이면 `src/rules.js`의 `FORCE_UPDATE = true`. 화면을 볼 PR에는 `preview` 라벨 |
 | 사람 (최초 1회) | 아래 '최초 1회 설정' |
 
 ## 최초 1회 설정
@@ -38,9 +40,12 @@ Settings → Secrets and variables → Actions.
 | Secret | `SUPABASE_PROJECT_REF` | 프로젝트 ref (`https://<ref>.supabase.co`의 20글자) | Project Settings → General |
 | Secret | `SUPABASE_DB_PASSWORD` | 데이터베이스 비밀번호 | Project Settings → Database (모르면 여기서 재설정) |
 | Variable | `GAME_ALLOWED_ORIGIN` | `https://pink-island-eight.vercel.app,<고정 미리보기 주소>` | 아래 '미리보기'. 정확한 주소만, 쉼표로 구분, 끝에 `/` 없이, 와일드카드 불가 |
+| Secret | `VERCEL_TOKEN` | Vercel 액세스 토큰 | Vercel → Account Settings → Tokens → Create (범위: 이 프로젝트가 있는 팀) |
+| Secret | `VERCEL_ORG_ID` | 팀(또는 개인 계정) ID | Vercel → 팀 Settings → General → Team ID (개인 계정이면 Account Settings → General → Vercel ID) |
+| Secret | `VERCEL_PROJECT_ID` | 프로젝트 ID | Vercel → 프로젝트 Settings → General → Project ID |
 | Secret (선택) | `RELEASE_TOKEN` | main에 푸시할 수 있는 토큰 | main 브랜치 보호 규칙이 Actions의 푸시를 막을 때만 (아래 3번) |
 
-세 Secret이 없으면 release 워크플로는 서버 배포를 건너뛰고 경고만 남긴 채 클라이언트를 내보냅니다(지금까지와 같은 동작). `GAME_ALLOWED_ORIGIN`이 비어 있으면 프로젝트에 이미 있는 값을 그대로 둡니다.
+Supabase 세 Secret이 없으면 release 워크플로는 서버 배포를 건너뛰고 경고만 남긴 채 클라이언트를 내보냅니다. **Vercel 세 Secret이 없으면 운영 배포가 실패로 표시되고 클라이언트가 나가지 않습니다.** 등록한 뒤 Actions → release → Run workflow로 다시 돌립니다. PR 미리보기도 이 세 값을 씁니다. `GAME_ALLOWED_ORIGIN`이 비어 있으면 프로젝트에 이미 있는 값을 그대로 둡니다.
 
 ### 2. 첫 서버 배포는 자동으로 기존 상태를 인식합니다
 
@@ -53,12 +58,12 @@ Settings → Secrets and variables → Actions.
 
 ### 4. 라벨
 
-Issues → Labels에서 `release:minor`, `release:major` 라벨을 만듭니다. PR에 붙이면 그 병합의 버전이 minor/major로 오릅니다.
+Issues → Labels에서 `release:minor`, `release:major`, `preview` 라벨을 만듭니다. `release:*`를 PR에 붙이면 그 병합의 버전이 minor/major로 오르고, `preview`를 붙이면 그 PR의 임시 미리보기가 만들어집니다.
 
 ### 5. Vercel
 
 - Settings → Environment Variables: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`를 **Production과 Preview**에 넣습니다(공개 값). 없으면 cloud 빌드가 실패합니다.
-- 빌드 명령, 결과 폴더, 운영 빌드 건너뛰기(`ignoreCommand`), 캐시 헤더는 `vercel.json`에 있어 대시보드에서 바꿀 것이 없습니다.
+- 빌드 명령, 결과 폴더, 브랜치별 Git 자동 배포 끄기(`git.deploymentEnabled`), 캐시 헤더는 `vercel.json`에 있어 대시보드에서 바꿀 것이 없습니다.
 - 고정 미리보기 주소를 정합니다(아래 '미리보기').
 
 ### 6. Supabase 대시보드 인증 설정
@@ -81,7 +86,8 @@ CLI 배포가 다루지 않는 설정입니다. 처음 한 번, 주소가 바뀔
 | `SUPABASE_DB_PASSWORD` | 비밀 | GitHub Secret (로컬 배포 시 셸 또는 `.env.deploy`) | `deploy:server` (마이그레이션) |
 | `GAME_ALLOWED_ORIGIN` | 공개 | GitHub Variable → 배포 때 함수 비밀값으로 들어감 | `save` 함수의 CORS 허용 주소(정확히 일치) |
 | `RELEASE_TOKEN` | 비밀, 선택 | GitHub Secret | release 커밋 푸시 |
-| `GAME_DEPLOY_ANY_COMMIT` | 공개, 비상용 | Vercel | `1`이면 release 커밋이 아니어도 운영 빌드 |
+| `VERCEL_TOKEN` | 비밀 | GitHub Secret | release(운영 배포), pr-preview |
+| `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | 공개에 가까움 | GitHub Secret | release(운영 배포), pr-preview |
 | `SUPABASE_SERVICE_ROLE_KEY` | 비밀 | **어디에도 넣지 않음.** Supabase가 함수에 자동 제공 | `save` 함수 |
 
 `.env.example`에는 공개 값 두 개만 있고, 서비스 역할 키·DB 비밀번호·액세스 토큰은 넣지 않습니다. `.env`, `.env.deploy`는 git이 무시합니다.
@@ -91,7 +97,7 @@ CLI 배포가 다루지 않는 설정입니다. 처음 한 번, 주소가 바뀔
 ### PR
 
 1. 브랜치에서 작업하고 `npm run check`로 확인합니다(README '검사').
-2. PR을 엽니다. CI가 같은 `npm run check`를 돌리고, Vercel이 임시 미리보기 주소를 답니다.
+2. PR을 엽니다. CI가 같은 `npm run check`를 돌립니다. 화면을 직접 볼 PR이면 `preview` 라벨을 붙입니다. pr-preview 워크플로가 임시 주소를 PR 댓글로 답니다. 새 커밋을 반영하려면 라벨을 뗐다가 다시 붙입니다.
 3. `package.json`의 `version`은 건드리지 않습니다. 필요하면 라벨만 붙입니다.
 4. `src/rules.js`나 `supabase/`를 바꾸면 CI가 "Server deploy on merge" 안내를 남깁니다. 병합하면 함수가 자동으로 다시 배포된다는 뜻입니다.
 5. 새 마이그레이션은 `supabase/migrations/<YYYYMMDDHHMMSS>_<이름>.sql`로 추가합니다. 이미 적용된 파일은 고치지 않습니다.
@@ -113,7 +119,7 @@ CLI 배포가 다루지 않는 설정입니다. 처음 한 번, 주소가 바뀔
 
 | 종류 | 주소 | 빌드 | 로그인·클라우드 저장 |
 |---|---|---|---|
-| PR마다 | Vercel이 PR에 다는 임시 주소 | device | 없음. 게스트·로그인 없이 기기 저장으로 화면만 확인, `?test` 사용 가능 |
+| PR마다 (`preview` 라벨) | pr-preview 워크플로가 PR 댓글로 다는 임시 주소 | device | 없음. 게스트·로그인 없이 기기 저장으로 화면만 확인, `?test` 사용 가능 |
 | 고정 | `preview` 브랜치 주소 하나 | cloud (운영과 같음) | 있음. 운영 Supabase를 씀 |
 
 **고정 미리보기 주소 정하기 (최초 1회)**: Vercel은 브랜치마다 `pink-island-eight-git-preview-<팀 이름>.vercel.app` 같은 고정 주소를 줍니다(Deployments에서 preview 브랜치 배포를 열면 보임). 더 짧은 주소를 원하면 Settings → Domains에서 주소를 추가하고 Git Branch를 `preview`로 지정합니다. 정한 주소를 Supabase Redirect URLs(`/**` 붙여서)와 GitHub Variable `GAME_ALLOWED_ORIGIN`에 넣습니다. 친구가 Vercel 로그인 없이 열게 하려면 Settings → Deployment Protection에서 미리보기 보호를 끕니다.
@@ -147,7 +153,7 @@ npm run deploy:server
 
 | 대상 | 방법 | 걸리는 시간 |
 |---|---|---|
-| 클라이언트 | Vercel → Deployments → 이전 운영 배포 → **Promote** | 즉시 |
+| 클라이언트 | Vercel → Deployments → 이전 운영 배포 → **Promote** (CLI로 만든 배포도 똑같이 보임) | 즉시 |
 | Edge Function | Actions → server → Run workflow → `ref`에 이전 태그(예: `v1.0.3`), `functions_only` 켬 | 1분 |
 | 데이터베이스 | 되돌리지 않습니다. 되돌리는 새 마이그레이션을 PR로 추가해 병합 | 병합 1번 |
 | 전부 (정석) | 문제 PR을 GitHub에서 Revert → 그 PR 병합. 평소처럼 서버와 클라이언트가 함께 새 버전으로 나감 | 병합 1번 |
@@ -161,8 +167,9 @@ npm run deploy:server
 |---|---|
 | release 경고 "Server not deployed" | 세 Secret 중 빠진 것이 있음. 등록 후 Actions → release → Run workflow |
 | release가 "push" 단계에서 실패 | Actions의 main 푸시 권한 없음. '최초 1회 설정' 3번 |
-| 병합했는데 운영이 안 바뀜 | release 실행이 실패했거나 아직 도는 중. Vercel 로그의 `skip: production deploys only "release: v..." commits`는 정상(병합 커밋 건너뜀) |
-| release 워크플로를 당장 쓸 수 없음 | Vercel에 `GAME_DEPLOY_ANY_COMMIT=1`을 넣으면 예전처럼 모든 main 커밋을 운영 빌드. 이때 버전과 서버는 자동으로 올라가지 않음 |
+| 병합했는데 운영이 안 바뀜 | release 실행이 실패했거나 아직 도는 중. 'Deploy client to Vercel production' 단계가 "Client not deployed"면 Vercel Secret이 없음(최초 1회 설정 1번). 등록 후 Actions → release → Run workflow |
+| release 워크플로를 당장 쓸 수 없음 | 로컬에서 `npx vercel@65.9.0 deploy --prod`(Vercel 로그인 필요)로 운영에 올림. 또는 `vercel.json`의 `"main": false`를 지우는 PR로 Git 자동 배포를 되돌림. 어느 쪽이든 버전과 서버는 자동으로 올라가지 않음 |
+| Vercel "deployment limit" 오류 | 하루 100회를 넘음. Vercel → Deployments에서 어느 브랜치가 배포를 만들었는지 확인하고, 그 접두어를 `vercel.json`의 `git.deploymentEnabled`에 `false`로 추가 |
 | `baseline migrations were applied out of order` | 운영 DB가 손으로 일부만 적용된 상태. 빠진 앞 번호 파일을 확인해 보고, 판단이 어려우면 배포를 멈춘 채 이슈로 남김 |
 | 미리보기에서 로그인 후 `localhost:3000`으로 감 | 그 주소가 Redirect URLs에 없음 |
 | 미리보기에서 저장이 `origin_not_allowed` | 그 주소가 `GAME_ALLOWED_ORIGIN`에 없음. Variable을 고친 뒤 Actions → release → Run workflow(또는 server 워크플로를 `ref: main`, `functions_only` 끄고)로 돌려야 함수에 반영 |

@@ -1,7 +1,8 @@
 name: release
-# Every main merge: deploy the server (migrations, secret, Edge Functions), bump the app version, then push a
-# "release: v<version>" commit. Vercel builds production only from that commit (scripts/vercel-ignore.mjs), so the
-# client never goes out ahead of its server. Steps and one-time setup: DEPLOY.md.
+# Every main merge: deploy the server (migrations, secret, Edge Functions), bump the app version, push a
+# "release: v<version>" commit, then deploy that commit to Vercel production with the Vercel CLI. Vercel's own Git
+# deploys are off for main (vercel.json), so a merge costs one Vercel deployment, not two, and the client never goes
+# out ahead of its server. Steps and one-time setup: DEPLOY.md.
 on:
   push:
     branches: [main]
@@ -64,6 +65,7 @@ jobs:
           RELEASE_LABELS="$labels" node scripts/release.mjs --bump "${{ inputs.bump || '' }}"
 
       - name: Push release commit
+        id: push
         run: |
           v="${{ steps.version.outputs.version }}"
           git config user.name "github-actions[bot]"
@@ -81,4 +83,22 @@ jobs:
             exit 0
           fi
           git push origin "v$v"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
           echo "### Released v$v ($note)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy client to Vercel production
+        if: steps.push.outputs.pushed == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::error title=Client not deployed::VERCEL_TOKEN, VERCEL_ORG_ID or VERCEL_PROJECT_ID is not set (DEPLOY.md). The server and the release commit are out; run this workflow again after registering them."
+            exit 1
+          fi
+          # Production env vars (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY) come from the Vercel project; vercel.json headers apply.
+          npx --yes vercel@65.9.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@65.9.0 build --prod --token="$VERCEL_TOKEN"
+          url=$(npx --yes vercel@65.9.0 deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          echo "Production: $url" >> "$GITHUB_STEP_SUMMARY"

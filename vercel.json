@@ -1,7 +1,13 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "ignoreCommand": "node scripts/vercel-ignore.mjs",
+  "git": {
+    "deploymentEnabled": {
+      "main": false,
+      "claude/**": false,
+      "codex/**": false
+    }
+  },
   "headers": [
     {
       "source": "/version.json",
