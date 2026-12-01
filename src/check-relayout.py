@@ -254,6 +254,27 @@ def main() -> int:
                 check(not touch_errs, f"{width} touch audit has no page errors", touch_errs)
                 touch.context.close()
 
+            # #200: field overlays (story card, party health, settings) never block the field controls.
+            for width in (360, 390, 430):
+                pg, errs = open_page(width, 844)
+                pg.evaluate("__gs.state().tutorial = -1; __gs.go(24, 1); S.pendingStage = true; renderUI(); showMineStory('stage', 24)")
+                pg.locator('#battle-party summary').click()
+                pg.wait_for_timeout(300)
+                blocked = pg.evaluate("""() => ['btn-boss-challenge', 'btn-auto', ...[...document.querySelectorAll('#skill-row .sk')].map((b, i) => (b.id ||= 'sk-probe-' + i))]
+                  .filter(id => { const b = document.getElementById(id), r = b.getBoundingClientRect();
+                    const e = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); return !(e === b || b.contains(e)); })""")
+                story = pg.evaluate("!document.getElementById('mine-story').hidden")
+                check(story and not blocked, f"{width} story card and party health leave the field controls pressable", blocked)
+                field = pg.evaluate("""() => { const f = document.getElementById('battle-scene').getBoundingClientRect(), l = document.getElementById('battle-party-list').getBoundingClientRect();
+                  return (l.width * l.height) / (f.width * f.height); }""")
+                alpha = pg.evaluate("parseFloat((getComputedStyle(document.getElementById('battle-party-list')).backgroundColor.match(/[\\d.]+(?=\\))/) || [1])[0])")
+                check(field < 0.2 and alpha < 0.8, f"{width} open party health is small and see-through", [round(field, 2), alpha])
+                pg.locator('#btn-settings').click()
+                check(pg.locator('#settings-pop').is_visible(), f"{width} settings open")
+                pg.mouse.click(width / 2, 600)
+                check(pg.locator('#settings-pop').is_hidden() and not errs, f"{width} tapping outside closes settings", errs)
+                pg.context.close()
+
             pg, errs = open_page(360, 640)
             pg.locator('#nav [data-tab="enhance"]').click()
             button = pg.locator("#btn-enh")

@@ -1627,7 +1627,12 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 /* Party status floats over the scene instead of the stage header. */
 #battle-party { position: absolute; z-index: 6; left: 10px; bottom: 72px; top: auto; right: auto; margin: 0; padding: 0; border: 0; color: #f4e8ce; }
 #battle-party summary { cursor: pointer; font-size: 11px; padding: 5px; background: #173323; border-radius: 6px; }
-#battle-party-list { position: absolute; bottom: 100%; left: 0; max-height: 40vh; overflow: auto; background: #f4e8ce; padding: 8px; border-radius: 8px; color: #362816; width: min(290px, 75vw); }
+#battle-party-list { position: absolute; bottom: 100%; left: 0; max-height: 40vh; overflow: auto; background: #0d1a1399; padding: 5px; border-radius: 8px; color: #f4e8ce; width: min(250px, 66vw); gap: 4px; margin-bottom: 4px; }
+/* #200: open party health stays see-through and small so the fight behind it remains visible. */
+#battle-party-list li { background: transparent; padding: 2px; grid-template-columns: 24px minmax(0, 1fr); }
+#battle-party-list img { width: 24px; height: 26px; }
+#battle-party-list .health-value { color: #f4e8ce; }
+#battle-party-list .wounded .health-value { color: #ff9c88; }
 
 /* Leaderboard (#34): shares the mail overlay frame. */
 #rank-close { border: 1px solid var(--forest-line); background: var(--forest); color: #f4e7c2; }
