@@ -119,6 +119,8 @@ try:
         page.goto(base); ready(page)
         for sel in ['#cloud-email', '#cloud-password', '#cloud-email-submit', '#cloud-google', '#cloud-guest', '#cloud-offline']:
             assert page.locator(sel).is_visible(), sel
+        page.keyboard.press('Tab')
+        assert page.locator('#cloud-start [role=tab][data-mode=signin]').evaluate('tab => document.activeElement === tab')
         page.set_viewport_size({'width':375,'height':667})
         box = page.locator('#cloud-guest').bounding_box()
         assert box['y'] + box['height'] <= 667, box

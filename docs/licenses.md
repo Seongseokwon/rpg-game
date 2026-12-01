@@ -44,6 +44,7 @@
 | `art/bg/bg-forest-mushrooms.webp` | U | `3d5a904` |
 | `art/bg/bg-forest-roots.webp` | U | `3d5a904` |
 | `art/bg/bg-forest-stones.webp` | U | `3d5a904` |
+| `art/bg/bg-login-spring.webp` | A | 2026-12-01, OpenAI 이미지 생성 도구로 텍스트 프롬프트에서 제작 |
 | `art/bingha.webp` | U | `3d5a904` |
 | `art/boss/forest-boss-mushroom.webp` | U | `3d5a904` |
 | `art/boss/forest-boss-slime.webp` | U | `3d5a904` |

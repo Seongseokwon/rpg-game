@@ -475,8 +475,7 @@ button:focus-visible, input:focus-visible {
 }
 #avatar-wrap { width: 42px; height: 42px; }
 #nameplate { min-width: 0; }
-#nameplate h1 { color: var(--sand); font-size: clamp(18px, 4vw, 24px); line-height: 1.2; letter-spacing: -.045em; }
-#nameplate .nm { font-family: inherit; font-size: 12px; color: #bacdb9; margin-top: 3px; text-shadow: none; }
+#nameplate .nm { font-family: inherit; font-size: 12px; color: #bacdb9; margin-top: 0; text-shadow: none; }
 #lv-text { color: var(--amber); margin-left: 3px; font-variant-numeric: tabular-nums; }
 #currencies {
   display: grid;
@@ -1717,14 +1716,8 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 }
 @media (max-width: 360px) {
   #avatar-wrap { width: 34px; height: 34px; }
-  #nameplate h1 { font-size: 15px; }
   #hud-actions { gap: 3px; }
   #hud-actions button { width: 32px; }
-}
-@media (max-width: 340px) {
-  #hud-top:has(#btn-rank:not([hidden])) #nameplate h1 {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
-  }
 }
 
 /* Author display rules beat the [hidden] attribute; these are toggled with .hidden in game.js (#31). */
