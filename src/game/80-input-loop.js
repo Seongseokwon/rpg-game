@@ -31,9 +31,9 @@ function bind() {
   document.getElementById('btn-pull1').onclick = () => pull(1);
   document.getElementById('btn-pull10').onclick = () => pull(10);
   document.getElementById('btn-pull-free').onclick = () => pull(1, null, true);
-  document.getElementById('btn-summon').onclick = (e) => { e.stopPropagation(); showSettings(false); summonOpen ? closeSummon() : openSummon(); };
+  document.getElementById('btn-summon').onclick = () => { summonOpen ? closeSummon() : openSummon(); };
   document.getElementById('summon-back').onclick = closeSummon;
-  document.getElementById('btn-mission').onclick = (e) => { e.stopPropagation(); showSettings(false); missionOpen ? closeMission() : openMission(); };
+  document.getElementById('btn-mission').onclick = () => { missionOpen ? closeMission() : openMission(); };
   document.getElementById('mission-back').onclick = closeMission;
   document.getElementById('btn-dungeon').onclick = openDungeon;
   document.getElementById('dungeon-back').onclick = () => closeDungeon();
@@ -67,20 +67,41 @@ function bind() {
     }
   });
   const setBtn = document.getElementById('btn-settings');
-  const setPop = document.getElementById('settings-pop');
+  const settings = document.getElementById('settings-pop');
+  const settingsBody = document.getElementById('settings-body');
+  const testStatus = document.getElementById('settings-test-status');
+  const phone = document.getElementById('phone');
   const nameOpt = document.getElementById('opt-names');
   nameOpt.checked = !!S.showNames;
-  function showSettings(open) {
-    setPop.classList.toggle('show', open);
-    setBtn.setAttribute('aria-expanded', open);
-    // The new-player guide sits above the header; it would cover the taller menu (#74 added two switches).
-    document.getElementById('phone').classList.toggle('settings-open', open);
-    if (open && TEST_MODE) renderBalanceDebug(); // #192: developer numbers only under ?test
-  }
-  setBtn.onclick = () => showSettings(!setPop.classList.contains('show'));
-  setPop.onkeydown = e => {
-    if (e.key === 'Escape') { showSettings(false); setBtn.focus(); }
+  setBtn.onclick = () => {
+    if (settings.open) return;
+    if (TEST_MODE) {
+      renderBalanceDebug();
+      testStatus.textContent = '';
+    }
+    settings.showModal();
+    settingsBody.scrollTop = 0;
+    setBtn.setAttribute('aria-expanded', 'true');
+    phone.classList.add('settings-open');
   };
+  document.getElementById('settings-close').onclick = () => settings.close();
+  settings.addEventListener('close', () => {
+    if (settings.open) return;
+    setBtn.setAttribute('aria-expanded', 'false');
+    phone.classList.remove('settings-open');
+    if (document.activeElement === document.body) setBtn.focus();
+  });
+  function isSettingsBackdrop(e) {
+    if (e.target !== settings) return false;
+    const rect = settings.getBoundingClientRect();
+    return e.clientX < rect.left || e.clientX >= rect.right || e.clientY < rect.top || e.clientY >= rect.bottom;
+  }
+  let pressedBackdrop = false;
+  settings.addEventListener('pointerdown', e => { pressedBackdrop = isSettingsBackdrop(e); });
+  settings.addEventListener('click', e => {
+    if (pressedBackdrop && isSettingsBackdrop(e)) settings.close();
+    pressedBackdrop = false;
+  });
   nameOpt.onchange = () => { S.showNames = nameOpt.checked; save(); };
   // #74: sound and vibration switches are kept per device by src/sfx.js, not in the save.
   const soundOpt = document.getElementById('opt-sound'), vibOpt = document.getElementById('opt-vibrate');
@@ -92,25 +113,24 @@ function bind() {
     document.getElementById('opt-vibrate-row').hidden = !Sfx.canVibrate;  // e.g. iOS Safari has no vibration
   }
   // #67: test tools only in ?test pages. Re-seeding mail paid real currency on every press in live builds.
-  for (const id of ['btn-test-wealth', 'btn-reset-party', 'btn-reseed-mail']) document.getElementById(id).hidden = !TEST_MODE;
-  document.getElementById('btn-test-wealth').onclick = (e) => {
-    e.stopPropagation();
-    applyTestWealth(true);
-    save(); renderUI();
-    toast('테스트 재화를 충전했습니다');
-  };
-  document.getElementById('btn-reset-party').onclick = (e) => {
-    e.stopPropagation();
-    resetCompanions(false);
-    toast('동료를 초기화했습니다. 로로만 파티에 남아 있습니다.');
-  };
-  document.getElementById('btn-reseed-mail').onclick = (e) => {
-    e.stopPropagation();
-    reseedMail();
-  };
+  if (TEST_MODE) {
+    document.getElementById('settings-test-tools').hidden = false;
+    document.getElementById('btn-test-wealth').onclick = () => {
+      applyTestWealth(true);
+      save(); renderUI();
+      testStatus.textContent = '테스트 재화를 충전했습니다.';
+    };
+    document.getElementById('btn-reset-party').onclick = () => {
+      resetCompanions(false);
+      testStatus.textContent = '동료를 초기화했습니다. 로로만 파티에 남아 있습니다.';
+    };
+    document.getElementById('btn-reseed-mail').onclick = () => {
+      reseedMail();
+      testStatus.textContent = '테스트 우편을 다시 넣었습니다.';
+    };
+  }
   document.getElementById('btn-mail').onclick = (e) => {
     e.stopPropagation();
-    showSettings(false);
     if (document.getElementById('phone').classList.contains('rank-open')) closeRank();
     if (document.getElementById('phone').classList.contains('mail-open')) closeMail();
     else openMail();
@@ -118,7 +138,7 @@ function bind() {
   document.getElementById('mail-close').onclick = (e) => { e.stopPropagation(); closeMail(); };
   const rankBtn = document.getElementById('btn-rank');
   rankBtn.hidden = !window.__cloudRank;
-  rankBtn.onclick = (e) => { e.stopPropagation(); showSettings(false); document.getElementById('phone').classList.contains('rank-open') ? closeRank() : openRank(); };
+  rankBtn.onclick = (e) => { e.stopPropagation(); phone.classList.contains('rank-open') ? closeRank() : openRank(); };
   document.getElementById('rank-close').onclick = (e) => { e.stopPropagation(); closeRank(); };
   document.getElementById('rank-tabs').onclick = (e) => { const b = e.target.closest('[data-board]'); if (b && b.dataset.board !== rankBoard) { rankBoard = b.dataset.board; renderRank(); } };
   document.getElementById('rank-overlay').addEventListener('click', (e) => { if (e.target.id === 'rank-overlay') closeRank(); });
@@ -137,8 +157,9 @@ function bind() {
     if (document.getElementById('phone').classList.contains('mail-open') || document.getElementById('phone').classList.contains('rank-open')) layoutMailOverlay();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && document.getElementById('phone').classList.contains('mail-open')) closeMail();
-    if (e.key === 'Escape' && document.getElementById('phone').classList.contains('rank-open')) closeRank();
+    if (e.key !== 'Escape' || settings.open) return;
+    if (phone.classList.contains('mail-open')) closeMail();
+    if (phone.classList.contains('rank-open')) closeRank();
   });
   document.querySelectorAll('#train-mult button').forEach(b => b.onclick = () => {
     trainMult = b.dataset.tm==='max' ? 'max' : +b.dataset.tm;
@@ -155,10 +176,6 @@ function bind() {
   document.getElementById('sheet-up').onclick = levelSkill;
   const skillSheet = document.getElementById('skill-sheet');
   skillSheet.addEventListener('close', () => { skillSheetOpen = false; skillSheetId = null; });
-  const mailBtn = document.getElementById('btn-mail');
-  document.getElementById('phone').addEventListener('click', (e) => {
-    if (!setPop.contains(e.target) && !setBtn.contains(e.target) && e.target !== mailBtn && !mailBtn.contains(e.target)) showSettings(false);
-  });
 }
 
 function applyArt() {

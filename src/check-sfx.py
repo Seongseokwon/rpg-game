@@ -41,7 +41,7 @@ def main() -> int:
         r = pg.evaluate("() => ({ state: Sfx.state, tap: Sfx.recent.includes('tap') })")
         check(r["state"] == "running", "first tap starts the audio context", r)
         check(r["tap"], "button press asks for the tap sound", r)
-        pg.click("#btn-settings")
+        pg.click("#settings-close")
 
         # Let the opening waves fight until the first kill. Since #95 a new game's level-1 Roro hits one enemy
         # at a time, so the first kill takes about 5 s (was about 3 s); wait for it instead of a fixed 4 s.

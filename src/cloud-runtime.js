@@ -242,13 +242,11 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
       try { localStorage.setItem(bannerKey, String(Date.now())); } catch { /* shown again next time */ }
       banner.hidden = true;
     };
-    document.getElementById('link-banner-go').onclick = event => {
-      event.stopPropagation();   // the game closes the settings menu on any click outside it
+    document.getElementById('link-banner-go').onclick = () => {
       document.querySelectorAll('dialog[open]').forEach(d => d.close());
-      const settings = document.getElementById('btn-settings');
-      if (settings && settings.getAttribute('aria-expanded') !== 'true') settings.click();
-      document.getElementById('cloud-account').scrollIntoView({ block: 'nearest' });
-      if (connect) connect.focus();
+      document.getElementById('btn-settings').click();
+      document.getElementById('cloud-account').scrollIntoView({ block: 'start' });
+      if (connect) connect.focus({ preventScroll: true });
     };
   }
   function showAccount() {
@@ -384,7 +382,11 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   const del = document.getElementById('cloud-delete');
   const delBox = document.getElementById('cloud-delete-confirm');
   if (del && delBox) {
-    const showDelete = open => { delBox.hidden = !open; del.setAttribute('aria-expanded', String(open)); };
+    const showDelete = open => {
+      delBox.hidden = !open;
+      del.setAttribute('aria-expanded', String(open));
+      if (open) delBox.scrollIntoView({ block: 'nearest' });
+    };
     del.onclick = () => showDelete(delBox.hidden);
     document.getElementById('cloud-delete-no').onclick = () => { showDelete(false); del.focus(); };
     // #34: confirmed twice (button, then 영구 삭제). Server data goes by cascade; this account's copy on the

@@ -204,7 +204,6 @@ function reseedMail() {
   save();
   renderMailBadge();
   if (document.getElementById('phone').classList.contains('mail-open')) renderMailList();
-  toast('테스트 우편을 다시 넣었습니다.');
 }
 
 function mailUnclaimedCount(now) {

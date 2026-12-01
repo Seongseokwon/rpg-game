@@ -39,21 +39,9 @@
           </button>
           <button type="button" id="btn-rank" aria-label="랭킹" aria-expanded="false" aria-controls="rank-overlay" hidden><img class="hud-ico" data-art="hudRank" alt=""></button>
           <button type="button" id="btn-shop" data-tab="shop" aria-label="상점" aria-controls="pane-shop"><img class="hud-ico" data-art="navShop" alt=""></button>
-          <button type="button" id="btn-settings" aria-label="설정" aria-expanded="false" aria-controls="settings-pop"><img class="hud-ico" data-art="hudSettings" alt=""></button>
+          <button type="button" id="btn-settings" aria-label="설정" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-pop"><img class="hud-ico" data-art="hudSettings" alt=""></button>
         </div>
       </div>
-      <div id="settings-pop">
-        <div class="set-title">설정</div>
-        <label><input type="checkbox" id="opt-names"> 이름 표시</label>
-        <label><input type="checkbox" id="opt-sound"> 효과음</label>
-        <label id="opt-vibrate-row"><input type="checkbox" id="opt-vibrate"> 진동</label>
-        <button type="button" id="btn-test-wealth">테스트 재화 충전</button>
-        <button type="button" id="btn-reset-party">동료 초기화(테스트)</button>
-        <button type="button" id="btn-reseed-mail">테스트 우편 다시 받기</button>
-        <div id="balance-debug"></div>
-        <div class="set-version" id="app-version" hidden></div>
-      </div>
-
     </header>
     <div id="save-warn" role="alert" hidden>진행이 기기에 저장되지 않고 있어요. 저장 공간을 확인해 주세요.</div>
 
@@ -241,6 +229,36 @@
       </button>
     </nav>
 
+    <dialog id="settings-pop" aria-labelledby="settings-title">
+      <header class="settings-head">
+        <img data-art="hudSettings" alt="">
+        <h2 id="settings-title">설정</h2>
+        <button type="button" id="settings-close" aria-label="설정 닫기" autofocus>×</button>
+      </header>
+      <div id="settings-body">
+        <section class="settings-section" aria-labelledby="settings-play-title">
+          <h3 id="settings-play-title">게임 환경</h3>
+          <div class="settings-options">
+            <label class="settings-option"><span>이름 표시</span><input type="checkbox" role="switch" id="opt-names"></label>
+            <label class="settings-option"><span>효과음</span><input type="checkbox" role="switch" id="opt-sound"></label>
+            <label class="settings-option" id="opt-vibrate-row"><span>진동</span><input type="checkbox" role="switch" id="opt-vibrate"></label>
+          </div>
+        </section>
+        <!--__SETTINGS_ACCOUNT__-->
+        <section class="settings-section" id="settings-test-tools" aria-labelledby="settings-test-title" hidden>
+          <h3 id="settings-test-title">테스트 도구</h3>
+          <div class="settings-test-actions">
+            <button type="button" class="settings-action" id="btn-test-wealth">테스트 재화 충전</button>
+            <button type="button" class="settings-action" id="btn-reset-party">동료 초기화(테스트)</button>
+            <button type="button" class="settings-action" id="btn-reseed-mail">테스트 우편 다시 받기</button>
+          </div>
+          <p id="settings-test-status" role="status"></p>
+          <div id="balance-debug"></div>
+        </section>
+        <footer id="app-version" hidden></footer>
+      </div>
+      <p id="cloud-account-status" role="status"></p>
+    </dialog>
     <dialog class="modal" id="offline-modal" aria-labelledby="offline-modal-title"><div class="box">
       <h3 id="offline-modal-title">자리를 비운 동안</h3>
       <div id="offline-body"></div>
