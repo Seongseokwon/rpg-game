@@ -99,6 +99,8 @@ try:
             try: page.wait_for_function("document.getElementById('cloud-start').hidden && !!window.__persistGame", timeout=10000)
             except Exception:
                 print('DEBUG', page.evaluate("[document.getElementById('cloud-start').hidden, !!window.__persistGame, document.getElementById('cloud-start-status').textContent, document.getElementById('cloud-email-error').textContent]"), errors); raise
+            # #194: a brand-new game opens with the story cards; skip them so later clicks do not wait for them.
+            page.evaluate("document.getElementById('intro').hidden || document.getElementById('intro-skip').click()")
         def submit(page, email=None, password=None):
             if email is not None: page.fill('#cloud-email', email)
             if password is not None: page.fill('#cloud-password', password)
