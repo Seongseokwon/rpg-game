@@ -164,6 +164,56 @@ def main() -> int:
         pg.clock.set_fixed_time(seoul("2026-11-24", "09:00"))
         js("(() => { const s=__gs.state(); s.farmBoss=true; s.step=9; tryBoss(); })()")
         check(js("__gs.state().step") == 10, "campaign boss challenge still works outside dungeons")
+
+        # One extra shard ticket per Seoul day, for max-enhanced weapons and after the free tickets.
+        js("""(() => {
+          S.gear.weapon.lv = SHARD_TICKET_WEAPON_LV - 1;
+          S.stone = SHARD_TICKET_PRICE - 1;
+          S.clearedStage[40] = true;
+          ensureDungeon().cleared.shard.push('master');
+          dungeonSel.shard = 'master';
+          __gs.openDungeon();
+        })()""")
+        buy = pg.locator("[data-buy-shard-ticket]")
+        why = pg.locator(".dg-extra .dg-desc")
+        check(buy.is_disabled() and "무기를 +25" in why.inner_text(), "extra shard ticket requires weapon +25")
+        js("S.gear.weapon.lv = SHARD_TICKET_WEAPON_LV; renderDungeon()")
+        check(buy.is_disabled() and "무료 입장권" in why.inner_text(), "extra shard ticket waits for free tickets")
+        js("""(() => {
+          for (let i = 0; i < DUNGEON_TICKETS; i++) {
+            sweepDungeon('shard', 'master');
+            document.getElementById('dungeon-result').close();
+          }
+        })()""")
+        check(buy.is_disabled() and "샘빛돌이 부족" in why.inner_text(), "extra shard ticket requires enough stones")
+        js("S.stone = 2 * SHARD_TICKET_PRICE; renderDungeon()")
+        check(buy.is_enabled() and "8,000" in buy.inner_text(), "shard dungeon offers one extra ticket for 8,000 stones")
+        before = js("({ gold: S.gold, star: S.star })")
+        buy.click()
+        r = js("""(() => {
+          const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+          return { stone: saved.stone, ticket: saved.dungeon.tickets.shard, day: saved.dungeon.shardTicketDay };
+        })()""")
+        check(r == {"stone": 8000, "ticket": 1, "day": "2026-11-24"}, "charge, ticket, and date persist in one save", r)
+        extra = js("""(() => {
+          const r = sweepDungeon('shard', 'master');
+          document.getElementById('dungeon-result').close();
+          return { rewards: r.shards.map(s => [s.rare, s.n]), gold: S.gold, star: S.star, stone: S.stone };
+        })()""")
+        check(extra == {**before, "rewards": [[3, 3], [4, 2]], "stone": 8000}, "paid ticket sweeps normally and pays shards only", extra)
+        check(buy.is_disabled() and not js("buyShardTicket()"), "no second purchase after spending the paid ticket")
+
+        pg.reload()
+        pg.wait_for_function("window.__gs")
+        check(js("ensureDungeon().tickets.shard") == 0 and not js("buyShardTicket()"), "same-day cap survives reload")
+        pg.clock.set_fixed_time(seoul("2026-11-25", "00:00"))
+        check(js("ensureDungeon().tickets.shard") == 2 and not js("buyShardTicket()"), "next Seoul day refills free tickets before another purchase")
+        js("S.dungeon.tickets.shard = 0")
+        check(js("buyShardTicket()"), "next Seoul day allows an extra ticket after free tickets")
+        js("S.dungeon.tickets.shard = 0")
+        pg.clock.set_fixed_time(seoul("2026-11-24", "20:00"))
+        check(not js("buyShardTicket()"), "clock rollback does not allow a second extra ticket")
+
         check(not errs, "no page/console errors", errs)
         browser.close()
 

@@ -124,6 +124,10 @@ function renderBattleStatus() {
     setText(document.getElementById('boss-time'), battle.bossTicking ? '남은 시간 ' + sec + '초' : '접근 중');
     setProp(document.getElementById('boss-hp'), 'value', Math.max(0, Math.ceil(100 * boss.hp / boss.maxhp)));
     setHidden(document.getElementById('boss-armor'), boss.mineRole !== 'king' || boss.hp <= boss.maxhp * MINE_KING_ARMOR_HP);
+    const pattern = document.getElementById('boss-pattern');
+    const hint = bossBarrierHint(boss);
+    setHidden(pattern, !hint);
+    if (hint) setText(pattern, hint);
     bossBanner.classList.toggle('urgent', battle.bossTicking && sec <= 10);
   } else {
     setText(waveTag, '웨이브 ' + S.wave + ' / 3');

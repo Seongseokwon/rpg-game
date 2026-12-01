@@ -39,22 +39,9 @@
           </button>
           <button type="button" id="btn-rank" aria-label="랭킹" aria-expanded="false" aria-controls="rank-overlay" hidden><img class="hud-ico" data-art="hudRank" alt=""></button>
           <button type="button" id="btn-shop" data-tab="shop" aria-label="상점" aria-controls="pane-shop"><img class="hud-ico" data-art="navShop" alt=""></button>
-          <button type="button" id="btn-settings" aria-label="설정" aria-expanded="false" aria-controls="settings-pop"><img class="hud-ico" data-art="hudSettings" alt=""></button>
+          <button type="button" id="btn-settings" aria-label="설정" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-pop"><img class="hud-ico" data-art="hudSettings" alt=""></button>
         </div>
       </div>
-      <div id="settings-pop">
-        <div class="set-title">설정</div>
-        <label><input type="checkbox" id="opt-names"> 이름 표시</label>
-        <label><input type="checkbox" id="opt-sound"> 효과음</label>
-        <label id="opt-vibrate-row"><input type="checkbox" id="opt-vibrate"> 진동</label>
-        <button type="button" id="opt-intro">이야기 다시 보기</button>
-        <button type="button" id="btn-test-wealth">테스트 재화 충전</button>
-        <button type="button" id="btn-reset-party">동료 초기화(테스트)</button>
-        <button type="button" id="btn-reseed-mail">테스트 우편 다시 받기</button>
-        <div id="balance-debug"></div>
-        <div class="set-version" id="app-version" hidden></div>
-      </div>
-
     </header>
     <div id="save-warn" role="alert" hidden>진행이 기기에 저장되지 않고 있어요. 저장 공간을 확인해 주세요.</div>
 
@@ -86,6 +73,7 @@
               <span id="boss-time">접근 중</span>
             </div>
             <small id="boss-armor" hidden>단단한 외피 · 받는 피해 15% 감소</small>
+            <small id="boss-pattern" hidden></small>
             <meter id="boss-hp" min="0" max="100" value="100" aria-label="보스 체력"></meter>
           </div>
           <div id="wave-tag">웨이브 1 / 3</div>
@@ -172,7 +160,6 @@
         <div class="sec-title" id="jobs-title">로로의 전직</div><p class="job-intro">스테이지를 클리어하고 골드를 모아 전직하세요. 전직하면 로로의 기술과 능력이 성장합니다.</p>
         <div id="skill-bento"></div>
         <div class="sec-title job-head">로로의 전직</div>
-        <div id="job-done" role="status" hidden></div>
         <div id="job-list"></div>
       </section>
       <section class="pane" id="pane-train" aria-labelledby="train-title" tabindex="-1">
@@ -242,6 +229,37 @@
       </button>
     </nav>
 
+    <dialog id="settings-pop" aria-labelledby="settings-title">
+      <header class="settings-head">
+        <img data-art="hudSettings" alt="">
+        <h2 id="settings-title">설정</h2>
+        <button type="button" id="settings-close" aria-label="설정 닫기" autofocus>×</button>
+      </header>
+      <div id="settings-body">
+        <section class="settings-section" aria-labelledby="settings-play-title">
+          <h3 id="settings-play-title">게임 환경</h3>
+          <div class="settings-options">
+            <label class="settings-option"><span>이름 표시</span><input type="checkbox" role="switch" id="opt-names"></label>
+            <label class="settings-option"><span>효과음</span><input type="checkbox" role="switch" id="opt-sound"></label>
+            <label class="settings-option" id="opt-vibrate-row"><span>진동</span><input type="checkbox" role="switch" id="opt-vibrate"></label>
+          </div>
+          <button type="button" class="settings-action" id="opt-intro">이야기 다시 보기</button>
+        </section>
+        <!--__SETTINGS_ACCOUNT__-->
+        <section class="settings-section" id="settings-test-tools" aria-labelledby="settings-test-title" hidden>
+          <h3 id="settings-test-title">테스트 도구</h3>
+          <div class="settings-test-actions">
+            <button type="button" class="settings-action" id="btn-test-wealth">테스트 재화 충전</button>
+            <button type="button" class="settings-action" id="btn-reset-party">동료 초기화(테스트)</button>
+            <button type="button" class="settings-action" id="btn-reseed-mail">테스트 우편 다시 받기</button>
+          </div>
+          <p id="settings-test-status" role="status"></p>
+          <div id="balance-debug"></div>
+        </section>
+        <footer id="app-version" hidden></footer>
+      </div>
+      <p id="cloud-account-status" role="status"></p>
+    </dialog>
     <dialog class="modal" id="offline-modal" aria-labelledby="offline-modal-title"><div class="box">
       <h3 id="offline-modal-title">자리를 비운 동안</h3>
       <div id="offline-body"></div>
@@ -418,7 +436,6 @@
       <div id="dungeon-body"></div>
     </div>
     <div id="power-pop" aria-hidden="true"></div>
-    <div id="intro" role="dialog" aria-modal="true" aria-label="여신의 샘 이야기" hidden><div id="intro-card"><div id="intro-art"></div><p id="intro-text" aria-live="polite"></p></div><div class="intro-btns"><span id="intro-dots" aria-hidden="true"></span><button type="button" id="intro-next">다음</button><button type="button" id="intro-skip">건너뛰기</button></div></div>
     <div id="tutor" hidden><div id="tutor-ring"></div><div id="tutor-bubble"><p id="tutor-text" role="status"></p><div class="tutor-btns"><button type="button" id="tutor-skip">안내 건너뛰기</button><button type="button" id="tutor-ok" hidden>확인</button></div></div></div>
     <div id="toast" role="status"></div>
   </div>

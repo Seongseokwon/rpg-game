@@ -57,7 +57,7 @@ with sync_playwright() as p:
     assert state['hits'] >= 1, 'version.json not checked at start'
     page.locator('#btn-settings').click()
     assert page.locator('#app-version').inner_text() == f'버전 {APP}' and page.locator('#app-version').is_visible()
-    page.locator('#btn-settings').click()
+    page.locator('#settings-close').click()
     assert not page.evaluate("document.getElementById('update-modal').open"), 'same version must do nothing'
     print('PASS settings shows the running version; same version does nothing')
 

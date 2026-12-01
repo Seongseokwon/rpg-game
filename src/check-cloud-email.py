@@ -110,9 +110,9 @@ try:
         def error_text(page): return page.locator('#cloud-email-error').inner_text()
         def open_settings(page):
             # A reload can show the offline-reward dialog over the HUD.
-            page.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())")
-            if page.locator('#btn-settings').get_attribute('aria-expanded') != 'true': page.evaluate("document.getElementById('btn-settings').click()")
-            page.wait_for_selector('#settings-pop.show')
+            page.evaluate("document.querySelectorAll('dialog[open]:not(#settings-pop)').forEach(d => d.close())")
+            if not page.locator('#settings-pop').is_visible(): page.click('#btn-settings')
+            page.wait_for_selector('#settings-pop[open]')
 
         # 1. Layout: the email form sits beside Google, guest and device buttons, all on a small phone.
         ctx, page, errors = fresh("if (!localStorage.getItem('goddess-spring-v03')) localStorage.setItem('goddess-spring-v03', '%s')" % LEGACY)

@@ -48,14 +48,16 @@ def main() -> int:
         pg, errs = page()
         check(pg.evaluate("__gs.state().gold") == 0, "no dev wealth without ?test", pg.evaluate("__gs.state().gold"))
         # #67: test tools (re-seeding mail paid real currency) exist only in ?test pages
-        tools = "['btn-test-wealth','btn-reset-party','btn-reseed-mail'].map(id => getComputedStyle(document.getElementById(id)).display)"
-        check(pg.evaluate(tools) == ["none"] * 3, "test tools hidden without ?test", pg.evaluate(tools))
+        tools = ['#btn-test-wealth', '#btn-reset-party', '#btn-reseed-mail']
+        pg.locator('#btn-settings').click()
+        check(all(pg.locator(tool).is_hidden() for tool in tools), "test tools hidden without ?test")
         mails = pg.evaluate("__gs.reseedMail(); __gs.state().mail.items.filter(m => !m.claimed).length")
         pg.evaluate("__gs.claimAllMail(); __gs.reseedMail()")
         check(pg.evaluate("__gs.state().mail.items.filter(m => !m.claimed).length") == 0 and mails == pg.evaluate("MAIL_SEED.length"), "mail cannot be re-seeded without ?test", mails)
         pg.context.close()
         pg, errs = page("?test")
-        check(pg.evaluate(tools) == ["block"] * 3, "test tools shown with ?test", pg.evaluate(tools))
+        pg.locator('#btn-settings').click()
+        check(all(pg.locator(tool).is_visible() for tool in tools), "test tools shown with ?test")
         pg.context.close()
 
         # corrupt save is backed up and survives autosave
@@ -360,12 +362,21 @@ def main() -> int:
           const hit = damage => hitMob(boss, damage, false);
           const effects = () => battle.parts.filter(p => p.typ === 'king-split');
           hit(Math.ceil(boss.maxhp * 0.36));
-          hit(1);
-          const first = effects().length === 1 && boss.splitPhase === 1;
+          const coatedHp = boss.hp;
+          hit(100);
+          const first = effects().length === 1 && boss.splitPhase === 1 && boss.hp === coatedHp - 20;
+          boss.x = 338;
+          S.party = ['roro']; syncPartyCombat();
+          fireSkill(battle.party[0]);
+          const unpaired = !!activeBossBarrier(boss);
+          S.owned.iseul = {star:1, shards:0}; S.party.push('iseul'); syncPartyCombat();
+          fireSkill(battle.party[0]);
+          const paired = !activeBossBarrier(boss);
           battle.parts = battle.parts.filter(p => p.typ !== 'king-split');
           hit(Math.ceil(boss.maxhp * 0.35));
-          hit(1);
-          const second = effects().length === 1 && boss.splitPhase === 2;
+          const second = effects().length === 1 && boss.splitPhase === 2 && !!activeBossBarrier(boss);
+          battle.time += boss.pattern.seconds;
+          const expired = !activeBossBarrier(boss);
           const presentationOnly = battle.mobs.length === count && battle.loots.length === loot;
           const stage = backdrop(FOREST_KING_BACKDROP);
           const ground = imgs[FOREST_KING_GROUND];
@@ -382,11 +393,11 @@ def main() -> int:
           advanceStep();
           const clear = S.stage === 21 && backdrop(FOREST_KING_BACKDROP) && effects().length === 0;
           updateBattle(STAGE_CLEAR_DARK);
-          return {mid, preceding, stage, transparent, first, second, presentationOnly, dungeon, fallback, clear,
+          return {mid, preceding, stage, transparent, first, unpaired, paired, second, expired, presentationOnly, dungeon, fallback, clear,
             mine: backdrop('bgMine'), loadedOnResume: critical.includes(FOREST_KING_BACKDROP)
               && critical.includes(FOREST_KING_GROUND) && critical.length <= 10};
         }""")
-        check(all(finale.values()), "forest finale selects and preloads two layers and splits visually at two HP thresholds", finale)
+        check(all(finale.values()), "forest finale preloads two layers and creates shields that matching skills break", finale)
         pg.emulate_media(reduced_motion="reduce")
         reduced = pg.evaluate("""() => {
           __gs.go(20, 20, 3);

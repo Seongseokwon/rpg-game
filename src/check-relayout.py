@@ -241,7 +241,7 @@ def main() -> int:
                   })""")
                 check(all(x['hit'] and x['left'] >= 0 and x['right'] <= width for x in hit),
                       f"{width} HUD action edges do not overlap or leave the viewport", hit)
-                for opener, closer, label in (('#btn-settings', '#btn-settings', 'settings'),
+                for opener, closer, label in (('#btn-settings', '#settings-close', 'settings'),
                     ('#btn-summon', '#summon-close', 'summon'), ('#btn-mission', '#mission-close', 'mission'),
                     ('#btn-mail', '#mail-close', 'mail')):
                     touch.locator(opener).click()
@@ -254,7 +254,7 @@ def main() -> int:
                 check(not touch_errs, f"{width} touch audit has no page errors", touch_errs)
                 touch.context.close()
 
-            # #200: field overlays (story card, party health, settings) never block the field controls.
+            # #200: the story card and party health keep the field controls pressable.
             for width in (360, 390, 430):
                 pg, errs = open_page(width, 844)
                 pg.evaluate("__gs.state().tutorial = -1; __gs.go(24, 1); S.pendingStage = true; renderUI(); showMineStory('stage', 24)")
@@ -269,10 +269,13 @@ def main() -> int:
                   return (l.width * l.height) / (f.width * f.height); }""")
                 alpha = pg.evaluate("parseFloat((getComputedStyle(document.getElementById('battle-party-list')).backgroundColor.match(/[\\d.]+(?=\\))/) || [1])[0])")
                 check(field < 0.2 and alpha < 0.8, f"{width} open party health is small and see-through", [round(field, 2), alpha])
+                shop = pg.locator('#btn-shop').bounding_box()
                 pg.locator('#btn-settings').click()
-                check(pg.locator('#settings-pop').is_visible(), f"{width} settings open")
-                pg.mouse.click(20, 600)
-                check(pg.locator('#settings-pop').is_hidden() and not errs, f"{width} tapping outside closes settings", errs)
+                settings = pg.get_by_role('dialog', name='설정')
+                check(settings.is_visible(), f"{width} settings open")
+                pg.mouse.click(shop['x'] + shop['width'] / 2, shop['y'] + shop['height'] / 2)
+                check(settings.is_hidden() and pg.evaluate("S.tab === 'battle'") and not errs,
+                      f"{width} backdrop closes settings without activating the shop", errs)
                 pg.context.close()
 
             pg, errs = open_page(360, 640)
@@ -314,6 +317,34 @@ def main() -> int:
             check(challenge.locator("img").is_visible(), "the boss icon stays visible on retry")
             challenge.click()
             check(pg.evaluate("S.step === 10 && !S.farmBoss"), "mid-boss retry starts from the field button")
+
+            pg.set_viewport_size({"width": 320, "height": 400})
+            trigger = pg.locator('#btn-settings')
+            trigger.press('Enter')
+            settings = pg.get_by_role('dialog', name='설정')
+            close = pg.locator('#settings-close')
+            bounds = settings.bounding_box()
+            check(bounds and bounds['x'] >= 0 and bounds['y'] >= 0 and bounds['x'] + bounds['width'] <= 320
+                  and bounds['y'] + bounds['height'] <= 400,
+                  "320×400 settings stay within the viewport", bounds)
+            check(pg.evaluate("document.activeElement.id === 'settings-close'")
+                  and trigger.get_attribute('aria-expanded') == 'true', "opening settings moves focus to Close")
+            names = pg.locator('#opt-names')
+            was_checked = names.is_checked()
+            pg.keyboard.press('Tab')
+            check(pg.evaluate("document.activeElement.id === 'opt-names'"), "Tab reaches the first setting")
+            pg.keyboard.press('Space')
+            check(names.is_checked() != was_checked, "Space toggles the focused switch")
+            switches = settings.locator('label:has(input[type=checkbox]):visible')
+            check(switches.count() >= 2 and all(row.bounding_box()['height'] >= 44 for row in switches.all()),
+                  "320×400 settings switches have 44px touch rows")
+            before = close.bounding_box()
+            scrolled = pg.locator('#settings-body').evaluate('body => { body.scrollTop = body.scrollHeight; return body.scrollTop; }')
+            check(scrolled > 0 and close.bounding_box() == before, "settings scroll below the fixed Close button")
+            pg.keyboard.press('Escape')
+            pg.wait_for_function("document.getElementById('btn-settings').getAttribute('aria-expanded') === 'false'")
+            check(settings.is_hidden() and pg.evaluate("document.activeElement.id === 'btn-settings'") and not errs,
+                  "Escape dismisses settings and restores trigger focus", errs)
             pg.context.close()
 
             # --- wide 1100x800 ---

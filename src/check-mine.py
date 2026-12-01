@@ -56,6 +56,36 @@ def main():
         assert boss['armorVisible'] and boss['broken'] and boss['notices'] == 1 and len(boss['story'].splitlines()) == 2, boss
         print('PASS rock king armor mitigates damage, breaks once and updates the boss HUD')
 
+        barrier = page.evaluate('''() => {
+          for (const id of ['tani', 'gureum']) S.owned[id] = {star:1, shards:0};
+          S.party = ['roro', 'tani', 'gureum'];
+          __gs.go(40, 20, 3); spawnWave();
+          const king = battle.mobs.find(m => m.boss);
+          king.x = 338;
+          king.hp = 700; king.maxhp = 1000;
+          const hint = document.getElementById('boss-pattern');
+          hitMob(king, 100, false);
+          renderBattleStatus();
+          const bothNeeded = !hint.hidden && hint.textContent.includes('방어·지원');
+          hitMob(king, 100, false);
+          const mitigated = king.hp;
+          fireSkill(battle.party.find(p => p.id === 'gureum'));
+          renderBattleStatus();
+          const guardNeeded = !hint.hidden && hint.textContent.includes('방어') && !hint.textContent.includes('지원');
+          fireSkill(battle.party.find(p => p.id === 'tani'));
+          renderBattleStatus();
+          hitMob(king, 100, false);
+          const afterBreak = king.hp, hiddenAfterBreak = hint.hidden;
+          S.clearedStage[40] = true;
+          spawnWave();
+          const repeat = battle.mobs.find(m => m.boss);
+          delete S.clearedStage[40];
+          return {bothNeeded, guardNeeded, hiddenAfterBreak, mitigated, afterBreak, noRepeatWall:!repeat.pattern};
+        }''')
+        assert barrier == {'bothNeeded': True, 'guardNeeded': True, 'hiddenAfterBreak': True,
+                           'mitigated': 590, 'afterBreak': 490, 'noRepeatWall': True}, barrier
+        print('PASS defense and support skills jointly break the first-clear barrier')
+
         story = page.evaluate('''() => {
           __gs.go(20, 20, 3); advanceStep();
           const during = document.getElementById('mine-story').hidden;

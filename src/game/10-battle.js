@@ -122,6 +122,7 @@ function spawnWave() {
     mobs.push(makeMob({
       type, elite: false, boss: true, kind, name,
       hp, maxhp: hp, homeX: 338, y: groundY(0.58), scale: depthScale(0.58), groundT: 0.58, atkCd: 1.2, speed: 110,
+      pattern: bossRepeat() ? null : regionBossPattern(stage, step),
     }));
     const adds = 1 + (Math.random() < 0.5 ? 1 : 0);
     for (let i = 0; i < adds; i++) {
@@ -190,12 +191,49 @@ function dmgToMob(base, isSkill, isCrit, hid) {
 // #74: sound and vibration live in src/sfx.js; game code only names the moment.
 function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
 
-function hitMob(m, dmg, crit, color) {
+function activeBossBarrier(m) {
+  return m.barrier && m.hp > 0 && battle.time < m.barrier.until ? m.barrier : null;
+}
+
+function updateBossBarrier(m) {
+  if (!m.pattern || m.hp <= 0) return;
+  const phase = regionBossPhase(m.pattern, m.hp / m.maxhp);
+  if (phase <= (m.barrierPhase || 0)) return;
+  m.barrierPhase = phase;
+  m.barrier = { until: battle.time + m.pattern.seconds, actions: new Set() };
+}
+
+function counterBossBarrier(hid, skill, targets) {
+  if (!battle.bossActive) return;
+  const boss = battle.mobs.find(m => m.boss && m.hp > 0 && activeBossBarrier(m));
+  if (!boss || (targets && !targets.includes(boss))) return;
+  const action = regionBossSkillAction(boss.pattern, S, hid, skill);
+  if (!action) return;
+  boss.barrier.actions.add(action);
+  if (!boss.pattern.actions.every(required => boss.barrier.actions.has(required))) return;
+  boss.barrier = null;
+  battle.floats.push({x:boss.x, y:boss.y - 65, text:'보호막 파괴!', t:0, vy:-28});
+  sfx('armorBreak');
+}
+
+function bossBarrierHint(m) {
+  const barrier = activeBossBarrier(m);
+  if (!barrier) return '';
+  if (m.pattern.actions.includes('element')) return '분열 보호막 · 같은 속성 2명 편성 후 공격 스킬';
+  if (m.pattern.actions.includes('ranged')) return '돌풍 보호막 · 궁수의 스킬로 해제';
+  const missing = m.pattern.actions.filter(action => !barrier.actions.has(action));
+  const skills = missing.map(action => action === 'guard' ? '방어' : '지원').join('·');
+  return `광맥 장벽 · ${skills} 스킬 필요`;
+}
+
+function hitMob(m, dmg, crit) {
   sfx(crit ? 'crit' : 'hit');
   const armored = m.mineRole === 'king' && m.hp > m.maxhp * MINE_KING_ARMOR_HP;
-  const damageMul = armored ? MINE_KING_DAMAGE_MUL : m.mineRole === 'golem' ? MINE_GOLEM_DAMAGE_MUL : 1;
+  const armorMul = armored ? MINE_KING_DAMAGE_MUL : m.mineRole === 'golem' ? MINE_GOLEM_DAMAGE_MUL : 1;
+  const damageMul = armorMul * (activeBossBarrier(m) ? m.pattern.damageMul : 1);
   if (damageMul < 1) dmg = Math.max(1, Math.floor(dmg * damageMul));
   m.hp -= dmg;
+  updateBossBarrier(m);
   m.hit = 0.18;
   m.kb = (m.kb||0) + (crit ? 14 : 8);
   m.squash = 1;
@@ -720,11 +758,16 @@ function fireSupport(caster, def) {
 function fireSkill(caster, skillId = skillIdOf(caster.id)) {
   const hid = caster.id;
   const def = skillDef(hid, skillId);
-  if (def.heal || def.buff) return fireSupport(caster, def);
+  if (def.heal || def.buff) {
+    const cast = fireSupport(caster, def);
+    if (cast) counterBossBarrier(hid, def);
+    return cast;
+  }
   if (def.defBuff) {
     sfx('skill');
     battle.defenseBuffUntil = battle.time + def.sec;
     battle.floats.push({ x:caster.x, y:caster.y-40, text:def.name, t:0, vy:-28 });
+    counterBossBarrier(hid, def);
     return true;
   }
   const main = pickTarget(caster);
@@ -734,7 +777,9 @@ function fireSkill(caster, skillId = skillIdOf(caster.id)) {
     battle.floats.push({ x:caster.x, y:caster.y-40, text:def.name, t:0, vy:-28 });
   }
   sfx(def.effect === 'meteor' ? 'meteorCast' : 'skill');
-  const shots = skillTargets(caster, def, main).map(m => {
+  const targets = skillTargets(caster, def, main);
+  counterBossBarrier(hid, def, targets);
+  const shots = targets.map(m => {
     const crit = Math.random() < st.crit;
     return { target: m, dmg: dmgToMob(st.atk * def.mul, true, crit, hid), crit };
   });
@@ -943,7 +988,9 @@ function advanceStep() {
 function failBoss() {
   sfx('bossFail');
   track('boss_fail', { stage: S.stage, step: S.step });
-  toast(S.step===10 ? '중간 보스에 실패했습니다' : '스테이지 보스에 실패했습니다');
+  const boss = battle.mobs.find(m => m.boss);
+  const hint = boss && bossBarrierHint(boss);
+  toast(hint ? '보스 실패 · ' + hint : S.step===10 ? '중간 보스에 실패했습니다' : '스테이지 보스에 실패했습니다');
   if (S.step === 20) {
     S.pendingStage = true;
     S.farmBoss = false;
