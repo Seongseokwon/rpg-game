@@ -89,6 +89,19 @@ def main() -> int:
         r = pg.evaluate(state)
         check(r["dungeon"] and r["locked"] == ["skill"], "stage 5 opens the daily dungeon", r)
 
+        # #190: with the guide still on, the boss challenge button stays visible and pressable.
+        pg.evaluate("__gs.state().stage = 5; __gs.state().step = 19; __gs.state().pendingStage = true; __gs.state().tutorial = 6; __gs.tab('battle')")
+        for w in (360, 390, 430):
+            pg.set_viewport_size({"width": w, "height": 844})
+            pg.wait_for_timeout(700)
+            hit = pg.evaluate("""() => { const b = document.getElementById('btn-boss-challenge'), r = b.getBoundingClientRect();
+              const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return [!b.hidden && !!h && (h === b || b.contains(h)), __gs.state().tutorial, h && h.id]; }""")
+            check(hit[0] and hit[1] == 6, f"{w}px: boss challenge button is not covered by the guide", hit)
+        pg.set_viewport_size({"width": 390, "height": 844})
+        pg.click("#btn-boss-challenge")
+        check(not pg.evaluate("__gs.state().pendingStage"), "boss challenge works while the guide is on")
+        pg.evaluate("__gs.state().pendingStage = false; __gs.state().farmBoss = false; __gs.tab('battle')")
+
         pg.wait_for_function("!document.getElementById('tutor').hidden", timeout=5000)
         pg.click("#tutor-skip")
         r = pg.evaluate(state)
