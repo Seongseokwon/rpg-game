@@ -24,6 +24,10 @@ test('§13 normal enemy HP and attack match the design table', () => {
   }
 });
 
+test('#193: recommended power by stage is the §13 build power from the estimator', () => {
+  assert.deepEqual(D.RECOMMENDED_POWER, balanceRows().map(r => [r.stage, r.power]));
+});
+
 test('wave HP multiplier: normal waves get it on top of §13, bosses do not', () => {
   for (const [stage] of DOC_13) {
     const step = sampleStep(stage), design = R.MOB_HP_BASE * R.mobScale(stage, step);

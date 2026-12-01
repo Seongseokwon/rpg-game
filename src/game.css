@@ -1611,6 +1611,7 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
   #battle-scene { flex: 1 1 auto; }
 }
 #stage-goal { font-size: 11px; color: #c9b882; margin-top: 3px; }
+#stage-power.low { color: #ff9c88; }
 #shop-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
 #shop-tabs button { flex: 1; min-height: 44px; border: 1px solid #526353; border-radius: 10px; background: #17251e; color: #d9e4cf; }
 #shop-tabs button[aria-selected="true"] { background: var(--amber); color: #37280d; }
