@@ -203,7 +203,7 @@ function renderEnhance() {
   const worn = equippedItem(S.selSlot);
   setText(document.getElementById('enh-item-name'), worn ? gearItemName(worn) : '무광의 기본 ' + SLOT_KR[S.selSlot]);
   setProp(document.getElementById('enh-item-name'), 'className', worn ? 'g' + worn.grade : '');
-  const itemStatLabel = worn ? slotStatLabel(S.selSlot) + ' +' + fmtGearItemStat(S.selSlot, itemStat(worn)) + ' (강화와 별도)' : '사냥하면 장비가 떨어집니다';
+  const itemStatLabel = worn ? slotStatLabel(S.selSlot) + ' +' + fmtSlotStat(S.selSlot, itemStat(worn)) + ' (강화와 별도)' : '사냥하면 장비가 떨어집니다';
   updatePaneMarkup(document.getElementById('enh-item-stat'), itemStatLabel);
   const bagBtn = document.getElementById('btn-gear-bag');
   setText(bagBtn.querySelector('span'), '장비 가방 ' + S.bag.length + '/' + GEAR_BAG_MAX);

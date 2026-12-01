@@ -215,12 +215,11 @@ function salvageOne(uid) { const it = S.bag.find(x => x.uid === uid); return it 
 function salvageUpTo(maxGrade) { return salvageItems(S.bag.filter(it => it.grade <= maxGrade && !it.locked)); }
 function gearNewCount(slot) { return S.bag.filter(it => it.isNew && (!slot || it.slot === slot)).length; }
 
-function fmtGearItemStat(slot, v) {
-  return slot === 'weapon' ? String(Math.round(v * 100) / 100) : fmtSlotStat(slot, v);
-}
+// #203: weapons show whole numbers like other slots; the quality name tells weapons apart, and a gap under 0.5 shows only the arrow.
 function fmtGearDelta(slot, d) {
   if (Math.abs(d) < 1e-9) return '<span class="gd same">같음</span>';
-  return `<span class="gd ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${fmtGearItemStat(slot, Math.abs(d))}</span>`;
+  const t = fmtSlotStat(slot, Math.abs(d));
+  return `<span class="gd ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${t === '0' ? '' : ' ' + t}</span>`;
 }
 function gearCardHtml(it, equipped) {
   const stat = itemStat(it);
@@ -230,7 +229,7 @@ function gearCardHtml(it, equipped) {
     : `<button type="button" class="eq" data-equip="${it.uid}">장착</button><button type="button" data-lock="${it.uid}" aria-pressed="${it.locked}">${it.locked ? '잠금 해제' : '잠금'}</button><button type="button" data-salvage="${it.uid}"${it.locked ? ' disabled' : ''}>분해</button>`;
   return `<li class="gear-card g${it.grade}${equipped ? ' worn' : ''}">
     <span class="gico"><img ${artAttrs(gearItemArtKey(it))} alt="">${it.isNew && !equipped ? '<i class="gnew">NEW</i>' : ''}${it.locked ? '<i class="glock" aria-label="잠김"></i>' : ''}</span>
-    <span class="ginfo"><b>${equipped ? '장착 중 · ' : ''}${gearItemName(it)}</b><small>${slotStatLabel(it.slot)} +${fmtGearItemStat(it.slot, stat)} ${equipped ? '' : fmtGearDelta(it.slot, d)}</small></span>
+    <span class="ginfo"><b>${equipped ? '장착 중 · ' : ''}${gearItemName(it)}</b><small>${slotStatLabel(it.slot)} +${fmtSlotStat(it.slot, stat)} ${equipped ? '' : fmtGearDelta(it.slot, d)}</small></span>
     <span class="gbtn">${btns}</span>
   </li>`;
 }
