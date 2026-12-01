@@ -11,7 +11,6 @@ import * as summon from './domain/summon.js';
 import * as enhance from './domain/enhance.js';
 import * as saveMigrations from './save-migrations.js';
 import { art } from 'virtual:game-art';
-import splashUrl from '../art/splash-well.webp';
 
 window.__saveMigrations = saveMigrations;
 window.__ART = art;
@@ -24,7 +23,6 @@ window.__CLOUD_CONFIG = { url: __SUPABASE_URL__, key: __SUPABASE_PUBLISHABLE_KEY
 window.SupabaseSDK = (__TEST_SDK__ && window.__fakeSDK) || { createClient };
 window.createCloudSync = createCloudSync;
 window.CloudEmail = CloudEmail;
-document.getElementById('cloud-start').style.setProperty('--cloud-splash', `url("${splashUrl}")`);
 (async () => {
   await holdTabLock();
   await import('./cloud-runtime.js');

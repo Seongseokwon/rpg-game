@@ -1,40 +1,167 @@
-#cloud-start { position: fixed; z-index: 9999; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-height: 100dvh; padding: max(30px, env(safe-area-inset-top)) 22px max(24px, env(safe-area-inset-bottom)); background: #0e2118 var(--cloud-splash) center / cover no-repeat; color: #fff7df; text-align: center; }
-#cloud-start[hidden] { display: none; }
-#cloud-start::before { content: ''; position: fixed; inset: 0; background: linear-gradient(180deg, #0b1c1788 0%, transparent 32%, #0a1913a8 68%, #091810f5 100%); pointer-events: none; }
-.cloud-title, .cloud-actions { position: relative; width: min(100%, 380px); }
-.cloud-title small { font-size: 13px; letter-spacing: .22em; color: #f5e2b1; text-shadow: 0 2px 5px #182018; }
-.cloud-title h1 { font-size: clamp(34px, 9vw, 48px); letter-spacing: -.04em; text-shadow: 0 3px 1px #705329, 0 6px 18px #08150b; margin: 8px 0; }
-.cloud-actions { padding: 16px; border: 1px solid #c6a66b99; border-radius: 20px; background: #12261ded; box-shadow: 0 14px 35px #0008; }
-.cloud-actions p { font-size: 13px; line-height: 1.5; color: #d8dec7; margin-bottom: 12px; }
-.cloud-actions button { width: 100%; min-height: 48px; border-radius: 11px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
-#cloud-start [hidden] { display: none !important; }
-#cloud-email-form { display: flex; flex-direction: column; gap: 7px; text-align: left; }
-.cloud-email-tabs { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 11px; background: #0a1a12; border: 1px solid #c6a66b55; }
-.cloud-actions .cloud-email-tabs button { min-height: 34px; border: 0; border-radius: 8px; background: transparent; color: #cdd6c2; font-size: 13px; }
-.cloud-actions .cloud-email-tabs button[aria-selected=true] { background: #2d4a35; color: #ffe8b0; box-shadow: inset 0 0 0 1px #c6a66b88; }
-#cloud-email-title { margin: 2px 0 0; color: #f2e3bb; font-size: 13px; text-align: center; }
-#cloud-email-form input { display: block; width: 100%; min-height: 44px; padding: 0 13px; border: 1px solid #8e7a52; border-radius: 10px; background: #fbf4e2; color: #2d2212; font: inherit; font-size: 16px; }
-#cloud-email-form input::placeholder { color: #8a7b62; }
-#cloud-email-form input:focus { outline: 2px solid #f0cd7f; outline-offset: 1px; }
-.cloud-actions #cloud-email-error { min-height: 0; margin: 0; color: #ffb4a0; font-size: 12px; line-height: 1.4; }
-.cloud-actions #cloud-email-error:empty { display: none; }
-#cloud-email-submit { border: 1px solid #c99e52; background: linear-gradient(#edcd83, #ca9c4a); color: #34240f; }
-.cloud-actions #cloud-forgot { min-height: 30px; border: 0; background: transparent; color: #d5dfd1; font-size: 12px; font-weight: 400; text-decoration: underline; }
-.cloud-or { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; color: #b9c4b0; font-size: 12px; }
-.cloud-or::before, .cloud-or::after { content: ''; flex: 1; height: 1px; background: #c6a66b55; }
-#cloud-google { border: 1px solid #dadce0; background: white; color: #1f1f1f; }
-#cloud-google .google-g { width: 20px; height: 20px; vertical-align: middle; margin-right: 10px; }
-#cloud-guest { margin-top: 8px; border: 1px solid #c6a66b; background: #23412f; color: #ffe8b0; }
-#cloud-offline { border: 0; background: transparent; color: #d5dfd1; text-decoration: underline; font-size: 12px; }
+#cloud-start {
+  --login-bg: #101d1a;
+  --login-text: #f1f5ec;
+  --login-muted: #b7c8bf;
+  --login-accent: #c9e7aa;
+  --login-line: #38504a;
+  --login-art: url('../art/bg/bg-login-spring.webp');
+  position: fixed;
+  z-index: 9999;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: var(--login-bg);
+  color: var(--login-text);
+  font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", sans-serif;
+  font-synthesis: weight;
+}
+#cloud-start[hidden], #cloud-start [hidden] { display: none !important; }
+.cloud-hero {
+  min-height: clamp(140px, 24svh, 240px);
+  background-color: #294139;
+  background-image: linear-gradient(180deg, #10241d00 10%, #10241d20 38%, #101d1af5 100%), var(--login-art);
+  background-position: center, center 54%;
+  background-size: cover;
+}
+.cloud-actions {
+  align-self: center;
+  width: min(100%, 448px);
+  margin-inline: auto;
+  padding: 14px max(24px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+}
+.cloud-actions h1 {
+  margin-bottom: 14px;
+  font-size: clamp(21px, 5vw, 30px);
+  line-height: 1.25;
+  letter-spacing: -.045em;
+}
+.cloud-actions button {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: 650 14px/1.35 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", sans-serif;
+  cursor: pointer;
+}
+#cloud-start :is(button, input, a):focus-visible { outline: 2px solid var(--login-accent); outline-offset: 3px; }
 #cloud-start button:disabled { opacity: .55; cursor: default; }
-#cloud-start-status { min-height: 20px; margin: 8px 0 0; color: #ffe2a4; font-size: 12px; }
-/* Loading state, the page default: a saved login goes straight to the game, so the login form shows only
-   once there is no session (or it failed). Reloads, including quiet updates, look like a game loading screen. */
-#cloud-start.cloud-restoring .cloud-actions { border-color: transparent; background: transparent; box-shadow: none; }
+#cloud-email-form { display: grid; gap: 9px; }
+.cloud-email-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  margin-bottom: 1px;
+  padding: 2px;
+  border: 1px solid var(--login-line);
+  border-radius: 12px;
+  background: #0b1714;
+}
+.cloud-actions .cloud-email-tabs button {
+  border-radius: 9px;
+  background: transparent;
+  color: var(--login-muted);
+}
+.cloud-actions .cloud-email-tabs button[aria-selected="true"] {
+  border-color: #405850;
+  background: #273b34;
+  color: var(--login-text);
+}
+.cloud-field { display: grid; gap: 4px; }
+.cloud-field label { color: #dbe6df; font-size: 13px; font-weight: 600; }
+#cloud-email-form[data-mode="recovery"] .cloud-email-field,
+#cloud-email-form[data-mode="reset"] .cloud-password-field { display: none; }
+#cloud-email-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--login-line);
+  border-radius: 9px;
+  background: #172824;
+  color: var(--login-text);
+  font: inherit;
+  font-size: 16px;
+  user-select: text;
+  -webkit-user-select: text;
+  color-scheme: dark;
+}
+#cloud-email-form input::placeholder { color: #93a8a0; }
+#cloud-email-title, #cloud-email-error, #cloud-start-status {
+  color: var(--login-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#cloud-email-error { color: #ffc7bb; }
+#cloud-email-error:empty, #cloud-start-status:empty { display: none; }
+#cloud-email-submit { background: var(--login-accent); color: #152417; }
+#cloud-email-submit:not(:disabled):hover { background: #def1cc; }
+#cloud-forgot {
+  justify-self: end;
+  margin-block: -5px;
+  background: transparent;
+  color: var(--login-muted);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cloud-or {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 10px 0;
+  color: var(--login-muted);
+  font-size: 12px;
+}
+.cloud-or::before, .cloud-or::after { content: ''; flex: 1; border-top: 1px solid var(--login-line); }
+#cloud-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  gap: 9px;
+  background: #f4f6f4;
+  color: #15211d;
+}
+#cloud-google:not(:disabled):hover { background: #e1ebe3; }
+#cloud-google .google-g { width: 18px; height: 18px; flex: none; }
+#cloud-start-status {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: #243932;
+  color: #e0edda;
+}
+.cloud-start-alternatives { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+#cloud-guest { border-color: var(--login-line); background: #192c26; color: var(--login-text); }
+#cloud-guest:not(:disabled):hover { background: #273e35; }
+#cloud-offline { background: transparent; color: var(--login-muted); }
+#cloud-offline:hover { text-decoration: underline; text-underline-offset: 3px; }
+#cloud-start .cloud-privacy { margin-top: 6px; color: var(--login-muted); text-underline-offset: 3px; }
 #cloud-start.cloud-restoring .cloud-actions > :not(#cloud-start-status) { display: none !important; }
-#cloud-start.cloud-restoring #cloud-start-status { font-size: 15px; text-shadow: 0 2px 6px #08150b; animation: cloud-loading 1.4s ease-in-out infinite alternate; }
-@keyframes cloud-loading { from { opacity: .55; } to { opacity: 1; } }
+#cloud-start.cloud-restoring #cloud-start-status {
+  display: block;
+  margin: 0;
+  background: transparent;
+  text-align: center;
+  animation: cloud-loading 1.4s ease-in-out infinite alternate;
+}
+@keyframes cloud-loading { from { opacity: .65; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #cloud-start.cloud-restoring #cloud-start-status { animation: none; } }
+@media (min-width: 800px) {
+  #cloud-start { grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr); grid-template-rows: 1fr; }
+  .cloud-hero {
+    border-right: 1px solid var(--login-line);
+    background-image: var(--login-art);
+    background-position: center;
+  }
+  .cloud-actions { padding-block: max(26px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-bottom)); }
+  .cloud-actions h1 { margin-bottom: 20px; }
+  #cloud-email-form { gap: 12px; }
+  #cloud-email-form input { min-height: 48px; }
+  .cloud-or { margin-block: 12px; }
+}
 /* Sits under the nameplate: an absolute badge in the top-right covered the HUD buttons. */
 #cloud-state { display: block; width: fit-content; max-width: 100%; margin-top: 3px; text-align: left; word-break: keep-all; color: #d5dfd1; font: inherit; font-size: 10px; line-height: 1.4; border: 0; background: #173323; border-radius: 5px; padding: 1px 5px; cursor: pointer; }
 #cloud-conflict, #cloud-restore-confirm { margin: auto; width: min(90vw, 390px); border: 1px solid #c9a36a; border-radius: 18px; background: #f4e8ce; color: #402d18; padding: 18px; box-shadow: 0 12px 36px #0009; }

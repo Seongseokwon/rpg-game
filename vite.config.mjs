@@ -77,7 +77,7 @@ export default defineConfig(({ command, mode }) => {
       transformIndexHtml: { order: 'pre', handler() {
         const shell = read('./src/shell.html').replace('<style>/*__CSS__*/</style>', '').replace('<script>/*__JS__*/</script>', '');
         if (!cloud) return shell.replace('<script>/*__ART__*/</script>', '<script type="module" src="/src/vite-device.js"></script>');
-        const start = read('./src/cloud-start.html').replace(' style="--cloud-splash:url(\'SPLASH\')"', '');
+        const start = read('./src/cloud-start.html');
         const conflict = read('./src/cloud-conflict.html');
         const account = read('./src/cloud-account.html');
         const banner = '<div id="link-banner" hidden><button type="button" id="link-banner-go">계정을 연결하면 기기를 바꿔도 진행이 이어지고 랭킹에도 오릅니다. 연결 선물: 별 구슬 1,000개</button><button type="button" id="link-banner-close" aria-label="계정 연결 안내 닫기">×</button></div>';
