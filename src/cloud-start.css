@@ -96,7 +96,7 @@ body:has(> #cloud-start:not([hidden])) > #page { visibility: hidden; }
   overflow-wrap: anywhere;
 }
 #cloud-email-error { color: #ffc7bb; }
-#cloud-email-error:empty, #cloud-start-status:empty { display: none; }
+#cloud-email-error:empty { display: none; }
 #cloud-email-submit { background: var(--login-accent); color: #152417; }
 #cloud-email-submit:not(:disabled):hover { background: #def1cc; }
 #cloud-forgot {
@@ -135,6 +135,7 @@ body:has(> #cloud-start:not([hidden])) > #page { visibility: hidden; }
   background: #243932;
   color: #e0edda;
 }
+#cloud-start-status:empty { margin: 0; padding: 0; }
 .cloud-start-alternatives { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 #cloud-guest { border-color: var(--login-line); background: #192c26; color: var(--login-text); }
 #cloud-guest:not(:disabled):hover { background: #273e35; }
