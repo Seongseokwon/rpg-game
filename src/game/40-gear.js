@@ -156,7 +156,6 @@ function gearSummaryText(sum) {
 function onGearDrop(drop, x, y) {
   const res = storeGear(drop);
   spawnLoot(x, y - 6, 'gear', 0, drop);
-  if (drop.grade >= 3) battle.shake = Math.max(battle.shake, drop.grade >= 4 ? 0.45 : 0.25);
   gearNote(drop, res);
   save();
 }

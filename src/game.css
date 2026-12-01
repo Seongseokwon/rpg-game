@@ -624,6 +624,12 @@ button:focus-visible, input:focus-visible {
 .sk.ready .ring { border-color: var(--amber); }
 .sk.ready .skill-state, .sk.queued .skill-state { color: #ffdf9f; }
 .sk.queued { border-color: #af945d; }
+.sk.queued .ring { border-color: var(--amber); }
+.sk.queued .skill-state { place-content: center; gap: 1px; line-height: 1; }
+.sk.queued .skill-state::after {
+  content: '예약'; padding: 1px 3px; border-radius: 4px; background: #2b2212;
+  font-size: 9px; line-height: 1.15;
+}
 .sk.empty { border-style: dashed; background: #13241c; cursor: default; }
 .sk.empty .ring { border: 1px dashed #566a57; background: transparent; }
 .sk.empty .ico { visibility: hidden; }
@@ -689,7 +695,7 @@ button:focus-visible, input:focus-visible {
 }
 #btn-boss-challenge:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 #btn-boss-challenge img { width: 21px; height: 21px; object-fit: contain; }
-#btn-boss-challenge:not([hidden]) + #gear-notes { top: 58px; }
+#btn-boss-challenge:not([hidden]) ~ #gear-notes { top: 58px; }
 
 @media (max-width: 859px), (max-height: 599px) {
   #page {
@@ -1675,9 +1681,9 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 .shop-skin .info span { display: block; }
 
 /* Party status floats over the scene instead of the stage header. */
-#battle-party { position: absolute; z-index: 6; left: 10px; bottom: 72px; top: auto; right: auto; margin: 0; padding: 0; border: 0; color: #f4e8ce; }
-#battle-party summary { cursor: pointer; font-size: 11px; padding: 5px; background: #173323; border-radius: 6px; }
-#battle-party-list { position: absolute; bottom: 100%; left: 0; max-height: 40vh; overflow: auto; background: #0d1a1399; padding: 5px; border-radius: 8px; color: #f4e8ce; width: min(250px, 66vw); gap: 4px; margin-bottom: 4px; }
+#battle-party { position: absolute; z-index: 6; left: 72px; bottom: 14px; top: auto; right: auto; margin: 0; padding: 0; border: 0; color: #f4e8ce; }
+#battle-party summary { min-height: 44px; cursor: pointer; font-size: 12px; line-height: 16px; padding: 14px 8px; background: #173323; border-radius: 9px; }
+#battle-party-list { position: absolute; bottom: 100%; left: 0; max-height: 40vh; overflow: auto; background: #0d1a1399; padding: 5px; border-radius: 8px; color: #f4e8ce; width: min(250px, 66vw, calc(100vw - 110px)); gap: 4px; margin-bottom: 4px; }
 /* #200: open party health stays see-through and small so the fight behind it remains visible. */
 #battle-party-list li { background: transparent; padding: 2px; grid-template-columns: 24px minmax(0, 1fr); }
 #battle-party-list img { width: 24px; height: 26px; }
@@ -1782,6 +1788,7 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 }
 
 #gear-notes { position: absolute; left: 50%; top: 42px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 3; width: max-content; max-width: calc(100% - 20px); }
+#boss-banner:not([hidden]) + #gear-notes { position: static; align-self: center; transform: none; margin-top: 6px; }
 .gear-note {
   display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border-radius: 999px;
   background: #14251ef0; color: #fff8e0; font-size: 12px; border: 2px solid var(--g1);

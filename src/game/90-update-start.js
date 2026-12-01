@@ -12,7 +12,7 @@ function updateUiBusy() {
 }
 // A bout whose result would be cut off by a reload: boss or dungeon fight, or a wave still on the field.
 function updateBattleBusy() {
-  return !!(battle.bossActive || battle.dungeon || battle.hitstop > 0 || (battle.phase === 'fight' && battle.mobs.some(m => m.hp > 0)));
+  return !!(battle.bossActive || battle.dungeon || (battle.phase === 'fight' && battle.mobs.some(m => m.hp > 0)));
 }
 function updateLabel() {
   return appUpdate.target ? '새 버전 ' + appUpdate.target : '새 버전';

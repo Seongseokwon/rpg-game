@@ -258,7 +258,9 @@ def main() -> int:
             for width in (360, 390, 430):
                 pg, errs = open_page(width, 844)
                 pg.evaluate("__gs.state().tutorial = -1; __gs.go(24, 1); S.pendingStage = true; renderUI(); showMineStory('stage', 24)")
-                pg.locator('#battle-party summary').click()
+                summary = pg.locator('#battle-party summary')
+                check(summary.bounding_box()['height'] >= 44, f"{width} party health has a 44px touch target")
+                summary.click()
                 pg.wait_for_timeout(300)
                 blocked = pg.evaluate("""() => ['btn-boss-challenge', 'btn-auto', ...[...document.querySelectorAll('#skill-row .sk')].map((b, i) => (b.id ||= 'sk-probe-' + i))]
                   .filter(id => { const b = document.getElementById(id), r = b.getBoundingClientRect();
@@ -269,6 +271,14 @@ def main() -> int:
                   return (l.width * l.height) / (f.width * f.height); }""")
                 alpha = pg.evaluate("parseFloat((getComputedStyle(document.getElementById('battle-party-list')).backgroundColor.match(/[\\d.]+(?=\\))/) || [1])[0])")
                 check(field < 0.2 and alpha < 0.8, f"{width} open party health is small and see-through", [round(field, 2), alpha])
+                if width == 360:
+                    pg.evaluate("S.auto = false; battle.party.find(p => p.id === 'roro').skillCd = 5; renderUI()")
+                    pg.locator('.sk[data-hid=roro]').click()
+                    pg.wait_for_selector('.sk[data-hid=roro].queued')
+                    queued = pg.locator('.sk[data-hid=roro] .skill-state').evaluate("""el => ({
+                        remaining: Number(el.textContent), badge: getComputedStyle(el, '::after').content,
+                    })""")
+                    check(queued['remaining'] > 0 and '예약' in queued['badge'], "mobile queued skill marks the icon alongside cooldown", queued)
                 shop = pg.locator('#btn-shop').bounding_box()
                 pg.locator('#btn-settings').click()
                 settings = pg.get_by_role('dialog', name='설정')
@@ -317,6 +327,24 @@ def main() -> int:
             check(challenge.locator("img").is_visible(), "the boss icon stays visible on retry")
             challenge.click()
             check(pg.evaluate("S.step === 10 && !S.farmBoss"), "mid-boss retry starts from the field button")
+
+            pg.evaluate("__gs.go(40, 19); S.pendingStage = true; renderBattleStatus()")
+            check(challenge.get_attribute('aria-label') == '바위왕 도전하기', "chapter challenge names the mine boss")
+            boss_layout = pg.evaluate("""() => {
+                __gs.go(40, 20, 3);
+                spawnWave();
+                const boss = battle.mobs.find(mob => mob.boss);
+                boss.barrier = { until: battle.time + 5, actions: new Set() };
+                renderBattleStatus();
+                gearNote({ slot: 'weapon', grade: 1, ilv: 1, quality: 1 }, {});
+                const banner = document.getElementById('boss-banner');
+                const notes = document.getElementById('gear-notes');
+                return { name: document.getElementById('boss-name').textContent,
+                    goal: document.getElementById('stage-goal').textContent,
+                    clear: notes.getBoundingClientRect().top >= banner.getBoundingClientRect().bottom };
+            }""")
+            check(boss_layout['clear'] and boss_layout['goal'] == boss_layout['name'] == '바위왕',
+                  "320×568 loot notices leave boss health and its pattern hint visible", boss_layout)
 
             pg.set_viewport_size({"width": 320, "height": 400})
             trigger = pg.locator('#btn-settings')

@@ -43,6 +43,49 @@ HARNESS = """([hid, kind, xs, ys, party, star]) => {
 
 ROW5 = [300, 330, 345, 360, 380]
 
+HIT_FEEDBACK = """(kind) => {
+  const previous = { ...battle };
+  try {
+    resetPartyCombat();
+    for (const hero of battle.party) hero.atkCd = hero.skillCd = 99;
+    Object.assign(battle, {phase:'fight', bossActive:false, parts:[], floats:[]});
+    const y = groundY(0.58);
+    battle.mobs = [300, 330].map(x => Object.assign(
+      makeMob({type:'slime', hp:1000, maxhp:1000, homeX:x, y, atkCd:99}), {x, arrived:true}));
+    const [target, neighbor] = battle.mobs;
+    if (kind === 'meteor') {
+      impactMeteor({shots:[{target, dmg:25, crit:true}], hits:1, x:target.x, groundT:0.58, radius:70, reduced:false});
+    } else {
+      hitMob(target, 25, true);
+    }
+    const pose = mob => {
+      const { ox, flash } = mobPose(mob);
+      return {offset:ox, flash:!!flash};
+    };
+    const targetPose = pose(target), neighborPose = pose(neighbor);
+    const field = canvas(), ctx = field.getContext('2d'), fill = ctx.fillRect;
+    let frameOrigin = null;
+    try {
+      ctx.fillRect = function (x, y, w, h) {
+        if (x === 0 && y === 0 && w === field.width && h === field.height && frameOrigin === null) {
+          const transform = this.getTransform();
+          frameOrigin = [transform.e, transform.f];
+        }
+        return fill.call(this, x, y, w, h);
+      };
+      draw();
+    } finally { delete ctx.fillRect; }
+    const timeBefore = battle.time;
+    updateBattle(0.01);
+    return {
+      targetPose, neighborPose, frameOrigin,
+      elapsed: battle.time - timeBefore,
+      position: battle.mobs.map(m => m.x),
+      hp: battle.mobs.map(m => m.hp),
+    };
+  } finally { Object.assign(battle, previous); }
+}"""
+
 
 def main() -> int:
     ap = argparse.ArgumentParser()
@@ -64,6 +107,19 @@ def main() -> int:
         pg.wait_for_function("window.__gs")
         check(pg.evaluate("__gs.state().level") == 1, "a new game starts at level 1", pg.evaluate("__gs.state().level"))
         pg.wait_for_function("battle.mobs.length > 0", timeout=15000)
+
+        for kind in ["critical", "meteor"]:
+            hit = pg.evaluate(HIT_FEEDBACK, kind)
+            check(hit["targetPose"]["offset"] > 0 and hit["targetPose"]["flash"] and
+                  hit["neighborPose"] == {"offset": 0, "flash": False} and hit["hp"] == [975, 1000],
+                  f"{kind} hit only moves and brightens the damaged sprite", hit)
+            check(hit["frameOrigin"] == [0, 0] and abs(hit["elapsed"] - 0.01) < 1e-9 and hit["position"] == [300, 330],
+                  f"{kind} hit keeps the frame steady, the battle running and combat coordinates intact", hit)
+        pg.emulate_media(reduced_motion="reduce")
+        hit = pg.evaluate(HIT_FEEDBACK, "critical")
+        check(hit["targetPose"]["offset"] == 0 and hit["frameOrigin"] == [0, 0] and hit["hp"] == [975, 1000],
+              "reduced motion removes the hit displacement while the attack still lands", hit)
+        pg.emulate_media(reduced_motion="no-preference")
 
         def fire(hid, kind, xs=ROW5, ys=None, party=None, star=1):
             party = party or (["roro"] if hid == "roro" else ["roro", hid])
@@ -117,7 +173,7 @@ def main() -> int:
           resetPartyCombat();
           const [roro, ally] = battle.party;
           for (const p of battle.party) { p.atkCd = 99; p.skillCd = 2; }
-          battle.phase = 'fight'; battle.bossActive = false; battle.hitstop = 0;
+          battle.phase = 'fight'; battle.bossActive = false;
           battle.parts = [];
           const mob = makeMob({ hp:1e9, maxhp:1e9, homeX:330, y:groundY(0.58), atkCd:99, boss:false });
           mob.x = 330; mob.arrived = true; battle.mobs = [mob];
@@ -133,7 +189,6 @@ def main() -> int:
           const incoming = () => {
             const hp = ally.hp;
             mob.mot = {t:0.22, fired:false, tgt:ally, rawD:500};
-            battle.hitstop = 0;
             updateBattle(0.001);
             return hp - ally.hp;
           };
@@ -217,9 +272,9 @@ def main() -> int:
           const mob = Object.assign({}, tpl, { hp: 1e12, maxhp: 1e12, arrived: true, mot: null, atkCd: 0, atk: 1, boss: false });
           battle.mobs = [mob];
           for (const p of battle.party) { p.hp = p.maxhp; p.atkCd = p.skillCd = 99; }
-          battle.phase = 'fight'; battle.hitstop = 0;
+          battle.phase = 'fight';
           let onGuard = 0;
-          for (let i = 0; i < 200; i++) { mob.mot = null; mob.atkCd = 0; battle.hitstop = 0; updateBattle(0.001); if (mob.mot && mob.mot.tgt === toto) onGuard++; }
+          for (let i = 0; i < 200; i++) { mob.mot = null; mob.atkCd = 0; updateBattle(0.001); if (mob.mot && mob.mot.tgt === toto) onGuard++; }
           battle.mobs = [];
           return { full, healed, want, buffed, ratio: hitBuffed / plain, onGuard };
         }""")
@@ -234,7 +289,7 @@ def main() -> int:
           resetPartyCombat();
           for (const p of battle.party) p.atkCd = p.skillCd = 99;
           battle.phase = 'fight';
-          battle.parts = []; battle.hitstop = 0;
+          battle.parts = [];
           const enemy = makeMob({hp:1e9,maxhp:1e9,homeX:330,y:groundY(0.58),groundT:0.58,
             atkCd:99,boss:false,scale:1});
           enemy.x = 330; enemy.arrived = true;
