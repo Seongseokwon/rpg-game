@@ -47,6 +47,7 @@
         <label><input type="checkbox" id="opt-names"> 이름 표시</label>
         <label><input type="checkbox" id="opt-sound"> 효과음</label>
         <label id="opt-vibrate-row"><input type="checkbox" id="opt-vibrate"> 진동</label>
+        <button type="button" id="opt-intro">이야기 다시 보기</button>
         <button type="button" id="btn-test-wealth">테스트 재화 충전</button>
         <button type="button" id="btn-reset-party">동료 초기화(테스트)</button>
         <button type="button" id="btn-reseed-mail">테스트 우편 다시 받기</button>
@@ -417,6 +418,7 @@
       <div id="dungeon-body"></div>
     </div>
     <div id="power-pop" aria-hidden="true"></div>
+    <div id="intro" role="dialog" aria-modal="true" aria-label="여신의 샘 이야기" hidden><div id="intro-card"><div id="intro-art"></div><p id="intro-text" aria-live="polite"></p></div><div class="intro-btns"><span id="intro-dots" aria-hidden="true"></span><button type="button" id="intro-next">다음</button><button type="button" id="intro-skip">건너뛰기</button></div></div>
     <div id="tutor" hidden><div id="tutor-ring"></div><div id="tutor-bubble"><p id="tutor-text" role="status"></p><div class="tutor-btns"><button type="button" id="tutor-skip">안내 건너뛰기</button><button type="button" id="tutor-ok" hidden>확인</button></div></div></div>
     <div id="toast" role="status"></div>
   </div>

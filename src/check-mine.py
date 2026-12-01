@@ -75,7 +75,7 @@ def main():
           __gs.go(41, 1, 1); showMineStory('stage', 41);
           return {stage, hiddenDungeon, hiddenSky:card.hidden};
         }''')
-        assert story['stage']['visible'] and '21' in story['stage']['title'], story
+        assert story['stage']['visible'] and '챕터 2' in story['stage']['title'], story  # #194: chapter card after the forest king
         assert story['stage']['lines'] == 2 and story['stage']['phase'] in ('advance', 'fight') and story['stage']['pointer'] == 'none', story
         assert story['hiddenDungeon'] and story['hiddenSky'], story
         assert not errors, errors

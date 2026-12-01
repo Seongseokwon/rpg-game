@@ -271,7 +271,7 @@ def main() -> int:
                 check(field < 0.2 and alpha < 0.8, f"{width} open party health is small and see-through", [round(field, 2), alpha])
                 pg.locator('#btn-settings').click()
                 check(pg.locator('#settings-pop').is_visible(), f"{width} settings open")
-                pg.mouse.click(width / 2, 600)
+                pg.mouse.click(20, 600)
                 check(pg.locator('#settings-pop').is_hidden() and not errs, f"{width} tapping outside closes settings", errs)
                 pg.context.close()
 

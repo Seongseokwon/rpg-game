@@ -7,6 +7,57 @@ const MINE_STAGE_STORY = [
   {last:39, lines:['커다란 발자국이 왕의 굴로 이어져.', '마지막 길을 뚫고 앞으로 나아가자.']},
   {last:40, lines:['광산 끝에서 바위왕의 기척이 느껴져.', '단단한 외피가 깨질 때까지 힘을 모으자.']},
 ];
+// #194: the opening (first run only, replay from settings, skippable) and the chapter 2 card after the forest king.
+const INTRO_CARDS = [
+  { art: 'forest-king-sanctuary', text: '여신의 샘이 멈춘 날, 숲의 물이 넘쳐 괴물이 되었다.' },
+  { art: 'roro', text: '로로: 「샘까지 길을 뚫을 거야. 쉬는 동안에도 내 몸은 싸워. 축복이 원래 그렇거든.」' },
+  { map: ['숲', '광산', '구름성'], text: '물길이 막힌 곳은 세 군데. 먼저 숲부터 되찾자.' },
+];
+const INTRO_CARD_MS = 2500;
+let introIndex = -1, introTimer;
+// A save that already played, or one from before this card existed, never gets the opening on its own.
+function introDue() {
+  return !TEST_MODE && !saveTooNew && !loadFailed && !S.introSeen && S.tutorial === 0 && S.highest.stage === 1 && S.highest.step === 0;
+}
+function showIntro() {
+  introIndex = 0;
+  document.getElementById('phone').classList.add('intro-open');
+  setHidden(document.getElementById('intro'), false);
+  renderIntro();
+  document.getElementById('intro-next').focus({ preventScroll: true });
+}
+function renderIntro() {
+  const card = INTRO_CARDS[introIndex];
+  document.getElementById('intro-art').innerHTML = card.map
+    ? '<ol class="intro-map">' + card.map.map((name, i) => `<li style="--i:${i}">${name}</li>`).join('') + '</ol>'
+    : `<img ${artAttrs(card.art)} alt="">`;
+  document.getElementById('intro-text').textContent = card.text;
+  document.getElementById('intro-dots').textContent = INTRO_CARDS.map((_, i) => i === introIndex ? '●' : '○').join(' ');
+  setText(document.getElementById('intro-next'), introIndex === INTRO_CARDS.length - 1 ? '시작하기' : '다음');
+  clearTimeout(introTimer);
+  introTimer = setTimeout(nextIntro, INTRO_CARD_MS);
+}
+function nextIntro() {
+  if (introIndex < 0) return;
+  if (++introIndex < INTRO_CARDS.length) renderIntro(); else endIntro();
+}
+function endIntro() {
+  clearTimeout(introTimer);
+  introIndex = -1;
+  setHidden(document.getElementById('intro'), true);
+  document.getElementById('phone').classList.remove('intro-open');
+  if (!S.introSeen) { S.introSeen = true; save(false); }
+}
+function showChapterStory() {
+  const card = document.getElementById('mine-story');
+  document.getElementById('mine-story-title').textContent = '챕터 2 · 화덕 마을 광산';
+  document.getElementById('mine-story-lines').textContent = '숲의 물길은 뚫었다. 그런데 광산 화덕의 불이 꺼져 간다.\n샘물이 거기까지 닿지 않는다. 로로는 광산으로 향한다.';
+  card.classList.remove('clear');
+  card.hidden = false;
+  clearTimeout(mineStoryTimer);
+  mineStoryTimer = setTimeout(clearMineStory, 5000);
+}
+
 let mineStoryTimer;
 function clearMineStory() {
   clearTimeout(mineStoryTimer);
@@ -25,7 +76,8 @@ function showClearResult(stage, r) {
   card.classList.add('clear');
   card.hidden = false;
   clearTimeout(mineStoryTimer);
-  mineStoryTimer = setTimeout(() => { card.classList.remove('clear'); showMineStory('stage', S.stage); }, 3500);
+  // #194: the forest king's first clear hands over to the chapter 2 card instead of the stage-21 line.
+  mineStoryTimer = setTimeout(() => { card.classList.remove('clear'); if (stage === 20 && r.firstClear) showChapterStory(); else showMineStory('stage', S.stage); }, 3500);
 }
 function showMineStory(kind, stage, bossKind) {
   if (battle.dungeon || stage < 21 || stage > 40) { clearMineStory(); return; }
