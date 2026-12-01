@@ -1,10 +1,5 @@
-@font-face {
-  font-family: Jua;
-  src: url("../art/fonts/Jua-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
+/* #204: Jua split by unicode-range (scripts/subset-font.py); the first load carries only the UI's glyphs. */
+@import "../art/fonts/jua.css";
 
 :root {
   --ui-font: Jua, "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif;
