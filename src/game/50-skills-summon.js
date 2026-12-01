@@ -87,7 +87,7 @@ function renderSkills() {
       <div class="sk-kind">${s.kindKr}</div>
       <div class="sk-name">${s.name}</div>
       <div class="sk-meta">${s.learned ? ((s.upgradable ? 'Lv.'+s.level+' · ' : '')+s.cd+'초 · '+s.target) : ''}</div>
-      ${s.learned?'':'<div class="sk-cond">'+(meteor ? '연출 미리보기' : s.unlock)+'</div>'}
+      ${s.learned?'':'<div class="sk-cond">'+(meteor ? '눌러서 연출 보기' : s.unlock)+'</div>'}
     </button>`;
   }).join('');
   if (updatePaneMarkup(box, cards)) {

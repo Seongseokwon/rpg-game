@@ -16,6 +16,12 @@ try:
         page.on('pageerror', lambda error: errors.append(str(error)))
         url = f'http://127.0.0.1:{device.server_port}'
         page.goto(url + '/index.html'); page.wait_for_function('window.__gs')
+        # #192: the monster scaling block is for ?test only; players never see it in settings.
+        debug = "document.getElementById('btn-settings').click(), document.getElementById('balance-debug').textContent"
+        assert page.evaluate(debug) == '', 'balance debug shown without ?test'
+        page.goto(url + '/index.html?test'); page.wait_for_function('window.__gs')
+        assert '몬스터 스케일링' in page.evaluate(debug), 'balance debug missing under ?test'
+        page.goto(url + '/index.html'); page.wait_for_function('window.__gs')
         for ver in range(6):
             old = json.loads((Path(__file__).resolve().parent.parent / 'tests' / 'fixtures' / 'save' / f'v{ver}.json').read_text(encoding='utf-8'))
             page.evaluate("([key, val]) => localStorage.setItem(key, val)", ['goddess-spring-v03', json.dumps(old)])

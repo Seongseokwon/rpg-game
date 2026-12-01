@@ -201,6 +201,10 @@ function skillCooldownOf(state, seconds) {
 
 // ---- Idle ----
 const OFFLINE_MIN_MS = 2 * 60000;   // shorter absences pay no offline reward
+// #193: recommended combat power by stage = the power of the design §13 build there (src/balance.mjs rows);
+// stages in between interpolate. tests/balance.test.mjs keeps this equal to the estimator.
+const RECOMMENDED_POWER = [[1, 688], [10, 9202], [20, 23458], [21, 23963], [30, 41715], [40, 59134], [41, 59979], [50, 104127], [60, 140647]];
+
 // Idle chest: each tick adds at most this, so time spent frozen/closed is paid only by the offline popup, never twice.
 const CHEST_TICK_CAP = 65000;
 
@@ -214,5 +218,5 @@ export {
   MOB_START_X, MOB_START_JITTER, MOB_WALK_SPEED, WAVE_ADVANCE_SEC, STEP_ADVANCE_SEC, MOB_DEATH_LINGER, skillRankOfStar, heroSkillDef,
   MINE_BAT_SPEED_MUL, MINE_GOLEM_SPEED_MUL, MINE_GOBLIN_ATTACK_SEC, MINE_GOLEM_DAMAGE_MUL, MINE_KING_ARMOR_HP, MINE_KING_DAMAGE_MUL,
   SUPPORT_SKILL, SUPPORT_HEAL, SUPPORT_BUFF, TAUNT_CHANCE,
-  RORO_SKILLS, RORO_EXTRA_SKILLS, roroSkillLearned, skillCooldownOf,
+  RORO_SKILLS, RORO_EXTRA_SKILLS, roroSkillLearned, skillCooldownOf, RECOMMENDED_POWER,
 };

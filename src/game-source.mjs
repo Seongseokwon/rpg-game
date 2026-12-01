@@ -19,5 +19,6 @@ export function gameParts() {
 }
 
 export function gameSource() {
-  return gameParts().map(u => readFileSync(u, 'utf8')).join('');
+  // #191: the build markers are LF; a CRLF working tree must not hide them.
+  return gameParts().map(u => readFileSync(u, 'utf8')).join('').replace(/\r\n/g, '\n');
 }

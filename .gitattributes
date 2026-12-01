@@ -1,0 +1,8 @@
+# #191: keep LF in every checkout (Windows core.autocrlf=true broke the cloud build markers).
+* text=auto eol=lf
+*.webp binary
+*.png binary
+*.jpg binary
+*.woff2 binary
+*.pdf binary
+*.docx binary

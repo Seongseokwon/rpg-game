@@ -68,7 +68,8 @@ function showOfflineModal() {
   const h = Math.floor(r.hours), m = Math.floor((r.hours-h)*60);
   document.getElementById('offline-body').innerHTML =
     `<p>이미 클리어한 ${r.stage}-${r.step} 스텝을 약 ${h}시간 ${m}분 동안 반복 사냥한 보상입니다. 보스는 포함되지 않습니다.${r.doubled ? ' <b>2배 적용됨</b>' : ''}</p>` + idleRewardHtml(r);
-  document.getElementById('offline-double').hidden = !!r.doubled;
+  // #199: no ad SDK yet, so players do not get a 2x button that does nothing; ?test keeps it for checks.
+  document.getElementById('offline-double').hidden = !!r.doubled || !TEST_MODE;
   const dlg = document.getElementById('offline-modal');
   if (!dlg.open) dlg.showModal();
 }

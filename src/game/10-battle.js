@@ -990,6 +990,12 @@ function wipeOrTimer() {
     S.wave = 1;
     resetPartyCombat();
     beginAdvance(0.6);
+    // #193: say so instead of silently rewinding the waves; a second wipe on the same step points at growth.
+    const key = S.stage + '-' + S.step;
+    battle.wipes = battle.wipeKey === key ? battle.wipes + 1 : 1;
+    battle.wipeKey = key;
+    if (battle.wipes >= 2 && !growthHintShown) showGrowthHint();
+    else toast('파티가 쓰러졌습니다 · 이 단계를 처음부터 다시 시작합니다');
   }
 }
 

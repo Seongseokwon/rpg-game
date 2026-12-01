@@ -172,9 +172,12 @@ def main() -> int:
         # ad slot outside ?test
         pg, errs = page("")
         js = pg.evaluate
-        js(f"__gs.away(3*{H}); __gs.doubleOffline()")
+        js(f"__gs.away(3*{H})")
+        check(js("document.getElementById('offline-modal').open && document.getElementById('offline-double').hidden"),
+              "#199: without ?test the offline popup has no 2x ad button")
+        js("__gs.doubleOffline()")
         check(js("document.getElementById('toast').textContent") == "광고 준비 중입니다" and not js("__gs.state().pendingOffline.doubled"),
-              "without ?test the 2x button only says the ad is not ready")
+              "without ?test the 2x path only says the ad is not ready")
         pg.context.close()
 
         # GS-004: a hidden desktop tab keeps its timers (throttled to ~1/min); 10 min hidden settles 10 min on return

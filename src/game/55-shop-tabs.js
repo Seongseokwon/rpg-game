@@ -128,6 +128,12 @@ function renderTutor() {
   const top = pin ? Math.min(r.top, pin.getBoundingClientRect().top) : r.top;
   bub.style.left = Math.max(8, Math.min(ph.width - bw - 8, r.left - ph.left + r.width / 2 - bw / 2)) + 'px';
   bub.style.top = (below ? r.top - ph.top + Math.min(r.height, 120) + 12 : top - ph.top - bh - 12) + 'px';
+  // #190: never cover the boss challenge button; a player who keeps the guide on must still be able to press it.
+  const cb = document.getElementById('btn-boss-challenge');
+  if (!cb.hidden) {
+    const a = bub.getBoundingClientRect(), c = cb.getBoundingClientRect();
+    if (a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom) setHidden(box, true);
+  }
 }
 
 function setTab(tab, focusContent = false) {

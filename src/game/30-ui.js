@@ -19,6 +19,31 @@ function renderStageHeading() {
   setText(document.getElementById('st-name'), stage + '스테이지');
   setText(document.getElementById('stage-count'), step + ' / 20 단계');
   setProp(document.getElementById('st-fill'), 'value', fromStage == null ? (step-1)*3 + S.wave-1 : 60);
+  renderStagePower(stage);
+}
+// #193: recommended power (the §13 build, interpolated by stage) next to the party's own.
+function recommendedPower(stage) {
+  const rows = RECOMMENDED_POWER, i = rows.findIndex(([s]) => s >= stage);
+  if (i <= 0) return rows[i < 0 ? rows.length - 1 : 0][1];
+  const [s0, p0] = rows[i - 1], [s1, p1] = rows[i];
+  return Math.round((p0 + (p1 - p0) * (stage - s0) / (s1 - s0)) / 100) * 100;
+}
+let stagePowerKey = '', growthHintShown = false; // in memory only: the hint shows once per session
+function renderStagePower(stage) {
+  const el = document.getElementById('stage-power');
+  if (battle.dungeon) { if (stagePowerKey) { stagePowerKey = ''; setText(el, '스테이지 진행'); el.classList.remove('low'); } return; }
+  const key = stage + '|' + S.step + '|' + S.party.join() + '|' + S.tab;
+  if (key === stagePowerKey) return;
+  stagePowerKey = key;
+  const rec = recommendedPower(stage), mine = combatPower();
+  setText(el, '권장 전투력 ' + fmt(rec) + ' · 내 ' + fmt(mine));
+  el.classList.toggle('low', mine < rec);
+  if (mine < rec * 0.6) showGrowthHint();
+}
+function showGrowthHint() {
+  if (growthHintShown) return;
+  growthHintShown = true;
+  toast('전투력이 권장보다 낮아요 · 강화, 훈련, 동료로 전투력을 올려 보세요');
 }
 function renderUI() {
   renderCurrencies();
@@ -203,7 +228,7 @@ function renderEnhance() {
   const worn = equippedItem(S.selSlot);
   setText(document.getElementById('enh-item-name'), worn ? gearItemName(worn) : '무광의 기본 ' + SLOT_KR[S.selSlot]);
   setProp(document.getElementById('enh-item-name'), 'className', worn ? 'g' + worn.grade : '');
-  const itemStatLabel = worn ? slotStatLabel(S.selSlot) + ' +' + fmtGearItemStat(S.selSlot, itemStat(worn)) + ' (강화와 별도)' : '사냥하면 장비가 떨어집니다';
+  const itemStatLabel = worn ? slotStatLabel(S.selSlot) + ' +' + fmtSlotStat(S.selSlot, itemStat(worn)) + ' (강화와 별도)' : '사냥하면 장비가 떨어집니다';
   updatePaneMarkup(document.getElementById('enh-item-stat'), itemStatLabel);
   const bagBtn = document.getElementById('btn-gear-bag');
   setText(bagBtn.querySelector('span'), '장비 가방 ' + S.bag.length + '/' + GEAR_BAG_MAX);
