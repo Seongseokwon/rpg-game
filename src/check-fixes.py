@@ -41,7 +41,8 @@ def main() -> int:
             errs: list[str] = []
             pg.on("pageerror", lambda e: errs.append(str(e)))
             pg.goto(url + query)
-            pg.wait_for_function("window.__gs")
+            # The debug API exists before initial art finishes loading and game startup sets up the HUD.
+            pg.wait_for_function("window.__gs && window.__haltGameSaves")
             return pg, errs
 
         # fresh game without ?test starts poor
@@ -440,7 +441,7 @@ def main() -> int:
         check(len(set(texts)) == 2 and "여신의 샘" in texts[0], "the next button steps through the cards", texts)
         pg.locator("#intro-skip").click()
         check(not pg.evaluate(intro) and pg.evaluate("__gs.state().introSeen") is True, "skip closes the opening and remembers it")
-        pg.wait_for_timeout(300); pg.evaluate("__gs.save()"); pg.reload(); pg.wait_for_function("window.__gs"); pg.wait_for_timeout(300)
+        pg.wait_for_timeout(300); pg.evaluate("__gs.save()"); pg.reload(); pg.wait_for_function("window.__gs && window.__haltGameSaves")
         check(not pg.evaluate(intro), "the opening does not come back after a reload")
         pg.locator("#btn-settings").click(); pg.locator("#opt-intro").click()
         check(pg.evaluate(intro), "settings can replay the opening")

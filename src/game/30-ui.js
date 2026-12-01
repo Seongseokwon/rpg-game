@@ -114,7 +114,8 @@ const CAMPAIGN_BOSS_NAMES = {
 function displayBossName(boss) {
   if (battle.dungeon) return boss.name;
   const key = preferredMobArtKey(boss);
-  return CAMPAIGN_BOSS_NAMES[key] || (key.startsWith('forest-boss-') ? FOREST_BOSS_NAMES[boss.type] : boss.name);
+  const forestName = key.startsWith('forest-boss-') ? FOREST_BOSS_NAMES[boss.type] : null;
+  return CAMPAIGN_BOSS_NAMES[key] || forestName || boss.name;
 }
 
 function renderBattleStatus() {
