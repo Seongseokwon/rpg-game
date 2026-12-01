@@ -83,7 +83,7 @@ export default defineConfig(({ command, mode }) => {
         const banner = '<div id="link-banner" hidden><button type="button" id="link-banner-go">계정을 연결하면 기기를 바꿔도 진행이 이어지고 랭킹에도 오릅니다. 연결 선물: 별 구슬 1,000개</button><button type="button" id="link-banner-close" aria-label="계정 연결 안내 닫기">×</button></div>';
         return shell
           .replace('<div id="battle-scene">', '<div id="battle-scene">' + banner)
-          .replace('<div id="balance-debug"></div>', '<div id="balance-debug"></div>' + account)
+          .replace('<!--__SETTINGS_ACCOUNT__-->', account)
           .replace('<span id="lv-text">Lv.1</span></div>', '<span id="lv-text">Lv.1</span></div><button type="button" id="cloud-state" aria-label="클라우드 저장 상태">클라우드 연결 중</button>')
           .replace('<script>/*__ART__*/</script>', start + conflict + '<script type="module" src="/src/vite-main.js"></script>');
       }},

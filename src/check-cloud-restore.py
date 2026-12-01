@@ -92,9 +92,9 @@ try:
             page.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())")
 
         def open_settings(page):
-            page.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())")
-            if page.locator('#btn-settings').get_attribute('aria-expanded') != 'true': page.evaluate("document.getElementById('btn-settings').click()")
-            page.wait_for_selector('#settings-pop.show')
+            page.evaluate("document.querySelectorAll('dialog[open]:not(#settings-pop)').forEach(d => d.close())")
+            if not page.locator('#settings-pop').is_visible(): page.click('#btn-settings')
+            page.wait_for_selector('#settings-pop[open]')
 
         def local(page): return page.evaluate("k => { window.__persistGame(); return JSON.parse(localStorage.getItem(k)); }", KEY)
 
@@ -108,10 +108,10 @@ try:
         assert box['y'] + box['height'] <= 844 and box['width'] > 300, box
         page.screenshot(path='/tmp/rpg-link-banner-390.png')
         page.click('#link-banner-go')
-        page.wait_for_selector('#settings-pop.show')
+        page.wait_for_selector('#settings-pop[open]')
         assert page.evaluate("document.activeElement.id") == 'cloud-connect'
         assert page.locator('#link-banner').is_hidden(), 'the banner never covers the settings menu'
-        page.evaluate("document.getElementById('btn-settings').click()")
+        page.click('#settings-close')
         page.wait_for_selector('#link-banner:not([hidden])')
         page.click('#link-banner-close')
         assert page.locator('#link-banner').is_hidden()

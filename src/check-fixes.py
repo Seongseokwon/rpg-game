@@ -48,14 +48,16 @@ def main() -> int:
         pg, errs = page()
         check(pg.evaluate("__gs.state().gold") == 0, "no dev wealth without ?test", pg.evaluate("__gs.state().gold"))
         # #67: test tools (re-seeding mail paid real currency) exist only in ?test pages
-        tools = "['btn-test-wealth','btn-reset-party','btn-reseed-mail'].map(id => getComputedStyle(document.getElementById(id)).display)"
-        check(pg.evaluate(tools) == ["none"] * 3, "test tools hidden without ?test", pg.evaluate(tools))
+        tools = ['#btn-test-wealth', '#btn-reset-party', '#btn-reseed-mail']
+        pg.locator('#btn-settings').click()
+        check(all(pg.locator(tool).is_hidden() for tool in tools), "test tools hidden without ?test")
         mails = pg.evaluate("__gs.reseedMail(); __gs.state().mail.items.filter(m => !m.claimed).length")
         pg.evaluate("__gs.claimAllMail(); __gs.reseedMail()")
         check(pg.evaluate("__gs.state().mail.items.filter(m => !m.claimed).length") == 0 and mails == pg.evaluate("MAIL_SEED.length"), "mail cannot be re-seeded without ?test", mails)
         pg.context.close()
         pg, errs = page("?test")
-        check(pg.evaluate(tools) == ["block"] * 3, "test tools shown with ?test", pg.evaluate(tools))
+        pg.locator('#btn-settings').click()
+        check(all(pg.locator(tool).is_visible() for tool in tools), "test tools shown with ?test")
         pg.context.close()
 
         # corrupt save is backed up and survives autosave

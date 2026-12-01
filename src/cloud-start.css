@@ -42,28 +42,61 @@
 .cloud-conflict-card h2 { font-size: 20px; margin-bottom: 8px; }
 .cloud-conflict-card p { font-size: 13px; line-height: 1.5; margin-bottom: 10px; }
 .cloud-conflict-card button { display: block; width: 100%; min-height: 44px; margin-top: 8px; border: 1px solid #a27d44; border-radius: 9px; background: #f7d58d; color: #402d18; font: inherit; cursor: pointer; }
-#cloud-account { margin-top: 10px; padding-top: 8px; border-top: 1px solid #cbb48a; }
-#cloud-account p { font-size: 12px; margin-bottom: 4px; }
-#cloud-account button { display: block; width: 100%; min-height: 44px; margin-top: 5px; border: 1px solid #b08a52; border-radius: 8px; background: #fff8e8; color: #5a3a16; }
-#cloud-account button[hidden] { display: none; }
-#cloud-account input { display: block; width: 100%; min-height: 42px; margin-top: 5px; padding: 0 10px; border: 1px solid #b08a52; border-radius: 8px; background: #fffdf6; color: #3f2a12; font: inherit; font-size: 16px; }
-#cloud-link-form[hidden] { display: none; }
-#cloud-history-box[hidden] { display: none; }
-#cloud-history-list { list-style: none; margin: 4px 0 0; padding: 0; }
-#cloud-history-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid #e3d2ad; font-size: 12px; color: #4a3218; }
-#cloud-history-list span { flex: 1; word-break: keep-all; }
-#cloud-account #cloud-history-list button { width: auto; min-width: 56px; margin: 0; }
+.settings-account-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 4px 12px; margin-bottom: 7px;
+}
+#cloud-account-label { color: #405a38; font-size: 13px; overflow-wrap: anywhere; }
+.settings-account-card { padding: 8px; border: 1px solid #d6c19b; border-radius: 12px; background: #fff9ea; }
+.settings-account-links, .settings-account-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.settings-account-links:has(button:not([hidden])) { margin-bottom: 6px; }
+.settings-account-links .settings-action, #cloud-link-submit { border-color: #aab693; background: #ecf1e0; color: #2b4b32; }
+.settings-action[aria-expanded="true"] { box-shadow: inset 0 0 0 1px currentColor; }
+#cloud-link-form:not([hidden]) {
+  display: grid; gap: 6px; margin-bottom: 8px; padding: 8px;
+  border: 1px solid #e1cfaa; border-radius: 9px; background: #f6edd6;
+}
+#cloud-link-form input {
+  width: 100%; min-width: 0; min-height: 44px; padding-inline: 10px;
+  border: 1px solid #b08a52; border-radius: 8px; background: #fffdf6; color: var(--ink);
+  font: inherit; font-size: 16px;
+}
+#cloud-link-form p, #cloud-history-box p, #cloud-delete-confirm p, #cloud-account-status {
+  font-size: 13px; line-height: 1.5; overflow-wrap: anywhere;
+}
+#cloud-history-box { margin-top: 8px; padding: 8px; border: 1px solid #e1cfaa; border-radius: 9px; background: #f6edd6; }
+#cloud-history-list { list-style: none; }
+#cloud-history-list li { display: flex; align-items: center; gap: 8px; padding-block: 5px; font-size: 13px; }
+#cloud-history-list li + li { border-top: 1px solid #e3d2ad; }
+#cloud-history-list span { flex: 1; overflow-wrap: anywhere; }
+#cloud-history-list button {
+  flex: none; padding-inline: 8px; border: 1px solid #c7aa7b; border-radius: 8px;
+  background: #fff9ea; color: var(--ink); font: inherit; cursor: pointer;
+}
+.settings-account-footer {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 0 8px; padding-inline: 2px;
+}
+.settings-account-footer .cloud-privacy { display: flex; align-items: center; min-height: 44px; margin: 0; padding: 0; color: #654c2b; }
+#cloud-delete {
+  border: 0; padding-inline: 8px; background: transparent; color: #8a3a2a;
+  font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer;
+}
+#cloud-delete-confirm { padding: 10px; border: 1px solid #d79a8a; border-radius: 9px; background: #fff1ea; color: #6d2a1c; }
+#cloud-delete-confirm .settings-account-actions { margin-top: 8px; }
+#cloud-delete-yes { background: #9e3928; border-color: #873422; color: #fff; }
+#cloud-account-status {
+  flex: none; max-height: 30dvh; overflow: auto; overscroll-behavior: contain;
+  background: #eadcbf; color: #4c351a;
+}
+#cloud-account-status:not(:empty) {
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid #d6c19b;
+}
 #link-banner { position: absolute; left: 10px; right: 10px; top: 46px; z-index: 7; display: flex; gap: 6px; align-items: stretch; }
 #link-banner[hidden], #phone.settings-open #link-banner { display: none; }
 #link-banner button { border: 1px solid #c9a36a; border-radius: 12px; background: #f4e8ce; color: #402d18; font: inherit; cursor: pointer; box-shadow: 0 6px 18px #0008; }
 #link-banner-go { flex: 1; min-height: 48px; padding: 6px 12px; font-size: 13px; line-height: 1.4; text-align: left; word-break: keep-all; }
 #link-banner-close { width: 48px; font-size: 20px; }
-#cloud-account #cloud-delete { background: transparent; border-color: #c9a6a0; color: #8a3a2a; }
-#cloud-delete-confirm { margin-top: 6px; padding: 8px; border: 1px solid #d79a8a; border-radius: 9px; background: #fff1ea; }
-#cloud-delete-confirm[hidden] { display: none; }
-#cloud-delete-confirm p { color: #6d2a1c; line-height: 1.45; }
-#cloud-account #cloud-delete-yes { background: #c4533a; border-color: #8f3522; color: #fff; }
-#cloud-link-form p { margin: 6px 0 0; color: #6a4a22; }
 /* #90 privacy policy link on the start screen and in the account panel */
 .cloud-privacy { display: block; width: fit-content; margin: 10px auto 0; padding: 8px 4px; font-size: 12px; color: #d5dfd1; }
-#cloud-account .cloud-privacy { color: #6d5434; }

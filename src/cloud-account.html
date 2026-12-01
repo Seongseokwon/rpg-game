@@ -1,1 +1,47 @@
-<div id="cloud-account"><p id="cloud-account-label"></p><button type="button" id="cloud-connect">Google 계정 연결</button><button type="button" id="cloud-connect-email" aria-expanded="false" aria-controls="cloud-link-form">이메일 계정 연결</button><form id="cloud-link-form" hidden novalidate><p>지금 진행과 랭킹 자격을 이메일 계정으로 이어 갑니다.</p><input id="cloud-link-email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="이메일" aria-label="연결할 이메일"><input id="cloud-link-password" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="비밀번호 (8자 이상)" aria-label="새 비밀번호"><button type="submit" id="cloud-link-submit">이 진행으로 연결</button></form><button type="button" id="cloud-history" aria-expanded="false" aria-controls="cloud-history-box">저장 기록</button><div id="cloud-history-box" hidden><p>최근 저장 10개 중 하나로 진행을 되돌립니다. 지금 진행도 저장 기록에 남습니다.</p><ol id="cloud-history-list"></ol></div><dialog id="cloud-restore-confirm" aria-labelledby="cloud-restore-title"><div class="cloud-conflict-card"><h2 id="cloud-restore-title">이 기록으로 되돌릴까요?</h2><p id="cloud-restore-summary"></p><p>지금 진행은 서버에 저장한 뒤 저장 기록에 남겨 두므로, 다시 되돌릴 수 있습니다.</p><p id="cloud-restore-status" role="status"></p><button type="button" id="cloud-restore-yes">되돌리기</button><button type="button" id="cloud-restore-no">취소</button></div></dialog><button type="button" id="cloud-logout">로그아웃</button><button type="button" id="cloud-delete" aria-expanded="false" aria-controls="cloud-delete-confirm">계정 삭제</button><div id="cloud-delete-confirm" hidden><p>계정을 삭제하면 서버에 있는 진행, 저장 기록, 랭킹 기록이 모두 지워지고 되돌릴 수 없습니다. 이 기기에 남은 이 계정의 진행도 함께 지웁니다.</p><button type="button" id="cloud-delete-yes">영구 삭제</button><button type="button" id="cloud-delete-no">취소</button></div><p id="cloud-account-status" role="status"></p><a class="cloud-privacy" href="/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></div>
+<section class="settings-section" id="cloud-account" aria-labelledby="settings-account-title">
+  <header class="settings-account-head">
+    <h3 id="settings-account-title">계정</h3>
+    <p id="cloud-account-label"></p>
+  </header>
+  <div class="settings-account-card">
+    <div class="settings-account-links">
+      <button type="button" class="settings-action" id="cloud-connect">Google 계정 연결</button>
+      <button type="button" class="settings-action" id="cloud-connect-email" aria-expanded="false" aria-controls="cloud-link-form">이메일 계정 연결</button>
+    </div>
+    <form id="cloud-link-form" hidden novalidate>
+      <p>지금 진행과 랭킹 자격을 이메일 계정으로 이어 갑니다.</p>
+      <input id="cloud-link-email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="이메일" aria-label="연결할 이메일">
+      <input id="cloud-link-password" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="비밀번호 (8자 이상)" aria-label="새 비밀번호">
+      <button type="submit" class="settings-action" id="cloud-link-submit">이 진행으로 연결</button>
+    </form>
+    <div class="settings-account-actions">
+      <button type="button" class="settings-action" id="cloud-history" aria-expanded="false" aria-controls="cloud-history-box">저장 기록</button>
+      <button type="button" class="settings-action" id="cloud-logout">로그아웃</button>
+    </div>
+    <div id="cloud-history-box" hidden>
+      <p>최근 저장 10개 중 하나로 진행을 되돌립니다. 지금 진행도 저장 기록에 남습니다.</p>
+      <ol id="cloud-history-list"></ol>
+    </div>
+  </div>
+  <div class="settings-account-footer">
+    <a class="cloud-privacy" href="/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>
+    <button type="button" id="cloud-delete" aria-expanded="false" aria-controls="cloud-delete-confirm">계정 삭제</button>
+  </div>
+  <div id="cloud-delete-confirm" hidden>
+    <p>계정을 삭제하면 서버에 있는 진행, 저장 기록, 랭킹 기록이 모두 지워지고 되돌릴 수 없습니다. 이 기기에 남은 이 계정의 진행도 함께 지웁니다.</p>
+    <div class="settings-account-actions">
+      <button type="button" class="settings-action" id="cloud-delete-no">취소</button>
+      <button type="button" class="settings-action" id="cloud-delete-yes">영구 삭제</button>
+    </div>
+  </div>
+  <dialog id="cloud-restore-confirm" aria-labelledby="cloud-restore-title">
+    <div class="cloud-conflict-card">
+      <h2 id="cloud-restore-title">이 기록으로 되돌릴까요?</h2>
+      <p id="cloud-restore-summary"></p>
+      <p>지금 진행은 서버에 저장한 뒤 저장 기록에 남겨 두므로, 다시 되돌릴 수 있습니다.</p>
+      <p id="cloud-restore-status" role="status"></p>
+      <button type="button" id="cloud-restore-yes">되돌리기</button>
+      <button type="button" id="cloud-restore-no">취소</button>
+    </div>
+  </dialog>
+</section>
