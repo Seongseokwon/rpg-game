@@ -683,8 +683,17 @@ function doJob(job, branch) {
   S.gold -= cost; S.job = job; if (branch) S.branch = branch;
   const learned = newRoroSkillsText(previous);
   toast(learned ? '2차 전직 완료 · ' + learned : (job===1?'1차 전직을 마쳤습니다!':'2차 전직을 마쳤습니다!'));
+  sfx('levelUp');
+  // #198: say once, on the job screen, what the new job changed (same wording as the job cards).
+  const done = document.getElementById('job-done');
+  done.innerHTML = '<strong>' + (job === 1 ? '1차 전직 완료 · 샘의 수호 검사' : '2차 전직 완료 · ' + JOB_BRANCH[branch].name) + '</strong>'
+    + (job === 1 ? '파티 전체의 스킬 피해가 15% 오릅니다.' : JOB_BRANCH[branch].effect + (learned ? ' · ' + learned : ''));
+  done.hidden = false;
+  clearTimeout(doJob.timer);
+  doJob.timer = setTimeout(() => { done.hidden = true; }, 8000);
   save(); renderUI();
 }
+const JOB_BRANCH = { light: { name: '빛의 검사', effect: '스킬 재사용 대기 -15%' }, guard: { name: '샘의 수호자', effect: '방어 +20%' }, elem: { name: '원소 검사', effect: '원소 시너지 +10%p' } };
 
 const SLOT_STAT_KR = {helm:'체력', armor:'방어', weapon:'공격력', gloves:'치명타', boots:'공격 속도', cape:'스킬 피해'};
 const SLOT_STAT_ART = {helm:'hp', armor:'def', weapon:'atk', gloves:'crit', boots:'aspd', cape:'skill'};

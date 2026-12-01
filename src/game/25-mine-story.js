@@ -10,7 +10,22 @@ const MINE_STAGE_STORY = [
 let mineStoryTimer;
 function clearMineStory() {
   clearTimeout(mineStoryTimer);
-  document.getElementById('mine-story').hidden = true;
+  const card = document.getElementById('mine-story');
+  card.hidden = true;
+  card.classList.remove('clear');
+}
+// #198: after a stage clear the same non-blocking card shows what the clear paid and where the party goes next,
+// then hands over to the mine line for that stage (if any). Combat keeps running underneath.
+function showClearResult(stage, r) {
+  const card = document.getElementById('mine-story');
+  const pay = [['골드', r.gold], ['샘빛돌', r.stone], ['별 구슬', r.star]].filter(([, v]) => v > 0).map(([k, v]) => k + ' +' + fmt(v)).join(' · ');
+  const next = S.stage !== stage ? '다음: ' + S.stage + '스테이지 · ' + (forestLocation(S.stage)?.name ?? regionName(S.stage)) : '다음 지역은 준비 중입니다';
+  document.getElementById('mine-story-title').textContent = stage + '스테이지 클리어!' + (r.firstClear ? ' · 첫 클리어 보상' : '');
+  document.getElementById('mine-story-lines').textContent = pay + '\n' + next;
+  card.classList.add('clear');
+  card.hidden = false;
+  clearTimeout(mineStoryTimer);
+  mineStoryTimer = setTimeout(() => { card.classList.remove('clear'); showMineStory('stage', S.stage); }, 3500);
 }
 function showMineStory(kind, stage, bossKind) {
   if (battle.dungeon || stage < 21 || stage > 40) { clearMineStory(); return; }
@@ -21,6 +36,7 @@ function showMineStory(kind, stage, bossKind) {
       : ['광산의 수호자가 길을 막아섰어.', '함께 힘을 모아 돌파하자!'];
   document.getElementById('mine-story-title').textContent = kind === 'stage' ? `광산 ${stage}스테이지` : king ? '바위왕 등장' : '광산의 수호자';
   document.getElementById('mine-story-lines').textContent = lines.join('\n');
+  card.classList.remove('clear');
   card.hidden = false;
   clearTimeout(mineStoryTimer);
   mineStoryTimer = setTimeout(clearMineStory, 4500);

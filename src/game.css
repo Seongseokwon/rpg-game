@@ -600,6 +600,16 @@ button:focus-visible, input:focus-visible {
   background: rgb(6 15 12 / var(--stage-dark, .18));
 }
 #stage-clear[hidden], #stage-clear-label[hidden] { display: none; }
+/* #198: chapter bosses get a gold burst and a larger label; reduced motion keeps the look without the motion. */
+#stage-clear.chapter { background: radial-gradient(circle, #ffd16666 0, transparent 60%), rgb(6 15 12 / var(--stage-dark, .18)); }
+#stage-clear.chapter #stage-clear-label { font-size: clamp(30px, 10vw, 50px); color: #fff1b8; text-shadow: 0 2px 0 #7a4a12, 0 0 18px #ffd166, 0 0 36px #ffb84d; animation: chapter-pop .6s ease-out; }
+@keyframes chapter-pop { from { transform: scale(.6); opacity: 0; } }
+#mine-story.clear { border-color: #ffd166; background: #2a2010f0; }
+#job-done { margin: 0 0 10px; padding: 10px 12px; border: 2px solid #e9a93a; border-radius: 12px; background: #fff3cf; color: #4a2f0c; font-size: 13px; line-height: 1.5; box-shadow: 0 0 0 3px #ffd16655; animation: job-glow 1.2s ease-in-out 2; }
+#job-done[hidden] { display: none; }
+#job-done strong { display: block; font-family: Jua, "Do Hyeon", sans-serif; font-size: 16px; color: #8a4f0a; }
+@keyframes job-glow { 50% { box-shadow: 0 0 0 7px #ffd16633, 0 0 22px #ffd166; } }
+@media (prefers-reduced-motion: reduce) { #stage-clear.chapter #stage-clear-label, #job-done { animation: none; } }
 #stage-clear-label {
   color: #ffdf85; font: 900 clamp(34px, 11vw, 54px)/1 var(--ui-font);
   letter-spacing: .08em; text-shadow: 0 2px 0 #512d15, 0 4px 18px #100c05;

@@ -878,9 +878,7 @@ function stageFirstClearReward(stage) {
   // Documented first-clear reward (80 x stage gold, 5 star), plus the early-stage bonus (GS-024).
   const r = firstClearRewardOf(stage);
   S.gold += r.gold; S.stone += r.stone; S.star += r.star;
-  if (STAGE_FIRST_CLEAR_BONUS[stage]) {
-    toast(stage + '스테이지 첫 클리어 보상 · 골드 ' + fmt(r.gold) + (r.stone ? ' · 샘빛돌 ' + fmt(r.stone) : '') + ' · 별 구슬 ' + fmt(r.star));
-  }
+  return true; // #198: the clear result card lists it (it replaced the first-clear toast)
 }
 
 function markHighest() {
@@ -893,6 +891,8 @@ function markHighest() {
 function advanceStep() {
   const previousStage = S.stage;
   const previousScroll = battle.bgx;
+  const before = { gold: S.gold, stone: S.stone, star: S.star }; // #198: everything this clear pays goes on the result card
+  let firstClear = false;
   const learned = stepClearReward();
   const isLastStageClear = S.step === 20 && S.stage >= STAGE_OPEN;
   if (isLastStageClear) {
@@ -907,7 +907,7 @@ function advanceStep() {
   if (S.step === 20) {
     S.pendingStage = false;
     S.farmBoss = false;
-    stageFirstClearReward(S.stage);
+    firstClear = !!stageFirstClearReward(S.stage);
     if (S.stage < STAGE_OPEN) {
       const location = forestLocation(S.stage);
       S.stage++; S.step = 1; S.wave = 1;
@@ -930,10 +930,13 @@ function advanceStep() {
   markHighest();
   save(wasBoss);
   const changedStage = previousStage !== S.stage;
+  // #198: chapter bosses (20, 40) get the bigger clear; 40 is the open end, so it plays even without a stage change.
+  const chapter = firstClear && isRegionBossStage(previousStage);
   beginAdvance(changedStage ? 0.25 : STEP_ADVANCE_SEC);
-  if (changedStage) {
+  if (changedStage || chapter) {
     battle.parts = battle.parts.filter(part => part.typ !== 'meteor-impact');
-    startStageClear(previousStage, previousScroll);
+    startStageClear(previousStage, previousScroll, chapter,
+      { gold: S.gold - before.gold, stone: S.stone - before.stone, star: S.star - before.star, firstClear });
   }
 }
 
@@ -1001,7 +1004,8 @@ function wipeOrTimer() {
 
 function beginAdvance(sec) {
   if (battle.stageClear) finishStageClear();
-  if (battle.dungeon || S.stage < 21 || S.stage > 40) clearMineStory();
+  // #198: the next wave walking in does not cut the clear result card short; a dungeon still does.
+  if (battle.dungeon || ((S.stage < 21 || S.stage > 40) && !document.getElementById('mine-story').classList.contains('clear'))) clearMineStory();
   // A cast aimed at the departing wave cannot land on the next wave or a dungeon.
   battle.parts = battle.parts.filter(part => part.typ !== 'meteor' && part.typ !== 'king-split');
   if (isForestKingWave()) battle.bgx = 0;
@@ -1015,21 +1019,26 @@ const STAGE_CLEAR_HOLD = 0.45;
 const STAGE_CLEAR_DARK = 0.7;
 const STAGE_CLEAR_END = 1.12;
 
-function startStageClear(fromStage, fromScroll) {
+function startStageClear(fromStage, fromScroll, chapter = false, result = null) {
   const overlay = document.getElementById('stage-clear');
   const label = document.getElementById('stage-clear-label');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  battle.stageClear = {fromStage, fromScroll, elapsed:0, reduced, overlay, label};
+  battle.stageClear = {fromStage, fromScroll, elapsed:0, reduced, overlay, label, result, cleared: fromStage};
   overlay.style.setProperty('--stage-dark', '.18');
+  overlay.classList.toggle('chapter', chapter);
+  setText(label, chapter ? 'CHAPTER CLEAR' : 'CLEAR');
+  setAttr(label, 'aria-label', chapter ? '챕터 클리어' : '스테이지 클리어');
   label.hidden = false;
   overlay.hidden = false;
 }
 
 function finishStageClear() {
+  const { result, cleared } = battle.stageClear;
   battle.stageClear.overlay.hidden = true;
   battle.stageClear = null;
   renderStageHeading();
-  showMineStory('stage', S.stage);
+  if (result) showClearResult(cleared, result);
+  else showMineStory('stage', S.stage);
 }
 
 function tickStageClear(dt) {

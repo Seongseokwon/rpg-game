@@ -419,6 +419,41 @@ def main() -> int:
             check(after == before and after != 987654321, f"saving stops after an error{query}", [before, after])
             check(pg.evaluate("document.getElementById('toast').classList.contains('show')"), f"error notice stays up{query}")
             pg.context.close()
+        # #198: a stage clear shows what it paid and where next without stopping combat; chapter bosses look bigger;
+        # a job change says what changed.
+        pg, errs = page("?test")
+        r = pg.evaluate("""() => {
+          S.tutorial = -1; S.clearedStage = {}; __gs.go(4, 20);
+          const g = S.gold; advanceStep();
+          const label = document.getElementById('stage-clear-label').textContent, chapter0 = document.getElementById('stage-clear').classList.contains('chapter');
+          updateBattle(STAGE_CLEAR_END);
+          const card = document.getElementById('mine-story');
+          const out = { label, chapter0, paid: S.gold - g, shown: !card.hidden, title: card.textContent, paused: !!battle.stageClear };
+          __gs.go(20, 20); advanceStep();
+          out.chapter = [document.getElementById('stage-clear').classList.contains('chapter'), document.getElementById('stage-clear-label').textContent];
+          updateBattle(STAGE_CLEAR_END);
+          out.chapterCard = card.textContent;
+          __gs.go(40, 20); S.clearedStage[40] = false; advanceStep();
+          out.end = [!document.getElementById('stage-clear').hidden, document.getElementById('stage-clear').classList.contains('chapter'), S.stage];
+          updateBattle(STAGE_CLEAR_END);
+          out.endCard = card.textContent;
+          return out; }""")
+        check(r["label"] == "CLEAR" and not r["chapter0"] and r["shown"] and not r["paused"] and "4스테이지 클리어" in r["title"]
+              and f"골드 +{r['paid']:,}" in r["title"] and "다음: 5스테이지" in r["title"] and "첫 클리어" in r["title"],
+              "stage clear result card lists the reward and the next stage while combat resumes", r)
+        check(r["chapter"] == [True, "CHAPTER CLEAR"] and "20스테이지 클리어" in r["chapterCard"] and "다음: 21스테이지" in r["chapterCard"],
+              "chapter boss 20 gets the chapter clear", r["chapter"])
+        check(r["end"] == [True, True, 40] and "40스테이지 클리어" in r["endCard"] and "준비 중" in r["endCard"],
+              "chapter boss 40 (open end) also gets the chapter clear", r)
+        pg.evaluate("S.highest = { stage: 21, step: 1 }; S.gold = 99999; S.job = 0; __gs.tab('skill')")
+        pg.locator("[data-job='1']").click()
+        done = pg.evaluate("document.getElementById('job-done').hidden ? '' : document.getElementById('job-done').textContent")
+        check("1차 전직 완료" in done and "스킬 피해가 15%" in done, "first job change says what changed", done)
+        pg.locator("[data-branch='guard']").click()
+        done = pg.evaluate("document.getElementById('job-done').textContent")
+        check("샘의 수호자" in done and "방어 +20%" in done and not errs, "second job change names the branch effect", [done, errs])
+        pg.context.close()
+
         # #193: recommended power next to the party's own, a notice on a normal-step wipe, a one-time growth hint.
         pg, errs = page("?test")
         toast = "document.getElementById('toast').textContent"
