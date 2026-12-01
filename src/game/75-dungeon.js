@@ -83,6 +83,25 @@ function canEnterDungeon(kind, diffId, sweep) {
   if (sweep && !diffCleared(kind, diff)) return '한 번 클리어한 난이도만 소탕할 수 있습니다';
   return '';
 }
+function shardTicketUnavailable(d) {
+  if (S.gear.weapon.lv < SHARD_TICKET_WEAPON_LV) return '무기를 +' + SHARD_TICKET_WEAPON_LV + '까지 강화하면 열립니다.';
+  if (d.shardTicketDay === d.dayKey) return '오늘은 추가 입장권을 구매했습니다.';
+  if (d.tickets.shard > 0) return '무료 입장권을 모두 쓰면 구매할 수 있습니다.';
+  if (battle.dungeon) return '던전 전투가 끝나면 구매할 수 있습니다.';
+  if (!canBuyShardTicket(S.gear.weapon.lv, S.stone)) return '샘빛돌이 부족합니다.';
+  return '';
+}
+function buyShardTicket() {
+  const d = ensureDungeon(), why = shardTicketUnavailable(d);
+  if (why) { toast(why); return false; }
+  S.stone -= SHARD_TICKET_PRICE;
+  d.tickets.shard = 1;
+  d.shardTicketDay = d.dayKey;
+  save();
+  toast('동료 조각 던전 추가 입장권을 구매했습니다.');
+  renderUI();
+  return true;
+}
 function startDungeon(kind, diffId) {
   const why = canEnterDungeon(kind, diffId, false);
   if (why) { toast(why); return false; }
@@ -183,6 +202,7 @@ function dungeonHtml() {
       }).join('');
     const t = d.tickets[x.id], cleared = diffCleared(x.id, sel);
     const canGo = !busy && t > 0 && diffUnlocked(sel, x.id);
+    const extraWhy = x.id === 'shard' ? shardTicketUnavailable(d) : '';
     return `<section class="dg-card" data-card="${x.id}">
       <div class="dg-head"><h3>${x.name}</h3><span class="dg-ticket">${uiIcon('ticket-' + x.id, '', 'ticket-icon')}입장권 ${t}/${DUNGEON_TICKETS}</span></div>
       <p class="dg-desc">${x.desc}</p>
@@ -191,7 +211,11 @@ function dungeonHtml() {
       <div class="dg-btns">
         <button type="button" class="dg-go" data-go="${x.id}" ${canGo ? '' : 'disabled'}>도전</button>
         <button type="button" class="dg-sweep" data-sweep="${x.id}" ${canGo && cleared ? '' : 'disabled'}>소탕</button>
-      </div></section>`;
+      </div>
+      ${x.id === 'shard' ? `<div class="dg-extra">
+        <button type="button" class="dg-sweep" data-buy-shard-ticket ${extraWhy ? 'disabled' : ''}>추가 입장권 · 샘빛돌 ${fmt(SHARD_TICKET_PRICE)}</button>
+        <p class="dg-desc">${extraWhy || '하루에 한 장 구매할 수 있습니다.'}</p>
+      </div>` : ''}</section>`;
   }).join('');
 }
 function renderDungeon() {
@@ -209,6 +233,8 @@ function renderDungeon() {
   const pick = kind => LEVEL_KINDS.includes(kind) ? dungeonPick(kind) : dungeonSel[kind];
   body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => startDungeon(b.dataset.go, pick(b.dataset.go)));
   body.querySelectorAll('[data-sweep]').forEach(b => b.onclick = () => sweepDungeon(b.dataset.sweep, pick(b.dataset.sweep)));
+  const buy = body.querySelector('[data-buy-shard-ticket]');
+  if (buy) buy.onclick = buyShardTicket;
 }
 function openDungeon() {
   if (!tabOpen('dungeon')) { toast('일일 던전은 ' + UNLOCKS.dungeon.when + ' 열립니다'); return; }

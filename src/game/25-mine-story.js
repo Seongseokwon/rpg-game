@@ -17,7 +17,8 @@ function showMineStory(kind, stage, bossKind) {
   const card = document.getElementById('mine-story');
   const king = kind === 'boss' && bossKind === 'king';
   const lines = kind === 'stage' ? MINE_STAGE_STORY.find(entry => stage <= entry.last).lines
-    : king ? ['바위왕: 내 광맥에는 아무도 지나갈 수 없다!', '로로: 단단한 외피부터 깨뜨리자!']
+    : king ? ['바위왕: 내 광맥에는 아무도 지나갈 수 없다!', bossRepeat()
+        ? '로로: 단단한 외피부터 깨뜨리자!' : '로로: 외피를 깨고, 방어와 지원 스킬로 장벽을 허물자!']
       : ['광산의 수호자가 길을 막아섰어.', '함께 힘을 모아 돌파하자!'];
   document.getElementById('mine-story-title').textContent = kind === 'stage' ? `광산 ${stage}스테이지` : king ? '바위왕 등장' : '광산의 수호자';
   document.getElementById('mine-story-lines').textContent = lines.join('\n');

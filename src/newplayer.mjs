@@ -16,13 +16,13 @@
 // - Summons: every 100 star is one pull. A pull adds the next rarity-2 companion from balance.mjs COMPANIONS
 //   until the party has four; later pulls add one shard to the companion with the fewest stars (SHARD_NEED[2]).
 //   Rarity-2 is close to the pool's average grade (0.94).
-// - Walls: a boss the party cannot beat in its time limit (balance.mjs partyDps) stops the run there.
+// - Walls: a boss the party cannot beat in its time limit (balance.mjs campaignBossFightSec) stops the run there.
 // createPlayer() is the shared player (wallet, spending, summons, mission boards, step clears); the multi-day
 // economy simulation (scripts/sim-economy.mjs, GS-033) plays the same player.
 import { fileURLToPath } from 'node:url';
 import * as R from './rules.js';
 import * as D from './game-data.js';
-import { COMPANIONS, partyDps, partyWaveDps, waveSize } from './balance.mjs';
+import { COMPANIONS, campaignBossFightSec, partyWaveDps, waveSize } from './balance.mjs';
 
 export const PARTY_SIZE = 4;
 export const DUNGEON_OPEN_STAGE = 5;   // UNLOCKS.dungeon in src/game/55-shop-tabs.js
@@ -48,7 +48,7 @@ export const stepKills = step => (step === 10 || step === 20 ? 1 + waveSize(step
 
 // Seconds a step-10/20 boss takes, or null when the party beats it in time.
 export function bossWall(s, stage, step) {
-  const sec = R.bossHpAt(stage, step) / partyDps(s), limit = R.bossTimeLimit(stage, step);
+  const sec = campaignBossFightSec(s, stage, step), limit = R.bossTimeLimit(stage, step);
   return sec > limit ? { stage, step, sec: Math.round(sec * 10) / 10, limit } : null;
 }
 
@@ -115,12 +115,14 @@ export function createPlayer() {
     + R.TRAIN_KEYS.reduce((a, k) => a + (s.train[k] < R.trainCapLevel(k) ? R.trainCost(k, s.train[k]) : 0), 0);
 
   const addExp = n => { s.exp += n; while (s.exp >= R.expToNext(s.level)) { s.exp -= R.expToNext(s.level); s.level++; } };
+  const rewardKills = (stage, kills) => {
+    add({ gold: kills * R.KILL_GOLD_PER_STAGE * stage, stone: kills * R.KILL_STONE_CHANCE });
+    mission('kill', Math.round(kills));
+  };
   // One step clear. first: the first time through (boss bonus on 10/20, first-clear reward on 20); a farmed
   // step pays only its kills and step reward.
   const clearStep = (stage, step, first) => {
-    const kills = stepKills(step);
-    add({ gold: kills * R.KILL_GOLD_PER_STAGE * stage, stone: kills * R.KILL_STONE_CHANCE });
-    mission('kill', Math.round(kills));
+    rewardKills(stage, stepKills(step));
     add({ gold: R.STEP_GOLD_PER_STAGE * stage, stone: R.stepStoneOf(stage) });
     mission('step');
     addExp(R.stepClearExp(stage));
@@ -132,7 +134,7 @@ export function createPlayer() {
     }
   };
 
-  return { s, w, add, addExp, board, endBoard, mission, pull, summon, spend, openGoldCost, clearStep, pulls: () => pulls };
+  return { s, w, add, addExp, board, endBoard, mission, pull, summon, spend, openGoldCost, rewardKills, clearStep, pulls: () => pulls };
 }
 
 export function simulateNewPlayer({ until = 10, mail = R.MAIL_SEED, dayOne = true } = {}) {

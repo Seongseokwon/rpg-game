@@ -14,8 +14,7 @@ function isForestKingScene(stage) {
 }
 
 function cueForestKingSplit(boss) {
-  const hp = boss.hp / boss.maxhp;
-  const phase = hp <= 0.30 ? 2 : hp <= 0.65 ? 1 : 0;
+  const phase = regionBossPhase(regionBossPattern(20, 20), boss.hp / boss.maxhp);
   if (phase <= (boss.splitPhase || 0)) return;
   boss.splitPhase = phase;
   // A single heavy hit can cross both thresholds, and only one cue plays at a time.
