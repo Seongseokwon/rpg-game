@@ -1,5 +1,5 @@
 // Pure request handler; injected dependencies make authentication and error paths testable.
-import { HEROES, SLOTS, STAR_MAX, GEAR_BAG_MAX, validGearItem, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError, MIN_CLIENT_VERSION, clientVersionSupported, ECON_BASELINE_MS, economyViolation, paceViolation, trainViolation, ECON_REJECT_FACTOR, TRAIN_KEYS, trainCapLevel, CHEST_MAX, CHEST_FILL_MS, OFFLINE_CAP_HOURS, DUNGEON_TICKETS } from '../../../src/rules.js';
+import { HEROES, SLOTS, STAR_MAX, GEAR_BAG_MAX, validGearItem, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError, tempNickname, MIN_CLIENT_VERSION, clientVersionSupported, ECON_BASELINE_MS, economyViolation, paceViolation, trainViolation, ECON_REJECT_FACTOR, TRAIN_KEYS, trainCapLevel, CHEST_MAX, CHEST_FILL_MS, OFFLINE_CAP_HOURS, DUNGEON_TICKETS } from '../../../src/rules.js';
 const HERO_IDS = new Set(Object.keys(HEROES));
 // GS-071: the behaviour events the game sends (same list as the game_events.name check).
 const GAME_EVENTS = new Set(['first_run', 'tutorial_step', 'stage_reach', 'boss_fail', 'summon', 'offline_claim', 'session_start', 'session_end']);
@@ -150,9 +150,15 @@ export async function handleSave(request, env, fetcher = fetch, now = Date.now) 
       return reply({ ...(await result.json()), guest: user.is_anonymous === true });
     }
     if (operation === 'nickname') {
+      // GET: the current name, made on first ask as a temporary 'u_…' name for the new-player guide.
+      if (request.method === 'GET') {
+        const result = await rpc('ensure_nickname', { p_user_id: user.id });
+        if (!result.ok) return reply({ error: 'storage_error' }, 502);
+        const nickname = await result.json();
+        return reply({ nickname, temporary: tempNickname(nickname) });
+      }
       if (request.method !== 'POST') return reply({ error: 'method_not_allowed' }, 405);
-      // Guests are excluded from the leaderboard (owner decision), so they cannot claim names.
-      if (user.is_anonymous === true) return reply({ error: 'guest_not_allowed' }, 403);
+      // Guests may pick a name too (owner decision, reverses #34); their scores still stay off the board (scoreSave below).
       const data = await request.arrayBuffer();
       if (data.byteLength > 1024) return reply({ error: 'invalid_request' }, 400);
       let body;

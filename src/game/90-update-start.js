@@ -214,7 +214,6 @@ async function startGame() {
   await loadInitialArt();
   if (window.__startGate) window.__persistGame = save;
   window.__haltGameSaves = (halt = true) => { savesHalted = halt; };
-  window.__grantLinkMail = () => { if (grantLinkMail()) { save(); renderMailBadge(); } };
   applyArt();
   bind();
   setTab('battle');

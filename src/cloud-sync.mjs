@@ -138,6 +138,12 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     if (!r.ok) throw new Error(`cloud_leaderboard_${r.status}`);
     return await r.json();
   }
+  // Resolves { nickname, temporary }; the server makes a temporary 'u_…' name on the first ask.
+  async function nickname() {
+    const r = await fetcher(`${endpoint}?operation=nickname`, { headers: await headers() });
+    if (!r.ok) throw new Error(`cloud_nickname_${r.status}`);
+    return await r.json();
+  }
   // Resolves { nickname } or { error, message? }; the server owns the naming rules.
   async function setNickname(nickname) {
     const r = await fetcher(`${endpoint}?operation=nickname`, { method: 'POST', headers: await headers(), body: JSON.stringify({ nickname }) });
@@ -196,7 +202,7 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     const r = await fetcher(`${endpoint}?operation=events`, { method: 'POST', headers: await headers(), body: JSON.stringify(batch), keepalive: true });
     return r.status < 500;
   }
-  return { stage, pending, activate, ping, reportError, sendEvents, deleteAccount, backups, restore, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, setNickname, revision: () => meta.revision };
+  return { stage, pending, activate, ping, reportError, sendEvents, deleteAccount, backups, restore, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, nickname, setNickname, revision: () => meta.revision };
 }
 
 function sameJson(a, b) {

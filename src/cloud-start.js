@@ -2,6 +2,9 @@
 (() => {
   const params = new URLSearchParams(location.search);
   const oauthReturn = params.has('code');
+  // A failed Google link or an expired confirm mail returns with ?error_code=… (older Auth servers: ?error=, or the hash).
+  const hashParams = new URLSearchParams(location.hash.slice(1));
+  const linkError = params.get('error_code') || params.get('error') || hashParams.get('error_code') || hashParams.get('error');
   const panel = document.getElementById('cloud-start');
   const status = document.getElementById('cloud-start-status');
   const guest = document.getElementById('cloud-guest');
@@ -85,7 +88,7 @@
   }
   tabs.forEach(tab => tab.addEventListener('click', () => { if (!busy) setMode(tab.dataset.mode); }));
   forgot.addEventListener('click', () => { if (!busy) setMode(mode === 'reset' ? 'signin' : 'reset'); });
-  function cleanUrl() { if (location.search) history.replaceState(null, '', location.pathname + location.hash); }
+  function cleanUrl() { if (location.search || linkError) history.replaceState(null, '', location.pathname + (linkError ? '' : location.hash)); }
   async function submitEmail() {
     const address = CloudEmail.normalizeEmail(email.value);
     const secret = password.value;
@@ -165,14 +168,17 @@
         setMode('recovery');
         return showError('');
       }
-      if (session) return await startGame(session, oauthReturn);
+      // The code and error are spent; a reload must not replay them.
+      if (oauthReturn || linkError) cleanUrl();
+      if (session) { window.__cloudLinkError = linkError; return await startGame(session, oauthReturn); }
       if (recovery) { recovery = false; cleanUrl(); }
       const revoked = sessionStorage.getItem('cloud-session-replaced');
       if (revoked) sessionStorage.removeItem('cloud-session-replaced');
       const deleted = sessionStorage.getItem('cloud-account-deleted');
       if (deleted) sessionStorage.removeItem('cloud-account-deleted');
       showError(deleted ? '계정과 서버 기록을 삭제했습니다. 새로 시작하려면 아래에서 골라 주세요.' : revoked ? '다른 기기에서 로그인해 로그아웃되었습니다. 기기의 미동기화 기록은 보존됩니다.'
-        : params.get('auth') === 'recovery' ? '재설정 링크가 만료되었거나 다른 브라우저에서 열렸습니다. 메일을 다시 받아 주세요.' : '');
+        : params.get('auth') === 'recovery' ? '재설정 링크가 만료되었거나 다른 브라우저에서 열렸습니다. 메일을 다시 받아 주세요.'
+        : linkError ? '로그인을 마치지 못했습니다. 다시 시도해 주세요.' : '');
     } catch { showError('로그인 상태를 확인하지 못했습니다. 다시 시도하거나 기기에서 시작해 주세요.'); }
   })();
 })();

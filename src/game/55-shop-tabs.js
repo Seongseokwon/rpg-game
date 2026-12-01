@@ -102,6 +102,7 @@ function renderTutor() {
   let moved = false;
   while (S.tutorial >= 0 && S.tutorial < TUTORIAL.length && TUTORIAL[S.tutorial].done()) { S.tutorial++; moved = true; track('tutorial_step', { step: S.tutorial }); }
   if (moved) save();
+  if (S.tutorial >= 1 && S.tutorial < TUTORIAL.length && !S.nickAsked) showNickGuide();   // right after the welcome mail
   const step = S.tutorial >= 0 && TUTORIAL[S.tutorial];
   const away = step && step.tab && S.tab !== step.tab;
   const sel = step && (away ? (step.wait ? null : '#nav [data-tab=' + step.tab + ']') : (typeof step.at === 'function' ? step.at() : step.at));
