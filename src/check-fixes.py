@@ -360,12 +360,21 @@ def main() -> int:
           const hit = damage => hitMob(boss, damage, false);
           const effects = () => battle.parts.filter(p => p.typ === 'king-split');
           hit(Math.ceil(boss.maxhp * 0.36));
-          hit(1);
-          const first = effects().length === 1 && boss.splitPhase === 1;
+          const coatedHp = boss.hp;
+          hit(100);
+          const first = effects().length === 1 && boss.splitPhase === 1 && boss.hp === coatedHp - 20;
+          boss.x = 338;
+          S.party = ['roro']; syncPartyCombat();
+          fireSkill(battle.party[0]);
+          const unpaired = !!activeBossBarrier(boss);
+          S.owned.iseul = {star:1, shards:0}; S.party.push('iseul'); syncPartyCombat();
+          fireSkill(battle.party[0]);
+          const paired = !activeBossBarrier(boss);
           battle.parts = battle.parts.filter(p => p.typ !== 'king-split');
           hit(Math.ceil(boss.maxhp * 0.35));
-          hit(1);
-          const second = effects().length === 1 && boss.splitPhase === 2;
+          const second = effects().length === 1 && boss.splitPhase === 2 && !!activeBossBarrier(boss);
+          battle.time += boss.pattern.seconds;
+          const expired = !activeBossBarrier(boss);
           const presentationOnly = battle.mobs.length === count && battle.loots.length === loot;
           const stage = backdrop(FOREST_KING_BACKDROP);
           const ground = imgs[FOREST_KING_GROUND];
@@ -382,11 +391,11 @@ def main() -> int:
           advanceStep();
           const clear = S.stage === 21 && backdrop(FOREST_KING_BACKDROP) && effects().length === 0;
           updateBattle(STAGE_CLEAR_DARK);
-          return {mid, preceding, stage, transparent, first, second, presentationOnly, dungeon, fallback, clear,
+          return {mid, preceding, stage, transparent, first, unpaired, paired, second, expired, presentationOnly, dungeon, fallback, clear,
             mine: backdrop('bgMine'), loadedOnResume: critical.includes(FOREST_KING_BACKDROP)
               && critical.includes(FOREST_KING_GROUND) && critical.length <= 10};
         }""")
-        check(all(finale.values()), "forest finale selects and preloads two layers and splits visually at two HP thresholds", finale)
+        check(all(finale.values()), "forest finale preloads two layers and creates shields that matching skills break", finale)
         pg.emulate_media(reduced_motion="reduce")
         reduced = pg.evaluate("""() => {
           __gs.go(20, 20, 3);

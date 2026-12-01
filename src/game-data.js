@@ -41,6 +41,13 @@ const PITY_N = {11:5,12:5,13:5,14:5,15:5,16:7,17:7,18:7,19:7,20:7,21:8,22:8,23:1
 // Plus ticket (#31): odds x0.9 (the cut becomes fail-keep); success adds 50% of the step's stat gain, kept until the gear breaks.
 const PLUS_ODDS_MUL = 0.9, PLUS_BONUS = 0.5;
 
+// One more companion shard dungeon ticket per Seoul day, once the weapon is fully enhanced.
+const SHARD_TICKET_PRICE = 8000;
+const SHARD_TICKET_WEAPON_LV = ENHANCE.length - 1;
+function canBuyShardTicket(weaponLevel, stone) {
+  return weaponLevel >= SHARD_TICKET_WEAPON_LV && stone >= SHARD_TICKET_PRICE;
+}
+
 // ---- Shop. The item texts in src/shell.html repeat these prices (tests/game-data.test.mjs keeps them in step). ----
 
 // ---- Wishing well (#10). The odds dialog is built from these, so the shown numbers match the code. ----
@@ -210,6 +217,7 @@ const CHEST_TICK_CAP = 65000;
 
 export {
   ENHANCE, PITY_N, PLUS_ODDS_MUL, PLUS_BONUS, SUMMON_PRICE, JOB_REQUIREMENTS, PROTECT_FROM,
+  SHARD_TICKET_PRICE, SHARD_TICKET_WEAPON_LV, canBuyShardTicket,
   GACHA_RATE, PITY_SOFT, PITY_STEP, PITY_HARD, DUP_SHARDS, SHARD_NEED, ULT_GOLD_BASE,
   EARLY_FOREST_STAGES, MOB_MIX, WAVE_COUNTS, ELITE_FREE_STAGE, ELITE_CHANCE,
   ATK_PERIOD, ATK_RANGE, SKILL_LV_MAX, SKILL_LV_BONUS, TRAIN_MILE, TRAIN_TRACK,

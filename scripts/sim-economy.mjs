@@ -12,23 +12,24 @@
 // - Day 1: every welcome mail. Every day: attendance (ATTEND_7 repeating, ATTEND_MONTH on 30-day months),
 //   the free summon, the daily mission board and the weekly board (reset every 7 days), each paid when its
 //   counter reaches the goal. Only day 1 has mail, so the daily mail mission is met on day 1 only.
-// - ACTIVE_SEC of play: clear the next step, timed as its normal waves (balance.mjs waveKillSec plus the wave
-//   transition) and the boss (bossHp / partyDps). A step-10/20 boss the party cannot beat in its limit is a
-//   wall: the step before it is farmed instead (kills and step reward, no boss or first-clear bonus), and the
-//   boss is tried again after each farmed step. Nobody dies. After the last open stage (STAGE_OPEN-20) the
-//   player farms the 19 <-> 20 loop, which pays the step reward only (GS-022): step 19 farmed.
+// - ACTIVE_SEC of campaign play: time normal waves and boss phases with the shared balance estimates.
+//   A timeout costs the full boss timer and pays only the preceding waves' kills. Farm the previous step
+//   for its kills and step reward before retrying. The player keeps the default model party and upgrades
+//   through the wall. Nobody dies. After the last open stage (STAGE_OPEN-20) the player farms step 19.
 // - After play: the gold and stone dungeons, both tickets. A ticket clears the next level when its boss stage is
 //   no higher than the last cleared stage (won), else sweeps the best level cleared.
-// Left out: shard dungeon, gear drops and salvage, the idle chest, ad doubles, job advances, companion levels.
-// Failures (§7): the stage-step reached is unchanged for STALL_DAYS days in a row before the content end, or
-// gold left after spending is over GOLD_GLUT x the gold every open purchase would take (gold with nothing to buy).
+//   Once the player can clear the master shard tier, they use both free shard tickets and buy one extra
+//   sweep if eligible. The master rewards grade-3 and grade-4 shards, outside the modeled rarity-2 party.
+// Left out: gear drops and salvage, the idle chest, ad doubles, job advances, companion levels.
+// Failures: a campaign boss timeout, the stage-step staying unchanged for STALL_DAYS days before the content
+// end, or gold left after spending exceeding GOLD_GLUT x the cost of the next purchase of every open action.
 // contentEnd is the day the last open stage was cleared (a content limit, not an economy failure).
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as R from '../src/rules.js';
 import * as D from '../src/game-data.js';
-import { partyDps, waveKillSec, waveTransitionSec } from '../src/balance.mjs';
-import { createPlayer, bossWall, DUNGEON_OPEN_STAGE } from '../src/newplayer.mjs';
+import { campaignBossFightSec, partyDps, waveKillSec, waveTransitionSec } from '../src/balance.mjs';
+import { createPlayer, stepKills, DUNGEON_OPEN_STAGE } from '../src/newplayer.mjs';
 
 export const DAYS = 30;
 export const ACTIVE_SEC = 30 * 60;
@@ -38,10 +39,10 @@ export const GOLD_GLUT = 10;
 export const SNAPSHOT = new URL('../tests/economy.snapshot.json', import.meta.url);
 
 const isBoss = step => step === 10 || step === 20;
-export function stepSec(s, stage, step) {
+export function stepSec(s, stage, step, fightSec = isBoss(step) ? campaignBossFightSec(s, stage, step) : null) {
   const waves = D.WAVE_COUNTS.find(r => step <= r.maxStep).base.filter(n => n > 0).length;
   const t = waveTransitionSec(stage);
-  return waves * (waveKillSec(s, stage, step) + t) + (isBoss(step) ? R.bossHpAt(stage, step) / partyDps(s) + t : 0);
+  return waves * (waveKillSec(s, stage, step) + t) + (fightSec === null ? 0 : fightSec + t);
 }
 
 export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
@@ -49,6 +50,8 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
   const { s, w, add, mission, summon, spend } = p;
   const pos = { stage: 1, step: 1 };   // the next step to clear
   let cleared = 0, weekly = null, stall = 0, contentEnd = null, dungeonBest = 0;
+  let farmBeforeRetry = false, lastFailedBoss = null, masterShardCleared = false;
+  const masterShard = R.DUNGEON_DIFFS.find(diff => diff.id === 'master');
   const rows = [], failures = [];
   const income = r => { add(r); summon(); spend(); };
 
@@ -76,13 +79,30 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
 
     let walled = null;
     for (let t = 0; t < activeSec;) {
-      walled = contentEnd || !isBoss(pos.step) ? null : bossWall(s, pos.stage, pos.step);
-      if (walled || contentEnd) { t += stepSec(s, pos.stage, pos.step - 1); p.clearStep(pos.stage, pos.step - 1, false); summon(); spend(); continue; }
-      t += stepSec(s, pos.stage, pos.step);
-      p.clearStep(pos.stage, pos.step, true);
-      if (pos.step < 20) pos.step++;
-      else if ((cleared = pos.stage) >= R.STAGE_OPEN) contentEnd = day;
-      else { pos.stage++; pos.step = 1; }
+      const farming = contentEnd !== null || farmBeforeRetry;
+      const step = farming ? pos.step - 1 : pos.step;
+      const boss = isBoss(step);
+      const fightSec = boss ? campaignBossFightSec(s, pos.stage, step) : null;
+      const limit = boss ? R.bossTimeLimit(pos.stage, step) : 0;
+      const timeout = boss && fightSec > limit;
+      t += stepSec(s, pos.stage, step, timeout ? limit : fightSec);
+      if (farming) {
+        p.clearStep(pos.stage, step, false);
+        farmBeforeRetry = false;
+      } else if (timeout) {
+        p.rewardKills(pos.stage, stepKills(step) - 1);
+        walled = `${pos.stage}-${step}`;
+        if (walled !== lastFailedBoss) {
+          failures.push({ kind: 'boss', day, stage: pos.stage, step });
+          lastFailedBoss = walled;
+        }
+        farmBeforeRetry = true;
+      } else {
+        p.clearStep(pos.stage, step, true);
+        if (pos.step < 20) pos.step++;
+        else if ((cleared = pos.stage) >= R.STAGE_OPEN) contentEnd = day;
+        else { pos.stage++; pos.step = 1; }
+      }
       summon(); spend();
     }
 
@@ -93,21 +113,28 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
         if (dungeonBest) income({ gold: R.dungeonLevelReward('gold', dungeonBest), stone: R.dungeonLevelReward('stone', dungeonBest) });
       }
     }
+    if (!masterShardCleared && cleared >= masterShard.need) {
+      const hp = R.mobHp('kingslime', false, 'stage', masterShard.ref, 20);
+      masterShardCleared = hp / partyDps(s) <= masterShard.time;
+    }
+    const shardTicketStone = masterShardCleared && D.canBuyShardTicket(s.gear.weapon.lv, w.stone) ? D.SHARD_TICKET_PRICE : 0;
+    w.stone -= shardTicketStone;
     p.endBoard(daily);
 
     const prev = rows.at(-1);
     stall = prev && prev.stage === pos.stage && prev.step === pos.step ? stall + 1 : 0;
     const fail = [];
+    if (walled) fail.push('boss');
     if (stall + 1 >= STALL_DAYS && !contentEnd) fail.push('stall');
     const open = p.openGoldCost();
     if (w.gold > GOLD_GLUT * open) fail.push('gold');
-    for (const kind of fail) if (!failures.some(f => f.kind === kind)) failures.push({ kind, day });
+    for (const kind of fail) if (kind !== 'boss' && !failures.some(f => f.kind === kind)) failures.push({ kind, day });
     rows.push({
       day, stage: pos.stage, step: pos.step, level: s.level, power: R.powerV1(s),
-      gold: Math.round(w.gold), offlineGold, stone: Math.round(w.stone), star: Math.round(w.star), openGold: Math.round(open),
+      gold: Math.round(w.gold), offlineGold, stone: Math.round(w.stone), shardTicketStone, star: Math.round(w.star), openGold: Math.round(open),
       pulls: p.pulls(), weapon: s.gear.weapon.lv, atkTrain: s.train.atk,
       party: s.party.map(id => id === 'roro' ? id : id + '★' + s.owned[id].star).join(' '),
-      wall: walled ? `${walled.stage}-${walled.step}` : null, fail,
+      wall: walled, fail,
     });
   }
   return { days, rows, failures, contentEnd };
@@ -115,14 +142,15 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
 
 function printTable({ rows, failures, contentEnd }) {
   const n = x => x.toLocaleString('en-US');
-  const out = ['| 일 | 스테이지 | 레벨 | 전투력 | 골드 (살 것 합) | 자리 비움 골드 | 샘빛돌 | 별 구슬 | 소환 누적 | 무기 | 공격 훈련 | 파티 | 벽 | 실패 |',
-    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |'];
+  const name = { boss: '보스 시간 초과', stall: `정체 ${STALL_DAYS}일 이상`, gold: `골드가 살 것 합의 ${GOLD_GLUT}배 초과` };
+  const out = ['| 일 | 스테이지 | 레벨 | 전투력 | 골드 (살 것 합) | 자리 비움 골드 | 샘빛돌 | 추가 입장에 쓴 샘빛돌 | 별 구슬 | 소환 누적 | 무기 | 공격 훈련 | 파티 | 벽 | 실패 |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |'];
   for (const r of rows) {
-    out.push(`| ${r.day} | ${r.stage}-${r.step} | ${r.level} | ${n(r.power)} | ${n(r.gold)} (${n(r.openGold)}) | ${n(r.offlineGold)} | ${n(r.stone)} | ${n(r.star)} | ${r.pulls} | +${r.weapon} | ${r.atkTrain} | ${r.party} | ${r.wall || '—'} | ${r.fail.join(', ') || '—'} |`);
+    out.push(`| ${r.day} | ${r.stage}-${r.step} | ${r.level} | ${n(r.power)} | ${n(r.gold)} (${n(r.openGold)}) | ${n(r.offlineGold)} | ${n(r.stone)} | ${r.shardTicketStone ? n(r.shardTicketStone) : '—'} | ${n(r.star)} | ${r.pulls} | +${r.weapon} | ${r.atkTrain} | ${r.party} | ${r.wall || '—'} | ${r.fail.map(kind => name[kind]).join(', ') || '—'} |`);
   }
-  const name = { stall: `정체 ${STALL_DAYS}일 이상`, gold: `골드가 살 것 합의 ${GOLD_GLUT}배 초과` };
-  out.push('', contentEnd ? `열린 스테이지 끝(${R.STAGE_OPEN}-20) 도달: ${contentEnd}일째` : `열린 스테이지 끝(${R.STAGE_OPEN}-20) 미도달`);
-  out.push(failures.length ? '실패: ' + failures.map(f => `${name[f.kind]} (${f.day}일째부터)`).join(', ') : '실패 없음');
+  out.push('', contentEnd ? `열린 스테이지 끝(${R.STAGE_OPEN}-20) 클리어 ${contentEnd}일째` : `열린 스테이지 끝(${R.STAGE_OPEN}-20) 미클리어`);
+  out.push(failures.length ? '실패: ' + failures.map(f => f.kind === 'boss'
+    ? `${f.stage}-${f.step} ${name[f.kind]} (${f.day}일째)` : `${name[f.kind]} (${f.day}일째부터)`).join(', ') : '실패 없음');
   console.log(out.join('\n'));
 }
 

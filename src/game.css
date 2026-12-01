@@ -591,8 +591,8 @@ button:focus-visible, input:focus-visible {
 #mine-story strong, #mine-story span { display: block; }
 #mine-story strong { color: #ffd78c; margin-bottom: 2px; }
 #mine-story span { white-space: pre-line; }
-#boss-armor { display: block; color: #ffdb97; font-size: 11px; }
-#boss-armor[hidden] { display: none; }
+#boss-armor, #boss-pattern { display: block; color: #ffdb97; font-size: 11px; }
+#boss-armor[hidden], #boss-pattern[hidden] { display: none; }
 #field-wrap.compact #battle-scene { min-height: clamp(170px, 52vw, 265px); }
 #stage-clear {
   position: absolute; inset: 0; z-index: 8;
@@ -1593,6 +1593,9 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 .dg-go { background: linear-gradient(180deg, #e8735a, #b33a28); color: #fff; box-shadow: 0 3px 0 #7a2216; }
 .dg-sweep { background: linear-gradient(180deg, #ffd56a, #f5a320); color: #3a2a16; }
 .dg-go:disabled, .dg-sweep:disabled { background: #d5c8a8; color: #6a5a40; box-shadow: none; cursor: default; }
+.dg-extra { margin-top: 10px; padding-top: 8px; border-top: 1px solid #d8bf94; }
+.dg-extra button { width: 100%; }
+.dg-extra .dg-desc { margin: 4px 0 0; text-align: center; }
 #dungeon-giveup { position: absolute; right: 10px; bottom: 10px; pointer-events: auto; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #be7963; background: #321b1af2; color: #fff0e3; font: inherit; font-size: 13px; cursor: pointer; }
 #dungeon-giveup[hidden] { display: none; }
 

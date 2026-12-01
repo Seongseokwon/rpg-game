@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as R from '../src/rules.js';
 import * as D from '../src/game-data.js';
-import { SCENARIOS, SNAPSHOT, balanceRows, sampleStep, levelAtStage, scenarioState, partySkillDps, skillUnits, supportBuffOf, waveTransitionSec, waveKillSec } from '../src/balance.mjs';
+import { SCENARIOS, SNAPSHOT, balanceRows, campaignBossFightSec, sampleStep, levelAtStage, scenarioState, partySkillDps, skillUnits, supportBuffOf, waveTransitionSec, waveKillSec } from '../src/balance.mjs';
 import { simulateNewPlayer } from '../src/newplayer.mjs';
 
 // §13 table: normal enemy HP and attack at each stage's representative step, before the wave HP multiplier
@@ -123,6 +123,21 @@ test('GS-023: no double wall at 21 / 41', () => {
     assert.ok(mid < 8, `${st + 1}-10 ${mid.toFixed(2)}s`);
     assert.ok(R.waveHpMul(st + 1) / R.waveHpMul(st) <= 1.7, `wave HP bump at ${st + 1}`);
   }
+});
+
+test('#195: defense with support makes the rock king beatable at the same gear and training', () => {
+  const s = scenarioState(SCENARIOS.find(sc => sc.stage === 40));
+  const limit = R.bossTimeLimit(40, 20);
+  assert.ok(campaignBossFightSec(s, 40, 20) > limit);
+  const prepared = { ...s, party: ['roro', 'tani', 'seori', 'gureum'], owned: { ...s.owned, tani: s.owned.hwasan } };
+  assert.ok(campaignBossFightSec(prepared, 40, 20) < limit);
+});
+
+test('#195: Whitewing wind shield responds to ranged damage skills', () => {
+  const s = scenarioState(SCENARIOS.find(sc => sc.stage === 60));
+  const wind = R.regionBossPattern(60, 20);
+  assert.equal(R.regionBossSkillAction(wind, s, 'seori', { mul: 1 }), 'ranged');
+  assert.equal(R.regionBossSkillAction(wind, s, 'hwasan', { mul: 1 }), null);
 });
 
 test('estimates match tests/balance.snapshot.json (after an intended change: npm run balance -- --write)', () => {

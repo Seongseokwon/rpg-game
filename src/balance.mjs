@@ -22,7 +22,8 @@
 //   is the whole wave as played. Wind-up, hit-stop, overkill and enemies dying unevenly are ignored.
 // - Mine waves include golem armor and average bat/golem walk speeds. The rock king estimate includes its
 //   opening armor; hit rounding and one-hit threshold overshoot are ignored.
-// - Boss: effective boss HP / party DPS.
+// - Boss: effective boss HP / basic party DPS for the §13 column. The pattern column uses skills on
+//   cooldown, one target, and the same shields and counters as the game. It omits deaths and travel.
 // - Survival (#59 A-4): hits Roro takes before falling = Roro's HP / one hit after defense, with the
 //   game's own damage rule (max(1, floor(atk * 100 / (100 + def)))). Roro is the party's lowest HP in
 //   these scenarios (companions get her gear HP times stars, and nobody trains HP). Measured twice:
@@ -171,6 +172,33 @@ export function supportBuffOf(s) {
   }
   return best;
 }
+
+export function campaignBossFightSec(s, stage, step) {
+  const hp = R.bossHpAt(stage, step);
+  const pattern = R.regionBossPattern(stage, step);
+  if (!pattern) return hp / partyDps(s);
+
+  const dps = (partyWaveDps(s, 1) + partySkillDps(s, 1)) * (1 + supportBuffOf(s));
+  const firstThreshold = pattern.thresholds[0];
+  let seconds = hp * (1 - firstThreshold) / dps;
+  if (stage === 40) seconds += hp * (1 - D.MINE_KING_ARMOR_HP) * (1 / D.MINE_KING_DAMAGE_MUL - 1) / dps;
+
+  // Estimate each counter halfway through its cooldown. A two-part shield stays up until both
+  // actions arrive, or until the party damages through the phase.
+  const waits = Object.fromEntries(pattern.actions.map(action => [action, Infinity]));
+  for (const id of s.party) for (const skill of heroSkillsOf(s, id)) {
+    const action = R.regionBossSkillAction(pattern, s, id, skill);
+    if (action) waits[action] = Math.min(waits[action], D.skillCooldownOf(s, skill.cd) / 2);
+  }
+  const counterSec = Math.min(pattern.seconds, Math.max(...Object.values(waits)));
+  for (const [i, threshold] of pattern.thresholds.entries()) {
+    const next = pattern.thresholds[i + 1] ?? 0;
+    const phaseHp = hp * (threshold - next);
+    const shieldSec = Math.min(counterSec, phaseHp / (dps * pattern.damageMul));
+    seconds += shieldSec + Math.max(0, phaseHp - shieldSec * dps * pattern.damageMul) / dps;
+  }
+  return seconds;
+}
 // Seconds between two waves with nothing to hit: the last corpse fades, the party walks on, the next wave
 // walks in to Roro's reach.
 export function waveTransitionSec(stage = 1) {
@@ -277,6 +305,7 @@ export function estimate(sc) {
     bossSec: bossHp ? round(bossHp * bossArmor / dps) : null,
     bossLimit: bossStep ? R.bossTimeLimit(sc.stage, bossStep) : null,
     bossRatio: bossHp ? round(bossHp * bossArmor / dps / R.bossTimeLimit(sc.stage, bossStep)) : null,
+    ...(boss === 'king' ? { bossPatternSec: round(campaignBossFightSec(s, sc.stage, bossStep)) } : {}),
     hits: round(hitsToSurvive(s, mobAtk), 1),
     hitsEven: round(hitsToSurvive(even, mobAtk), 1),
     bossHitsEven: bossStep ? round(hitsToSurvive(even, bossAtk), 1) : null,
@@ -290,11 +319,11 @@ export const SNAPSHOT = new URL('../tests/balance.snapshot.json', import.meta.ur
 
 function printTable(rows) {
   const n = x => (x == null ? '—' : x.toLocaleString('en-US'));
-  const out = ['| 스테이지 | 레벨 | 일반 체력 / 공격 | 전투력 (기획서) | 로로 장비 비율 (기획서) | 웨이브 초 (기획서) | 보스 | 보스 초 (기획서) | 제한 초 | 처치÷제한 | 버티는 타수: 무기만 / 고르게 / 보스 |',
-    '| ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |'];
+  const out = ['| 스테이지 | 레벨 | 일반 체력 / 공격 | 전투력 (기획서) | 로로 장비 비율 (기획서) | 웨이브 초 (기획서) | 보스 | 보스 초 (기획서) | 패턴 포함 초 | 제한 초 | 처치÷제한 | 버티는 타수: 무기만 / 고르게 / 보스 |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |'];
   rows.forEach((r, i) => {
     const d = SCENARIOS[i].doc;
-    out.push(`| ${r.stage}-${r.step} | ${r.level} | ${n(r.mobHp)} / ${n(r.mobAtk)} | ${n(r.power)} (${n(d.power)}) | ${r.gearPct}% (${d.gearPct}%) | ${r.waveSec} (${d.waveSec}) | ${r.boss || '—'} | ${n(r.bossSec)} (${n(d.bossSec)}) | ${n(r.bossLimit)} | ${n(r.bossRatio)} | ${r.hits} / ${r.hitsEven} / ${n(r.bossHitsEven)} |`);
+    out.push(`| ${r.stage}-${r.step} | ${r.level} | ${n(r.mobHp)} / ${n(r.mobAtk)} | ${n(r.power)} (${n(d.power)}) | ${r.gearPct}% (${d.gearPct}%) | ${r.waveSec} (${d.waveSec}) | ${r.boss || '—'} | ${n(r.bossSec)} (${n(d.bossSec)}) | ${n(r.bossPatternSec)} | ${n(r.bossLimit)} | ${n(r.bossRatio)} | ${r.hits} / ${r.hitsEven} / ${n(r.bossHitsEven)} |`);
   });
   out.push('', '| 스테이지 | 계정 레벨 | 빛의 베기 DPS | 빛의 검무 추가 DPS | 원소 연쇄 추가 DPS | 여신의 일격 추가 DPS | 샘의 가호 평균 피해 감소 |',
     '| ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
