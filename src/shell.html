@@ -160,6 +160,7 @@
         <div class="sec-title" id="jobs-title">로로의 전직</div><p class="job-intro">스테이지를 클리어하고 골드를 모아 전직하세요. 전직하면 로로의 기술과 능력이 성장합니다.</p>
         <div id="skill-bento"></div>
         <div class="sec-title job-head">로로의 전직</div>
+        <div id="job-done" role="status" hidden></div>
         <div id="job-list"></div>
       </section>
       <section class="pane" id="pane-train" aria-labelledby="train-title" tabindex="-1">
@@ -436,6 +437,7 @@
       <div id="dungeon-body"></div>
     </div>
     <div id="power-pop" aria-hidden="true"></div>
+    <div id="intro" role="dialog" aria-modal="true" aria-label="여신의 샘 이야기" hidden><div id="intro-card"><div id="intro-art"></div><p id="intro-text" aria-live="polite"></p></div><div class="intro-btns"><span id="intro-dots" aria-hidden="true"></span><button type="button" id="intro-next">다음</button><button type="button" id="intro-skip">건너뛰기</button></div></div>
     <div id="tutor" hidden><div id="tutor-ring"></div><div id="tutor-bubble"><p id="tutor-text" role="status"></p><div class="tutor-btns"><button type="button" id="tutor-skip">안내 건너뛰기</button><button type="button" id="tutor-ok" hidden>확인</button></div></div></div>
     <div id="toast" role="status"></div>
   </div>
