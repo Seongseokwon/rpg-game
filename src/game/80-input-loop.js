@@ -75,7 +75,7 @@ function bind() {
     setBtn.setAttribute('aria-expanded', open);
     // The new-player guide sits above the header; it would cover the taller menu (#74 added two switches).
     document.getElementById('phone').classList.toggle('settings-open', open);
-    if (open && typeof renderBalanceDebug === 'function') renderBalanceDebug();
+    if (open && TEST_MODE) renderBalanceDebug(); // #192: developer numbers only under ?test
   }
   setBtn.onclick = () => showSettings(!setPop.classList.contains('show'));
   setPop.onkeydown = e => {
