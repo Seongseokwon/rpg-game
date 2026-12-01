@@ -690,7 +690,7 @@ art/
 | 광산 전투 배경 | 전투 21~40 | 있음 | `bgMine` → `art/bg-mine.webp` | `bg/bg-mine.webp` |
 | 하늘 전투 배경 | 전투 41~60 | 있음(미적용) | `bgSky` → `art/bg-sky.webp`, 41이 열리면 나옴 | `bg/bg-sky.webp` |
 | 광산·하늘 보스 변형, 원경 레이어 | 전투 | 없음 | — | `bg/bg-{region}-boss.webp` |
-| 스플래시 | cloud 빌드 시작·로딩 화면 | 있음 | `art/splash-well.webp`(맵 키 없음, `src/vite-main.js`에서 직접 import) | `bg/bg-splash.webp` |
+| 스플래시 | cloud 빌드 시작·로딩 화면 | 있음 | `art/bg/bg-login-spring.webp`(`src/cloud-start.css`에서 사용) | `bg/bg-splash.webp` |
 | 소환 배경(세로·가로) | 소원 우물 | 있음 | `summonBgPortrait`·`summonBgWide` | `bg/bg-summon-{portrait,wide}.webp` |
 | 대장간, 던전 선택, 던전 카드, 미션·랭킹·우편 배너, 전직·성급 연출 배경, 업데이트 모달 그림, 픽업·장비 소환 | 각 화면 | 없음 | 지금은 CSS 색·그라데이션 | `bg/bg-{screen}.webp` |
 
