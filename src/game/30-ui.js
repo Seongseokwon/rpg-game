@@ -72,19 +72,22 @@ function renderUI() {
     const skill = document.querySelector('.sk[data-hid="' + id + '"]');
     if (!skill) return;
     const remain = Math.max(0, p.skillCd);
+    const seconds = Math.ceil(remain);
     const hasTarget = remain === 0 && !p.mot && battle.phase === 'fight' && !!pickTarget(p);
     const ready = !down && !p.queued && hasTarget;
     let label = '대상 대기';
     if (down) label = '회복 중';
     else if (p.queued) label = '사용 예약';
-    else if (remain > 0) label = (Math.ceil(remain * 10) / 10).toFixed(1) + '초';
+    else if (remain > 0) label = seconds + '초';
     else if (p.mot) label = '공격 중';
     else if (ready) label = '사용 가능';
     skill.classList.toggle('ready', ready);
     skill.classList.toggle('queued', !down && !!p.queued);
-    setText(skill.querySelector('.skill-state'), remain > 0 ? String(Math.ceil(remain)) : '');
+    setText(skill.querySelector('.skill-state'), seconds > 0 ? String(seconds) : '');
     setAttr(skill, 'aria-label', HEROES[id].name + ' 스킬, ' + label);
-    skill.style.setProperty('--cooldown', Math.min(100, 100 * remain / skillDef(id).cd) + '%');
+    // A short progress step is enough at icon size. Avoid restyling the ring every frame.
+    const progress = Math.ceil(20 * Math.min(1, remain / skillDef(id).cd)) * 5 + '%';
+    if (skill.style.getPropertyValue('--cooldown') !== progress) skill.style.setProperty('--cooldown', progress);
     skill.classList.toggle('cooling', remain > 0);
   });
 
