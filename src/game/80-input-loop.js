@@ -2,6 +2,8 @@ function bind() {
   document.querySelectorAll('button[data-tab]').forEach(b => b.onclick = e => setTab(b.dataset.tab === S.tab && S.tab !== 'battle' ? 'battle' : b.dataset.tab, e.detail === 0));
   document.getElementById('tutor-skip').onclick = endTutorial;
   document.getElementById('tutor-ok').onclick = endTutorial;
+  document.getElementById('intro-next').onclick = nextIntro;
+  document.getElementById('intro-skip').onclick = endIntro;
   document.querySelectorAll('[data-shop-tab]').forEach(b => b.onclick = () => {
     const skins = b.dataset.shopTab === 'skins';
     document.getElementById('shop-general').hidden = skins;
@@ -85,6 +87,7 @@ function bind() {
     phone.classList.add('settings-open');
   };
   document.getElementById('settings-close').onclick = () => settings.close();
+  document.getElementById('opt-intro').onclick = () => { settings.close(); showIntro(); }; // #194
   settings.addEventListener('close', () => {
     if (settings.open) return;
     setBtn.setAttribute('aria-expanded', 'false');

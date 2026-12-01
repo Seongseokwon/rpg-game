@@ -430,6 +430,71 @@ def main() -> int:
             check(after == before and after != 987654321, f"saving stops after an error{query}", [before, after])
             check(pg.evaluate("document.getElementById('toast').classList.contains('show')"), f"error notice stays up{query}")
             pg.context.close()
+        # #194: a brand-new game opens with three skippable cards once; old saves and ?test never get them.
+        pg, errs = page()
+        intro = "!document.getElementById('intro').hidden"
+        check(pg.evaluate(intro) and pg.evaluate("getComputedStyle(document.getElementById('tutor')).display") == "none",
+              "first run shows the opening and holds the guide back")
+        texts = [pg.evaluate("document.getElementById('intro-text').textContent")]
+        pg.locator("#intro-next").click(); texts.append(pg.evaluate("document.getElementById('intro-text').textContent"))
+        check(len(set(texts)) == 2 and "여신의 샘" in texts[0], "the next button steps through the cards", texts)
+        pg.locator("#intro-skip").click()
+        check(not pg.evaluate(intro) and pg.evaluate("__gs.state().introSeen") is True, "skip closes the opening and remembers it")
+        pg.wait_for_timeout(300); pg.evaluate("__gs.save()"); pg.reload(); pg.wait_for_function("window.__gs"); pg.wait_for_timeout(300)
+        check(not pg.evaluate(intro), "the opening does not come back after a reload")
+        pg.locator("#btn-settings").click(); pg.locator("#opt-intro").click()
+        check(pg.evaluate(intro), "settings can replay the opening")
+        pg.wait_for_timeout(2500 * 3 + 400)
+        check(not pg.evaluate(intro) and not errs, "the opening advances by itself and closes after the last card", errs)
+        pg.context.close()
+        v5 = (Path(__file__).resolve().parent.parent / 'tests' / 'fixtures' / 'save' / 'v5.json').read_text(encoding='utf-8')
+        pg, errs = page(init=f"if(!sessionStorage.s){{localStorage.setItem('{SAVE_KEY}', {v5!r}); sessionStorage.s=1;}}")
+        pg.wait_for_timeout(300)
+        check(not pg.evaluate(intro), "an existing save does not get the opening")
+        pg.context.close()
+        pg, errs = page("?test")
+        pg.evaluate("S.tutorial = -1; S.clearedStage = {}; __gs.go(20, 20); advanceStep(); updateBattle(STAGE_CLEAR_END)")
+        check(not pg.evaluate(intro), "?test never shows the opening")
+        pg.wait_for_timeout(3700)
+        card = pg.evaluate("document.getElementById('mine-story').hidden ? '' : document.getElementById('mine-story').textContent")
+        check("챕터 2" in card and not errs, "the forest king's first clear is followed by the chapter 2 card", [card, errs])
+        pg.context.close()
+
+        # #198: a stage clear shows what it paid and where next without stopping combat; chapter bosses look bigger;
+        # a job change says what changed.
+        pg, errs = page("?test")
+        r = pg.evaluate("""() => {
+          S.tutorial = -1; S.clearedStage = {}; __gs.go(4, 20);
+          const g = S.gold; advanceStep();
+          const label = document.getElementById('stage-clear-label').textContent, chapter0 = document.getElementById('stage-clear').classList.contains('chapter');
+          updateBattle(STAGE_CLEAR_END);
+          const card = document.getElementById('mine-story');
+          const out = { label, chapter0, paid: S.gold - g, shown: !card.hidden, title: card.textContent, paused: !!battle.stageClear };
+          __gs.go(20, 20); advanceStep();
+          out.chapter = [document.getElementById('stage-clear').classList.contains('chapter'), document.getElementById('stage-clear-label').textContent];
+          updateBattle(STAGE_CLEAR_END);
+          out.chapterCard = card.textContent;
+          __gs.go(40, 20); S.clearedStage[40] = false; advanceStep();
+          out.end = [!document.getElementById('stage-clear').hidden, document.getElementById('stage-clear').classList.contains('chapter'), S.stage];
+          updateBattle(STAGE_CLEAR_END);
+          out.endCard = card.textContent;
+          return out; }""")
+        check(r["label"] == "CLEAR" and not r["chapter0"] and r["shown"] and not r["paused"] and "4스테이지 클리어" in r["title"]
+              and f"골드 +{r['paid']:,}" in r["title"] and "다음: 5스테이지" in r["title"] and "첫 클리어" in r["title"],
+              "stage clear result card lists the reward and the next stage while combat resumes", r)
+        check(r["chapter"] == [True, "CHAPTER CLEAR"] and "20스테이지 클리어" in r["chapterCard"] and "다음: 21스테이지" in r["chapterCard"],
+              "chapter boss 20 gets the chapter clear", r["chapter"])
+        check(r["end"] == [True, True, 40] and "40스테이지 클리어" in r["endCard"] and "준비 중" in r["endCard"],
+              "chapter boss 40 (open end) also gets the chapter clear", r)
+        pg.evaluate("S.highest = { stage: 21, step: 1 }; S.gold = 99999; S.job = 0; __gs.tab('skill')")
+        pg.locator("[data-job='1']").click()
+        done = pg.evaluate("document.getElementById('job-done').hidden ? '' : document.getElementById('job-done').textContent")
+        check("1차 전직 완료" in done and "스킬 피해가 15%" in done, "first job change says what changed", done)
+        pg.locator("[data-branch='guard']").click()
+        done = pg.evaluate("document.getElementById('job-done').textContent")
+        check("샘의 수호자" in done and "방어 +20%" in done and not errs, "second job change names the branch effect", [done, errs])
+        pg.context.close()
+
         # #193: recommended power next to the party's own, a notice on a normal-step wipe, a one-time growth hint.
         pg, errs = page("?test")
         toast = "document.getElementById('toast').textContent"

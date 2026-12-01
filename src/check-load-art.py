@@ -111,8 +111,25 @@ def main():
         assert page.evaluate("""() => S.stage === 21 && currentBgImg() === imgs.bgMine
           && S.party.length === 4 && S.party.every(id => !!imgs[id])""")
         release()
+
+        # #204: the first load fetches only the core Jua subset; a common syllable outside the UI text (a nickname)
+        # pulls in the rest file, and a syllable the font never had falls back without errors.
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        fonts = []
+        page.on("request", lambda r: fonts.append(PurePosixPath(urlsplit(r.url).path).name) if r.url.endswith(".woff2") else None)
+        page.goto(url + "?test")
+        page.wait_for_function("window.__gs && document.fonts.status === 'loaded'")
+        page.wait_for_timeout(500)
+        first = [f.split("-")[1] for f in fonts]
+        assert first == ["core"], fonts
+        page.evaluate("""() => { const p = document.createElement('p'); p.style.fontFamily = 'Jua'; p.textContent = '휑뷁';
+          document.getElementById('phone').append(p); }""")
+        page.wait_for_function("document.fonts.status === 'loaded'")
+        page.wait_for_timeout(500)
+        assert [f.split("-")[1] for f in fonts] == ["core", "rest"], fonts
         browser.close()
     print("PASS first load: new and resumed games play before other art, and late/failed images are safe")
+    print("PASS #204: only the core font subset loads first; the rest loads when a nickname needs it")
 
 
 if __name__ == "__main__":

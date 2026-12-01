@@ -232,6 +232,7 @@ async function startGame() {
   draw();
   const startPanel = document.getElementById('cloud-start');
   if (startPanel) startPanel.hidden = true;
+  if (introDue()) showIntro();
   window.addEventListener('resize', resizeCanvas);
   loop(performance.now());
   setInterval(() => save(false), 5000);

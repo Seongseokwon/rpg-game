@@ -4,7 +4,7 @@
 
 ## 확인된 조건과 기록
 
-- Jua는 The Jua Project Authors의 SIL Open Font License 1.1입니다. 원문은 [OFL-Jua.txt](../art/fonts/OFL-Jua.txt)이며 배포 빌드의 `/licenses.html`에도 저작권과 라이선스 전문을 제공합니다.
+- Jua는 The Jua Project Authors의 SIL Open Font License 1.1입니다. 원문은 [OFL-Jua.txt](../art/fonts/OFL-Jua.txt)이며 배포 빌드의 `/licenses.html`에도 저작권과 라이선스 전문을 제공합니다. 배포 빌드는 원본(`Jua-Regular.woff2`)을 `scripts/subset-font.py`로 나눈 서브셋 두 개(`Jua-core.woff2`, `Jua-rest.woff2`, 힌팅 제거)를 씁니다. OFL 1.1은 수정본 배포를 허용하며, 원본 고지에 예약 글꼴 이름(Reserved Font Name)이 없어 이름을 그대로 씁니다. 수정본도 같은 라이선스로 배포합니다(#204).
 - `@supabase/supabase-js` 2.49.8과 저장소의 벤더 파일에는 Supabase의 MIT 고지가 있습니다. 원문은 [SUPABASE-LICENSE.txt](../src/vendor/SUPABASE-LICENSE.txt)이며 `/licenses.html`에도 제공합니다. 다른 npm 의존성은 각 패키지의 고지와 잠금 파일을 확인합니다.
 - 확인 당시 `@supabase/storage-js` 2.7.1은 패키지 메타데이터에 MIT를 표시하지만 동봉한 `LICENSE`는 Apache 2.0입니다. 실제 배포에 포함되는 의존성과 이 불일치는 배포 전에 별도 확인이 필요합니다.
 - `src/sfx.js`의 효과음은 Web Audio API로 합성합니다. 저장소에 배포용 음원 파일은 확인되지 않았습니다. `Sfx.useFile`로 외부 음원을 추가할 경우 해당 파일의 출처와 허락을 별도로 기록해야 합니다.
@@ -65,6 +65,7 @@
 | `art/eunbit.webp` | U | `3d5a904` |
 | `art/fonts/Jua-Regular.woff2` | F | `fb2ff8d` |
 | `art/fonts/OFL-Jua.txt` | F | `fb2ff8d` |
+| `art/fonts/Jua-core.woff2`, `art/fonts/Jua-rest.woff2`, `art/fonts/jua.css` | F | #204 (원본 서브셋) |
 | `art/gear-armor.webp` | A | `d1dc3fd` |
 | `art/gear-boots.webp` | A | `d1dc3fd` |
 | `art/gear-cape.webp` | A | `d1dc3fd` |
