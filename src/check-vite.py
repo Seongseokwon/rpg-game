@@ -56,6 +56,7 @@ with sync_playwright() as p:
  assert page.locator('#cloud-guest').bounding_box()['y'] + page.locator('#cloud-guest').bounding_box()['height'] <= 667
  page.set_viewport_size({'width':390,'height':844})
  page.locator('#cloud-guest').click();page.wait_for_function("document.getElementById('cloud-start').hidden",timeout=15000);page.wait_for_timeout(1500)
+ page.evaluate("document.getElementById('intro').hidden || document.getElementById('intro-skip').click()")  # #194: new-game story cards
  assert page.locator('#field').is_visible()
  assert page.evaluate('window.__CLOUD_SAVE_KEY') == 'goddess-spring-account-v1:' + uid
  assert page.locator('#avatar').evaluate('(e) => e.complete && e.naturalWidth > 0')
