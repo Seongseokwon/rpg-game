@@ -1,5 +1,8 @@
 /* ===== battle runtime ===== */
 const ENGAGE_X = 318;
+const combatMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const MOB_HIT_FLASH_SEC = 0.15;
+const HERO_RECOIL_SEC = 0.18;
 const battle = {
   phase: 'advance',
   advanceT: 0,
@@ -12,8 +15,6 @@ const battle = {
   loots: [],
   bossTimer: 0,
   bossActive: false,
-  shake: 0,
-  hitstop: 0,
   pendingAdvance: false,
   defenseBuffUntil: 0,
 };
@@ -234,12 +235,10 @@ function hitMob(m, dmg, crit) {
   if (damageMul < 1) dmg = Math.max(1, Math.floor(dmg * damageMul));
   m.hp -= dmg;
   updateBossBarrier(m);
-  m.hit = 0.18;
-  m.kb = (m.kb||0) + (crit ? 14 : 8);
-  m.squash = 1;
+  m.hit = MOB_HIT_FLASH_SEC;
+  const recoil = m.boss ? (crit ? 6 : 4) : (crit ? 12 : 8);
+  m.kb = Math.max(m.kb || 0, recoil);
   addFloat(m.x, m.y - 28, dmg, crit);
-  battle.hitstop = Math.max(battle.hitstop||0, crit ? 0.06 : 0.03);
-  if (crit) battle.shake = Math.max(battle.shake, 0.2);
   if (armored && m.hp > 0 && m.hp <= m.maxhp * MINE_KING_ARMOR_HP) {
     addFloat(m.x, m.y - 65, 0, false);
     battle.floats[battle.floats.length - 1].text = '외피 파괴!';
@@ -305,7 +304,7 @@ function baseSkillDef(id) {
   return heroSkillDef(id, HEROES[id], (HEROES[id] && HEROES[id].motion) || motionRoleOf(id), skillRank(id));
 }
 
-function punchRecoil(p) { p.recoil = 0.18; }
+function punchRecoil(p) { p.recoil = HERO_RECOIL_SEC; }
 
 let trainMult = 1;
 let trainHold = null;
@@ -485,7 +484,7 @@ function spawnAttackTrail(p) {
   if (role==='caster') addPart({ typ:'castglow', x:p.x, y:p.y-8, t:0, life:0.3, col:a });
 }
 function heroPose(p) {
-  const pose = { sx:1, sy:1, rot:0, ox:0, oy:0, shadow:1, flash:false, glow:0, swing:0, draw:0, scale: p.scale||1, hover:0 };
+  const pose = { sx:1, sy:1, rot:0, ox:0, oy:0, shadow:1, flash:0, glow:0, swing:0, draw:0, scale: p.scale||1, hover:0 };
   const ph = battle.time * 2.05 + (p.bob||0);
   const walk = battle.phase === 'advance';
   if (p.fly) {
@@ -514,7 +513,7 @@ function heroPose(p) {
       pose.ox = -7 + 16*k; pose.oy = 2-4*k;
       pose.sx = 1.12-0.28*k; pose.sy = 0.86+0.28*k;
       pose.rot = Math.max(-rotCap, Math.min(rotCap, -0.18 + 0.42*k));
-      pose.swing = k; pose.flash = k>0.2 && k<0.85;
+      pose.swing = k; pose.flash = k > 0.2 && k < 0.85 ? 1 : 0;
       pose.glow = p.mot.role==='caster' ? 1-k : 0;
     } else {
       const k = easeOutCubic((t-MOT_ANT-MOT_REL)/MOT_REC);
@@ -538,12 +537,17 @@ function heroPose(p) {
   } else {
     pose.sy = 0.92; pose.rot = 0.15; pose.oy = 4;
   }
+  if (p.recoil > 0) {
+    const amount = p.recoil / HERO_RECOIL_SEC;
+    pose.flash = Math.max(pose.flash, 0.25 * amount);
+    if (!combatMotion.matches) pose.ox -= 6 * amount;
+  }
   return pose;
 }
 function mobPose(m) {
-  const pose = { sx:1, sy:1, rot:0, ox:0, oy:0, shadow:1, flash: m.hit>0 };
-  if (m.kb) pose.ox = m.kb;
-  if (m.squash) { pose.sx = 1+0.18*m.squash; pose.sy = 1-0.22*m.squash; }
+  // Keep the hit displacement in the sprite pose so range and targeting use the original position.
+  const flash = Math.max(0, m.hit || 0) / MOB_HIT_FLASH_SEC * (combatMotion.matches ? 0.20 : 0.48);
+  const pose = { sx:1, sy:1, rot:0, ox:combatMotion.matches ? 0 : m.kb || 0, oy:0, shadow:1, flash };
   if (m.mot && !m.mot.fired) {
     const k = easeInCubic(Math.min(1, m.mot.t/0.22));
     pose.ox += -8*k; pose.sx += 0.1*k; pose.sy -= 0.1*k; pose.rot = 0.2*k;
@@ -811,8 +815,6 @@ function fireSkill(caster, skillId = skillIdOf(caster.id)) {
       launchAimed(def.typ||'arrow', caster, s.target, s.dmg, s.crit, 0.36 + i*0.08);
     }
   }
-  battle.shake = Math.max(battle.shake, 0.22);
-  battle.hitstop = Math.max(battle.hitstop||0, 0.06);
   return true;
 }
 
@@ -825,14 +827,13 @@ function launchMeteor(main, shots, def) {
     typ:'meteor', t:0, life:METEOR_DROP, shots, hits:def.hits,
     x: main.arrived ? main.x : Math.min(main.x, main.homeX),
     groundT: main.groundT ?? 0.58, radius: Math.max(70, def.splash),
-    reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    reduced: combatMotion.matches,
   });
 }
 
 function impactMeteor(drop) {
   if (drop.hitDone) return;
   drop.hitDone = true;
-  const previousShake = battle.shake;
   // The old volley rolled one damage value per target and reused it across the star-rank hits.
   // Resolve those hits together for one impact and one readable damage number per enemy.
   for (const shot of drop.shots) {
@@ -845,8 +846,6 @@ function impactMeteor(drop) {
     typ:'meteor-impact', t:0, life:METEOR_BLAST, x:drop.x, groundT:drop.groundT,
     radius:drop.radius, reduced:drop.reduced,
   });
-  battle.shake = drop.reduced ? previousShake : Math.max(battle.shake, 0.26);
-  battle.hitstop = Math.max(battle.hitstop, 0.085);
 }
 
 function basicAttack(p) {
@@ -880,7 +879,6 @@ function fireBasic(p) {
     shots = (n > 1 ? randomMobs(mobsInRange(p), n) : [m]).map(t => shotAt(t, 1));
     shots.forEach((s, i) => launchAimed(typ, p, s.target, s.dmg, s.crit, 0.38 + i*0.04));
   }
-  if (shots.some(s => s.crit)) battle.shake = Math.max(battle.shake, 0.16);
   return true;
 }
 
@@ -1117,15 +1115,6 @@ function updateBattle(dt) {
     tickStageClear(dt);
     return;
   }
-  const raw = dt;
-  if (battle.shake > 0) battle.shake -= raw;
-  if (battle.hitstop > 0) {
-    battle.hitstop -= raw;
-    maybeWalkDust(0);
-    return;
-  }
-  const spd = 1; // Speed controls are reserved for a future entitlement.
-  dt *= spd;
   battle.time += dt;
   maybeWalkDust(dt);
 
@@ -1134,7 +1123,6 @@ function updateBattle(dt) {
     battle.advanceT -= dt;
     if (battle.advanceT <= 0) spawnWave();
   } else {
-    battle.bgx += 3 * dt;
     // monsters walk in from the right to the engagement line
     // Back-row homes (up to ~384) lie past melee reach (350-365); a monster no living hero can reach keeps walking,
     // or a short-range party (Roro alone) waits forever on the last back-row monster.
@@ -1151,13 +1139,13 @@ function updateBattle(dt) {
     }
     // skills / attacks from fixed slots, staggered cadence
     for (const p of battle.party) {
+      if (p.recoil > 0) p.recoil = Math.max(0, p.recoil - dt);
       if (p.down > 0) {
         p.down -= dt;
         if (p.down <= 0) p.hp = p.maxhp * 0.3;
         p.target = null;
         continue;
       }
-      if (p.recoil > 0) p.recoil -= dt;
       tickHeroMotion(p, dt);
       p.target = pickTarget(p);
       p.atkCd -= dt;
@@ -1175,10 +1163,9 @@ function updateBattle(dt) {
     // mob attacks only after they stop at the line
     const aliveP = battle.party.filter(p=>p.down<=0);
     for (const m of battle.mobs) {
+      if (m.hit > 0) m.hit = Math.max(0, m.hit - dt);
+      if (m.kb > 0) m.kb = Math.max(0, m.kb - 80 * dt);
       if (m.hp<=0) { if (m.dead>=0) m.dead += dt; continue; }
-      if (m.hit>0) m.hit -= dt;
-      if (m.kb) m.kb = Math.max(0, m.kb - 40*dt);
-      if (m.squash) m.squash = Math.max(0, m.squash - 5*dt);
       if (m.mot) {
         m.mot.t += dt;
         if (!m.mot.fired && m.mot.t >= 0.22) {
@@ -1193,7 +1180,6 @@ function updateBattle(dt) {
             punchRecoil(tgt);
             addFloat(tgt.x, tgt.y-30, dmg, false);
             if (tgt.hp<=0) { tgt.hp=0; tgt.down=8; }
-            battle.shake = Math.max(battle.shake, m.boss?0.18:0.08);
           }
         }
         if (m.mot.t >= 0.42) { m.mot = null; m.atkCd = m.boss ? 1.6 : m.mineRole === 'goblin' ? MINE_GOBLIN_ATTACK_SEC : 2.1; }

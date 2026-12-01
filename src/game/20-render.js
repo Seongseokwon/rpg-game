@@ -115,13 +115,6 @@ function draw() {
   const Y = (y) => (y + yOff) * sx;
   const meteorGround = p => H * (GROUND_TOP + p.groundT * (GROUND_BOT - GROUND_TOP));
   ctx.save();
-  const impact = battle.parts.find(p => p.typ === 'meteor-impact' && !p.reduced && p.t < 0.26);
-  if (impact) {
-    const kick = 12 * (1 - impact.t / 0.26) ** 2 * sx;
-    ctx.translate(Math.sin(impact.t * 88) * kick * 0.55, Math.cos(impact.t * 76) * kick);
-  } else if (battle.shake>0) {
-    ctx.translate((Math.random()-.5)*10*sx/2, (Math.random()-.5)*8*sx/2);
-  }
   // background: mirror-tiled so left/right edges never show a seam
   const fromStage = battle.stageClear?.fromStage;
   const stage = fromStage ?? S.stage;
@@ -188,7 +181,7 @@ function draw() {
     ctx.beginPath(); ctx.ellipse(x, y, Math.max(10, w*0.28*ss), 6*(0.8+0.2*ss), 0, 0, Math.PI*2); ctx.fill();
     ctx.restore();
   }
-  function drawSprite(img, x, y, h, flip, hit, tint, acc, pose, fallbackColor) {
+  function drawSprite(img, x, y, h, flip, tint, acc, pose, fallbackColor) {
     pose = pose || { sx:1, sy:1, rot:0, ox:0, oy:0, shadow:1 };
     const dscale = pose.scale || 1;
     h = h * sx / 2 * dscale * battleSpriteScale();
@@ -203,7 +196,7 @@ function draw() {
     ctx.translate(bodyX, bodyY);
     ctx.rotate(pose.rot||0);
     ctx.scale((flip?-1:1)*(pose.sx||1), pose.sy||1);
-    if (hit || pose.flash) ctx.filter = 'brightness(2)';
+    if (pose.flash) ctx.filter = `brightness(${1 + pose.flash})`;
     if (!img) {
       ctx.fillStyle = fallbackColor;
       ctx.strokeStyle = '#273526';
@@ -309,7 +302,7 @@ function draw() {
       ctx.globalAlpha = p.down>0 ? 0.4 : 1;
       const sk = (p.id==='roro') ? null : equippedSkin(p.id);
       const sprH = (p.id==='tani' || (HEROES[p.id]&&HEROES[p.id].role==='방어')) ? 118 : 112;
-      const laid = drawSprite(img, p.x, p.y, sprH, !!SPRITE_FLIP[p.id], !!pose.flash, sk && sk.tint, sk && sk.acc, pose, '#cdaa60');
+      const laid = drawSprite(img, p.x, p.y, sprH, !!SPRITE_FLIP[p.id], sk && sk.tint, sk && sk.acc, pose, '#cdaa60');
       ctx.globalAlpha = 1;
       if (!laid) continue;
       const nx = laid.feetX;
@@ -335,7 +328,7 @@ function draw() {
       const h = mobH(m);
       const a = m.hp<=0 ? Math.max(0, 1-m.dead*2.5) : 1;
       ctx.globalAlpha = a;
-      const laid = drawSprite(img, m.x, m.y, h, !!SPRITE_FLIP[key], m.hit>0, null, null, pose, '#925457');
+      const laid = drawSprite(img, m.x, m.y, h, !!SPRITE_FLIP[key], null, null, pose, '#925457');
       ctx.globalAlpha = 1;
       if (m.hp>0 && laid) {
         if (m.mineRole === 'king' && m.hp > m.maxhp * MINE_KING_ARMOR_HP) {

@@ -25,7 +25,7 @@ def main():
           const golemHp = golem.hp;
           battle.party.forEach(p => { p.atkCd = p.skillCd = 99; });
           goblin.arrived = true; goblin.x = 330; goblin.mot = {kind:'atk', t:.41, fired:true};
-          battle.mobs = [goblin]; battle.phase = 'fight'; battle.hitstop = 0;
+          battle.mobs = [goblin]; battle.phase = 'fight';
           updateBattle(.02);
           const cadence = goblin.atkCd;
           __gs.go(20, 1, 1); const forest = make('wolf'); hitMob(forest, 100, false);

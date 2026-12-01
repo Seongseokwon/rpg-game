@@ -107,8 +107,19 @@ function renderUI() {
   setHidden(document.querySelector('[data-buy="safeline"]').closest('.shop-item'), !SLOTS.some(s => S.gear[s].broken));
 }
 
+const CAMPAIGN_BOSS_NAMES = {
+  'mine-boss-golem': '큰 골렘', 'mine-king': '바위왕',
+  'sky-boss-wingwolf': '우두머리 날개 늑대', 'sky-king': '흰날개',
+};
+function displayBossName(boss) {
+  if (battle.dungeon) return boss.name;
+  const key = preferredMobArtKey(boss);
+  return CAMPAIGN_BOSS_NAMES[key] || (key.startsWith('forest-boss-') ? FOREST_BOSS_NAMES[boss.type] : boss.name);
+}
+
 function renderBattleStatus() {
   const boss = battle.bossActive ? battle.mobs.find(m => m.boss) : null;
+  const bossName = boss ? displayBossName(boss) : '';
   const clearing = battle.stageClear?.fromStage != null;
   const bossBanner = document.getElementById('boss-banner');
   const waveTag = document.getElementById('wave-tag');
@@ -116,11 +127,7 @@ function renderBattleStatus() {
   setHidden(waveTag, !!boss || clearing);
   if (boss) {
     const sec = Math.max(0, Math.ceil(battle.bossTimer));
-    const key = mobArtKey(boss);
-    const names = { 'mine-boss-golem': '큰 골렘', 'mine-king': '바위왕',
-      'sky-boss-wingwolf': '우두머리 날개 늑대', 'sky-king': '흰날개' };
-    setText(document.getElementById('boss-name'), names[key] ||
-      (key.startsWith('forest-boss-') ? FOREST_BOSS_NAMES[boss.type] : null) || boss.name);
+    setText(document.getElementById('boss-name'), bossName);
     setText(document.getElementById('boss-time'), battle.bossTicking ? '남은 시간 ' + sec + '초' : '접근 중');
     setProp(document.getElementById('boss-hp'), 'value', Math.max(0, Math.ceil(100 * boss.hp / boss.maxhp)));
     setHidden(document.getElementById('boss-armor'), boss.mineRole !== 'king' || boss.hp <= boss.maxhp * MINE_KING_ARMOR_HP);
@@ -143,7 +150,10 @@ function renderBattleStatus() {
   setHidden(navStatus, !navMessage);
   navStatus.parentElement.classList.toggle('ready', navMessage === '도전 가능');
   if (!challengeButton.hidden) {
-    const target = S.pendingStage ? (S.stage === 20 ? '왕슬라임' : '스테이지 보스') : '중간 보스';
+    let target = S.pendingStage ? '스테이지 보스' : '중간 보스';
+    if (S.pendingStage && isRegionBossStage(S.stage)) {
+      target = displayBossName({ type: bossTypeAt(S.stage, 20), boss: true, name: '왕슬라임' });
+    }
     const action = S.pendingStage ? '도전하기' : '재도전';
     const label = challengeButton.querySelector('span');
     if (label.textContent !== action) setText(label, action);
@@ -152,7 +162,7 @@ function renderBattleStatus() {
 
   const approaching = battle.phase === 'advance' || battle.mobs.some(m => m.hp>0 && !m.arrived);
   const bossStep = S.step <= 10 ? 10 : 20;
-  const bossType = bossStep === 10 ? '중간 보스' : (S.stage === 20 ? '챕터 보스' : '스테이지 보스');
+  const bossType = bossStep === 10 ? '중간 보스' : (isRegionBossStage(S.stage) ? '챕터 보스' : '스테이지 보스');
   const remaining = bossStep - S.step;
   let status = approaching ? '웨이브 준비 중' : '사냥 중';
   let goal = remaining ? `${bossType}까지 ${remaining}단계` : `${bossType} 도전`;
@@ -176,12 +186,12 @@ function renderBattleStatus() {
   } else if (battle.dungeon) {
     mode = 'boss';
     status = '일일 던전';
-    goal = boss ? boss.name : '던전 입장 중';
+    goal = bossName || '던전 입장 중';
     detail = '제한 ' + battle.dungeon.time + '초 안에 보스를 쓰러뜨리세요. 캠페인 진행은 그대로입니다.';
   } else if (boss) {
     mode = 'boss';
     status = battle.bossTicking ? '보스전' : '보스 접근 중';
-    goal = boss.name;
+    goal = bossName;
     detail = '보스가 도착하면 제한 시간 ' + bossTimeLimit(S.stage, S.step) + '초가 시작됩니다.';
     if (battle.bossTicking) detail = '제한 시간 안에 보스를 쓰러뜨리세요.';
   }
