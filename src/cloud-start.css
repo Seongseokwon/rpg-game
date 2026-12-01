@@ -18,6 +18,8 @@
   font-synthesis: weight;
 }
 #cloud-start[hidden], #cloud-start [hidden] { display: none !important; }
+/* Keep the covered HUD out of the keyboard tab order while the start screen is visible. */
+body:has(> #cloud-start:not([hidden])) > #page { visibility: hidden; }
 .cloud-hero {
   min-height: clamp(140px, 24svh, 240px);
   background-color: #294139;
