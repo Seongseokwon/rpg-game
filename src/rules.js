@@ -441,6 +441,9 @@ function nicknameError(raw) {
   if (NICK_BLOCKED.test(name.replace(/[0-9]/g, ''))) return '쓸 수 없는 단어가 들어 있습니다.';
   return null;
 }
+// Every account starts with a server-made name 'u_' + Seoul date + digits (ensure_nickname). Chosen names cannot
+// contain '_', so a temporary name never collides with one and stays recognisable until the player picks a name.
+function tempNickname(name) { return /^u_\d+$/.test(String(name ?? '')); }
 
 // Combat power v1 (#34 owner decision): floor(10 * sqrt(offense * survival)).
 // Doubling every stat doubles power; offense and survival must grow together.
@@ -873,7 +876,7 @@ export {
   GEAR_GRADES, WEAPON_QUALITIES, GEAR_BASE_RATIO, GEAR_ILV_GROWTH, GEAR_ILV_MAX, GEAR_BAG_MAX, validGearItem, gearItemStat, equippedItemStatOf,
   slotStat, trainCost, trainCapLevel, trainAtkGain, trainAtkValue, heroRareOf, hasSkinSetOf, skinBonusOf, gearStatOf,
   trainRawOf, trainMilestonePctOf, trainTrackPctOf, trainBonusOf, playerStatsOf, heroStarMulOf, elCountOf, elemBonusOf,
-  elAtkMulOf, heroCombatStatsOf, powerV1, powerCeiling, stageScoreOf, nicknameError,
+  elAtkMulOf, heroCombatStatsOf, powerV1, powerCeiling, stageScoreOf, nicknameError, tempNickname,
   MOB_HP_BASE, MOB_ATK_BASE, MOB_STEP_K, MOB_WALL_21, MOB_WALL_41, MOB_MINI_MUL, MOB_STAGE_MUL, MOB_REGION_MUL,
   BOSS_TIME_LIMIT, BOSS_HP_REGION_MUL, WAVE_HP_KNOTS, waveHpMul, REGION_BOSS_HP_MUL, REGION_BOSS_TIME, regionIndexOf, bossTimeLimit, isRegionBossStage, mobGrowth, mobStepMul, mobScale, mobKindMul, mobHp, mobAtkValue,
   stepClearExp, expToNext, miniBossType, bossKindAt, bossTypeAt, bossHpAt, regionBossPattern, regionBossPhase, regionBossSkillAction,

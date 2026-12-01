@@ -14,6 +14,7 @@
 | `migrations/20261124030000_activity_days.sql` | `saves` 트리거로 계정·서울 날짜별 저장 횟수와 최고 스테이지 기록 (D1/D7, 이탈 스테이지) |
 | `migrations/20261124040000_leaderboard.sql` | 닉네임, `leaderboard_entries`(보드별 최고 기록, 그림자 숨김), `cheat_flags`, 서비스 역할 전용 함수 |
 | `migrations/20261128020000_client_errors.sql` | `client_errors`(플레이어 기기의 처리되지 않은 오류 요약), 서비스 역할 전용 `record_client_error`(계정·오류당 1행, 계정당 시간당 10건, 계정당 100건, 90일 보관) (GS-070) |
+| `migrations/20261202000000_temp_nickname.sql` | 서비스 역할 전용 `ensure_nickname`: 닉네임이 없으면 임시 닉네임 `u_` + 서울 날짜(yyyymmdd) + 숫자 6자리를 만들어 돌려줌. 직접 정하는 닉네임에는 `_`를 못 써서 겹치지 않음 |
 | `migrations/20261128030000_game_events.sql` | `game_events`(행동 이벤트 8종, 계정 id만), 서비스 역할 전용 `record_game_events`(묶음당 50건, 계정당 시간당 300건, 90일 보관) (GS-071) |
 | `functions/save/handler.mjs` | Edge Function 본체. `index.ts`가 환경변수를 넣어 실행. 배포할 때 CLI가 `src/rules.js`를 함께 묶음 |
 | `tests/` | 핸들러 Node 테스트, SQL 테스트 |
@@ -32,7 +33,8 @@
 | `POST ?operation=delete_account` (본문 `{"confirm":"delete"}`) | 활성 세션에서만 인증 사용자를 서비스 키로 삭제. 모든 게임 테이블이 `auth.users`를 `on delete cascade`로 참조하므로 저장·백업·세션·활동·랭킹·의심 기록이 함께 지워짐 (#34) |
 | `POST ?operation=client_error` (본문 `signature`, `message`, `stack`, `app_version`, `screen`, `user_agent`) | 게임의 `onGameError`가 잡은 오류 요약을 `client_errors`에 기록(GS-070). 본문 4KB, 메시지 500자, 스택 2000자 제한. 같은 계정의 같은 오류는 `{recorded:false}`, 시간당 10건을 넘으면 429. 기기도 같은 오류(메시지·스택 앞부분·앱 버전)는 한 번만, 페이지당 최대 3건만 보냄 |
 | `POST ?operation=events` (본문 `app_version`, `events:[{name, detail, at}]`) | 행동 이벤트 묶음을 `game_events`에 기록(GS-071). 본문 8KB, 묶음당 50건, `detail` 200자, 이름은 `first_run`·`tutorial_step`·`stage_reach`·`boss_fail`·`summon`·`offline_claim`·`session_start`·`session_end`만. 시간당 300건을 넘으면 429. 기기는 이벤트를 모아 30초마다와 화면을 떠날 때(`keepalive`) 보내고, 서버가 실패하면(5xx·오프라인) 다음에 다시 보냄. `?test`와 기기 전용 플레이는 보내지 않음 |
-| `POST ?operation=nickname` | 닉네임 등록 (한글 2~10자, 영문·숫자 4~16자, 중복 409, 게스트 403) |
+| `GET ?operation=nickname` | 지금 닉네임과 임시 여부 `{ nickname, temporary }` (없으면 임시 닉네임을 만듦, 첫 안내용) |
+| `POST ?operation=nickname` | 닉네임 등록 (한글 2~10자, 영문·숫자 4~16자, 중복 409). 게스트도 정할 수 있지만 게스트 기록은 랭킹에 오르지 않음 |
 
 - 클라이언트는 5초마다 기기에 저장하고, 서버에는 중요한 행동 직후(3초 디바운스), 바뀐 내용이 있을 때 60초마다, 화면을 떠날 때(`keepalive`)만 보냅니다.
 - 서버 응답의 `server_time`으로 기기 시계를 보정합니다. 오프라인 보상과 서울 날짜 초기화는 보정된 시각을 쓰고, 오프라인 보상은 서버가 마지막 저장 이후 본 시간을 넘지 않습니다.
@@ -67,7 +69,7 @@
   - 오류는 한국어로만 보여 줍니다(틀린 비밀번호, 이미 가입된 이메일, 약한 비밀번호, 이메일 형식, 요청 제한 등). Auth 서버의 원문은 화면에 나오지 않습니다(`src/cloud-email.mjs`).
   - 이메일 로그인 성공 시 Google과 같이 `activate(replace=true)`로 이 기기 세션을 활성화하고, 다른 기기는 로그아웃됩니다.
   - 처음 로그인한 이메일 계정에 이 기기의 계정 저장이 없고 서버 저장도 없으면, 기기 전용 진행(`goddess-spring-offline-v1`, `goddess-spring-v03` 중 더 앞선 것)을 계정 저장으로 복사해 서버에 올립니다. 원본 키는 지우지 않고, 옮긴 키에는 `<키>-moved-to-account` 표시를 남겨 다른 계정으로 두 번 옮기지 않습니다. 서버에 다른 저장이 있으면 기존 충돌 대화로 고르게 합니다.
-  - 게스트는 설정 → **이메일 계정 연결**에서 `updateUser({ email, password })`로 같은 사용자를 정식 계정으로 바꿉니다. 사용자 ID와 클라우드 저장이 그대로 이어지고, 연결 직후 토큰을 새로 받아 랭킹 닉네임을 등록할 수 있습니다. Confirm email이 켜져 있으면 확인 메일의 링크를 누른 뒤에 연결이 끝납니다.
+  - 게스트는 설정 → **이메일 계정 연결**에서 `updateUser({ email, password })`로 같은 사용자를 정식 계정으로 바꿉니다. 사용자 ID와 클라우드 저장이 그대로 이어지고, 연결 직후 토큰을 새로 받고 게임을 다시 불러와, 연결된 계정으로 시작하며 **계정 연결 완료** 안내를 한 번 띄웁니다. Confirm email이 켜져 있으면 확인 메일의 링크를 누른 뒤에 연결이 끝나고, 원래 탭으로 돌아오면 연결을 확인해 다시 불러옵니다. Google 연결도 돌아온 뒤 같은 안내를 띄우고, 실패(`?error_code=identity_already_exists` 등)는 한국어로 알린 뒤 주소에서 지웁니다.
   - 이메일 계정은 게스트가 아니므로(`is_anonymous=false`) 서버 변경 없이 닉네임 등록과 랭킹에 참여합니다.
 
 ## 클라이언트 오류 보기 (GS-070)
@@ -128,7 +130,7 @@ console.log(r.status, await r.json());   // 422 invalid_game_data
 - `npm run test:cloud`: 클라우드 동기화와 `save` 핸들러(랭킹 포함)
 - `npm run test:rules`: 능력치·전투력·닉네임 규칙, 재화 증가 상한(`economyViolation`), 수치표
 - `npm run test:balance`: 몬스터 스케일링과 기획서 §13 밸런스 시나리오
-- SQL 테스트는 Docker Postgres에 최소 `auth` 스키마(`auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`, `anon`·`authenticated`·`service_role` 역할)를 만든 뒤 마이그레이션을 순서대로 적용하고 `tests/*.sql`을 실행합니다. 그대로 실행할 수 있는 파일은 `active_session.sql`, `activity_days.sql`, `economy_flag.sql`, `leaderboard.sql`, `save_history.sql`, `save_rate_limit.sql`, `client_errors.sql`, `game_events.sql`입니다. 같은 계정으로 연달아 저장하는 테스트는 저장 간격 제한(#92, 2초)을 넘기려고 `saves.server_saved_at`을 1분 앞당긴 뒤 다시 저장합니다. `cloud_save.sql`만 세션 도입 전에 지워진 5인자 `write_game_save`를 호출해서, 전체 마이그레이션 뒤에는 `ON_ERROR_STOP`으로 중단됩니다(고쳐야 함).
+- SQL 테스트는 Docker Postgres에 최소 `auth` 스키마(`auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`, `anon`·`authenticated`·`service_role` 역할)를 만든 뒤 마이그레이션을 순서대로 적용하고 `tests/*.sql`을 실행합니다. 그대로 실행할 수 있는 파일은 `active_session.sql`, `activity_days.sql`, `economy_flag.sql`, `leaderboard.sql`(임시 닉네임 포함), `save_history.sql`, `save_rate_limit.sql`, `client_errors.sql`, `game_events.sql`입니다. 같은 계정으로 연달아 저장하는 테스트는 저장 간격 제한(#92, 2초)을 넘기려고 `saves.server_saved_at`을 1분 앞당긴 뒤 다시 저장합니다. `cloud_save.sql`만 세션 도입 전에 지워진 5인자 `write_game_save`를 호출해서, 전체 마이그레이션 뒤에는 `ON_ERROR_STOP`으로 중단됩니다(고쳐야 함).
 
 ## 남은 일
 

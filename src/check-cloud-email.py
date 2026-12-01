@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """#50 email and password login: sign-up, sign-in, errors, reset, guest linking and device-save migration.
+Also the new-player nickname guide (temporary u_ name, then the link prompt for guests) and the reload after a link.
 
 Runs the production (cloud) Vite build against an in-page fake Supabase client and save server, so no network is used.
 """
@@ -63,7 +64,15 @@ FAKE = r'''(() => {
     const server = read('mock-server', {});
     let body;
     if (url.includes('operation=activate')) body = {active:true};
-    else if (url.includes('operation=leaderboard')) body = {top:[], me:{nickname:null, rank:null}, guest:user.is_anonymous === true};
+    else if (url.includes('operation=leaderboard')) body = {top:[], me:{nickname:read('mock-names', {})[uid] || null, rank:null}, guest:user.is_anonymous === true};
+    else if (url.includes('operation=nickname')) {
+      // Like ensure_nickname: a temporary u_ name on the first read; a POST replaces it.
+      const names = read('mock-names', {});
+      if (options.method === 'POST') names[uid] = JSON.parse(options.body).nickname;
+      else names[uid] = names[uid] || 'u_20261202000' + String(Object.keys(names).length + 101);
+      write('mock-names', names);
+      body = {nickname:names[uid], temporary:names[uid].startsWith('u_')};
+    }
     // A save sent while the page unloads is treated as lost. If it landed, the next start would see a newer
     // server revision than the client recorded and ask for a conflict choice (a separate, existing issue).
     else if (options.method === 'POST' && options.keepalive) return Promise.reject(new TypeError('Failed to fetch'));
@@ -232,8 +241,18 @@ try:
         page.fill('#cloud-link-email', 'guest@example.com'); page.fill('#cloud-link-password', 'abc')
         page.click('#cloud-link-submit')
         assert '8자 이상' in page.locator('#cloud-account-status').inner_text()
-        page.fill('#cloud-link-password', 'guestpass1'); page.click('#cloud-link-submit')
-        page.wait_for_function("document.getElementById('cloud-account-label').textContent.startsWith('이메일 계정')", timeout=8000)
+        page.fill('#cloud-link-password', 'guestpass1')
+        # The link reloads the page, which starts the game as the linked account and says so once.
+        with page.expect_navigation(timeout=10000):
+            page.click('#cloud-link-submit')
+        in_game(page)
+        page.wait_for_selector('#cloud-notice[open]', timeout=8000)
+        assert '이메일 계정' in page.locator('#cloud-notice-text').inner_text(), page.locator('#cloud-notice-text').inner_text()
+        page.click('#cloud-notice-ok')
+        page.reload(); in_game(page)
+        assert not page.locator('#cloud-notice').evaluate('d => d.open'), 'the link notice came back after a reload'
+        open_settings(page)
+        assert page.locator('#cloud-account-label').inner_text().startswith('이메일 계정')
         assert page.evaluate("JSON.parse(localStorage.getItem('mock-user')).id") == guest_id
         assert page.evaluate('window.__CLOUD_SAVE_KEY') == key
         assert page.locator('#cloud-connect-email').is_hidden() and page.locator('#cloud-link-form').is_hidden()
@@ -249,7 +268,49 @@ try:
         assert 777 <= gold(page) < 4321, gold(page)
         assert page.evaluate("localStorage.getItem('goddess-spring-v03-moved-to-account')") is None, 'linked guest took the device save'
         assert not errors, errors
-        print('PASS guest link: same user ID and progress, ranking nickname opens')
+        print('PASS guest link: reload into the account, notice once, same user ID and progress, ranking nickname opens')
+        ctx.close()
+
+        # 9b. Nickname guide: after the welcome mail a new guest swaps the temporary name, then is asked to link.
+        ctx, page, errors = fresh()
+        page.goto(base); ready(page)
+        page.click('#cloud-guest'); in_game(page)
+        assert not page.locator('#nick-modal').evaluate('d => d.open'), 'the guide must wait for the welcome mail'
+        page.click('#btn-mail'); page.click('#mail-claim-all'); page.click('#mail-close')
+        page.wait_for_selector('#nick-modal[open]', timeout=8000)
+        assert page.locator('#nick-temp').inner_text().startswith('u_2026'), page.locator('#nick-temp').inner_text()
+        page.fill('#nick-input', '가'); page.click('#nick-ok')
+        assert '2~10자' in page.locator('#nick-err').inner_text(), page.locator('#nick-err').inner_text()
+        page.fill('#nick-input', '샘빛로로'); page.click('#nick-ok')
+        page.wait_for_selector('#nick-link', state='visible')
+        assert page.locator('#nick-done').inner_text() == '샘빛로로'
+        guest_id = page.evaluate("JSON.parse(localStorage.getItem('mock-user')).id")
+        assert page.evaluate("(id) => JSON.parse(localStorage.getItem('mock-names'))[id]", guest_id) == '샘빛로로'
+        page.click('#nick-link-go')
+        page.wait_for_selector('#settings-pop[open]')
+        assert not page.locator('#nick-modal').evaluate('d => d.open')
+        assert page.locator('#cloud-connect').is_visible() and page.locator('#cloud-connect-email').is_visible()
+        page.keyboard.press('Escape')
+        page.reload(); in_game(page)
+        page.wait_for_timeout(500)
+        assert not page.locator('#nick-modal').evaluate('d => d.open'), 'the guide is shown once'
+        page.evaluate("document.getElementById('btn-rank').click()")
+        page.wait_for_function("document.getElementById('rank-me').textContent.includes('샘빛로로')")
+        assert '게스트 계정은 랭킹에' in page.locator('#rank-me').inner_text()
+        assert not errors, errors
+        print('PASS nickname guide: temporary name, Korean validation, guest link prompt, once only')
+        ctx.close()
+
+        # 9c. A failed Google link returns with an error code: the guest keeps playing and is told why; the URL is cleaned.
+        ctx, page, errors = fresh()
+        page.goto(base); ready(page)
+        page.click('#cloud-guest'); in_game(page)
+        page.goto(base + '?error=server_error&error_code=identity_already_exists&error_description=x'); in_game(page)
+        page.wait_for_selector('#cloud-notice[open]', timeout=8000)
+        assert '이미 다른 게임 계정' in page.locator('#cloud-notice-text').inner_text()
+        assert page.evaluate('location.search') == ''
+        assert not errors, errors
+        print('PASS failed Google link: notice in Korean, guest progress kept, URL cleaned')
         ctx.close()
 
         # 10. A server save that differs from the device save opens the existing conflict dialog.

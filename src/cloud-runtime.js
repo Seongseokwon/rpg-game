@@ -4,6 +4,10 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   const localKey = 'goddess-spring-account-v1:' + id;
   window.__CLOUD_SAVE_KEY = localKey;
   window.__cloudLinked = !session.user.is_anonymous;   // the game mails the #91 link reward to linked accounts
+  // A guest who links Google or email comes back (redirect or reload) as the same ID without the guest flag.
+  const guestKey = 'goddess-spring-guest:' + id;
+  const wasGuest = !!localStorage.getItem(guestKey);
+  if (session.user.is_anonymous && !wasGuest) { try { localStorage.setItem(guestKey, '1'); } catch { /* no notice later */ } }
   const sync = createCloudSync({
     endpoint: window.__CLOUD_CONFIG.url + '/functions/v1/save',
     apiKey: window.__CLOUD_CONFIG.key,
@@ -49,7 +53,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   let timer;
   window.__cloudReportError = report => sync.reportError(report);   // GS-070, called by the game's onGameError
   window.__cloudTrack = batch => sync.sendEvents(batch);   // GS-071, called by the game's flushEvents
-  window.__cloudRank = { leaderboard: board => sync.leaderboard(board), setNickname: name => sync.setNickname(name) };
+  window.__cloudRank = { leaderboard: board => sync.leaderboard(board), nickname: () => sync.nickname(), setNickname: name => sync.setNickname(name) };
   const indicator = document.getElementById('cloud-state');
   const dialog = document.getElementById('cloud-conflict');
   const conflictStatus = document.getElementById('cloud-conflict-status');
@@ -242,13 +246,42 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
       try { localStorage.setItem(bannerKey, String(Date.now())); } catch { /* shown again next time */ }
       banner.hidden = true;
     };
-    document.getElementById('link-banner-go').onclick = () => {
-      document.querySelectorAll('dialog[open]').forEach(d => d.close());
-      document.getElementById('btn-settings').click();
-      document.getElementById('cloud-account').scrollIntoView({ block: 'start' });
-      if (connect) connect.focus({ preventScroll: true });
-    };
+    document.getElementById('link-banner-go').onclick = () => window.__openAccountLink();
   }
+  // The link banner and the nickname guide open settings at the account links.
+  window.__openAccountLink = () => {
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    document.getElementById('btn-settings').click();
+    document.getElementById('cloud-account').scrollIntoView({ block: 'start' });
+    if (connect) connect.focus({ preventScroll: true });
+  };
+  // A finished link shows once the game is on screen, so the player sees which account now holds the progress.
+  const notice = document.getElementById('cloud-notice');
+  function showNotice(title, text) {
+    if (!notice) return;
+    document.getElementById('cloud-notice-title').textContent = title;
+    document.getElementById('cloud-notice-text').textContent = text;
+    document.getElementById('cloud-notice-ok').onclick = () => notice.close();
+    Promise.resolve(window.__startGate).then(() => setTimeout(() => { if (!notice.open) notice.showModal(); }));
+  }
+  if (wasGuest && !user.is_anonymous) {
+    localStorage.removeItem(guestKey);
+    showNotice('계정 연결 완료', `${CloudEmail.accountLabel(user)}에 연결했습니다. 지금 진행과 닉네임이 이 계정에 저장되어, 다른 기기에서도 이 계정으로 로그인하면 이어서 할 수 있어요.`);
+  } else if (window.__cloudLinkError && user.is_anonymous) {
+    const code = window.__cloudLinkError;
+    showNotice('계정을 연결하지 못했어요', code === 'identity_already_exists' ? '이 Google 계정은 이미 다른 게임 계정에 연결되어 있습니다. 다른 Google 계정이나 이메일로 연결해 주세요. 지금 진행은 그대로 있습니다.'
+      : code === 'otp_expired' ? '메일 링크가 만료되었습니다. 설정에서 이메일 계정 연결을 다시 해 주세요. 지금 진행은 그대로 있습니다.'
+      : code === 'access_denied' ? '연결을 취소했습니다. 지금 진행은 게스트 계정에 그대로 있습니다.'
+      : '연결을 마치지 못했습니다. 지금 진행은 그대로 있으니 설정에서 다시 시도해 주세요.');
+  }
+  // After a link the page reloads, so the whole game (account label, link reward, ranking) starts as the linked account.
+  async function reloadLinked() {
+    await client.auth.refreshSession().catch(() => {});   // a fresh token drops the guest claim
+    if (window.__persistGame) window.__persistGame();
+    await flush();
+    location.reload();
+  }
+  let awaitingEmail = false;
   function showAccount() {
     if (accountLabel) accountLabel.textContent = CloudEmail.accountLabel(user);
     if (connect) connect.hidden = !user.is_anonymous;
@@ -281,15 +314,11 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
         if (!data.user || data.user.id !== id) throw new Error('account_changed');
         passwordInput.value = '';
         if (data.user.email === email && !data.user.new_email) {
-          // A fresh token drops the guest claim, so ranking and nicknames open right away.
-          const refreshed = await client.auth.refreshSession().catch(() => ({}));
-          user = refreshed?.data?.session?.user?.id === id ? refreshed.data.session.user : data.user;
-          showAccount();
-          window.__cloudLinked = true;
-          if (window.__grantLinkMail) window.__grantLinkMail();
-          accountStatus.textContent = '이메일 계정을 연결했습니다. 같은 진행으로 랭킹에도 참여할 수 있습니다.';
+          accountStatus.textContent = '이메일 계정을 연결했습니다. 게임을 다시 불러오는 중…';
+          await reloadLinked();
         } else {
-          accountStatus.textContent = '확인 메일을 보냈습니다. 메일의 링크를 누르면 연결이 끝나고 같은 진행으로 이어집니다.';
+          awaitingEmail = true;
+          accountStatus.textContent = '확인 메일을 보냈습니다. 메일의 링크를 누르면 연결이 끝나고 게임을 다시 불러옵니다.';
         }
       } catch (error) {
         accountStatus.textContent = CloudEmail.message(error, 'link');
@@ -302,6 +331,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
       try {
         accountStatus.textContent = '진행을 저장하는 중…';
         if (!await flush()) throw new Error('unsynced');
+        accountStatus.textContent = 'Google 로그인으로 이동합니다. 연결을 마치면 게임을 다시 불러옵니다.';
         const { error } = await client.auth.linkIdentity({ provider:'google', options:{ redirectTo: location.origin + location.pathname } });
         if (error) throw error;
       } catch {
@@ -434,9 +464,19 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     if (window.__persistGame) window.__persistGame();
     flush({ keepalive:true });
   }
+  // The confirm link may open in another app or browser; coming back to this tab finds the finished link.
+  async function checkEmailLinked() {
+    if (!awaitingEmail) return;
+    try {
+      const { data } = await client.auth.getUser();
+      if (data?.user?.id !== id || data.user.is_anonymous) return;
+      awaitingEmail = false;
+      await reloadLinked();
+    } catch { /* checked again next time the tab is shown */ }
+  }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) saveBeforeLeaving();
-    else { checkActive(); if (!blocked && sync.pending()) flush(); }
+    else { checkActive(); checkEmailLinked(); if (!blocked && sync.pending()) flush(); }
   });
   window.addEventListener('pagehide', saveBeforeLeaving);
   if (sync.pending() && !blocked) schedule();

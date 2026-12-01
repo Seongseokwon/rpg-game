@@ -1895,3 +1895,9 @@ button { min-width: 44px !important; min-height: 44px !important; }
 @media (max-width: 340px) {
   #hud-top:has(#btn-rank:not([hidden])) #avatar-wrap { display: none; }
 }
+/* new-player nickname guide */
+#nick-temp { word-break: break-all; }
+#nick-input { width: 100%; min-height: 44px; margin-top: 8px; border: 1px solid #c9a36a; border-radius: 10px; padding: 0 12px; background: #fff; color: #3a2a16; font: inherit; font-size: 16px; }
+#nick-modal .err { min-height: 18px; margin-top: 4px; color: #b3361c; font-size: 12px; }
+#nick-modal .later { flex: 1; min-height: 44px; border: 1px solid #c9a36a; border-radius: 12px; background: #fff8e8; color: #5a3a16; font: inherit; font-size: 15px; cursor: pointer; }
+#nick-form[hidden], #nick-link[hidden] { display: none; }

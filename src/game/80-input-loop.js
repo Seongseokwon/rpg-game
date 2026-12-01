@@ -140,6 +140,10 @@ function bind() {
   rankBtn.hidden = !window.__cloudRank;
   rankBtn.onclick = (e) => { e.stopPropagation(); phone.classList.contains('rank-open') ? closeRank() : openRank(); };
   document.getElementById('rank-close').onclick = (e) => { e.stopPropagation(); closeRank(); };
+  document.getElementById('nick-form').onsubmit = submitNickGuide;
+  document.getElementById('nick-later').onclick = () => { document.getElementById('nick-modal').close(); toast('닉네임은 트로피 버튼의 랭킹 화면에서 정할 수 있어요'); };
+  document.getElementById('nick-link-later').onclick = () => document.getElementById('nick-modal').close();
+  document.getElementById('nick-link-go').onclick = () => { document.getElementById('nick-modal').close(); if (window.__openAccountLink) window.__openAccountLink(); };
   document.getElementById('rank-tabs').onclick = (e) => { const b = e.target.closest('[data-board]'); if (b && b.dataset.board !== rankBoard) { rankBoard = b.dataset.board; renderRank(); } };
   document.getElementById('rank-overlay').addEventListener('click', (e) => { if (e.target.id === 'rank-overlay') closeRank(); });
   document.getElementById('mail-claim-all').onclick = (e) => { e.stopPropagation(); claimAllMail(); };

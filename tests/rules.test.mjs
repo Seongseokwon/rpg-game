@@ -45,6 +45,9 @@ test('broken gear and plus extra feed stats', () => {
 test('nickname rule: Korean 2-10, English/digits 4-16, letters required, reserved and blocked words', () => {
   for (const ok of ['샘빛', '샘빛로로', 'Roro', 'Roro2026', 'abcdefghijklmnop', '로로7', 'Sigma9']) assert.equal(R.nicknameError(ok), null, ok);
   for (const bad of ['가', '가나다라마바사아자차카', 'abc', 'abcdefghijklmnopq', '1234', 'ab cd', '로로!', '운영자', 'admin1', 'GMroro', '시발로']) assert.ok(R.nicknameError(bad), bad);
+  // A server-made temporary name can never be chosen, and is recognised until the player picks a name.
+  assert.ok(R.nicknameError('u_20261202004217'));
+  assert.ok(R.tempNickname('u_20261202004217') && !R.tempNickname('Roro2026') && !R.tempNickname(null));
 });
 
 test('stage score and power ceiling', () => {

@@ -1,12 +1,16 @@
 \set ON_ERROR_STOP on
 begin;
-insert into auth.users(id) values ('00000000-0000-0000-0000-0000000000a1'), ('00000000-0000-0000-0000-0000000000a2'), ('00000000-0000-0000-0000-0000000000a3');
-do $$ declare r jsonb; begin
+insert into auth.users(id) values ('00000000-0000-0000-0000-0000000000a1'), ('00000000-0000-0000-0000-0000000000a2'), ('00000000-0000-0000-0000-0000000000a3'), ('00000000-0000-0000-0000-0000000000a4');
+do $$ declare r jsonb; n text; begin
  -- nicknames: unique ignoring case
  if public.set_nickname('00000000-0000-0000-0000-0000000000a1', 'Roro2026') <> 'ok' then raise exception 'nickname a1'; end if;
  if public.set_nickname('00000000-0000-0000-0000-0000000000a2', 'roro2026') <> 'taken' then raise exception 'case-insensitive duplicate allowed'; end if;
  if public.set_nickname('00000000-0000-0000-0000-0000000000a2', '샘빛') <> 'ok' then raise exception 'nickname a2'; end if;
  if public.set_nickname('00000000-0000-0000-0000-0000000000a3', '숨은이') <> 'ok' then raise exception 'nickname a3'; end if;
+ -- temporary names: made once and kept; a chosen name is returned as is
+ n := public.ensure_nickname('00000000-0000-0000-0000-0000000000a4');
+ if n !~ '^u_[0-9]{14}$' or public.ensure_nickname('00000000-0000-0000-0000-0000000000a4') <> n then raise exception 'temporary name wrong: %', n; end if;
+ if public.ensure_nickname('00000000-0000-0000-0000-0000000000a1') <> 'Roro2026' then raise exception 'chosen name replaced'; end if;
  -- best score kept; a3 flagged and hidden from others
  perform public.record_scores('00000000-0000-0000-0000-0000000000a1', 1202, 5000, '{}', null, null);
  perform public.record_scores('00000000-0000-0000-0000-0000000000a1', 1101, 4000, '{}', null, null);

@@ -337,12 +337,14 @@ async function renderRank() {
   const me = data.me || {};
   list.replaceChildren(...(data.top || []).map(row => rankRow(row, me.nickname && row.nickname === me.nickname)));
   if (!list.children.length) list.innerHTML = '<li class="rank-empty">아직 순위에 오른 모험가가 없습니다.</li>';
-  if (data.guest) {
-    meBox.textContent = '게스트 계정은 랭킹에 오르지 않습니다. 설정에서 Google이나 이메일 계정을 연결하면 참여할 수 있습니다.';
-  } else if (!me.nickname) {
-    meBox.innerHTML = '랭킹에 표시할 닉네임을 정해 주세요. 한글은 2~10자, 영문·숫자는 4~16자입니다.' +
+  const GUEST = '게스트 계정은 랭킹에 오르지 않습니다. 설정에서 Google이나 이메일 계정을 연결하면 참여할 수 있습니다.';
+  if (!me.nickname || tempNickname(me.nickname)) {
+    meBox.innerHTML = (data.guest ? GUEST + ' 닉네임은 미리 정해 둘 수 있어요. ' : '랭킹에 표시할 닉네임을 정해 주세요. ') + '한글은 2~10자, 영문·숫자는 4~16자입니다.' +
       '<form id="rank-nick-form"><input id="rank-nick" maxlength="16" autocomplete="off" aria-label="닉네임"><button type="submit">등록</button></form><p class="err" id="rank-nick-err" role="alert"></p>';
     document.getElementById('rank-nick-form').onsubmit = submitNickname;
+  } else if (data.guest) {
+    meBox.innerHTML = '<b></b> · ' + GUEST;
+    meBox.querySelector('b').textContent = me.nickname;
   } else if (me.rank == null) {
     meBox.innerHTML = '<b></b> · 아직 기록이 없습니다. 다음 클라우드 저장 때 반영됩니다.';
     meBox.querySelector('b').textContent = me.nickname;
@@ -353,21 +355,51 @@ async function renderRank() {
     meBox.append(me.nickname);
   }
 }
-async function submitNickname(e) {
-  e.preventDefault();
-  const input = document.getElementById('rank-nick');
-  const err = document.getElementById('rank-nick-err');
+// Returns the saved name, or null after showing why not under the input.
+async function claimNickname(input, err, btn) {
   const name = input.value.trim();
   const problem = nicknameError(name);
-  if (problem) { err.textContent = problem; return; }
-  const btn = e.target.querySelector('button'); btn.disabled = true; err.textContent = '';
+  if (problem) { err.textContent = problem; return null; }
+  btn.disabled = true; err.textContent = '';
   let result;
   try { result = await window.__cloudRank.setNickname(name); } catch { result = { error: 'network' }; }
   btn.disabled = false;
-  const messages = { nickname_taken: '이미 쓰는 닉네임입니다.', guest_not_allowed: '게스트 계정은 닉네임을 정할 수 없습니다.', invalid_nickname: result.message };
-  if (result.error) { err.textContent = messages[result.error] || '등록하지 못했습니다. 잠시 후 다시 시도해 주세요.'; return; }
+  const messages = { nickname_taken: '이미 쓰는 닉네임입니다.', invalid_nickname: result.message };
+  if (result.error) { err.textContent = messages[result.error] || '등록하지 못했습니다. 잠시 후 다시 시도해 주세요.'; return null; }
+  return name;
+}
+async function submitNickname(e) {
+  e.preventDefault();
+  if (!await claimNickname(document.getElementById('rank-nick'), document.getElementById('rank-nick-err'), e.target.querySelector('button'))) return;
   toast('닉네임을 등록했습니다');
   renderRank();
+}
+// New-player guide, once: a cloud player swaps the temporary 'u_…' name for their own. A guest is then asked to
+// link an account, because losing the guest account loses the name with it.
+let nickGuideTried = false;   // one server ask per page; an offline start asks again next time
+async function showNickGuide() {
+  if (!window.__cloudRank || S.nickAsked || nickGuideTried) return;
+  nickGuideTried = true;
+  let cur;
+  try { cur = await window.__cloudRank.nickname(); } catch { return; }
+  S.nickAsked = true; save(false);
+  if (!cur || !cur.temporary) return;
+  setText(document.getElementById('nick-temp'), cur.nickname);
+  setHidden(document.getElementById('nick-form'), false);
+  setHidden(document.getElementById('nick-link'), true);
+  document.getElementById('nick-err').textContent = '';
+  const dlg = document.getElementById('nick-modal');
+  if (!dlg.open) dlg.showModal();
+}
+async function submitNickGuide(e) {
+  e.preventDefault();
+  const name = await claimNickname(document.getElementById('nick-input'), document.getElementById('nick-err'), document.getElementById('nick-ok'));
+  if (!name) return;
+  if (window.__cloudLinked) { document.getElementById('nick-modal').close(); toast('닉네임을 정했습니다'); return; }
+  setText(document.getElementById('nick-done'), name);
+  setHidden(document.getElementById('nick-form'), true);
+  setHidden(document.getElementById('nick-link'), false);
+  document.getElementById('nick-link-go').focus();
 }
 
 function renderMailList() {

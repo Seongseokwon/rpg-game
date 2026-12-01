@@ -274,12 +274,23 @@ test('nickname: format, guests and duplicates', async () => {
   const bad = await handleSave(post({ nickname:'가' }, '?operation=nickname'), env, rankMock().fetcher);
   assert.equal(bad.status, 400);
   assert.equal((await bad.json()).error, 'invalid_nickname');
-  assert.equal((await handleSave(post({ nickname:'샘빛로로' }, '?operation=nickname'), env, rankMock({ anonymous:true }).fetcher)).status, 403);
+  const guest = rankMock({ anonymous:true, rpc:{ set_nickname:'ok' } });
+  assert.equal((await handleSave(post({ nickname:'샘빛로로' }, '?operation=nickname'), env, guest.fetcher)).status, 200, 'guests may pick a name');
   assert.equal((await handleSave(post({ nickname:'샘빛로로' }, '?operation=nickname'), env, rankMock({ rpc:{ set_nickname:'taken' } }).fetcher)).status, 409);
   const ok = rankMock({ rpc:{ set_nickname:'ok' } });
   const r = await handleSave(post({ nickname:'  Roro2026 ' }, '?operation=nickname'), env, ok.fetcher);
   assert.equal(r.status, 200);
   assert.equal(JSON.parse(ok.rpcCall('set_nickname')[1].body).p_nickname, 'Roro2026');
+});
+
+test('nickname read: a temporary name is made on first ask and flagged', async () => {
+  const get = new Request('https://api.test/save?operation=nickname', { headers:auth });
+  const m = rankMock({ anonymous:true, rpc:{ ensure_nickname:'u_20261202004217' } });
+  const r = await handleSave(get, env, m.fetcher);
+  assert.deepEqual(await r.json(), { nickname:'u_20261202004217', temporary:true });
+  assert.deepEqual(JSON.parse(m.rpcCall('ensure_nickname')[1].body), { p_user_id:uid });
+  const named = rankMock({ rpc:{ ensure_nickname:'샘빛로로' } });
+  assert.deepEqual(await (await handleSave(new Request(get), env, named.fetcher)).json(), { nickname:'샘빛로로', temporary:false });
 });
 
 test('leaderboard read validates the board and passes the guest flag', async () => {

@@ -273,6 +273,21 @@
       <p class="update-status" id="update-status" role="status"></p>
       <button class="ok" id="update-now">지금 다시 시작</button>
     </div></dialog>
+    <dialog class="modal" id="nick-modal" aria-labelledby="nick-title"><div class="box">
+      <h3 id="nick-title">모험가 이름 정하기</h3>
+      <form id="nick-form" novalidate>
+        <p>지금 이름: <b id="nick-temp"></b> (임시)</p>
+        <p>랭킹에 보일 닉네임을 정해 주세요. 한글은 2~10자, 영문·숫자는 4~16자입니다.</p>
+        <input id="nick-input" maxlength="16" autocomplete="off" aria-label="닉네임" aria-describedby="nick-err">
+        <p class="err" id="nick-err" role="alert"></p>
+        <div class="offline-btns"><button type="button" class="later" id="nick-later">나중에</button><button type="submit" class="ok" id="nick-ok">이 이름으로</button></div>
+      </form>
+      <div id="nick-link" hidden>
+        <p><b id="nick-done"></b> 님, 반가워요!</p>
+        <p>게스트 계정은 브라우저 기록을 지우거나 기기를 바꾸면 사라져, 닉네임과 진행을 잃을 수 있어요. Google이나 이메일 계정을 연결해 지켜 두세요.</p>
+        <div class="offline-btns"><button type="button" class="later" id="nick-link-later">나중에</button><button type="button" class="ok" id="nick-link-go">계정 연결하기</button></div>
+      </div>
+    </div></dialog>
     <dialog class="modal" id="gacha-result" aria-labelledby="gacha-result-title"><div class="box">
       <h3 id="gacha-result-title">소원 우물 결과</h3>
       <div class="cards" id="gacha-cards"></div>
