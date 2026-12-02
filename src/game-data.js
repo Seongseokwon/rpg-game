@@ -200,7 +200,8 @@ function heroSkillDef(id, hero, motion, r) {
 const RORO_SKILLS = {
   'roro-sig': { name:'빛의 베기', mul:1.9, typ:'slashwave' },
   'job-light': { name:'빛의 검무', level:20, branch:'light', cd:9, mul:2.6, typ:'slashwave' },
-  'job-guard': { name:'샘의 가호', level:20, branch:'guard', cd:9, defBuff:0.20, sec:5 },
+  // #223: the guard branch also strikes, so it keeps pace with the other branches (about 83% of 원소 연쇄).
+  'job-guard': { name:'샘의 가호', level:20, branch:'guard', cd:9, defBuff:0.20, sec:5, mul:2.0, typ:'slashwave' },
   'job-elem': { name:'원소 연쇄', level:20, branch:'elem', cd:9, mul:2.4, typ:'mbolt' },
   'roro-ult': { name:'여신의 일격', level:40, cd:14, mul:4.2, typ:'slashwave' },
 };

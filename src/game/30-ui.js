@@ -661,7 +661,7 @@ function renderJobs() {
   const need = [
     { job:0, title:'시작 · 샘의 견습', desc:'기본 스킬은 빛의 베기입니다. 검이 길게 빛나며 가장 가까운 적 3명을 벱니다.', need:null },
     { job:1, title:'1차 전직 · 샘의 수호 검사', desc:'스테이지 '+JOB_REQUIREMENTS[1].stage+'을 클리어하고 골드 '+fmt(JOB_REQUIREMENTS[1].gold)+'이 필요합니다. 파티 전체의 스킬 피해가 15% 오릅니다.', gold:JOB_REQUIREMENTS[1].gold, stg:JOB_REQUIREMENTS[1].stage },
-    { job:2, title:'2차 전직 · 가지 선택', desc:'스테이지 '+JOB_REQUIREMENTS[2].stage+'을 클리어하고 골드 '+fmt(JOB_REQUIREMENTS[2].gold)+'이 필요합니다. 빛의 검사(스킬 재사용 대기 -15%), 샘의 수호자(방어 +20%), 원소 검사(원소 시너지 +10%p) 가운데 하나를 고릅니다. 계정 Lv.20부터 선택한 가지의 스킬을 쓰고, 계정 Lv.40에 여신의 일격을 배웁니다.', gold:JOB_REQUIREMENTS[2].gold, stg:JOB_REQUIREMENTS[2].stage },
+    { job:2, title:'2차 전직 · 가지 선택', desc:'스테이지 '+JOB_REQUIREMENTS[2].stage+'을 클리어하고 골드 '+fmt(JOB_REQUIREMENTS[2].gold)+'이 필요합니다. 빛의 검사(스킬 재사용 대기 -15%), 샘의 수호자(일격과 방어 +20%), 원소 검사(원소 시너지 +10%p) 가운데 하나를 고릅니다. 계정 Lv.20부터 선택한 가지의 스킬을 쓰고, 계정 Lv.40에 여신의 일격을 배웁니다.', gold:JOB_REQUIREMENTS[2].gold, stg:JOB_REQUIREMENTS[2].stage },
     { job:3, title:'3차 전직', desc:'광산 챕터(스테이지 40)에서 해금됩니다. 이 프로토타입에는 들어 있지 않습니다.', lock:true },
   ];
   const box = document.getElementById('job-list');
@@ -713,7 +713,7 @@ function doJob(job, branch) {
   doJob.timer = setTimeout(() => { done.hidden = true; }, 8000);
   save(); renderUI();
 }
-const JOB_BRANCH = { light: { name: '빛의 검사', effect: '스킬 재사용 대기 -15%' }, guard: { name: '샘의 수호자', effect: '방어 +20%' }, elem: { name: '원소 검사', effect: '원소 시너지 +10%p' } };
+const JOB_BRANCH = { light: { name: '빛의 검사', effect: '스킬 재사용 대기 -15%' }, guard: { name: '샘의 수호자', effect: '일격과 방어 +20%' }, elem: { name: '원소 검사', effect: '원소 시너지 +10%p' } };
 
 const SLOT_STAT_KR = {helm:'체력', armor:'방어', weapon:'공격력', gloves:'치명타', boots:'공격 속도', cape:'스킬 피해'};
 const SLOT_STAT_ART = {helm:'hp', armor:'def', weapon:'atk', gloves:'crit', boots:'aspd', cape:'skill'};

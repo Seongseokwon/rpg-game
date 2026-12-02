@@ -756,12 +756,12 @@ function fireSkill(caster, skillId = skillIdOf(caster.id)) {
     battle.defenseBuffUntil = battle.time + def.sec;
     battle.floats.push({ x:caster.x, y:caster.y-40, text:def.name, t:0, vy:-28 });
     counterBossBarrier(hid, def);
-    return true;
+    if (!def.mul || !pickTarget(caster)) return true;   // #223: 샘의 가호 also strikes when an enemy is in reach
   }
   const main = pickTarget(caster);
   if (!main) return false;
   const st = heroCombatStats(hid);
-  if (hid === 'roro' && skillId !== 'roro-sig') {
+  if (hid === 'roro' && skillId !== 'roro-sig' && !def.defBuff) {
     battle.floats.push({ x:caster.x, y:caster.y-40, text:def.name, t:0, vy:-28 });
   }
   sfx(def.effect === 'meteor' ? 'meteorCast' : 'skill');

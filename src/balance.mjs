@@ -314,6 +314,7 @@ function roroSkillImpact(s, stage) {
     bladeDanceDps: round(skillDps('job-light', 'light'), 1),
     elementalChainDps: round(skillDps('job-elem', 'elem'), 1),
     ultimateDps: round(skillDps('roro-ult'), 1),
+    guardDps: round(skillDps('job-guard', 'guard'), 1),
     guardReductionPct: round(guardReduction * 100, 1),
   };
 }
@@ -364,10 +365,10 @@ function printTable(rows) {
     const d = SCENARIOS[i].doc;
     out.push(`| ${r.stage}-${r.step} | ${r.level} | ${n(r.mobHp)} / ${n(r.mobAtk)} | ${n(r.power)} (${n(d.power)}) | ${r.gearPct}% (${d.gearPct}%) | ${r.waveSec} (${d.waveSec}) | ${r.boss || '—'} | ${n(r.bossSec)} (${n(d.bossSec)}) | ${n(r.bossPatternSec)} | ${n(r.bossLimit)} | ${n(r.bossRatio)} | ${r.hits} / ${r.hitsEven} / ${n(r.bossHitsEven)} |`);
   });
-  out.push('', '| 스테이지 | 계정 레벨 | 빛의 베기 DPS | 빛의 검무 추가 DPS | 원소 연쇄 추가 DPS | 여신의 일격 추가 DPS | 샘의 가호 평균 피해 감소 |',
-    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
+  out.push('', '| 스테이지 | 계정 레벨 | 빛의 베기 DPS | 빛의 검무 추가 DPS | 원소 연쇄 추가 DPS | 여신의 일격 추가 DPS | 샘의 가호 추가 DPS | 샘의 가호 평균 피해 감소 |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
   for (const { stage, level, roroSkills: skill } of rows) {
-    out.push(`| ${stage} | ${level} | ${skill.signatureDps} | ${skill.bladeDanceDps} | ${skill.elementalChainDps} | ${skill.ultimateDps} | ${skill.guardReductionPct}% |`);
+    out.push(`| ${stage} | ${level} | ${skill.signatureDps} | ${skill.bladeDanceDps} | ${skill.elementalChainDps} | ${skill.ultimateDps} | ${skill.guardDps} | ${skill.guardReductionPct}% |`);
   }
   out.push('', '#221 숲 스테이지 보스 보호막: 처치÷제한(기획서 기준 성장)', '', '| 스테이지 보스 | 보호막 없을 때 | 안 맞는 파티 | 맞는 파티 |', '| ---: | ---: | ---: | ---: |');
   for (const r of stageBossPatternRows()) out.push(`| ${r.stage}-${R.stageStepCount(r.stage)} | ${r.plain} | ${r.unmatched} | ${r.matched} |`);

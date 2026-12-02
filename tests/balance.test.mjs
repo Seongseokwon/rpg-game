@@ -199,3 +199,9 @@ test('#221: forest stage bosses 5, 10 and 15 want a lineup without raising boss 
   const guard = R.regionBossPattern(10, R.stageStepCount(10));
   assert.ok(guard.any && R.regionBossSkillAction(guard, { party: [] }, 'byeorak', {}) === 'guard');
 });
+
+test('#223: the guard branch keeps at least 80% of the elemental branch\'s skill damage', () => {
+  for (const { stage, roroSkills: k } of balanceRows().filter(r => r.stage > 20)) {
+    assert.ok(k.guardDps >= 0.8 * k.elementalChainDps, `${stage}: guard ${k.guardDps} vs elemental ${k.elementalChainDps}`);
+  }
+});
