@@ -13,15 +13,20 @@ const sumOf = (list, k) => list.reduce((a, r) => a + ((r.reward || r)[k] || 0), 
 
 test('the fastest play the game allows for an hour fits the bound at every stage', () => {
   // Every step at the minimum step time, the most mobs per step, every kill dropping stone, a mini and a stage
-  // boss every 20 steps (GS-022: a cleared stage's boss pays nothing), and the idle chest plus an ad-doubled
-  // offline reward on top.
+  // boss every 20 steps (GS-022: a cleared stage's boss pays nothing), and on top of that both idle sources at
+  // once for the whole hour: an ad-doubled offline reward, and the idle chest claimed by hand with its bonus
+  // (#202). Neither could really run for a whole hour alongside the other, so this is the generous case.
+  const chargesPerHour = 3600000 / R.CHEST_FILL_MS;
   for (const stage of [1, 5, 19, 20, 40]) {
     const steps = Math.floor(3600 / R.ACTIVE_STEP_MIN_SEC), bosses = Math.ceil(steps / 20);
     const boss = k => bosses * (R.BOSS_REWARD.mini[k] + R.BOSS_REWARD.stage[k]);
+    const chest = R.chestClaimReward(chargesPerHour, stage);
+    const offlineSteps = 2 * R.OFFLINE_STEPS_PER_HOUR;
     const gold = steps * (15 * R.KILL_GOLD_PER_STAGE * stage + R.STEP_GOLD_PER_STAGE * stage) + boss('gold')
-      + 3 * R.OFFLINE_STEPS_PER_HOUR * R.IDLE_GOLD_PER_STAGE * stage;
-    const stone = steps * (15 + R.stepStoneOf(stage)) + boss('stone');
-    const star = boss('star') + 3 * R.OFFLINE_STAR_PER_HOUR;
+      + offlineSteps * R.IDLE_GOLD_PER_STAGE * stage + chest.gold;
+    const stone = steps * (15 + R.stepStoneOf(stage)) + boss('stone')
+      + offlineSteps * R.stepStoneOf(stage) + chest.stone;
+    const star = boss('star') + 2 * R.OFFLINE_STAR_PER_HOUR + chest.star;
     const prev = save({ stage, highest: { stage, step: 1 } });
     assert.equal(check(prev, { ...prev, gold, stone, star }, HOUR), null, `stage ${stage}`);
   }
