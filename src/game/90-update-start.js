@@ -171,7 +171,7 @@ window.__gs = {
   dungeon: () => battle.dungeon, winDungeon() { for (const m of battle.mobs) if (m.boss) { m.hp = 0; m.dead = 1; } },
   openSummon, closeSummon, openMission, closeMission, missionAdd, claimMission, claimMissionChest, attendToday, claimMonthChest,
   away(ms) { S.pendingOffline = null; S.lastSeen = gameNow() - ms; grantOffline(); return S.pendingOffline; },
-  addChestTime, claimChest, claimOffline, doubleOffline, tickChest, idleReward, pullFree: () => pull(1, null, true), seoulDay,
+  addChestTime, claimChest, claimOffline, doubleOffline, tickChest, idleReward, chestReward, pullFree: () => pull(1, null, true), seoulDay,
   spriteKeyFor,
   grant(id, star, shards) {
     S.owned[id] = { star: star||1, shards: shards||0 };

@@ -104,7 +104,7 @@ def main() -> int:
         # boss steps never farmed
         r = js("""(() => { const s=__gs.state(); const out=[];
           for (const [st, sp, fb, ps] of [[3,11,false,false],[4,1,false,false],[5,10,true,false],[6,20,false,true]]) {
-            s.stage=st; s.step=sp; s.farmBoss=fb; s.pendingStage=ps; const f=farmStepForOffline(); out.push(f.step); }
+            s.stage=st; s.step=sp; s.farmBoss=fb; s.pendingStage=ps; const f=farmStepForOffline(s); out.push(f.step); }
           s.stage=10; s.step=5; s.farmBoss=false; s.pendingStage=false; return out; })()""")
         check(all(x not in (10, 20) for x in r), "offline farm step is never a boss step", r)
 
@@ -135,9 +135,14 @@ def main() -> int:
         before = js(wealth)
         pg.click("#idle-chest")
         after = js(wealth)
-        exp2 = js("__gs.idleReward(2, 10, 4)")
-        check(after["gold"] - before["gold"] == exp2["gold"] and after["star"] - before["star"] == 28 and js("__gs.state().chestStored") == 0,
-              "tapping the chest pays 4 x 30 min (stars 7 each) and empties it", {"gold": after["gold"] - before["gold"], "star": after["star"] - before["star"]})
+        # #202: claiming by hand pays the bonus, which is what makes an hour of watching beat an hour away.
+        plain = js("__gs.idleReward(2, 10, 4)")
+        bonus = js("__gs.chestReward(4, 10, 4)")
+        got = {"gold": after["gold"] - before["gold"], "star": after["star"] - before["star"]}
+        check(got["gold"] == bonus["gold"] and got["star"] == bonus["star"] and js("__gs.state().chestStored") == 0,
+              "tapping the chest pays 4 x 30 min with the claim bonus and empties it", got)
+        check(bonus["gold"] > plain["gold"] and bonus["star"] > 4 * 7,
+              "the claim bonus is more than the plain idle rate", {"plain": plain["gold"], "bonus": bonus["gold"], "star": bonus["star"]})
         r = js(f"(() => {{ const s=__gs.state(); s.chestAccMs=0; s.chestStored=0; __gs.tickChest(); __gs.tickChest(Date.now() + 3*{H}); return s.chestAccMs; }})()")
         check(0 < r <= 65000 + 2000, "a 3h gap between ticks adds at most 65 s to the chest (offline pays that time)", r)  # +2 s: the live 1 s ticker
         check(not errs, "no page/console errors", errs)
@@ -156,7 +161,11 @@ def main() -> int:
           s.chestStored = 1; __gs.claimChest();
           return s.gold - gold;
         }""")
-        check(delta == 220000, "late chest still pays the original gold rate", delta)
+        # GS-027 halves offline gold past stage 20; the chest keeps the original linear rate (plus the #202 bonus).
+        want = js("__gs.chestReward(1, 40, 4).gold")
+        knee = js("offlineGoldFor(0.5, 40)")
+        check(delta == want and delta > knee, "late chest still pays the original linear gold rate, not the knee curve",
+              {"paid": delta, "chestReward": want, "knee": knee})
 
         # An unclaimed reward already settled by an older client survives loading and claiming.
         js("__gs.state().pendingOffline = idleReward(8, 40, 4); __gs.save()")

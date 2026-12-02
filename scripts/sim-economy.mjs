@@ -20,7 +20,9 @@
 //   no higher than the last cleared stage (won), else sweeps the best level cleared.
 //   Once the player can clear the master shard tier, they use both free shard tickets and buy one extra
 //   sweep if eligible. The master rewards grade-3 and grade-4 shards, outside the modeled rarity-2 party.
-// Left out: gear drops and salvage, the idle chest, ad doubles, job advances, companion levels.
+// - After play: the idle chest. It fills only while the page is alive, one charge per CHEST_FILL_MS up to
+//   CHEST_MAX, and the player claims what ACTIVE_SEC of play banked, with the hand-claim bonus (#202).
+// Left out: gear drops and salvage, ad doubles, job advances, companion levels.
 // Failures: a campaign boss timeout, the stage-step staying unchanged for STALL_DAYS days before the content
 // end, or gold left after spending exceeding GOLD_GLUT x the cost of the next purchase of every open action.
 // contentEnd is the day the last open stage was cleared (a content limit, not an economy failure).
@@ -106,6 +108,17 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
       summon(); spend();
     }
 
+    // #202: the idle chest banks one charge per CHEST_FILL_MS of play and is claimed by hand for its bonus.
+    // Only play time counts: the chest does not fill while the app is closed (the offline reward pays that).
+    const charges = Math.min(R.CHEST_MAX, Math.floor(activeSec * 1000 / R.CHEST_FILL_MS));
+    let chestGold = 0;
+    if (charges) {
+      const chest = R.chestClaimReward(charges, pos.stage);
+      chestGold = chest.gold;
+      p.addExp(Math.floor(charges * 0.5 * R.OFFLINE_STEPS_PER_HOUR * (8 + pos.stage) * (1 + R.CHEST_CLAIM_BONUS)));
+      income(chest);
+    }
+
     if (pos.stage >= DUNGEON_OPEN_STAGE) {
       for (let k = 0; k < R.DUNGEON_TICKETS; k++) {
         const next = dungeonBest + 1;
@@ -131,7 +144,7 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
     for (const kind of fail) if (kind !== 'boss' && !failures.some(f => f.kind === kind)) failures.push({ kind, day });
     rows.push({
       day, stage: pos.stage, step: pos.step, level: s.level, power: R.powerV1(s),
-      gold: Math.round(w.gold), offlineGold, stone: Math.round(w.stone), shardTicketStone, star: Math.round(w.star), openGold: Math.round(open),
+      gold: Math.round(w.gold), offlineGold, chestGold, stone: Math.round(w.stone), shardTicketStone, star: Math.round(w.star), openGold: Math.round(open),
       pulls: p.pulls(), weapon: s.gear.weapon.lv, atkTrain: s.train.atk,
       party: s.party.map(id => id === 'roro' ? id : id + '★' + s.owned[id].star).join(' '),
       wall: walled, fail,
@@ -143,10 +156,10 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
 function printTable({ rows, failures, contentEnd }) {
   const n = x => x.toLocaleString('en-US');
   const name = { boss: '보스 시간 초과', stall: `정체 ${STALL_DAYS}일 이상`, gold: `골드가 살 것 합의 ${GOLD_GLUT}배 초과` };
-  const out = ['| 일 | 스테이지 | 레벨 | 전투력 | 골드 (살 것 합) | 자리 비움 골드 | 샘빛돌 | 추가 입장에 쓴 샘빛돌 | 별 구슬 | 소환 누적 | 무기 | 공격 훈련 | 파티 | 벽 | 실패 |',
-    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |'];
+  const out = ['| 일 | 스테이지 | 레벨 | 전투력 | 골드 (살 것 합) | 자리 비움 골드 | 방치 상자 골드 | 샘빛돌 | 추가 입장에 쓴 샘빛돌 | 별 구슬 | 소환 누적 | 무기 | 공격 훈련 | 파티 | 벽 | 실패 |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |'];
   for (const r of rows) {
-    out.push(`| ${r.day} | ${r.stage}-${r.step} | ${r.level} | ${n(r.power)} | ${n(r.gold)} (${n(r.openGold)}) | ${n(r.offlineGold)} | ${n(r.stone)} | ${r.shardTicketStone ? n(r.shardTicketStone) : '—'} | ${n(r.star)} | ${r.pulls} | +${r.weapon} | ${r.atkTrain} | ${r.party} | ${r.wall || '—'} | ${r.fail.map(kind => name[kind]).join(', ') || '—'} |`);
+    out.push(`| ${r.day} | ${r.stage}-${r.step} | ${r.level} | ${n(r.power)} | ${n(r.gold)} (${n(r.openGold)}) | ${n(r.offlineGold)} | ${n(r.chestGold)} | ${n(r.stone)} | ${r.shardTicketStone ? n(r.shardTicketStone) : '—'} | ${n(r.star)} | ${r.pulls} | +${r.weapon} | ${r.atkTrain} | ${r.party} | ${r.wall || '—'} | ${r.fail.map(kind => name[kind]).join(', ') || '—'} |`);
   }
   out.push('', contentEnd ? `열린 스테이지 끝(${R.STAGE_OPEN}-20) 클리어 ${contentEnd}일째` : `열린 스테이지 끝(${R.STAGE_OPEN}-20) 미클리어`);
   out.push(failures.length ? '실패: ' + failures.map(f => f.kind === 'boss'

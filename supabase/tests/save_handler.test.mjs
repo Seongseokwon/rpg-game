@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handleSave } from '../functions/save/handler.mjs';
+import { econHourlyCap, ECON_REJECT_FACTOR, CHEST_MAX, CHEST_STAR_PER_CHARGE } from '../../src/rules.js';
 const env = { url:'https://example.test', anonKey:'public-key', serviceKey:'private-key', allowedOrigin:'https://pink-island-eight.vercel.app' };
 const uid = '00000000-0000-0000-0000-000000000001';
 const sessionId = '00000000-0000-0000-0000-000000000002';
@@ -217,7 +218,9 @@ test('#67: a currency gain over the bound is flagged for ranked and guest accoun
   }
 });
 test('GS-006: a gain at 3 times the bound or more is refused before the write, and flagged', async () => {
-  for (const [label, data] of [['star', save({ gold:1000, star:10 + 3 * 267 })], ['star', save({ gold:1000, star:500000 })],
+  // Derived from the rules, not pinned: the star bound moves whenever an idle reward does (#202).
+  const starLimit = Math.ceil(1.25 * econHourlyCap(1).star * 0.25);   // the 15-minute baseline below
+  for (const [label, data] of [['star', save({ gold:1000, star:10 + ECON_REJECT_FACTOR * starLimit })], ['star', save({ gold:1000, star:500000 })],
     ['gold', save({ gold:1000, star:10, protect:3000 })], ['gold', save({ gold:1000, star:10, plusTicket:999 })]]) {
     const m = rankMock({ backups:() => old(save({ gold:1000, star:10 }), 15) });
     const r = await handleSave(post({ base_revision:1, save_ver:4, data }), env, m.fetcher, at);
@@ -296,11 +299,45 @@ test('nickname read: a temporary name is made on first ask and flagged', async (
 test('leaderboard read validates the board and passes the guest flag', async () => {
   const get = board => new Request('https://api.test/save?operation=leaderboard&board=' + board, { headers:auth });
   assert.equal((await handleSave(get('gold'), env, rankMock().fetcher)).status, 400);
-  const m = rankMock({ anonymous:true, rpc:{ get_leaderboard:{ top:[{ rank:1, nickname:'샘빛', score:'1202' }], me:null } } });
+  const top = [{ rank:1, nickname:'샘빛', score:'1202' }];
+  const near = [{ rank:120, nickname:'앞', score:'9', me:false }, { rank:121, nickname:'나', score:'8', me:true }];
+  const m = rankMock({ anonymous:true, rpc:{ get_leaderboard:{ top, near, me:null } } });
   const r = await handleSave(get('stage'), env, m.fetcher);
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { top:[{ rank:1, nickname:'샘빛', score:'1202' }], me:null, guest:true });
-  assert.deepEqual(JSON.parse(m.rpcCall('get_leaderboard')[1].body), { p_board:'stage', p_user_id:uid });
+  assert.deepEqual(await r.json(), { top, near, me:null, guest:true });
+  assert.deepEqual(JSON.parse(m.rpcCall('get_leaderboard')[1].body), { p_board:'stage', p_user_id:uid, p_with_top:true });
+});
+
+test('#92: the shared top list is cached per board for a short while; me and near are always fresh', async () => {
+  // A clock of its own, so this test does not depend on the module cache's state from any other test.
+  const t0 = Date.parse('2030-01-01T00:00:00Z');
+  const get = board => new Request('https://api.test/save?operation=leaderboard&board=' + board, { headers:auth });
+  const top = [{ rank:1, nickname:'샘빛', score:'1202' }];
+  const reply = me => ({ top, near:[{ rank:2, nickname:'나', score:'9', me:true }], me });
+  const body = m => JSON.parse(m.rpcCall('get_leaderboard')[1].body);
+
+  const first = rankMock({ rpc:{ get_leaderboard: reply({ rank:2 }) } });
+  assert.deepEqual(await (await handleSave(get('power'), env, first.fetcher, () => t0)).json(),
+    { ...reply({ rank:2 }), guest:false });
+  assert.equal(body(first).p_with_top, true, 'a cold cache asks for the top list');
+
+  // Within the window the database is not asked for the top list, and the cached one is served instead.
+  const warm = rankMock({ rpc:{ get_leaderboard: { top:null, near:[{ rank:3, nickname:'나', score:'8', me:true }], me:{ rank:3 } } } });
+  const served = await (await handleSave(get('power'), env, warm.fetcher, () => t0 + 1000)).json();
+  assert.equal(body(warm).p_with_top, false, 'a warm cache skips the scan');
+  assert.deepEqual(served.top, top, 'the cached top list is served');
+  assert.deepEqual(served.me, { rank:3 }, 'my own row is never cached');
+  assert.equal(served.near[0].rank, 3, 'neither are my neighbours');
+
+  // Past the window it is fetched again.
+  const stale = rankMock({ rpc:{ get_leaderboard: reply({ rank:4 }) } });
+  await handleSave(get('power'), env, stale.fetcher, () => t0 + 600000);
+  assert.equal(body(stale).p_with_top, true, 'a stale cache asks again');
+
+  // Each board is cached on its own.
+  const other = rankMock({ rpc:{ get_leaderboard: reply({ rank:5 }) } });
+  await handleSave(get('stage'), env, other.fetcher, () => t0 + 600001);
+  assert.equal(body(other).p_with_top, true);
 });
 
 // A version just below v, or null at 0.0.0 (nothing is below the floor before launch).

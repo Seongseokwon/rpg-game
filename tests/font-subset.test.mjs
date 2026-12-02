@@ -3,8 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('..', import.meta.url).pathname;
+// fileURLToPath, not URL.pathname: on Windows the latter keeps a leading slash and join() then prefixes the
+// drive again (C:\C:\...), as tests/deploy.test.mjs already notes (#59).
+const root = fileURLToPath(new URL('..', import.meta.url));
 const TEXT = new Set(['.js', '.mjs', '.html', '.css', '.json']);
 function* files(dir) {
   for (const name of readdirSync(dir)) {

@@ -19,6 +19,33 @@ function buy(what) {
   save(); renderUI();
 }
 
+// #196: star bead packages are a fake shop that measures payment intent. The cards are shown and taps counted;
+// nothing is sold, no currency moves and there is no payment screen. `shop_pack_view` is the tap rate's
+// denominator and fires each time the packages become visible (the shop opening on the 일반 tab, or switching
+// back to it from 동료 스킨), so view and tap are counted the same way per shop visit.
+function renderShopPacks() {
+  const box = document.getElementById('shop-packs');
+  if (!box) return;
+  box.innerHTML = STAR_PACKS.map(k => `<div class="shop-item pack">
+    <div class="ico"><img ${artAttrs('star')} alt=""></div>
+    <div class="info"><b>${k.name}</b><span>별 구슬 ${fmt(k.star)}개 · ${fmt(k.won)}원 예정</span></div>
+    <button data-pack="${k.id}">준비 중</button>
+  </div>`).join('');
+  box.querySelectorAll('[data-pack]').forEach(b => b.onclick = () => {
+    track('shop_pack_tap', { pack: b.dataset.pack });
+    toast('별 구슬 꾸러미는 아직 준비 중입니다');
+  });
+}
+function shopPackView() {
+  if (!document.getElementById('shop-general').hidden) track('shop_pack_view', {});
+}
+function showShopTab(skins) {
+  document.getElementById('shop-general').hidden = skins;
+  document.getElementById('shop-skins').hidden = !skins;
+  document.querySelectorAll('[data-shop-tab]').forEach(x => x.setAttribute('aria-selected', String(x.dataset.shopTab === (skins ? 'skins' : 'general'))));
+  shopPackView();
+}
+
 // GS-021 recovery from a break. Each returns true when the slot was recovered.
 function useRestore(s = S.selSlot) {   // back to the pre-break level, plus extra kept
   const p = SHOP_PRICES.restore;
@@ -139,6 +166,7 @@ function renderTutor() {
 
 function setTab(tab, focusContent = false) {
   if (!tabOpen(tab)) { toast(TAB_LABEL[tab] + ' 탭은 ' + UNLOCKS[tab].when + ' 열립니다'); return; }
+  if (tab === 'shop') shopPackView();
   if (S.tab === 'train' && tab !== 'train') stopTrainHold();
   S.tab = tab;
   if (tab === 'skill' && !S.jobIntroSeen) {

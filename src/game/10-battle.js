@@ -256,12 +256,13 @@ function hitMob(m, dmg, crit) {
 function onKill(m) {
   if (!m.boss) sfx('kill');
   missionAdd('kill', 1);
-  const g = KILL_GOLD_PER_STAGE * S.stage;
+  // GS-060 (#148): what a kill, a step clear and a boss pay are pure functions in src/domain/battle-reward.js.
+  const { gold: g, stone } = killReward(S.stage);
   S.gold += g;
   spawnLoot(m.x, m.y, 'gold', g);
-  if (Math.random() < KILL_STONE_CHANCE) {
-    S.stone += 1;
-    spawnLoot(m.x + 10, m.y - 8, 'stone', 1);
+  if (stone) {
+    S.stone += stone;
+    spawnLoot(m.x + 10, m.y - 8, 'stone', stone);
   }
   if (!battle.dungeon) {   // dungeon bosses do not drop gear (#33)
     const kind = m.boss ? (bossRepeat() ? 'elite' : m.kind) : (m.elite ? 'elite' : 'normal');   // GS-022: a repeat boss drops like an elite
@@ -603,46 +604,11 @@ function mobsInRange(p) {
   const reach = atkRangeOf(p.id);
   return battle.mobs.filter(m => m.hp > 0 && m.x <= reach && m.x >= p.x + 24);
 }
-function densestCluster(mobs) {
-  let best = mobs[0], bestN = -1;
-  for (const m of mobs) {
-    let n = 0;
-    for (const o of mobs) {
-      const dx = m.x - o.x, dy = m.y - o.y;
-      if (dx*dx + dy*dy < 58*58) n++;
-    }
-    if (n > bestN || (n === bestN && m.x < best.x)) { best = m; bestN = n; }
-  }
-  return best;
-}
+// GS-060 (#148): who an attack hits is a pure function in src/domain/targeting.js (pickFrom, densestCluster,
+// nearestMobs, mobsAround, randomMobs). What is in range stays here, since it reads `battle`.
+// #95 target picking: every multi-target attack stops at MAX_TARGETS.
 function pickTarget(p) {
-  const mobs = mobsInRange(p);
-  if (!mobs.length) return null;
-  const rule = (HEROES[p.id] && HEROES[p.id].target) || 'front';
-  if (rule === 'lowhp') return mobs.reduce((a,b) => (a.hp/a.maxhp) < (b.hp/b.maxhp) ? a : (a.hp===b.hp && a.x<b.x ? a : b));
-  if (rule === 'cluster') return densestCluster(mobs);
-  return mobs.reduce((a,b) => a.x <= b.x ? a : b);
-}
-
-// ---- #95 target picking: every multi-target attack stops at MAX_TARGETS ----
-function distSq(a, b) { const dx = a.x - b.x, dy = a.y - b.y; return dx*dx + dy*dy; }
-// The n enemies closest to `from` (nearest first).
-function nearestMobs(from, mobs, n) {
-  return mobs.slice().sort((a, b) => distSq(a, from) - distSq(b, from)).slice(0, n);
-}
-// `main` plus the enemies closest to it inside `radius`, n in all.
-function mobsAround(main, mobs, n, radius) {
-  const near = mobs.filter(m => m !== main && distSq(m, main) <= radius * radius);
-  return [main, ...nearestMobs(main, near, n - 1)];
-}
-// n different enemies picked at random.
-function randomMobs(mobs, n) {
-  const pool = mobs.slice();
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  return pool.slice(0, n);
+  return pickFrom(mobsInRange(p), (HEROES[p.id] && HEROES[p.id].target) || 'front');
 }
 // Archer basic attack: 1 enemy below 5 stars, more at the RANGED_BASIC_TARGETS thresholds.
 function rangedBasicTargets(id) {
@@ -882,17 +848,16 @@ function fireBasic(p) {
   return true;
 }
 
-function stepClearReward() {
+function payStepClear() {
   missionAdd('step', 1);
-  S.gold += STEP_GOLD_PER_STAGE * S.stage;
-  S.stone += stepStoneOf(S.stage);
-  return addExp(stepClearExp(S.stage), { announce:false });
+  const r = stepClearReward(S.stage);
+  S.gold += r.gold; S.stone += r.stone;
+  return addExp(r.exp, { announce:false });
 }
 let levelUpTimer;
 function addExp(n, { announce = true } = {}) {
   const previousLevel = S.level;
-  S.exp += n;
-  while (S.exp >= expToNext(S.level)) { S.exp -= expToNext(S.level); S.level++; }
+  Object.assign(S, levelAfterExp(S.level, S.exp, n));
   if (S.level === previousLevel) return '';
   const hero = battle.party.find(member => member.id === 'roro');
   if (hero) battle.floats.push({x: hero.x, y: hero.y - 85, text: `레벨 업! Lv.${S.level}`, t: 0, vy: -28});
@@ -909,26 +874,24 @@ function addExp(n, { announce = true } = {}) {
 }
 
 // GS-022: a boss beaten again on a stage already cleared (the last open stage's loop) pays no boss bonus.
-function bossRepeat() { return S.step === 20 && !!(S.clearedStage && S.clearedStage[S.stage]); }
-function bossClearReward() {
-  const r = bossRewardOf(S.stage, S.step, bossRepeat());
+function bossRepeat() { return bossRepeatAt(S.stage, S.step, S.clearedStage); }
+function payBossClear() {
+  const r = bossClearReward(S.stage, S.step, S.clearedStage);
   if (r) { S.gold += r.gold; S.stone += r.stone; S.star += r.star; }
 }
 function stageFirstClearReward(stage) {
   if (!S.clearedStage) S.clearedStage = {};
-  if (S.clearedStage[stage]) return;
-  S.clearedStage[stage] = true;
   // Documented first-clear reward (80 x stage gold, 5 star), plus the early-stage bonus (GS-024).
-  const r = firstClearRewardOf(stage);
+  const r = firstClearReward(stage, S.clearedStage);
+  if (!r) return;
+  S.clearedStage[stage] = true;
   S.gold += r.gold; S.stone += r.stone; S.star += r.star;
   return true; // #198: the clear result card lists it (it replaced the first-clear toast)
 }
 
 function markHighest() {
   if (S.stage > S.highest.stage) track('stage_reach', { stage: S.stage });
-  if (S.stage > S.highest.stage || (S.stage===S.highest.stage && S.step > S.highest.step)) {
-    S.highest = { stage:S.stage, step:S.step };
-  }
+  S.highest = highestAfter(S.highest, S.stage, S.step);
 }
 
 function advanceStep() {
@@ -936,7 +899,7 @@ function advanceStep() {
   const previousScroll = battle.bgx;
   const before = { gold: S.gold, stone: S.stone, star: S.star }; // #198: everything this clear pays goes on the result card
   let firstClear = false;
-  const learned = stepClearReward();
+  const learned = payStepClear();
   const isLastStageClear = S.step === 20 && S.stage >= STAGE_OPEN;
   if (isLastStageClear) {
     // GS-022: the first clear opens nothing new; beating the boss again pays only the step reward.
@@ -946,7 +909,7 @@ function advanceStep() {
     toast(learned);
   }
   const wasBoss = S.step===10 || S.step===20;
-  if (wasBoss) { bossClearReward(); sfx('bossClear'); }
+  if (wasBoss) { payBossClear(); sfx('bossClear'); }
   if (S.step === 20) {
     S.pendingStage = false;
     S.farmBoss = false;

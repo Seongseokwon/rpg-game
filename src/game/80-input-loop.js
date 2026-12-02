@@ -4,12 +4,8 @@ function bind() {
   document.getElementById('tutor-ok').onclick = endTutorial;
   document.getElementById('intro-next').onclick = nextIntro;
   document.getElementById('intro-skip').onclick = endIntro;
-  document.querySelectorAll('[data-shop-tab]').forEach(b => b.onclick = () => {
-    const skins = b.dataset.shopTab === 'skins';
-    document.getElementById('shop-general').hidden = skins;
-    document.getElementById('shop-skins').hidden = !skins;
-    document.querySelectorAll('[data-shop-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
-  });
+  document.querySelectorAll('[data-shop-tab]').forEach(b => b.onclick = () => showShopTab(b.dataset.shopTab === 'skins'));
+  renderShopPacks();
   document.getElementById('btn-auto').onclick = () => { S.auto = !S.auto; renderUI(); };
   document.getElementById('btn-boss-challenge').onclick = e => {
     if (S.pendingStage) tryStage();
@@ -54,7 +50,7 @@ function bind() {
   document.getElementById('offline-ok').onclick = claimOffline;
   document.getElementById('offline-double').onclick = doubleOffline;
   document.getElementById('idle-chest').onclick = claimChest;
-  document.querySelectorAll('.shop-item button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.shop-item button[data-buy]').forEach(b => b.onclick = () => {
     buy(b.dataset.buy);
   });
   document.querySelectorAll('.sk').forEach(b => b.onclick = () => {

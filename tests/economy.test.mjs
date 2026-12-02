@@ -13,15 +13,20 @@ const sumOf = (list, k) => list.reduce((a, r) => a + ((r.reward || r)[k] || 0), 
 
 test('the fastest play the game allows for an hour fits the bound at every stage', () => {
   // Every step at the minimum step time, the most mobs per step, every kill dropping stone, a mini and a stage
-  // boss every 20 steps (GS-022: a cleared stage's boss pays nothing), and the idle chest plus an ad-doubled
-  // offline reward on top.
+  // boss every 20 steps (GS-022: a cleared stage's boss pays nothing), and on top of that both idle sources at
+  // once for the whole hour: an ad-doubled offline reward, and the idle chest claimed by hand with its bonus
+  // (#202). Neither could really run for a whole hour alongside the other, so this is the generous case.
+  const chargesPerHour = 3600000 / R.CHEST_FILL_MS;
   for (const stage of [1, 5, 19, 20, 40]) {
     const steps = Math.floor(3600 / R.ACTIVE_STEP_MIN_SEC), bosses = Math.ceil(steps / 20);
     const boss = k => bosses * (R.BOSS_REWARD.mini[k] + R.BOSS_REWARD.stage[k]);
+    const chest = R.chestClaimReward(chargesPerHour, stage);
+    const offlineSteps = 2 * R.OFFLINE_STEPS_PER_HOUR;
     const gold = steps * (15 * R.KILL_GOLD_PER_STAGE * stage + R.STEP_GOLD_PER_STAGE * stage) + boss('gold')
-      + 3 * R.OFFLINE_STEPS_PER_HOUR * R.IDLE_GOLD_PER_STAGE * stage;
-    const stone = steps * (15 + R.stepStoneOf(stage)) + boss('stone');
-    const star = boss('star') + 3 * R.OFFLINE_STAR_PER_HOUR;
+      + offlineSteps * R.IDLE_GOLD_PER_STAGE * stage + chest.gold;
+    const stone = steps * (15 + R.stepStoneOf(stage)) + boss('stone')
+      + offlineSteps * R.stepStoneOf(stage) + chest.stone;
+    const star = boss('star') + 2 * R.OFFLINE_STAR_PER_HOUR + chest.star;
     const prev = save({ stage, highest: { stage, step: 1 } });
     assert.equal(check(prev, { ...prev, gold, stone, star }, HOUR), null, `stage ${stage}`);
   }
@@ -168,10 +173,34 @@ test('GS-024: first clears of stages 1-5 pay the bonus, and the server bound all
 });
 
 test('GS-022: an idle chest claim is an event, so a full chest fits right after a boss', () => {
-  const prev = save({ stage: 30, step: 20, highest: { stage: 30, step: 19 }, chestStored: 4 });
-  const star = R.BOSS_REWARD.stage.star + 4 * Math.floor(0.5 * R.OFFLINE_STAR_PER_HOUR);
+  const prev = save({ stage: 30, step: 20, highest: { stage: 30, step: 19 }, chestStored: R.CHEST_MAX });
+  const star = R.BOSS_REWARD.stage.star + R.CHEST_MAX * R.CHEST_STAR_PER_CHARGE;
   assert.equal(check(prev, { ...prev, chestStored: 0, star }, 3000), null);
-  assert.equal(R.econEventAllowance(save({ chestStored: 0 }), save({ chestStored: 4 }), NOW).star, 0);
+  assert.equal(R.econEventAllowance(save({ chestStored: 0 }), save({ chestStored: R.CHEST_MAX }), NOW).star, 0);
+});
+
+// #202: the claim bonus is paid by the client, so the server must allow it. The short window is the case that
+// breaks: `elapsedMs` is floored at ECON_MIN_WINDOW_MS, so the hourly rate contributes almost nothing and the
+// claim has to fit the event allowance plus that floor.
+test('#202: a full idle chest claimed with its bonus fits the bound in the shortest window', () => {
+  for (const stage of [1, 5, 20, 40, 60]) {
+    for (const n of [1, 2, 3, R.CHEST_MAX]) {
+      const prev = save({ stage, highest: { stage, step: 9 }, chestStored: n, gold: 0, stone: 0, star: 0 });
+      const r = R.chestClaimReward(n, stage);
+      const next = { ...prev, chestStored: 0, gold: r.gold, stone: r.stone, star: r.star };
+      // The shortest window the server ever compares over, and a 10-minute baseline like a live save.
+      for (const elapsed of [0, 1000, R.ECON_BASELINE_MS]) {
+        assert.equal(check(prev, next, elapsed), null, `stage ${stage}, ${n} charges, ${elapsed} ms`);
+      }
+    }
+  }
+  // An hour of watching now beats an hour away: active kills plus the chest at 120% of the offline rate.
+  assert.ok(R.CHEST_CLAIM_BONUS > 0);
+  assert.equal(R.CHEST_STAR_PER_CHARGE, Math.floor(0.5 * R.OFFLINE_STAR_PER_HOUR * (1 + R.CHEST_CLAIM_BONUS)));
+  // The offline reward itself is untouched: the promise of an idle game stands (#202 criterion 2).
+  assert.equal(R.OFFLINE_STEPS_PER_HOUR, 100);
+  assert.equal(R.OFFLINE_CAP_HOURS, 8);
+  assert.equal(R.offlineGoldFor(8, 10), 880000);
 });
 
 test('GS-027: 8-hour gold grows more slowly after stage 20; older pending rewards still fit', () => {
