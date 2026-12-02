@@ -104,7 +104,7 @@ def main() -> int:
         # boss steps never farmed
         r = js("""(() => { const s=__gs.state(); const out=[];
           for (const [st, sp, fb, ps] of [[3,11,false,false],[4,1,false,false],[5,10,true,false],[6,20,false,true]]) {
-            s.stage=st; s.step=sp; s.farmBoss=fb; s.pendingStage=ps; const f=farmStepForOffline(); out.push(f.step); }
+            s.stage=st; s.step=sp; s.farmBoss=fb; s.pendingStage=ps; const f=farmStepForOffline(s); out.push(f.step); }
           s.stage=10; s.step=5; s.farmBoss=false; s.pendingStage=false; return out; })()""")
         check(all(x not in (10, 20) for x in r), "offline farm step is never a boss step", r)
 

@@ -1,26 +1,6 @@
-function farmStepForOffline() {
-  // already cleared steps only, no boss
-  let stage = S.stage, step = S.step;
-  if (!S.farmBoss && !S.pendingStage) {
-    if (step===1 && stage>1) { stage -= 1; step = 20; }
-    else if (step>1) step -= 1;
-  }
-  if (step===10 || step===20) step -= 1;   // never farm a boss step
-  return { stage, step };
-}
-
-// Rewards for farming already-cleared normal steps. Offline claims use their own gold curve.
-function idleReward(hours, stage, step) {
-  const steps = hours * OFFLINE_STEPS_PER_HOUR;
-  return {
-    hours, stage, step,
-    gold: Math.floor(steps * IDLE_GOLD_PER_STAGE * stage),
-    stone: Math.floor(steps * stepStoneOf(stage)),
-    exp: Math.floor(steps * (8+stage)),
-    star: Math.floor(hours * OFFLINE_STAR_PER_HOUR),
-    doubled: false,
-  };
-}
+// GS-060 (#148): farmStepForOffline, idleReward, offlineSettlement, chestFill, chestReward and the mail helpers
+// are pure functions in src/domain/idle.js; this file pays their results into S and draws them.
+const farmStep = () => farmStepForOffline(S);
 function grantIdle(r) {
   sfx('reward');
   S.gold += r.gold; S.stone += r.stone; S.star += r.star;
@@ -34,16 +14,12 @@ window.__onServerClock = () => { if (offlineWaitsServer) { offlineWaitsServer = 
 function grantOffline() {
   if (S.pendingOffline) { showOfflineModal(); return; }
   const now = gameNow();
-  // GS-005: the device clock ran ahead of the monotonic bound (forwarded, or a sleeping phone paused it): settle
-  // on the next server time instead of paying a cheat or underpaying a real absence.
-  if (deviceNow() - now >= OFFLINE_MIN_MS) { offlineWaitsServer = true; return; }
-  const last = S.lastSeen || now;
-  if (now < last) return;   // clock rolled back: no reward and lastSeen stays put
-  // Never pay more than the server saw pass since its last save (a forwarded device clock or edited lastSeen).
-  const ms = Math.min(now - last, window.__serverSavedAt ? Math.max(0, now - window.__serverSavedAt) : Infinity);
-  if (ms < OFFLINE_MIN_MS) return;
-  const hours = Math.min(S.offlineCapHours || OFFLINE_CAP_HOURS, ms / 3600000);
-  const { stage, step } = farmStepForOffline();
+  const settled = offlineSettlement({ now, deviceNow: deviceNow(), lastSeen: S.lastSeen,
+    serverSavedAt: window.__serverSavedAt, capHours: S.offlineCapHours });
+  if (settled.kind === 'wait') { offlineWaitsServer = true; return; }
+  if (settled.kind !== 'pay') return;
+  const hours = settled.hours;
+  const { stage, step } = farmStep();
   S.pendingOffline = idleReward(hours, stage, step);
   S.pendingOffline.gold = offlineGoldFor(hours, stage);
   // Rolled once and saved with the reward, so reopening the popup never changes the result (#33).
@@ -111,10 +87,8 @@ function tickChest(now) {
   addChestTime(dt);
 }
 function addChestTime(dt) {
-  if (S.chestStored >= CHEST_MAX) { S.chestAccMs = 0; return; }
-  S.chestAccMs = (S.chestAccMs||0) + dt;
-  while (S.chestAccMs >= CHEST_FILL_MS && S.chestStored < CHEST_MAX) { S.chestAccMs -= CHEST_FILL_MS; S.chestStored++; }
-  if (S.chestStored >= CHEST_MAX) S.chestAccMs = 0;
+  const next = chestFill({ stored: S.chestStored, accMs: S.chestAccMs || 0 }, dt);
+  S.chestStored = next.stored; S.chestAccMs = next.accMs;
   renderChest();
 }
 function renderChest() {
@@ -139,9 +113,8 @@ function renderChest() {
 function claimChest() {
   const n = S.chestStored;
   if (!n) { toast('상자가 아직 차지 않았습니다 · 30분마다 1회분'); return; }
-  const { stage, step } = farmStepForOffline();
-  const r = idleReward(0.5 * n, stage, step);
-  r.star = n * Math.floor(0.5 * OFFLINE_STAR_PER_HOUR);   // 7 per charge, as the spec rounds per 30 min
+  const { stage, step } = farmStep();
+  const r = chestReward(n, stage, step);
   r.gear = rollIdleGear(r.hours, stage, step);
   const { gear, learned } = grantIdle(r);
   S.chestStored = 0;
@@ -158,14 +131,6 @@ function mailRewardArtKey(reward) {
   if (reward.typ === 'gear' && reward.item) return gearItemArtKey(reward.item);
   if (reward.typ === 'shard') return 'shard-g' + (HEROES[reward.id]?.rare || 1);
   return reward.typ;
-}
-
-function mailFrom(m, now) {
-  return {
-    id: m.id, title: m.title, sender: m.sender, message: m.message,
-    rewards: m.rewards.map(r => ({ ...r })),
-    createdAt: now, expireAt: now + m.days*MAIL_DAY, claimed: false
-  };
 }
 
 function makeSeedMails(now) {
@@ -189,11 +154,7 @@ function ensureMail() {
     S.mail.items = makeSeedMails();
     S.mail.seeded = true;
   }
-  // GS-008: a claimed or expired gear mail holds nothing more, so it leaves the save. Welcome and link mails stay:
-  // the server pays them by seeing them claimed (economyViolation), and they are few.
-  const now = gameNow();
-  if (S.mail.items.some(m => isGearMail(m) && (m.claimed || (m.expireAt||0) <= now)))
-    S.mail.items = S.mail.items.filter(m => !(isGearMail(m) && (m.claimed || (m.expireAt||0) <= now)));
+  S.mail.items = pruneMail(S.mail.items, gameNow());
 }
 
 function reseedMail() {
@@ -209,7 +170,7 @@ function reseedMail() {
 function mailUnclaimedCount(now) {
   ensureMail();
   now = now || gameNow();
-  return S.mail.items.filter(m => !m.claimed && (m.expireAt||0) > now).length;
+  return S.mail.items.filter(m => mailLive(m, now)).length;
 }
 
 function renderMailBadge() {

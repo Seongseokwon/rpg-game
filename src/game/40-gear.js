@@ -99,11 +99,11 @@ function bagPush(it, isNew) {
   S.bag.push(item);
   return item;
 }
-const isGearMail = m => !!m && typeof m.id === 'string' && m.id.startsWith('gear-');
 // GS-008: gear mails still waiting to be claimed; storeGear salvages instead once GEAR_MAIL_MAX are waiting.
+// isGearMail and mailLive come from src/domain/idle.js (GS-060).
 function gearMailWaiting(now = gameNow()) {
   ensureMail();
-  return S.mail.items.filter(m => isGearMail(m) && !m.claimed && (m.expireAt||0) > now).length;
+  return S.mail.items.filter(m => isGearMail(m) && mailLive(m, now)).length;
 }
 function mailGear(it) {
   ensureMail();

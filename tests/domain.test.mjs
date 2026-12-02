@@ -90,3 +90,93 @@ test('enhancedGear applies a plan without touching the input', () => {
   assert.deepEqual(enhancedGear(g, { result:'break', afterLv:10, extra:0 }), { lv:10, pity:0, extra:1, broken:true });
   assert.equal(JSON.stringify(g), before);
 });
+
+// ---- Idle, offline and mail (#148, GS-064 / 06 audit doc §4) ----
+import {
+  farmStepForOffline, idleReward, offlineSettlement, chestFill, chestReward, mailFrom, pruneMail, mailLive,
+} from '../src/domain/idle.js';
+import {
+  OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE,
+  CHEST_FILL_MS, CHEST_MAX, stepStoneOf, MAIL_DAY,
+} from '../src/rules.js';
+import { OFFLINE_MIN_MS, CHEST_TICK_CAP } from '../src/game-data.js';
+
+test('the farmed step is a cleared, non-boss step', () => {
+  assert.deepEqual(farmStepForOffline({ stage: 3, step: 5 }), { stage: 3, step: 4 });
+  assert.deepEqual(farmStepForOffline({ stage: 3, step: 1 }), { stage: 2, step: 20 - 1 });   // 20 is a boss step
+  assert.deepEqual(farmStepForOffline({ stage: 1, step: 1 }), { stage: 1, step: 1 });        // nothing before 1-1
+  assert.deepEqual(farmStepForOffline({ stage: 2, step: 11 }), { stage: 2, step: 10 - 1 });  // 10 is a boss step
+  // A boss still to beat or a stage waiting to be entered: the current step is already cleared, so it stays.
+  assert.deepEqual(farmStepForOffline({ stage: 4, step: 20, farmBoss: true }), { stage: 4, step: 19 });
+  assert.deepEqual(farmStepForOffline({ stage: 4, step: 7, pendingStage: true }), { stage: 4, step: 7 });
+});
+
+test('idle rewards scale with hours and stage, and chest charges pay half an hour each', () => {
+  const r = idleReward(2, 5, 9);
+  const steps = 2 * OFFLINE_STEPS_PER_HOUR;
+  assert.deepEqual(r, {
+    hours: 2, stage: 5, step: 9,
+    gold: steps * IDLE_GOLD_PER_STAGE * 5, stone: steps * stepStoneOf(5),
+    exp: steps * 13, star: 2 * OFFLINE_STAR_PER_HOUR, doubled: false,
+  });
+  assert.equal(idleReward(0, 5, 9).gold, 0);
+  // Star rounds per charge, not per claim, so the server's per-charge allowance matches what is paid.
+  const perCharge = Math.floor(0.5 * OFFLINE_STAR_PER_HOUR);
+  for (const n of [1, 2, 3, CHEST_MAX]) {
+    const c = chestReward(n, 3, 4);
+    assert.equal(c.star, n * perCharge, 'charges ' + n);
+    assert.equal(c.hours, 0.5 * n);
+    assert.equal(c.gold, idleReward(0.5 * n, 3, 4).gold);
+  }
+});
+
+test('the offline settlement obeys both clocks and the cap', () => {
+  const now = 10_000_000_000;
+  const hour = 3600000;
+  const pay = o => offlineSettlement({ now, deviceNow: now, lastSeen: now - 3 * hour, ...o });
+  assert.deepEqual(pay({}), { kind: 'pay', hours: 3 });
+  // GS-005: the device clock ran past the monotonic bound, so wait for the server clock instead of paying.
+  assert.deepEqual(offlineSettlement({ now, deviceNow: now + OFFLINE_MIN_MS, lastSeen: now - 3 * hour }), { kind: 'wait' });
+  assert.deepEqual(offlineSettlement({ now, deviceNow: now + OFFLINE_MIN_MS - 1, lastSeen: now - 3 * hour }).kind, 'pay');
+  // A clock rolled back, and an absence too short to pay, both pay nothing.
+  assert.deepEqual(offlineSettlement({ now, deviceNow: now, lastSeen: now + 1 }), { kind: 'none' });
+  assert.deepEqual(offlineSettlement({ now, deviceNow: now, lastSeen: now - OFFLINE_MIN_MS + 1 }), { kind: 'none' });
+  assert.deepEqual(offlineSettlement({ now, deviceNow: now, lastSeen: now - OFFLINE_MIN_MS }).kind, 'pay');
+  // Never more than the cap, and never more than the server saw pass since the save it took.
+  assert.equal(offlineSettlement({ now, deviceNow: now, lastSeen: now - 50 * hour }).hours, OFFLINE_CAP_HOURS);
+  assert.equal(pay({ capHours: 2 }).hours, 2);
+  assert.equal(pay({ serverSavedAt: now - hour }).hours, 1);
+  assert.equal(pay({ serverSavedAt: now + hour }).kind, 'none');   // server ahead: nothing has passed
+  assert.equal(pay({ serverSavedAt: null }).hours, 3);              // server time unknown: the device bound stands
+});
+
+test('the chest fills to the cap, and a single tick never pays frozen time', () => {
+  assert.deepEqual(chestFill({ stored: 0, accMs: 0 }, CHEST_FILL_MS), { stored: 1, accMs: 0 });
+  assert.deepEqual(chestFill({ stored: 0, accMs: 0 }, CHEST_FILL_MS / 2), { stored: 0, accMs: CHEST_FILL_MS / 2 });
+  // Over the cap the extra time is dropped, not banked (GS-022: the chest is worth at most CHEST_MAX charges).
+  assert.deepEqual(chestFill({ stored: 0, accMs: 0 }, 10 * CHEST_FILL_MS), { stored: CHEST_MAX, accMs: 0 });
+  assert.deepEqual(chestFill({ stored: CHEST_MAX, accMs: 999 }, CHEST_FILL_MS), { stored: CHEST_MAX, accMs: 0 });
+  // GS-004: capping one tick is the caller's job, so the chest keeps paying frozen time only through tickChest.
+  let c = { stored: 0, accMs: 0 };
+  for (let i = 0; i < 60; i++) c = chestFill(c, CHEST_TICK_CAP);
+  assert.deepEqual(c, { stored: Math.floor(60 * CHEST_TICK_CAP / CHEST_FILL_MS), accMs: 60 * CHEST_TICK_CAP % CHEST_FILL_MS });
+});
+
+test('mail items carry their own reward copies, and spent gear mail leaves the save', () => {
+  const now = 1_700_000_000_000;
+  const def = { id: 'gear-1', title: 't', sender: 's', message: 'm', days: 3, rewards: [{ typ: 'gear', item: { grade: 2 } }] };
+  const m = mailFrom(def, now);
+  assert.equal(m.expireAt, now + 3 * MAIL_DAY);
+  assert.equal(m.claimed, false);
+  m.rewards[0].typ = 'gold';
+  assert.equal(def.rewards[0].typ, 'gear', 'the definition is not shared');
+  const live = mailFrom({ ...def, id: 'gear-2' }, now);
+  const welcome = mailFrom({ ...def, id: 'welcome-1' }, now - 10 * MAIL_DAY);
+  const items = [{ ...live, claimed: true }, live, { ...live, id: 'gear-3', expireAt: now - 1 }, welcome];
+  const kept = pruneMail(items, now);
+  assert.deepEqual(kept.map(x => x.id), ['gear-2', 'welcome-1'], 'claimed and expired gear mail goes, welcome stays');
+  assert.equal(pruneMail(kept, now), kept, 'nothing to drop returns the same array');
+  assert.equal(mailLive(live, now), true);
+  assert.equal(mailLive({ ...live, claimed: true }, now), false);
+  assert.equal(mailLive({ ...live, expireAt: now }, now), false);
+});
