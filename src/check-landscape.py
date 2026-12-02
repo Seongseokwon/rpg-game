@@ -42,7 +42,7 @@ with sync_playwright() as p:
         page.wait_for_function('battle.viewW < 450 && battle.viewH > 200')
         assert page.evaluate('S.stage') == stage
     page.set_viewport_size({'width': 844, 'height': 390})
-    page.evaluate('__gs.go(20, 20, 3)')
+    page.evaluate('__gs.go(20, stageStepCount(20), 3)')
     page.wait_for_function("!document.getElementById('boss-banner').hidden", timeout=15000)
     boss = page.locator('#boss-banner').bounding_box()
     assert boss and boss['x'] > 200 and boss['x'] + boss['width'] <= 844 and boss['y'] + boss['height'] <= 390, boss

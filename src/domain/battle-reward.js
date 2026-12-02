@@ -4,7 +4,7 @@
 // The 06 audit doc §4 asks for Node tests of the combat reward path, which is why these live here.
 import {
   KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, stepClearExp,
-  bossRewardOf, firstClearRewardOf, expToNext,
+  bossRewardOf, firstClearRewardOf, expToNext, stageStepCount,
 } from '../rules.js';
 
 // One kill on `stage`. `rand` is called once for the stone roll, so a caller that also rolls gear keeps its own
@@ -21,7 +21,7 @@ export function stepClearReward(stage) {
 
 // GS-022: a boss beaten again on a stage already cleared (the last open stage's loop) pays no boss bonus.
 export function bossRepeatAt(stage, step, clearedStage) {
-  return step === 20 && !!(clearedStage && clearedStage[stage]);
+  return step === stageStepCount(stage) && !!(clearedStage && clearedStage[stage]);
 }
 
 // The boss bonus for `stage`-`step`, or null when this kill is not a paying boss.

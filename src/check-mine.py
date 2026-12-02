@@ -87,7 +87,7 @@ def main():
         print('PASS defense and support skills jointly break the first-clear barrier')
 
         story = page.evaluate('''() => {
-          __gs.go(20, 20, 3); advanceStep();
+          __gs.go(20, stageStepCount(20), 3); advanceStep();
           const during = document.getElementById('mine-story').hidden;
           updateBattle(STAGE_CLEAR_END);
           return {during, result: document.getElementById('mine-story-title').textContent};

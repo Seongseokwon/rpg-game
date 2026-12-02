@@ -1,7 +1,7 @@
 // Save versions 0–5 predate a documented schema history. These idempotent steps
 // formalize the compatibility repairs previously performed at load time; their
 // numbering does not assert when an individual field was introduced.
-import { SAVE_VER, SLOTS, OFFLINE_CAP_HOURS, CHEST_MAX } from './rules.js';
+import { SAVE_VER, SLOTS, OFFLINE_CAP_HOURS, CHEST_MAX, stageStepCount, stageMidBossStep } from './rules.js';
 import { PITY_HARD } from './game-data.js';
 
 export class FutureSaveError extends Error {
@@ -27,6 +27,22 @@ export const SAVE_MIGRATIONS = [
     const { speed, ...rest } = s;
     return { ...rest, gear };
   },
+  s => {
+    const stage = Math.max(1, s.stage || 1);
+    const convert = (st, step) => Math.min(stageStepCount(st), Math.max(0, Math.ceil((step || 0) * stageStepCount(st) / 20)));
+    let step = Math.max(1, convert(stage, s.step));
+    if (s.step < 20) step = Math.min(step, stageStepCount(stage) - 1);
+    if (s.farmBoss) step = stageMidBossStep(stage) - 1;
+    if (s.pendingStage) step = stageStepCount(stage) - 1;
+    const result = { ...s };
+    if (Number.isInteger(s.step)) result.step = step;
+    if (s.highest) {
+      let highestStep = convert(s.highest.stage, s.highest.step);
+      if (s.highest.step < 20) highestStep = Math.min(highestStep, stageStepCount(s.highest.stage) - 1);
+      result.highest = { ...s.highest, step: highestStep };
+    }
+    return result;
+  },
 ];
 
 // Defaults are supplied by the caller so dynamic fields (e.g. lastSeen) retain
@@ -46,6 +62,6 @@ export function migrateSave(data, defaults) {
   }
   // Older clients could write incomplete fields even at v5. Retain the same
   // defensive repairs for every load, without changing the save version.
-  for (const normalize of SAVE_MIGRATIONS) save = normalize(save);
+  for (const normalize of SAVE_MIGRATIONS.slice(0, 5)) save = normalize(save);
   return save;
 }

@@ -25,7 +25,7 @@ export function scoreSave(d) {
     if (power > ceiling) flag = ['power_ceiling', { power, ceiling }];
     else if ((h.stage || 0) > STAGE_OPEN || (d.stage || 0) > STAGE_OPEN) flag = ['stage_beyond_open', { highest: h, stage: d.stage }];
     else if ((d.party || []).some(id => !(d.owned && d.owned[id]))) flag = ['party_not_owned', { party: d.party }];
-    return { stage: stageScoreOf(d), power, detail: { stage: h.stage || 0, step: h.step || 0, power_ver: POWER_VER }, flag };
+    return { stage: stageScoreOf(d), power, detail: { stage: h.stage || 0, step: h.step || 0, save_ver: d.ver || 0, power_ver: POWER_VER }, flag };
   } catch { return null; }
 }
 // #67 B-1: the currency gain of the save that just landed against a save at least ECON_BASELINE_MS old (the

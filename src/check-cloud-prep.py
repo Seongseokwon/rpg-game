@@ -27,14 +27,14 @@ try:
             page.evaluate("([key, val]) => localStorage.setItem(key, val)", ['goddess-spring-v03', json.dumps(old)])
             page.reload(); page.wait_for_function('window.__gs')
             state = page.evaluate('__gs.state()')
-            assert state['ver'] == 5 and state['party'] == old['party'] and state['owned']['hwasan'] == old['owned']['hwasan']
+            assert state['ver'] == 6 and state['party'] == old['party'] and state['owned']['hwasan'] == old['owned']['hwasan']
             assert state['gold'] == old['gold'] and state['gear']['weapon']['lv'] == 8
-            assert state['highest'] == old['highest'] and state['unknownFutureField'] == old['unknownFutureField']
+            assert state['highest'] == {'stage': 8, 'step': 3} and state['unknownFutureField'] == old['unknownFutureField']
         # Unversioned saves are treated as v0.
         old.pop('ver')
         page.evaluate("([key, val]) => localStorage.setItem(key, val)", ['goddess-spring-v03', json.dumps(old)])
         page.reload(); page.wait_for_function('window.__gs')
-        assert page.evaluate('__gs.state().ver') == 5 and page.evaluate('__gs.state().gold') == old['gold']
+        assert page.evaluate('__gs.state().ver') == 6 and page.evaluate('__gs.state().gold') == old['gold']
         # Legacy IDs are not playable, but the original remains recoverable.
         legacy = {'ver':2, 'gold':1234, 'party':['roro','removed','miri'],
                   'owned':{'roro':{'star':1,'shards':0}, 'removed':{'star':2,'shards':4}, 'miri':{'star':2,'shards':3}}}

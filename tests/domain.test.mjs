@@ -104,11 +104,11 @@ import { OFFLINE_MIN_MS, CHEST_TICK_CAP } from '../src/game-data.js';
 
 test('the farmed step is a cleared, non-boss step', () => {
   assert.deepEqual(farmStepForOffline({ stage: 3, step: 5 }), { stage: 3, step: 4 });
-  assert.deepEqual(farmStepForOffline({ stage: 3, step: 1 }), { stage: 2, step: 20 - 1 });   // 20 is a boss step
+  assert.deepEqual(farmStepForOffline({ stage: 3, step: 1 }), { stage: 2, step: 9 });   // 20 is a boss step
   assert.deepEqual(farmStepForOffline({ stage: 1, step: 1 }), { stage: 1, step: 1 });        // nothing before 1-1
-  assert.deepEqual(farmStepForOffline({ stage: 2, step: 11 }), { stage: 2, step: 10 - 1 });  // 10 is a boss step
+  assert.deepEqual(farmStepForOffline({ stage: 2, step: 6 }), { stage: 2, step: 4 });  // 10 is a boss step
   // A boss still to beat or a stage waiting to be entered: the current step is already cleared, so it stays.
-  assert.deepEqual(farmStepForOffline({ stage: 4, step: 20, farmBoss: true }), { stage: 4, step: 19 });
+  assert.deepEqual(farmStepForOffline({ stage: 4, step: 4, farmBoss: true }), { stage: 4, step: 4 });
   assert.deepEqual(farmStepForOffline({ stage: 4, step: 7, pendingStage: true }), { stage: 4, step: 7 });
 });
 
@@ -212,15 +212,15 @@ test('a step clear pays gold, stone and experience by stage', () => {
 });
 
 test('GS-022: a boss on a cleared stage pays nothing the second time', () => {
-  assert.equal(bossRepeatAt(5, 20, { 5: true }), true);
-  assert.equal(bossRepeatAt(5, 20, {}), false);
-  assert.equal(bossRepeatAt(5, 10, { 5: true }), false, 'only the stage boss at step 20 repeats');
-  assert.deepEqual(bossClearReward(5, 10, {}), BOSS_REWARD.mini);
-  assert.deepEqual(bossClearReward(5, 20, {}), BOSS_REWARD.stage);
-  assert.equal(bossClearReward(5, 20, { 5: true }), null, 'a cleared stage pays no boss bonus again');
+  assert.equal(bossRepeatAt(5, 10, { 5: true }), true);
+  assert.equal(bossRepeatAt(5, 10, {}), false);
+  assert.equal(bossRepeatAt(5, 5, { 5: true }), false, 'only the stage boss at step 20 repeats');
+  assert.deepEqual(bossClearReward(5, 5, {}), BOSS_REWARD.mini);
+  assert.deepEqual(bossClearReward(5, 10, {}), BOSS_REWARD.stage);
+  assert.equal(bossClearReward(5, 10, { 5: true }), null, 'a cleared stage pays no boss bonus again');
   assert.equal(bossClearReward(5, 9, {}), null, 'a normal step is not a boss');
   const region = [20, 40, 60].find(isRegionBossStage);
-  assert.deepEqual(bossClearReward(region, 20, {}), BOSS_REWARD.region);
+  assert.deepEqual(bossClearReward(region, 15, {}), BOSS_REWARD.region);
 });
 
 test('a first clear pays once', () => {

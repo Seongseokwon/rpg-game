@@ -321,7 +321,7 @@ const REGION_BOSS_PATTERNS = {
   60: { thresholds: [0.50], damageMul: 0.25, seconds: 8, actions: ['ranged'] },
 };
 function regionBossPattern(stage, step) {
-  return step === 20 ? REGION_BOSS_PATTERNS[stage] : undefined;
+  return step === stageStepCount(stage) ? REGION_BOSS_PATTERNS[stage] : undefined;
 }
 function regionBossPhase(pattern, hpRatio) {
   return pattern.thresholds.filter(threshold => hpRatio <= threshold).length;
@@ -352,7 +352,7 @@ function mobStepMul(step) {
   return 1 + (Math.max(1, step||1)-1) * MOB_STEP_K;
 }
 function mobScale(stage, step) {
-  return mobGrowth(stage) * mobStepMul(step);
+  return mobGrowth(stage) * mobStepMul(step <= 1 ? 1 : canonicalStep(stage, step));
 }
 // #75 follow-up (owner, 2026-11-26: "raise monster HP"): normal waves ran 1-4 s against the 3-6 s goal because
 // players outgrow the §13 table early on. Wave monsters (normal and elite, kind 'normal') get extra HP by
@@ -396,14 +396,19 @@ function mobAtkValue(elite, boss, kind, stage, step) {
   if (boss) atk *= (kind === 'king' || kind === 'region' || isRegionBossStage(stage)) ? 2.6 : 2.2;
   return atk;
 }
-// Campaign boss wave (step 10 = mini, step 20 = stage boss, or region boss on stages 20/40/60).
+// Campaign stages grow in length. The canonical 20-step scale keeps legacy leaderboard scores comparable.
+function stageStepCount(stage) { return stage <= 10 ? 10 : stage <= 20 ? 15 : 20; }
+function stageMidBossStep(stage) { return stage <= 10 ? 5 : stage <= 20 ? 8 : 10; }
+function isBossStep(stage, step) { return step === stageMidBossStep(stage) || step === stageStepCount(stage); }
+function canonicalStep(stage, step) { return Math.ceil(step * 20 / stageStepCount(stage)); }
+// Campaign boss waves: a mid-boss and a final stage or region boss.
 function miniBossType(stage) {
   if (stage <= 7) return 'slime';
   if (stage <= 14) return 'mushroom';
   return 'wolf';
 }
 function bossKindAt(stage, step) {
-  return (step === 20 && isRegionBossStage(stage)) ? 'king' : (step === 20 ? 'stage' : 'mini');
+  return (step === stageStepCount(stage) && isRegionBossStage(stage)) ? 'king' : (step === stageStepCount(stage) ? 'stage' : 'mini');
 }
 function bossTypeAt(stage, step) {
   const kind = bossKindAt(stage, step);
@@ -419,14 +424,14 @@ const BOSS_TIME_LIMIT = 30; // campaign boss timer, seconds (mini and stage boss
 function bossTimeLimit(stage, step) {
   return bossKindAt(stage, step) === 'king' ? REGION_BOSS_TIME[regionIndexOf(stage)] : BOSS_TIME_LIMIT;
 }
-// EXP: each campaign step clear gives 8 + stage; level L needs 20 x L to reach L + 1.
-function stepClearExp(stage) { return 8 + stage; }
+// EXP: preserve approximately the old total per stage; level L needs 20 x L to reach L + 1.
+function stepClearExp(stage) { return Math.round((8 + stage) * 20 / stageStepCount(stage)); }
 function expToNext(level) { return level * 20; }
 
 // shortcut: 21-40 reuse region-1 monsters; add region monsters before opening 41+.
 const STAGE_OPEN = 40;
-// Leaderboard "highest stage" score: stage * 100 + step (20 steps per stage).
-function stageScoreOf(s) { const h = s.highest || {}; return (h.stage || 0) * 100 + (h.step || 0); }
+// Leaderboard scores use the former 20-step scale so existing scores remain comparable.
+function stageScoreOf(s) { const h = s.highest || {}; return (h.stage || 0) * 100 + (s.ver >= 6 ? canonicalStep(h.stage, h.step || 0) : (h.step || 0)); }
 
 // Nickname (owner decision): Korean 2-10 chars, otherwise English/digits 4-16; must contain a letter.
 const NICK_RESERVED = /(운영|관리자|어드민|admin|official|staff|^gm|gm$)/i;
@@ -483,7 +488,7 @@ function powerCeiling() {
 // Save format version. game.js stamps it on every save and the cloud runtime sends it on every read
 // (sync.readServer(SAVE_VER)), so raising it here moves both together (#59). Raise it only with a migration in
 // game.js; the server refuses reads from clients whose SAVE_VER is below the stored save_ver.
-const SAVE_VER = 5;
+const SAVE_VER = 6;
 // #92: the server refuses a save closer than this to the account's last one (429, nothing lost: the device resends).
 // Enforced in write_game_save (supabase/migrations/20261128000000_save_rate_limit.sql); keep the two equal. The
 // client's own debounce is 3 s, so normal play stays under it.
@@ -538,11 +543,11 @@ const BOSS_REWARD = {
   stage:  { gold:800,  stone:10, star:8 },    // other step 20 bosses
   mini:   { gold:400,  stone:6,  star:5 },    // step 10
 };
-// GS-022: the boss bonus of a step clear. A step-20 boss on a stage already cleared (the end-of-content
+// GS-022: the boss bonus of a step clear. A final boss on a stage already cleared (the end-of-content
 // 19 <-> 20 loop on the last open stage) pays no bonus: the step's normal reward only.
 function bossRewardOf(stage, step, cleared) {
-  if (step === 20) return cleared ? null : (isRegionBossStage(stage) ? BOSS_REWARD.region : BOSS_REWARD.stage);
-  return step === 10 ? BOSS_REWARD.mini : null;
+  if (step === stageStepCount(stage)) return cleared ? null : (isRegionBossStage(stage) ? BOSS_REWARD.region : BOSS_REWARD.stage);
+  return step === stageMidBossStep(stage) ? BOSS_REWARD.mini : null;
 }
 const FIRST_CLEAR_GOLD_PER_STAGE = 80;
 const FIRST_CLEAR_STAR = 5;
@@ -729,11 +734,10 @@ function econStageOf(d) {
 // Most a stage can pay per real hour of the fastest play, every source at its best case.
 function econHourlyCap(stage) {
   const steps = 3600 / ACTIVE_STEP_MIN_SEC;
-  // GS-022: a boss bonus is paid once per stage at step 10 and once at step 20 (a cleared stage's boss pays
-  // nothing), so at most a mini and a stage boss every 20 steps. A first region-boss clear is an event.
-  const boss = Object.fromEntries(ECON_CURRENCIES.map(k => [k, (BOSS_REWARD.mini[k] + BOSS_REWARD.stage[k]) / 20]));
+  // GS-022: at most one mini-boss and one stage boss per stage; a first region-boss clear is an event.
+  const boss = Object.fromEntries(ECON_CURRENCIES.map(k => [k, (BOSS_REWARD.mini[k] + BOSS_REWARD.stage[k]) / stageStepCount(stage)]));
   const salvage = salvageRewardOf({ grade: GEAR_SALVAGE.length - 1, ilv: Math.min(GEAR_ILV_MAX, stage) });
-  const drops = STEP_KILLS_MAX * GEAR_DROP.elite + (GEAR_DROP.mini + GEAR_DROP.king) / 20;   // field drops plus boss drops
+  const drops = STEP_KILLS_MAX * GEAR_DROP.elite + (GEAR_DROP.mini + GEAR_DROP.king) / stageStepCount(stage);   // field drops plus boss drops
   const idle = IDLE_STEPS_PER_HOUR;
   return {
     gold: steps * (STEP_KILLS_MAX * KILL_GOLD_PER_STAGE * stage + STEP_GOLD_PER_STAGE * stage + boss.gold + drops * salvage.gold)
@@ -864,10 +868,14 @@ function economyViolation(prev, next, elapsedMs, nowMs, linked = false) {
 // kills (bosses only take longer). Offline rewards repeat a cleared step and never raise `highest`.
 const PACE_SLACK = 1.25;
 const PACE_EXTRA_STEPS = 3;
-const stepIndexOf = h => (h && Number.isInteger(h.stage) && Number.isInteger(h.step)) ? (h.stage - 1) * 20 + h.step : 0;
+const stepIndexOf = (h, legacy = false) => { if (!h || !Number.isInteger(h.stage) || !Number.isInteger(h.step)) return 0; if (legacy) return (h.stage - 1) * 20 + h.step; let n = h.step; for (let s = 1; s < h.stage; s++) n += stageStepCount(s); return n; };
 function paceViolation(prev, next, elapsedMs) {
   if (!prev || !next || !isNum(elapsedMs) || elapsedMs < 0) return null;
-  const gained = stepIndexOf(next.highest) - stepIndexOf(prev.highest);
+  const legacy = (next.ver || 0) < 6;
+  const ph = prev.highest;
+  const migrated = !legacy && (prev.ver || 0) < 6 && ph && Number.isInteger(ph.stage) && Number.isInteger(ph.step)
+    ? { ...ph, step: Math.ceil(ph.step * stageStepCount(ph.stage) / 20) } : ph;
+  const gained = stepIndexOf(next.highest, legacy) - stepIndexOf(migrated, legacy);
   if (gained <= 0) return null;
   const sec = Math.max(elapsedMs, ECON_MIN_WINDOW_MS) / 1000;
   const limit = Math.ceil(PACE_SLACK * sec / ACTIVE_STEP_MIN_SEC) + PACE_EXTRA_STEPS;
@@ -907,7 +915,7 @@ export {
   MOB_HP_BASE, MOB_ATK_BASE, MOB_STEP_K, MOB_WALL_21, MOB_WALL_41, MOB_MINI_MUL, MOB_STAGE_MUL, MOB_REGION_MUL,
   BOSS_TIME_LIMIT, BOSS_HP_REGION_MUL, WAVE_HP_KNOTS, waveHpMul, REGION_BOSS_HP_MUL, REGION_BOSS_TIME, regionIndexOf, bossTimeLimit, isRegionBossStage, mobGrowth, mobStepMul, mobScale, mobKindMul, mobHp, mobAtkValue,
   stepClearExp, expToNext, miniBossType, bossKindAt, bossTypeAt, bossHpAt, regionBossPattern, regionBossPhase, regionBossSkillAction,
-  SAVE_VER, SAVE_MIN_INTERVAL_MS, MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
+  stageStepCount, stageMidBossStep, isBossStep, canonicalStep, SAVE_VER, SAVE_MIN_INTERVAL_MS, MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
   KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, BOSS_REWARD, bossRewardOf, FIRST_CLEAR_GOLD_PER_STAGE, FIRST_CLEAR_STAR, STAGE_FIRST_CLEAR_BONUS, firstClearRewardOf,
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE, offlineGoldFor, CHEST_FILL_MS, CHEST_MAX, CHEST_CLAIM_BONUS, CHEST_STAR_PER_CHARGE, chestClaimReward, GEAR_DROP, GEAR_SALVAGE, salvageRewardOf,
   DAILY_MISSIONS, DAILY_CHESTS, WEEKLY_MISSIONS, WEEKLY_CHESTS, ATTEND_7, ATTEND_MONTH, DUNGEON_TICKETS, DUNGEON_DIFFS, DUNGEON_LEVEL_MAX, dungeonLevelStage, dungeonLevelTime, dungeonLevelReward, MAIL_DAY, MAIL_SEED, MAIL_SEED_LEGACY, LINK_MAIL,

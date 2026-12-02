@@ -78,7 +78,7 @@ with sync_playwright() as p:
  assert not writes, 'periodic local save triggered a cloud write'
  page.evaluate("window.dispatchEvent(new Event('pagehide'))")
  page.wait_for_function('document.getElementById("cloud-state").textContent === "클라우드 저장됨"',timeout=5000)
- assert writes and writes[0]['data']['ver'] == 5
+ assert writes and writes[0]['data']['ver'] == 6
  assert writes[0]['base_revision'] == 0
  previous_writes = len(writes)
  page.evaluate('window.__persistGame()')
@@ -110,7 +110,9 @@ with sync_playwright() as p:
  page.wait_for_function("document.scrollingElement.scrollWidth <= innerWidth", timeout=5000)
  assert all(page.locator(f'#rank-list .rank-row.r{place} .rank-name').is_visible() for place in (1,2,3))
  page.set_viewport_size({'width':390,'height':844})
- assert page.locator('#rank-list .rank-row').first.locator('.rank-score').inner_text()=='12-5'
+ assert page.locator('#rank-list .rank-row').first.locator('.rank-score').inner_text()=='12-4'
+ assert page.evaluate("rankScoreText({detail:{stage:10,step:19}})") == '10-9'
+ assert page.evaluate("rankScoreText({detail:{stage:10,step:9,save_ver:6}})") == '10-9'
  # #92: the two ranks above and below, with the player marked, shown because they sit outside the top list.
  assert page.locator('#rank-near-wrap').is_visible(), 'near ranks not shown'
  assert page.locator('#rank-near .rank-row').count()==5 and page.locator('#rank-near .rank-row.mine').count()==1

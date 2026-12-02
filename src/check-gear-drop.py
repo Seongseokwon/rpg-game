@@ -287,7 +287,7 @@ def main() -> int:
         r = pg.evaluate("""() => { const s = __gs.state(); const item = equippedItem('weapon');
           return { ver: s.ver, name: gearItemName(item), art: gearItemArtKey(item),
             stat: gearStat('weapon') === slotStat('weapon', 7) + gearItemStat('weapon', 2, 10) }; }""")
-        check(r == {"ver": 5, "name": "희귀 하급 무기 Lv.10", "art": "weapon-g2-q1", "stat": True},
+        check(r == {"ver": 6, "name": "희귀 하급 무기 Lv.10", "art": "weapon-g2-q1", "stat": True},
               "v4 equipped weapon keeps its stat and gets the matching low-quality icon", r)
         check(not errs, "no page errors (old save)", errs)
         browser.close()

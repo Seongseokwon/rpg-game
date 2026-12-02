@@ -43,7 +43,7 @@ test('§13 barriers: growth jumps 1.6x into stages 21 and 41; region bosses only
   assert.ok(Math.abs(R.mobGrowth(41) / R.mobGrowth(40) - R.MOB_WALL_41) < 1e-9);
   assert.equal(R.MOB_WALL_21, 1.6);
   assert.equal(R.MOB_WALL_41, 1.6);
-  assert.equal(R.bossKindAt(20, 20), 'king');
+  assert.equal(R.bossKindAt(20, 15), 'king');
   assert.equal(R.bossKindAt(40, 20), 'king');
   assert.equal(R.bossKindAt(30, 20), 'stage');
   assert.equal(R.bossKindAt(30, 10), 'mini');
@@ -102,7 +102,7 @@ test('GS-023: bosses die within 0.9 of their timer; region bosses lose HP and ga
   assert.ok(H[0] > H[1] && H[1] > H[2], `region boss HP multipliers go down: ${H}`);
   assert.ok(T[0] < T[1] && T[1] < T[2], `region boss timers go up: ${T}`);
   assert.equal(T[0], R.BOSS_TIME_LIMIT, 'region 1 keeps the 30 s timer');
-  for (const st of [20, 40, 60]) assert.equal(R.bossTimeLimit(st, 20), T[R.regionIndexOf(st)]);
+  for (const st of [20, 40, 60]) assert.equal(R.bossTimeLimit(st, R.stageStepCount(st)), T[R.regionIndexOf(st)]);
   for (const [st, step] of [[10, 10], [30, 20], [50, 10], [40, 10]]) assert.equal(R.bossTimeLimit(st, step), R.BOSS_TIME_LIMIT, `stage ${st}-${step} keeps 30 s`);
   const rows = balanceRows().filter(r => r.bossRatio != null);
   for (const r of rows) assert.ok(r.bossRatio <= 0.9, `stage ${r.stage}-${r.step} ${r.boss} boss ${r.bossRatio} of the timer`);
@@ -118,8 +118,8 @@ test('GS-023: no double wall at 21 / 41', () => {
   const T = waveTransitionSec();
   for (const [sc, st] of [[2, 20], [5, 40]]) {
     const s = scenarioState(SCENARIOS[sc]);
-    const before = waveKillSec(s, st, 19) + T, first = waveKillSec(s, st + 1, 1) + T, mid = waveKillSec(s, st + 1, 10) + T;
-    assert.ok(first > before && first < before * 1.2, `${st + 1}-1 ${first.toFixed(2)}s vs ${st}-19 ${before.toFixed(2)}s`);
+    const before = waveKillSec(s, st, R.stageStepCount(st) - 1) + T, first = waveKillSec(s, st + 1, 1) + T, mid = waveKillSec(s, st + 1, 10) + T;
+    assert.ok(first > before && first < before * 1.2, `${st + 1}-1 ${first.toFixed(2)}s vs ${st}-${R.stageStepCount(st) - 1} ${before.toFixed(2)}s`);
     assert.ok(mid < 8, `${st + 1}-10 ${mid.toFixed(2)}s`);
     assert.ok(R.waveHpMul(st + 1) / R.waveHpMul(st) <= 1.7, `wave HP bump at ${st + 1}`);
   }
@@ -147,8 +147,8 @@ test('estimates match tests/balance.snapshot.json (after an intended change: npm
 
 test('§13 region bosses use the region multiplier (lower each region: #75, GS-023); stage and mid bosses keep x11 / x7.5 through region 2', () => {
   [20, 40, 60].forEach((st, i) => {
-    assert.equal(R.bossHpAt(st, 20), R.mobHp('slime', false, 'king', st, 20), `stage ${st} region boss HP`);
-    assert.equal(R.bossHpAt(st, 20), Math.floor(R.MOB_HP_BASE * R.mobScale(st, 20) * R.REGION_BOSS_HP_MUL[i]));
+    assert.equal(R.bossHpAt(st, R.stageStepCount(st)), R.mobHp('slime', false, 'king', st, R.stageStepCount(st)), `stage ${st} region boss HP`);
+    assert.equal(R.bossHpAt(st, R.stageStepCount(st)), Math.floor(R.MOB_HP_BASE * R.mobScale(st, R.stageStepCount(st)) * R.REGION_BOSS_HP_MUL[i]));
   });
   assert.ok(R.REGION_BOSS_HP_MUL[0] <= R.MOB_REGION_MUL);
   assert.equal(R.bossHpAt(50, 10), R.mobHp('wolf', false, 'mini', 50, 10));
