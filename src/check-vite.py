@@ -37,7 +37,7 @@ with sync_playwright() as p:
    me={'nickname':rank['nick'],'rank':2 if rank['nick'] else None,'score':'4321','detail':{'stage':3,'step':7,'power_ver':1}} if rank['nick'] else {'nickname':None,'rank':None}
    top=[{'rank':1,'nickname':'샘빛용사','score':'98765' if board=='power' else '1205','detail':{'stage':12,'step':5,'power_ver':1}},
         {'rank':2,'nickname':rank['nick'] or '두번째','score':'4321' if board=='power' else '307','detail':{'stage':3,'step':7,'power_ver':1}},
-        {'rank':3,'nickname':'Roro2026','score':'1200' if board=='power' else '205','detail':{'stage':2,'step':5,'power_ver':1}},
+        {'rank':3,'nickname':'Roro2026','score':'1200' if board=='power' else '205','detail':{'stage':2,'step':5,'save_ver':6,'power_ver':1}},
         {'rank':4,'nickname':'모험가','score':'500','detail':{'stage':1,'step':5,'power_ver':1}}]
    # #92: two above and two below, well outside the top list, so the panel shows the near block.
    near=[{'rank':119+i,'nickname':'이웃%d'%i,'score':'9','detail':{'stage':3,'step':7,'power_ver':1},'me':i==2} for i in range(5)] if rank['nick'] else []
@@ -78,7 +78,7 @@ with sync_playwright() as p:
  assert not writes, 'periodic local save triggered a cloud write'
  page.evaluate("window.dispatchEvent(new Event('pagehide'))")
  page.wait_for_function('document.getElementById("cloud-state").textContent === "클라우드 저장됨"',timeout=5000)
- assert writes and writes[0]['data']['ver'] == 5
+ assert writes and writes[0]['data']['ver'] == 6
  assert writes[0]['base_revision'] == 0
  previous_writes = len(writes)
  page.evaluate('window.__persistGame()')
@@ -110,7 +110,8 @@ with sync_playwright() as p:
  page.wait_for_function("document.scrollingElement.scrollWidth <= innerWidth", timeout=5000)
  assert all(page.locator(f'#rank-list .rank-row.r{place} .rank-name').is_visible() for place in (1,2,3))
  page.set_viewport_size({'width':390,'height':844})
- assert page.locator('#rank-list .rank-row').first.locator('.rank-score').inner_text()=='12-5'
+ assert page.locator('#rank-list .rank-row').first.locator('.rank-score').inner_text()=='12-4'
+ assert page.locator('#rank-list .rank-row').nth(2).locator('.rank-score').inner_text()=='2-5'
  # #92: the two ranks above and below, with the player marked, shown because they sit outside the top list.
  assert page.locator('#rank-near-wrap').is_visible(), 'near ranks not shown'
  assert page.locator('#rank-near .rank-row').count()==5 and page.locator('#rank-near .rank-row.mine').count()==1

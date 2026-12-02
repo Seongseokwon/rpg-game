@@ -172,7 +172,7 @@ test('a signed-in save records stage score and server-computed power', async () 
   assert.equal(args.p_stage, 1202);
   assert.ok(args.p_power > 0 && args.p_power < 999999999, 'client-sent power is ignored');
   assert.equal(args.p_flag, null);
-  assert.deepEqual(args.p_detail, { stage:12, step:2, power_ver:1 });
+  assert.deepEqual(args.p_detail, { stage:12, step:2, save_ver:4, power_ver:1 });
 });
 
 test('guest saves and conflicts are never ranked', async () => {

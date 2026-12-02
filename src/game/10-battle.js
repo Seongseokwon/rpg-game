@@ -111,7 +111,7 @@ function spawnWave() {
   const lineup = forestStage?.waves[wave - 1];
   const mix = mixFor(stage);
   const monsterAt = index => lineup ? lineup[(step - 1 + index) % lineup.length] : pickType(mix);
-  const isBossWave = (step === 10 || step === 20) && wave === 3;
+  const isBossWave = isBossStep(stage, step) && wave === 3;
   const mobs = [];
   if (isBossWave) {
     const kind = bossKindAt(stage, step);
@@ -900,7 +900,7 @@ function advanceStep() {
   const before = { gold: S.gold, stone: S.stone, star: S.star }; // #198: everything this clear pays goes on the result card
   let firstClear = false;
   const learned = payStepClear();
-  const isLastStageClear = S.step === 20 && S.stage >= STAGE_OPEN;
+  const isLastStageClear = S.step === stageStepCount(S.stage) && S.stage >= STAGE_OPEN;
   if (isLastStageClear) {
     // GS-022: the first clear opens nothing new; beating the boss again pays only the step reward.
     const msg = bossRepeat() ? '다음 지역 준비 중 · 다시 잡은 보스는 일반 보상만 줍니다' : '열린 스테이지를 모두 클리어했습니다! · 다음 지역은 준비 중입니다';
@@ -908,9 +908,9 @@ function advanceStep() {
   } else if (learned) {
     toast(learned);
   }
-  const wasBoss = S.step===10 || S.step===20;
+  const wasBoss = isBossStep(S.stage, S.step);
   if (wasBoss) { payBossClear(); sfx('bossClear'); }
-  if (S.step === 20) {
+  if (S.step === stageStepCount(S.stage)) {
     S.pendingStage = false;
     S.farmBoss = false;
     firstClear = !!stageFirstClearReward(S.stage);
@@ -922,9 +922,9 @@ function advanceStep() {
         getArt(backgroundArtKey(S.stage));
       }
     } else {
-      S.step = 19; S.wave = 1; S.pendingStage = true;
+      S.step = stageStepCount(S.stage) - 1; S.wave = 1; S.pendingStage = true;
     }
-  } else if (S.step === 19) {
+  } else if (S.step === stageStepCount(S.stage) - 1) {
     S.pendingStage = true;
     S.farmBoss = false;
     S.wave = 1;
@@ -954,15 +954,15 @@ function failBoss() {
   track('boss_fail', { stage: S.stage, step: S.step });
   const boss = battle.mobs.find(m => m.boss);
   const hint = boss && bossBarrierHint(boss);
-  toast(hint ? '보스 실패 · ' + hint : S.step===10 ? '중간 보스에 실패했습니다' : '스테이지 보스에 실패했습니다');
-  if (S.step === 20) {
+  toast(hint ? '보스 실패 · ' + hint : S.step===stageMidBossStep(S.stage) ? '중간 보스에 실패했습니다' : '스테이지 보스에 실패했습니다');
+  if (S.step === stageStepCount(S.stage)) {
     S.pendingStage = true;
     S.farmBoss = false;
-    S.step = 19;
+    S.step = stageStepCount(S.stage) - 1;
   } else {
     S.farmBoss = true;
     S.pendingStage = false;
-    S.step = 9;
+    S.step = stageMidBossStep(S.stage) - 1;
   }
   S.wave = 1;
   battle.bossActive = false;
@@ -974,7 +974,7 @@ function failBoss() {
 function tryBoss() {
   if (!S.farmBoss || battle.dungeon) return;
   S.farmBoss = false;
-  S.step = 10;
+  S.step = stageMidBossStep(S.stage);
   S.wave = 1;
   beginAdvance(0.35);
   battle.bossActive = false;
@@ -985,7 +985,7 @@ function tryStage() {
   if (!S.pendingStage || battle.dungeon) return;
   S.pendingStage = false;
   S.farmBoss = false;
-  S.step = 20;
+  S.step = stageStepCount(S.stage);
   S.wave = 1;
   if (S.stage === 20) {
     getArt(FOREST_KING_BACKDROP);
@@ -1157,7 +1157,7 @@ function updateBattle(dt) {
         const guards = aliveP.filter(p => HEROES[p.id] && HEROES[p.id].role==='방어');   // #76 taunt
         const pool = guards.length && Math.random() < TAUNT_CHANCE ? guards : aliveP;
         const tgt = pool[Math.floor(Math.random()*pool.length)];
-        const kind = m.boss ? (isRegionBossStage(S.stage) && S.step===20 ? 'king' : (S.step===20 ? 'stage' : 'mini')) : 'normal';
+        const kind = m.boss ? (isRegionBossStage(S.stage) && S.step===stageStepCount(S.stage) ? 'king' : (S.step===stageStepCount(S.stage) ? 'stage' : 'mini')) : 'normal';
         const rawD = m.atk != null ? m.atk : mobAtkValue(!!m.elite, !!m.boss, kind, S.stage, S.step);
         m.mot = { kind:'atk', t:0, fired:false, tgt, rawD };
       }

@@ -40,9 +40,9 @@ export const STALL_DAYS = 3;
 export const GOLD_GLUT = 10;
 export const SNAPSHOT = new URL('../tests/economy.snapshot.json', import.meta.url);
 
-const isBoss = step => step === 10 || step === 20;
-export function stepSec(s, stage, step, fightSec = isBoss(step) ? campaignBossFightSec(s, stage, step) : null) {
-  const waves = D.WAVE_COUNTS.find(r => step <= r.maxStep).base.filter(n => n > 0).length;
+const isBoss = (stage, step) => R.isBossStep(stage, step);
+export function stepSec(s, stage, step, fightSec = isBoss(stage, step) ? campaignBossFightSec(s, stage, step) : null) {
+  const waves = isBoss(stage, step) ? 2 : 3;
   const t = waveTransitionSec(stage);
   return waves * (waveKillSec(s, stage, step) + t) + (fightSec === null ? 0 : fightSec + t);
 }
@@ -83,7 +83,7 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
     for (let t = 0; t < activeSec;) {
       const farming = contentEnd !== null || farmBeforeRetry;
       const step = farming ? pos.step - 1 : pos.step;
-      const boss = isBoss(step);
+      const boss = isBoss(pos.stage, step);
       const fightSec = boss ? campaignBossFightSec(s, pos.stage, step) : null;
       const limit = boss ? R.bossTimeLimit(pos.stage, step) : 0;
       const timeout = boss && fightSec > limit;
@@ -92,7 +92,7 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
         p.clearStep(pos.stage, step, false);
         farmBeforeRetry = false;
       } else if (timeout) {
-        p.rewardKills(pos.stage, stepKills(step) - 1);
+        p.rewardKills(pos.stage, stepKills(step, pos.stage) - 1);
         walled = `${pos.stage}-${step}`;
         if (walled !== lastFailedBoss) {
           failures.push({ kind: 'boss', day, stage: pos.stage, step });
@@ -101,7 +101,7 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
         farmBeforeRetry = true;
       } else {
         p.clearStep(pos.stage, step, true);
-        if (pos.step < 20) pos.step++;
+        if (pos.step < R.stageStepCount(pos.stage)) pos.step++;
         else if ((cleared = pos.stage) >= R.STAGE_OPEN) contentEnd = day;
         else { pos.stage++; pos.step = 1; }
       }

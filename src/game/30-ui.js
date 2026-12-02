@@ -10,15 +10,16 @@ function renderCurrencies() {
 function renderStageHeading() {
   const fromStage = battle.stageClear?.fromStage;
   const stage = fromStage ?? S.stage;
-  const step = fromStage == null ? S.step : 20;
+  const step = fromStage == null ? S.step : stageStepCount(stage);
   const regionEl = document.getElementById('st-region');
   if (regionEl) {
     const location = battle.dungeon ? null : campaignLocation(stage);
     setText(regionEl, location?.name ?? regionName(stage));
   }
   setText(document.getElementById('st-name'), stage + '스테이지');
-  setText(document.getElementById('stage-count'), step + ' / 20 단계');
-  setProp(document.getElementById('st-fill'), 'value', fromStage == null ? (step-1)*3 + S.wave-1 : 60);
+  setText(document.getElementById('stage-count'), step + ' / ' + stageStepCount(stage) + ' 단계');
+  setProp(document.getElementById('st-fill'), 'max', stageStepCount(stage) * 3);
+  setProp(document.getElementById('st-fill'), 'value', fromStage == null ? (step-1)*3 + S.wave-1 : stageStepCount(stage) * 3);
   renderStagePower(stage);
 }
 // #193: recommended power (the §13 build, interpolated by stage) next to the party's own.
@@ -161,7 +162,7 @@ function renderBattleStatus() {
   if (!challengeButton.hidden) {
     let target = S.pendingStage ? '스테이지 보스' : '중간 보스';
     if (S.pendingStage && isRegionBossStage(S.stage)) {
-      target = displayBossName({ type: bossTypeAt(S.stage, 20), boss: true, name: '왕슬라임' });
+      target = displayBossName({ type: bossTypeAt(S.stage, stageStepCount(S.stage)), boss: true, name: '왕슬라임' });
     }
     const action = S.pendingStage ? '도전하기' : '재도전';
     const label = challengeButton.querySelector('span');
@@ -170,8 +171,8 @@ function renderBattleStatus() {
   }
 
   const approaching = battle.phase === 'advance' || battle.mobs.some(m => m.hp>0 && !m.arrived);
-  const bossStep = S.step <= 10 ? 10 : 20;
-  const bossType = bossStep === 10 ? '중간 보스' : (isRegionBossStage(S.stage) ? '챕터 보스' : '스테이지 보스');
+  const bossStep = S.step <= stageMidBossStep(S.stage) ? stageMidBossStep(S.stage) : stageStepCount(S.stage);
+  const bossType = bossStep === stageMidBossStep(S.stage) ? '중간 보스' : (isRegionBossStage(S.stage) ? '챕터 보스' : '스테이지 보스');
   const remaining = bossStep - S.step;
   let status = approaching ? '웨이브 준비 중' : '사냥 중';
   let goal = remaining ? `${bossType}까지 ${remaining}단계` : `${bossType} 도전`;
@@ -697,7 +698,7 @@ function renderJobs() {
   box.querySelectorAll('[data-branch]').forEach(b => b.onclick = () => doJob(2, b.dataset.branch));
 }
 function reachedStageClear(st) {
-  return S.highest.stage > st || (S.highest.stage===st && S.highest.step>=20);
+  return S.highest.stage > st || (S.highest.stage===st && S.highest.step>=stageStepCount(st));
 }
 function doJob(job, branch) {
   const cost = JOB_REQUIREMENTS[job].gold;

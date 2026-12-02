@@ -44,7 +44,7 @@ export function enhanceStepCost(lv) {
 }
 
 // Kills in one step: normal steps three waves, boss steps two waves and the boss.
-export const stepKills = step => (step === 10 || step === 20 ? 1 + waveSize(step) * 2 : waveSize(step) * 3);
+export const stepKills = (step, stage = 40) => (R.isBossStep(stage, step) ? 1 + waveSize(step, stage) * 2 : waveSize(step, stage) * 3);
 
 // Seconds a step-10/20 boss takes, or null when the party beats it in time.
 export function bossWall(s, stage, step) {
@@ -122,13 +122,13 @@ export function createPlayer() {
   // One step clear. first: the first time through (boss bonus on 10/20, first-clear reward on 20); a farmed
   // step pays only its kills and step reward.
   const clearStep = (stage, step, first) => {
-    rewardKills(stage, stepKills(step));
+    rewardKills(stage, stepKills(step, stage));
     add({ gold: R.STEP_GOLD_PER_STAGE * stage, stone: R.stepStoneOf(stage) });
     mission('step');
     addExp(R.stepClearExp(stage));
     if (!first) return;
-    if (step === 10) add(R.BOSS_REWARD.mini);
-    if (step === 20) {
+    if (step === R.stageMidBossStep(stage)) add(R.BOSS_REWARD.mini);
+    if (step === R.stageStepCount(stage)) {
       add(R.isRegionBossStage(stage) ? R.BOSS_REWARD.region : R.BOSS_REWARD.stage);
       add(R.firstClearRewardOf(stage));
     }
@@ -156,8 +156,8 @@ export function simulateNewPlayer({ until = 10, mail = R.MAIL_SEED, dayOne = tru
       dungeonDone = true; spend();
     }
     log.arrivals.push({ stage, power: R.powerV1(s), level: s.level, weapon: s.gear.weapon.lv, atkTrain: s.train.atk, party: s.party.length });
-    for (let step = 1; step <= 20; step++) {
-      if (step === 10 || step === 20) {
+    for (let step = 1; step <= R.stageStepCount(stage); step++) {
+      if (R.isBossStep(stage, step)) {
         const wall = bossWall(s, stage, step);
         if (wall) { log.wall = wall; return finish(); }
       }

@@ -143,8 +143,8 @@ window.__gs = {
     renderUI();
   },
   farmStage() {
-    S.stage = 1; S.step = 19; S.wave = 1; S.pendingStage = true; S.farmBoss = false;
-    S.highest = { stage: 1, step: 19 };
+    S.stage = 1; S.step = stageStepCount(1) - 1; S.wave = 1; S.pendingStage = true; S.farmBoss = false;
+    S.highest = { stage: 1, step: stageStepCount(1) - 1 };
     resetPartyCombat(); beginAdvance(0.25); renderUI();
   },
   tab: setTab,

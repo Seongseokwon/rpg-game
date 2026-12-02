@@ -172,7 +172,7 @@ def main() -> int:
         check(not errs, "no page errors (phase-1)", errs)
 
         # phase-2: stages 21-40 open, 40 is the wall; atk training flattens past 150
-        r = pg.evaluate("""() => { const s = __gs.state(); const at = (st) => { __gs.go(st, 20); advanceStep(); return [s.stage, s.step]; };
+        r = pg.evaluate("""() => { const s = __gs.state(); const at = (st) => { __gs.go(st, stageStepCount(st)); advanceStep(); return [s.stage, s.step]; };
           return { from20: at(20), from40: at(40), c150: trainCost('atk', 150), c200: trainCost('atk', 200) }; }""")
         check(r["from20"] == [21, 1] and r["from40"] == [40, 19], "stage 20 advances to 21, stage 40 holds", r)
         check(r["c150"] == 2044827 and r["c200"] == 3362988, "atk training cost flattens after 150", r)
@@ -203,17 +203,17 @@ def main() -> int:
             return [currentBgImg()?.src, document.getElementById('st-region').textContent];
           });
           const bosses = [2, 4].map(stage => {
-            waves(stage, 10, 3);
+            waves(stage, stageMidBossStep(stage), 3);
             renderUI();
             const mob = battle.mobs.find(m => m.boss);
             return {
               type: mob.type, label: document.getElementById('boss-name').textContent, kind: mob.kind,
-              loaded: !!imgs[mob.type], hp: mob.maxhp, expectedHp: bossHpAt(stage, 10), time: battle.bossTimer,
+              loaded: !!imgs[mob.type], hp: mob.maxhp, expectedHp: bossHpAt(stage, stageMidBossStep(stage)), time: battle.bossTimer,
             };
           });
-          waves(2, 20, 3);
+          waves(2, stageStepCount(2), 3);
           const stageBossType = battle.mobs.find(m => m.boss)?.type;
-          __gs.go(1, 20);
+          __gs.go(1, stageStepCount(1));
           advanceStep();
           tickStageClear(STAGE_CLEAR_DARK);
           return {
@@ -248,7 +248,7 @@ def main() -> int:
             __gs.go(stage, 1);
             return !!imgs[key] && currentBgImg() === imgs[key];
           });
-          __gs.go(10, 20);
+          __gs.go(10, stageStepCount(10));
           battle.bgx = 300;
           advanceStep();
           renderUI();
@@ -260,7 +260,7 @@ def main() -> int:
           const dark = [currentBgImg() === imgs['forest-roots'], heading.textContent, label.hidden, overlay.style.getPropertyValue('--stage-dark')];
           updateBattle(STAGE_CLEAR_END);
           const transition = [S.stage, battle.bgx, document.getElementById('st-region').textContent, overlay.hidden, battle.mobs.length];
-          const bosses = [[7, 10], [8, 10], [15, 10], [20, 10], [20, 20], [21, 10]].map(([stage, step]) => {
+          const bosses = [[7, 5], [8, 5], [15, 8], [20, 8], [20, 15], [21, 10]].map(([stage, step]) => {
             __gs.go(stage, step, 3);
             spawnWave();
             renderUI();
@@ -351,11 +351,11 @@ def main() -> int:
         check(not errs, "no page errors in the late forest", errs)
         finale = pg.evaluate("""() => {
           const backdrop = key => currentBgImg() === imgs[key];
-          __gs.go(20, 10, 3);
+          __gs.go(20, stageMidBossStep(20), 3);
           const mid = backdrop('forest-clearing');
-          __gs.go(20, 20, 2);
+          __gs.go(20, stageStepCount(20), 2);
           const preceding = backdrop('forest-clearing');
-          __gs.go(20, 20, 3);
+          __gs.go(20, stageStepCount(20), 3);
           const critical = initialArtKeys();
           spawnWave();
           const boss = battle.mobs.find(mob => mob.boss);
@@ -401,7 +401,7 @@ def main() -> int:
         check(all(finale.values()), "forest finale preloads two layers and creates shields that matching skills break", finale)
         pg.emulate_media(reduced_motion="reduce")
         reduced = pg.evaluate("""() => {
-          __gs.go(20, 20, 3);
+          __gs.go(20, stageStepCount(20), 3);
           spawnWave();
           const boss = battle.mobs.find(m => m.boss);
           hitMob(boss, Math.ceil(boss.maxhp * 0.4), false);
@@ -454,7 +454,7 @@ def main() -> int:
         check(not pg.evaluate(intro), "an existing save does not get the opening")
         pg.context.close()
         pg, errs = page("?test")
-        pg.evaluate("S.tutorial = -1; S.clearedStage = {}; __gs.go(20, 20); advanceStep(); updateBattle(STAGE_CLEAR_END)")
+        pg.evaluate("S.tutorial = -1; S.clearedStage = {}; __gs.go(20, stageStepCount(20)); advanceStep(); updateBattle(STAGE_CLEAR_END)")
         check(not pg.evaluate(intro), "?test never shows the opening")
         pg.wait_for_timeout(3700)
         card = pg.evaluate("document.getElementById('mine-story').hidden ? '' : document.getElementById('mine-story').textContent")
@@ -465,13 +465,13 @@ def main() -> int:
         # a job change says what changed.
         pg, errs = page("?test")
         r = pg.evaluate("""() => {
-          S.tutorial = -1; S.clearedStage = {}; __gs.go(4, 20);
+          S.tutorial = -1; S.clearedStage = {}; __gs.go(4, stageStepCount(4));
           const g = S.gold; advanceStep();
           const label = document.getElementById('stage-clear-label').textContent, chapter0 = document.getElementById('stage-clear').classList.contains('chapter');
           updateBattle(STAGE_CLEAR_END);
           const card = document.getElementById('mine-story');
           const out = { label, chapter0, paid: S.gold - g, shown: !card.hidden, title: card.textContent, paused: !!battle.stageClear };
-          __gs.go(20, 20); advanceStep();
+          __gs.go(20, stageStepCount(20)); advanceStep();
           out.chapter = [document.getElementById('stage-clear').classList.contains('chapter'), document.getElementById('stage-clear-label').textContent];
           updateBattle(STAGE_CLEAR_END);
           out.chapterCard = card.textContent;
@@ -499,7 +499,7 @@ def main() -> int:
         # #193: recommended power next to the party's own, a notice on a normal-step wipe, a one-time growth hint.
         pg, errs = page("?test")
         toast = "document.getElementById('toast').textContent"
-        pg.evaluate("S.tutorial = -1; for (const s in S.gear) S.gear[s].lv = 1; S.train.atk = 0; __gs.go(1, 5)")
+        pg.evaluate("S.tutorial = -1; for (const s in S.gear) S.gear[s].lv = 1; S.train.atk = 0; __gs.go(1, 4)")
         pg.wait_for_timeout(200)
         label = pg.evaluate("document.getElementById('stage-power').textContent")
         check(label.startswith("권장 전투력 ") and " · 내 " in label, "stage header shows recommended and own power", label)

@@ -77,10 +77,10 @@ function idleGearPerStep(stage, step) {
   const mix = mixFor(stage);
   let e = 0;
   for (let w = 1; w <= 3; w++) {
-    let p = eliteChance(step, w);
+    let p = eliteChance(step, w, stage);
     if (mix.eliteMix) p += (1 - p) * mix.eliteMix;
     if (stage <= 2) p = 0;
-    e += waveCount(step, w) * ((1 - p) * GEAR_DROP.normal + p * GEAR_DROP.elite);
+    e += waveCount(step, w, stage) * ((1 - p) * GEAR_DROP.normal + p * GEAR_DROP.elite);
   }
   return e * GEAR_OFFLINE_RATE;
 }

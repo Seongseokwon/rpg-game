@@ -5,7 +5,7 @@
 // the clock rules live here rather than inside grantOffline.
 import {
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE,
-  CHEST_FILL_MS, CHEST_MAX, CHEST_CLAIM_BONUS, CHEST_STAR_PER_CHARGE, chestClaimReward, stepStoneOf, MAIL_DAY,
+  CHEST_FILL_MS, CHEST_MAX, CHEST_CLAIM_BONUS, CHEST_STAR_PER_CHARGE, chestClaimReward, stepStoneOf, MAIL_DAY, stageStepCount, isBossStep,
 } from '../rules.js';
 import { OFFLINE_MIN_MS } from '../game-data.js';
 
@@ -14,10 +14,10 @@ import { OFFLINE_MIN_MS } from '../game-data.js';
 // a cleared one, so it stays.
 export function farmStepForOffline({ stage, step, farmBoss, pendingStage }) {
   if (!farmBoss && !pendingStage) {
-    if (step === 1 && stage > 1) { stage -= 1; step = 20; }
+    if (step === 1 && stage > 1) { stage -= 1; step = stageStepCount(stage); }
     else if (step > 1) step -= 1;
   }
-  if (step === 10 || step === 20) step -= 1;
+  if (isBossStep(stage, step)) step -= 1;
   return { stage, step };
 }
 

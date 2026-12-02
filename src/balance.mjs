@@ -56,17 +56,17 @@ export const SCENARIOS = [
 // §13's representative step: 1 on stage 1 and the barrier stages, 10 on mid-boss stages, 20 on region ends.
 export function sampleStep(stage) {
   if (stage === 1 || stage === 21 || stage === 41) return 1;
-  return R.isRegionBossStage(stage) ? 20 : 10;
+  return R.isRegionBossStage(stage) ? R.stageStepCount(stage) : R.stageMidBossStep(stage);
 }
 // Which boss §13 times on that stage (none on stage 1 and barrier stages).
 export function sampleBossStep(stage) {
   if (stage === 1 || stage === 21 || stage === 41) return null;
-  return R.isRegionBossStage(stage) ? 20 : 10;
+  return R.isRegionBossStage(stage) ? R.stageStepCount(stage) : R.stageMidBossStep(stage);
 }
 
 export function levelAtStage(stage) {
   let exp = 0;
-  for (let s = 1; s < stage; s++) exp += 20 * R.stepClearExp(s);
+  for (let s = 1; s < stage; s++) exp += R.stageStepCount(s) * R.stepClearExp(s);
   let level = 1;
   while (exp >= R.expToNext(level)) { exp -= R.expToNext(level); level++; }
   return level;
@@ -118,12 +118,14 @@ export function basicReach(s, id, k) {
   return 1;
 }
 // Average enemies per normal wave at a step (boss waves, count 0, are left out).
-export function waveSize(step) {
-  const row = D.WAVE_COUNTS.find(r => step <= r.maxStep);
-  const sizes = row.base.map((n, i) => {
-    const roll = row.roll && row.roll[i + 1];
-    return roll ? (roll[0] + roll[1]) / 2 : n;
-  }).filter(n => n > 0);
+function waveSizeAt(stage, step, wave) {
+  let row = D.WAVE_COUNTS.find(r => R.canonicalStep(stage, step) <= r.maxStep);
+  if (wave === 3 && !R.isBossStep(stage, step) && row.base[2] === 0) row = D.WAVE_COUNTS[D.WAVE_COUNTS.indexOf(row) - 1];
+  const roll = row.roll && row.roll[wave];
+  return roll ? (roll[0] + roll[1]) / 2 : row.base[wave - 1];
+}
+export function waveSize(step, stage = 40) {
+  const sizes = [1, 2, 3].map(wave => waveSizeAt(stage, step, wave)).filter(n => n > 0);
   return sizes.reduce((a, b) => a + b, 0) / sizes.length;
 }
 // Party damage per second against a wave of k equal enemies, all of them counted (basic attacks only).
@@ -227,7 +229,7 @@ export function expectedMobHp(stage, step, wave) {
     const left = 1 - types.reduce((a, [, p]) => a + p, 0);
     if (left > 1e-9) types.push(['slime', left]);
   }
-  const elP = D.ELITE_CHANCE.find(r => step <= r.maxStep).waves[wave - 1];
+  const elP = D.ELITE_CHANCE.find(r => R.canonicalStep(stage, step) <= r.maxStep).waves[wave - 1];
   const mix = D.MOB_MIX.find(r => stage <= r.maxStage).mix;
   const e = stage <= D.ELITE_FREE_STAGE ? 0 : 1 - (1 - elP) * (1 - (mix.eliteMix || 0));
   return types.reduce((a, [t, p]) => {
@@ -237,13 +239,11 @@ export function expectedMobHp(stage, step, wave) {
 }
 // Average HP of one normal wave at a step (boss waves left out), and its average size.
 export function expectedWave(stage, step) {
-  const row = D.WAVE_COUNTS.find(r => step <= r.maxStep);
   let hp = 0, n = 0, waves = 0;
-  row.base.forEach((base, i) => {
-    const roll = row.roll && row.roll[i + 1];
-    const size = roll ? (roll[0] + roll[1]) / 2 : base;
+  [1, 2, 3].forEach(wave => {
+    const size = waveSizeAt(stage, step, wave);
     if (!size) return;
-    hp += size * expectedMobHp(stage, step, i + 1); n += size; waves++;
+    hp += size * expectedMobHp(stage, step, wave); n += size; waves++;
   });
   return { hp: hp / waves, size: n / waves };
 }

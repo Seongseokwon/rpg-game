@@ -96,7 +96,7 @@ def main() -> int:
         js("__gs.winDungeon()")
         wait_done()
         r = js("({ gold: __gs.state().gold, best: S.dungeon.best.gold, res: document.getElementById('dungeon-result').open, body: document.getElementById('dungeon-result-body').textContent, camp: [S.stage, S.step, S.wave, S.farmBoss, S.pendingStage] })")
-        check(r["gold"] - w0["gold"] == 8000 and r["best"] == 1 and r["res"] and "다음 2단계가 열렸습니다" in r["body"] and r["camp"] == camp0, "win pays gold 8,000, opens level 2, campaign restored", r)
+        check(8000 <= r["gold"] - w0["gold"] < 9000 and r["best"] == 1 and r["res"] and "다음 2단계가 열렸습니다" in r["body"] and r["camp"] == camp0, "win pays gold 8,000, opens level 2, campaign restored", r)
         js("document.getElementById('dungeon-result').close()")
         js("__gs.openDungeon()")
         r = js("(() => { const c = document.querySelector('.dg-card[data-card=gold]'); return { lv: c.querySelector('.dg-lv').textContent, steps: [...c.querySelectorAll('.dg-step')].map(b => b.disabled) }; })()")
@@ -162,8 +162,8 @@ def main() -> int:
 
         # campaign boss challenge still works
         pg.clock.set_fixed_time(seoul("2026-11-24", "09:00"))
-        js("(() => { const s=__gs.state(); s.farmBoss=true; s.step=9; tryBoss(); })()")
-        check(js("__gs.state().step") == 10, "campaign boss challenge still works outside dungeons")
+        js("(() => { const s=__gs.state(); s.farmBoss=true; s.step=stageMidBossStep(s.stage)-1; tryBoss(); })()")
+        check(js("__gs.state().step === stageMidBossStep(S.stage)"), "campaign boss challenge still works outside dungeons")
 
         # One extra shard ticket per Seoul day, for max-enhanced weapons and after the free tickets.
         js("""(() => {

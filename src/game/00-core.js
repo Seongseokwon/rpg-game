@@ -127,8 +127,8 @@ function setArt(img, key, eager = true) {
 function initialArtKeys() {
   const {stage, step, wave} = S;
   const forest = EARLY_FOREST_STAGES[stage];
-  const boss = (step === 10 || step === 20) && wave === 3;
-  const bossType = boss ? (step === 10 && forest?.miniBoss?.type || bossTypeAt(stage, step)) : null;
+  const boss = isBossStep(stage, step) && wave === 3;
+  const bossType = boss ? (step === stageMidBossStep(stage) && forest?.miniBoss?.type || bossTypeAt(stage, step)) : null;
   const lineup = forest?.waves[wave - 1] || Object.keys(mixFor(stage));
   const backdrop = backgroundArtKey(stage);
   const keys = [
@@ -445,14 +445,15 @@ function regionName(stage) {
 function mixFor(stage) {
   return MOB_MIX.find(r => stage <= r.maxStage).mix;
 }
-function waveCount(step, wave) {
-  const row = WAVE_COUNTS.find(r => step <= r.maxStep);
+function waveCount(step, wave, stage = S.stage) {
+  let row = WAVE_COUNTS.find(r => canonicalStep(stage, step) <= r.maxStep);
+  if (wave === 3 && !isBossStep(stage, step) && row.base[2] === 0) row = WAVE_COUNTS[WAVE_COUNTS.indexOf(row) - 1];
   const roll = row.roll && row.roll[wave];
   return roll ? (Math.random() < 0.5 ? roll[0] : roll[1]) : row.base[wave-1];
 }
-function eliteChance(step, wave) {
-  if (S.stage <= ELITE_FREE_STAGE) return 0;
-  return ELITE_CHANCE.find(r => step <= r.maxStep).waves[wave-1];
+function eliteChance(step, wave, stage = S.stage) {
+  if (stage <= ELITE_FREE_STAGE) return 0;
+  return ELITE_CHANCE.find(r => canonicalStep(stage, step) <= r.maxStep).waves[wave-1];
 }
 function pickType(mix) {
   const r = Math.random();

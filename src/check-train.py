@@ -139,7 +139,7 @@ def main() -> int:
         )
         check(isinstance(boot.get("train"), dict) and boot.get("hasTrainKeys"),
               "old-save train migration", str(boot.get("train")))
-        check(boot.get("ver") == 5, "save version migrated to 5", str(boot.get("ver")))
+        check(boot.get("ver") == 6, "save version migrated to 6", str(boot.get("ver")))
         check(boot.get("party") == ["roro", "miri"], "ver 3 party preserved", str(boot.get("party")))
         check(boot.get("gold") >= 100_000_000, "TEST_WEALTH gold applied", str(boot.get("gold")))
 

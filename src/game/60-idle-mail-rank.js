@@ -273,7 +273,13 @@ function closeRank() {
   document.getElementById('btn-rank').setAttribute('aria-expanded', 'false');
 }
 function rankScoreText(row) {
-  if (rankBoard === 'stage') return row.detail ? `${row.detail.stage}-${row.detail.step}` : '';
+  if (rankBoard === 'stage') {
+    if (!row.detail) return '';
+    const { stage, save_ver } = row.detail;
+    const oldStep = row.detail.step;
+    const step = save_ver >= 6 ? oldStep : Math.min(oldStep < 20 ? stageStepCount(stage) - 1 : stageStepCount(stage), Math.ceil(oldStep * stageStepCount(stage) / 20));
+    return `${stage}-${step}`;
+  }
   return fmt(Number(row.score));
 }
 function rankRow(row, mine) {

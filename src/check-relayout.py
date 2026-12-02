@@ -145,7 +145,7 @@ def main() -> int:
             s1 = assert_ground(pg, "390 challenge hidden", errs)
             check(s0["viewH"] == s1["viewH"], "390 challenge visibility does not resize the field")
             # show again
-            pg.evaluate("() => { const S=__gs.state(); S.pendingStage=true; S.step=19; __gs.tab('battle'); }")
+            pg.evaluate("() => { const S=__gs.state(); S.pendingStage=true; S.step=stageStepCount(S.stage)-1; __gs.tab('battle'); }")
             pg.wait_for_timeout(300)
             assert_ground(pg, "390 challenge shown again", errs)
             pg.evaluate("() => __gs.tab('train')")
@@ -170,7 +170,7 @@ def main() -> int:
                   and pg.locator("#pane-shop").is_visible(), "390 shop opens from the HUD")
             pg.locator('#nav [data-tab="battle"]').click()
             pg.evaluate("""() => {
-              __gs.go(2, 10, 3);
+              __gs.go(2, stageMidBossStep(2), 3);
               spawnWave();
               const boss = battle.mobs.find(m => m.boss);
               boss.hp = boss.maxhp = 1e9;
@@ -321,12 +321,12 @@ def main() -> int:
                 && button.top - field.top < 16 && button.height >= 44 && button.right <= wave.left;
             }"""), "320×568 challenge is centered above the field and clear of the wave tag")
             challenge.click()
-            check(pg.evaluate("S.step === 20 && !S.pendingStage") and challenge.is_hidden(), "stage challenge starts from the field button")
-            pg.evaluate("S.step = 9; S.farmBoss = true; renderUI()")
+            check(pg.evaluate("S.step === stageStepCount(S.stage) && !S.pendingStage") and challenge.is_hidden(), "stage challenge starts from the field button")
+            pg.evaluate("S.step = stageMidBossStep(S.stage)-1; S.farmBoss = true; renderUI()")
             check(challenge.inner_text() == "재도전", "retry label is shown for a mid-boss")
             check(challenge.locator("img").is_visible(), "the boss icon stays visible on retry")
             challenge.click()
-            check(pg.evaluate("S.step === 10 && !S.farmBoss"), "mid-boss retry starts from the field button")
+            check(pg.evaluate("S.step === stageMidBossStep(S.stage) && !S.farmBoss"), "mid-boss retry starts from the field button")
 
             pg.evaluate("__gs.go(40, 19); S.pendingStage = true; renderBattleStatus()")
             check(challenge.get_attribute('aria-label') == '바위왕 도전하기', "chapter challenge names the mine boss")
@@ -383,7 +383,7 @@ def main() -> int:
             pg.wait_for_timeout(300)
             s2 = assert_ground(pg, "wide challenge hidden", errs)
             check(s2["viewH"] == s1["viewH"], "wide challenge visibility does not resize the field")
-            pg.evaluate("() => { const S=__gs.state(); S.pendingStage=true; S.step=19; __gs.tab('battle'); }")
+            pg.evaluate("() => { const S=__gs.state(); S.pendingStage=true; S.step=stageStepCount(S.stage)-1; __gs.tab('battle'); }")
             pg.wait_for_timeout(300)
             assert_ground(pg, "wide challenge shown again", errs)
             pg.evaluate("() => __gs.tab('train')")
@@ -393,7 +393,7 @@ def main() -> int:
                   and not pg.locator("#btn-shop").is_visible() and pg.locator("#btn-boss-challenge").is_visible(),
                   "wide view keeps the battle, bottom shop and challenge button on a growth tab")
             pg.locator("#btn-boss-challenge").click()
-            check(pg.evaluate("S.tab === 'battle' && S.step === 20 && !S.pendingStage"),
+            check(pg.evaluate("S.tab === 'battle' && S.step === stageStepCount(S.stage) && !S.pendingStage"),
                   "wide challenge from a growth tab starts the boss and returns to battle")
             pg.evaluate("() => __gs.tab('battle')")
             pg.wait_for_timeout(300)

@@ -12,7 +12,9 @@ for (let ver = 0; ver <= 5; ver++) test(`v${ver} fixture preserves progress and 
   const before = structuredClone(input), base = defaults(), baseBefore = structuredClone(base);
   const result = migrateSave(input, base);
   assert.equal(result.ver, SAVE_VER);
-  for (const key of ['gold','stone','stage','step','party','owned','highest','unknownFutureField']) assert.deepEqual(result[key], input[key]);
+  for (const key of ['gold','stone','stage','party','owned','unknownFutureField']) assert.deepEqual(result[key], input[key]);
+  assert.equal(result.step, Math.ceil(input.step * (input.stage <= 10 ? 10 : input.stage <= 20 ? 15 : 20) / 20));
+  assert.equal(result.highest.stage, input.highest.stage);
   assert.equal(result.gear.weapon.lv, 8);
   assert.equal(result.gear.weapon.pity, 2);
   assert.equal(result.gear.weapon.extra, 0);

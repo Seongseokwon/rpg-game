@@ -5,16 +5,16 @@ const forestKingMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const KING_SPLIT_WINDUP = 0.18;
 
 function isForestKingWave(stage = S.stage, step = S.step, wave = S.wave) {
-  return !battle.dungeon && stage === 20 && step === 20 && wave === 3;
+  return !battle.dungeon && stage === 20 && step === stageStepCount(stage) && wave === 3;
 }
 
 function isForestKingScene(stage) {
-  if (battle.stageClear?.fromStage === stage) return isForestKingWave(stage, 20, 3);
+  if (battle.stageClear?.fromStage === stage) return isForestKingWave(stage, stageStepCount(stage), 3);
   return isForestKingWave(stage);
 }
 
 function cueForestKingSplit(boss) {
-  const phase = regionBossPhase(regionBossPattern(20, 20), boss.hp / boss.maxhp);
+  const phase = regionBossPhase(regionBossPattern(20, stageStepCount(20)), boss.hp / boss.maxhp);
   if (phase <= (boss.splitPhase || 0)) return;
   boss.splitPhase = phase;
   // A single heavy hit can cross both thresholds, and only one cue plays at a time.
