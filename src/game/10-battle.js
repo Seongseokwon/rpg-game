@@ -1039,7 +1039,7 @@ function wipeOrTimer() {
 function beginAdvance(sec) {
   if (battle.stageClear) finishStageClear();
   // #198: the next wave walking in does not cut the clear result card short; a dungeon still does.
-  if (battle.dungeon || ((S.stage < 21 || S.stage > 40) && !document.getElementById('mine-story').classList.contains('clear'))) clearMineStory();
+  if (battle.dungeon || (!isStoryStage(S.stage) && !document.getElementById('mine-story').classList.contains('clear'))) clearMineStory();
   // A cast aimed at the departing wave cannot land on the next wave or a dungeon.
   battle.parts = battle.parts.filter(part => part.typ !== 'meteor' && part.typ !== 'king-split');
   if (isForestKingWave()) battle.bgx = 0;
