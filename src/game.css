@@ -1948,3 +1948,32 @@ button { min-width: 44px !important; min-height: 44px !important; }
 #nick-modal .err { min-height: 18px; margin-top: 4px; color: #b3361c; font-size: 12px; }
 #nick-modal .later { flex: 1; min-height: 44px; border: 1px solid #c9a36a; border-radius: 12px; background: #fff8e8; color: #5a3a16; font: inherit; font-size: 15px; cursor: pointer; }
 #nick-form[hidden], #nick-link[hidden] { display: none; }
+
+/* #105: landscape battle on short mobile screens. Other tabs keep their existing layout. */
+@media (orientation: landscape) and (max-height: 599px) and (min-width: 600px) {
+  #page:has(#game-main:not(.pane-mode)) { padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left)); }
+  #phone:has(#game-main:not(.pane-mode)) { width: 100%; max-width: none; height: 100%; padding: 5px; gap: 4px; overflow: hidden; }
+  #phone:has(#game-main:not(.pane-mode)) #hud-top { grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 5px; }
+  #phone:has(#game-main:not(.pane-mode)) #avatar-wrap { width: 36px; height: 36px; }
+  #phone:has(#game-main:not(.pane-mode)) #nameplate { display: none; }
+  #phone:has(#game-main:not(.pane-mode)) #currencies { grid-column: 2; grid-row: 1; gap: 4px; }
+  #phone:has(#game-main:not(.pane-mode)) .cur { padding: 2px 4px; }
+  #phone:has(#game-main:not(.pane-mode)) #hud-actions { grid-column: 3; gap: 3px; }
+  #phone:has(#game-main:not(.pane-mode)) #game-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 22%); grid-template-rows: minmax(0, 1fr); gap: 5px; overflow: hidden; }
+  #phone:has(#game-main:not(.pane-mode)) #field-wrap { grid-column: 1; grid-row: 1; min-height: 0; height: 100%; }
+  #phone:has(#game-main:not(.pane-mode)) #stagebar { padding: 4px 9px; }
+  #phone:has(#game-main:not(.pane-mode)) #stagebar .st-name { font-size: 19px; }
+  #phone:has(#game-main:not(.pane-mode)) #battle-scene { min-height: 0; }
+  #phone:has(#game-main:not(.pane-mode)) #skills { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 8px; }
+  #phone:has(#game-main:not(.pane-mode)) #skill-row { flex: none; width: 100%; grid-template-columns: repeat(2, minmax(44px, 1fr)); gap: 5px; }
+  #phone:has(#game-main:not(.pane-mode)) #auto-col { width: 100%; }
+  #phone:has(#game-main:not(.pane-mode)) #btn-auto { width: 100%; }
+  #phone:has(#game-main:not(.pane-mode)) #nav { flex: none; height: 48px; }
+  #phone:has(#game-main:not(.pane-mode)) .navbtn { gap: 1px; }
+  #phone:has(#game-main:not(.pane-mode)) .navbtn .navico { width: 20px; height: 20px; }
+  #phone:has(#game-main:not(.pane-mode)) #battle-party { left: auto; right: 8px; bottom: 6px; }
+  #phone:has(#game-main:not(.pane-mode)) #battle-party-list { left: auto; right: 0; }
+  #phone:has(#game-main:not(.pane-mode)) #boss-banner { width: min(48%, 300px); align-self: flex-end; }
+  #phone:has(#game-main:not(.pane-mode)) #wave-tag { left: 8px; right: auto; }
+  #phone:has(#game-main:not(.pane-mode)) #toast { top: auto; bottom: 58px; transform: translateX(-50%); max-width: 70%; }
+}
