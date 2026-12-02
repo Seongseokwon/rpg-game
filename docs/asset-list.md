@@ -736,7 +736,7 @@ art/
 | HUD 미션 | 상단 HUD | 대체 표현 | 인라인 SVG(`src/shell.html`) | `icon/hud-mission.png` |
 | 일일 던전 진입 | 미션 화면 | 있음 | `dailyDungeon` → `art/daily-dungeon.webp` | `icon/hud-dungeon.png` |
 | 잠금 | 스킬, 스킨 | 있음 | `iconLock` → `art/icon-lock.webp` | `icon/lock.png` |
-| 랭킹 1·2·3위 메달 | 랭킹 | 대체 표현 | 1위만 `hudRank` 트로피, 2·3위는 숫자 | `icon/rank-{1,2,3}.png` |
+| 랭킹 1·2·3위 메달 | 랭킹 시상대 | 있음 | `rankMedal{1,2,3}` → `art/icon/rank-{1,2,3}.webp` | 금·은·동 메달 |
 | 닫기, 뒤로, 정보 | 모달 | 대체 표현 | 글자 `✕` `‹` `ⓘ`(`src/shell.html`) | `icon/ui-{close,back,info}.png` |
 | 속성 아이콘 4종 | 뽑기 카드, 동료 | 있음 | `el-{light,fire,ice,thunder}` | `icon/el-*.png` |
 | 역할 3종과 능력치 8종 | 뽑기 카드, 동료, 훈련, 강화 | 있음 | `role-*`, `stat-*` | `icon/role-*`, `icon/stat-*` |
