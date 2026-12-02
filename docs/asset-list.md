@@ -687,9 +687,13 @@ art/
 | 초반 숲 배경 4종(나무다리·버섯 군락·바위길·관문) | 전투 2~5 | 있음 | `EARLY_FOREST_STAGES` → `forest-bridge`·`forest-mushrooms`·`forest-stones`·`forest-gate` | `bg/bg-forest-{bridge,mushrooms,stones,gate}.webp` |
 | 후반 숲 배경 3종(깊은 숲·뿌리 숲길·왕슬라임의 공터) | 전투 6~10, 11~17, 18~20 | 있음 | `LATE_FOREST_LOCATIONS` → `forest-deep`·`forest-roots`·`forest-clearing` | `bg/bg-forest-{deep,roots,clearing}.webp` |
 | 왕슬라임 보스 무대 | 숲 20스테이지 스텝 20 웨이브 3 | 있음 | `forest-king-sanctuary` 원경, `forest-king-ground` 투명 전투 바닥 | `bg/bg-forest-king-{sanctuary,ground}.webp` |
-| 광산 전투 배경 | 전투 21~40 | 있음 | `bgMine` → `art/bg-mine.webp` | `bg/bg-mine.webp` |
+| 갱도 입구 | 전투 21~27, 광산 배경 대체 이미지 | 있음 | `bgMine` → `art/bg-mine.webp` | — |
+| 용광로 | 전투 28~34 | 있음 | `mine-forge` → `art/bg/bg-mine-forge.webp` | — |
+| 깊은 광맥 | 전투 35~39 | 있음 | `mine-vein` → `art/bg/bg-mine-vein.webp` | — |
+| 바위왕의 굴 | 전투 40 일반 웨이브 | 있음 | `mine-lair` → `art/bg/bg-mine-lair.webp` | — |
+| 바위왕 전용 무대 | 광산 40스테이지 스텝 20 웨이브 3 | 있음 | `mine-king-arena` → `art/bg/bg-mine-king-arena.webp` | — |
 | 하늘 전투 배경 | 전투 41~60 | 있음(미적용) | `bgSky` → `art/bg-sky.webp`, 41이 열리면 나옴 | `bg/bg-sky.webp` |
-| 광산·하늘 보스 변형, 원경 레이어 | 전투 | 없음 | — | `bg/bg-{region}-boss.webp` |
+| 하늘 보스 배경, 원경 레이어 | 전투 | 없음 | — | `bg/bg-sky-boss.webp` |
 | 스플래시 | cloud 빌드 시작·로딩 화면 | 있음 | `art/bg/bg-login-spring.webp`(`src/cloud-start.css`에서 사용) | `bg/bg-splash.webp` |
 | 소환 배경(세로·가로) | 소원 우물 | 있음 | `summonBgPortrait`·`summonBgWide` | `bg/bg-summon-{portrait,wide}.webp` |
 | 대장간, 던전 선택, 던전 카드, 미션·랭킹·우편 배너, 전직·성급 연출 배경, 업데이트 모달 그림, 픽업·장비 소환 | 각 화면 | 없음 | 지금은 CSS 색·그라데이션 | `bg/bg-{screen}.webp` |

@@ -70,7 +70,7 @@ function clearMineStory() {
 function showClearResult(stage, r) {
   const card = document.getElementById('mine-story');
   const pay = [['골드', r.gold], ['샘빛돌', r.stone], ['별 구슬', r.star]].filter(([, v]) => v > 0).map(([k, v]) => k + ' +' + fmt(v)).join(' · ');
-  const next = S.stage !== stage ? '다음: ' + S.stage + '스테이지 · ' + (forestLocation(S.stage)?.name ?? regionName(S.stage)) : '다음 지역은 준비 중입니다';
+  const next = S.stage !== stage ? '다음: ' + S.stage + '스테이지 · ' + (campaignLocation(S.stage)?.name ?? regionName(S.stage)) : '다음 지역은 준비 중입니다';
   document.getElementById('mine-story-title').textContent = stage + '스테이지 클리어!' + (r.firstClear ? ' · 첫 클리어 보상' : '');
   document.getElementById('mine-story-lines').textContent = pay + '\n' + next;
   card.classList.add('clear');

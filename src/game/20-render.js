@@ -48,8 +48,18 @@ const LATE_FOREST_LOCATIONS = [
   { lastStage: 20, name: '왕슬라임의 공터', background: 'forest-clearing' },
 ];
 
-function forestLocation(stage) {
-  return EARLY_FOREST_STAGES[stage] ?? LATE_FOREST_LOCATIONS.find(location => stage <= location.lastStage);
+const MINE_LOCATIONS = [
+  { lastStage: 27, name: '갱도 입구', background: 'bgMine' },
+  { lastStage: 34, name: '용광로', background: 'mine-forge' },
+  { lastStage: 39, name: '깊은 광맥', background: 'mine-vein' },
+  { lastStage: 40, name: '바위왕의 굴', background: 'mine-lair' },
+];
+const MINE_KING_BACKDROP = 'mine-king-arena';
+const MINE_ON_DEMAND_ART = new Set([...MINE_LOCATIONS.slice(1).map(location => location.background), MINE_KING_BACKDROP]);
+
+function campaignLocation(stage) {
+  if (stage <= 20) return EARLY_FOREST_STAGES[stage] ?? LATE_FOREST_LOCATIONS.find(location => stage <= location.lastStage);
+  return MINE_LOCATIONS.find(location => stage <= location.lastStage);
 }
 
 const FOREST_BOSS_NAMES = {
@@ -96,13 +106,23 @@ function backgroundArtKey(stage) {
   if (ov==='sky') return 'bgSky';
   if (ov==='forest') return 'bg';
   if (isForestKingScene(stage)) return FOREST_KING_BACKDROP;
-  if (stage <= 20) return (!battle.dungeon && forestLocation(stage)?.background) || 'bg';
-  return stage <= 40 ? 'bgMine' : 'bgSky';
+  if (!battle.dungeon) {
+    if (stage === 40 && (battle.stageClear?.fromStage === stage || (S.stage === stage && S.step === 20 && S.wave === 3))) {
+      return MINE_KING_BACKDROP;
+    }
+    const location = campaignLocation(stage);
+    if (location) return location.background;
+  }
+  return stage <= 20 ? 'bg' : stage <= 40 ? 'bgMine' : 'bgSky';
 }
 
 function currentBgImg(stage = battle.stageClear?.fromStage ?? S.stage ?? 1) {
   const key = backgroundArtKey(stage);
-  return getArt(key) || (key === FOREST_KING_BACKDROP && getArt('forest-clearing')) || imgs.bg;
+  return getArt(key)
+    || (key === FOREST_KING_BACKDROP && getArt('forest-clearing'))
+    || (key === MINE_KING_BACKDROP && getArt('mine-lair'))
+    || (MINE_ON_DEMAND_ART.has(key) && getArt('bgMine'))
+    || imgs.bg;
 }
 
 function draw() {
@@ -122,9 +142,9 @@ function draw() {
   const bg = currentBgImg(stage);
   if (bg) {
     const bh = H, bw = bg.width * (bh / bg.height);
-    // Keep forest landmarks in view when the location changes on a narrow screen.
-    const forestCampaign = !battle.dungeon && !battle.bgOverride && forestLocation(stage);
-    const startOffset = forestCampaign ? Math.max(0, bw - W) / 3 : 0;
+    // Keep landmarks in view when the location changes on a narrow screen.
+    const location = !battle.dungeon && !battle.bgOverride && campaignLocation(stage);
+    const startOffset = location ? Math.max(0, bw - W) / 3 : 0;
     function tileBg(image, scroll, alpha) {
       const tw = image.width * H / image.height;
       ctx.save();
@@ -155,6 +175,8 @@ function draw() {
       if (clearing) tileBg(clearing, startOffset + scroll, 1);
       tileBg(bg, center + (still ? 0 : scroll * 0.22), clearing ? fade : 1);
       if (ground) tileBg(ground, center + (still ? 0 : scroll * 0.82), clearing ? fade : 1);
+    } else if (bg === imgs[MINE_KING_BACKDROP]) {
+      tileBg(bg, Math.max(0, bw - W) * 0.5, 1);
     } else {
       tileBg(bg, startOffset + scroll * 0.4, 0.55);
       tileBg(bg, startOffset + scroll, 1);
