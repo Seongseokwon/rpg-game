@@ -316,8 +316,13 @@ function rankRow(row, mine) {
   const li = document.createElement('li');
   li.className = 'rank-row' + (row.rank <= 3 ? ' r' + row.rank : '') + (mine ? ' mine' : '');
   const no = document.createElement('span'); no.className = 'rank-no';
-  if (row.rank === 1 && ART.hudRank) { const img = document.createElement('img'); setArt(img, 'hudRank'); img.alt = '1위'; no.append(img); }
-  else no.textContent = row.rank;
+  if (Number.isInteger(row.rank) && row.rank >= 1 && row.rank <= 3) {
+    const img = document.createElement('img');
+    img.alt = '';
+    setArt(img, `rankMedal${row.rank}`);
+    no.append(img);
+  }
+  const number = document.createElement('span'); number.textContent = row.rank + '위'; no.append(number);
   const name = document.createElement('span'); name.className = 'rank-name'; name.textContent = row.nickname;
   const score = document.createElement('span'); score.className = 'rank-score'; score.textContent = rankScoreText(row);
   li.append(no, name, score);
