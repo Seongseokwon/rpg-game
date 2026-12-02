@@ -38,8 +38,11 @@ function world() {
   const yOff = Math.max(0, (c.height / sx) - 268);
   return { sx, yOff };
 }
+const landscapeCombat = matchMedia('(orientation: landscape) and (max-height: 599px) and (min-width: 600px)');
 function battleSpriteScale() {
   const width = battle.viewW || 430, height = battle.viewH || 240;
+  // In a wide, shallow field the width-based world scale would make sprites taller than the scene.
+  if (landscapeCombat.matches && width / height > 1.35) return Math.min(1, height * 430 / (width * 240));
   return Math.max(1, Math.min(1.5, height / (width * 0.8)));
 }
 const LATE_FOREST_LOCATIONS = [
@@ -146,7 +149,12 @@ function draw() {
     const location = !battle.dungeon && !battle.bgOverride && campaignLocation(stage);
     const startOffset = location ? Math.max(0, bw - W) / 3 : 0;
     function tileBg(image, scroll, alpha) {
-      const tw = image.width * H / image.height;
+      // Cover a wide landscape field without putting a mirrored seam in its center.
+      const naturalWidth = image.width * H / image.height;
+      const cover = landscapeCombat.matches && naturalWidth < W;
+      const tw = cover ? W : naturalWidth;
+      const th = cover ? tw * image.height / image.width : H;
+      const top = (H - th) / 2;
       ctx.save();
       ctx.globalAlpha = alpha;
       const start = Math.floor(scroll / tw) - 1;
@@ -157,10 +165,10 @@ function draw() {
           ctx.save();
           ctx.translate(sx + tw, 0);
           ctx.scale(-1, 1);
-          ctx.drawImage(image, 0, 0, tw, H);
+          ctx.drawImage(image, 0, top, tw, th);
           ctx.restore();
         } else {
-          ctx.drawImage(image, sx, 0, tw, H);
+          ctx.drawImage(image, sx, top, tw, th);
         }
       }
       ctx.restore();
