@@ -683,8 +683,8 @@ art/
 
 | 에셋 | 사용 화면 | 상태 | 현재 키·경로 또는 CSS/Canvas 위치 | 새 규격 파일명 |
 | --- | --- | --- | --- | --- |
-| 숲의 샘터·기본 숲 전투 배경 | 전투 1, 숲 배경 대체 이미지 | 있음 | `bg` → `art/bg-forest.webp`(`currentBgImg`) | `bg/bg-forest.webp` |
-| 초반 숲 배경 4종(나무다리·버섯 군락·바위길·관문) | 전투 2~5 | 있음 | `EARLY_FOREST_STAGES` → `forest-bridge`·`forest-mushrooms`·`forest-stones`·`forest-gate` | `bg/bg-forest-{bridge,mushrooms,stones,gate}.webp` |
+| 숲의 샘터·기본 숲 전투 배경 | 전투 1, 숲 배경 대체 이미지 | 있음(2026-12-02 재제작) | `bg` → `art/bg-forest.webp`(`currentBgImg`) | `bg/bg-forest.webp` |
+| 초반 숲 배경 4종(나무다리·버섯 군락·바위길·관문) | 전투 2~5 | 있음(2026-12-02 재제작) | `EARLY_FOREST_STAGES` → `forest-bridge`·`forest-mushrooms`·`forest-stones`·`forest-gate` | `bg/bg-forest-{bridge,mushrooms,stones,gate}.webp` |
 | 후반 숲 배경 3종(깊은 숲·뿌리 숲길·왕슬라임의 공터) | 전투 6~10, 11~17, 18~20 | 있음 | `LATE_FOREST_LOCATIONS` → `forest-deep`·`forest-roots`·`forest-clearing` | `bg/bg-forest-{deep,roots,clearing}.webp` |
 | 왕슬라임 보스 무대 | 숲 20스테이지 스텝 20 웨이브 3 | 있음 | `forest-king-sanctuary` 원경, `forest-king-ground` 투명 전투 바닥 | `bg/bg-forest-king-{sanctuary,ground}.webp` |
 | 갱도 입구 | 전투 21~27, 광산 배경 대체 이미지 | 있음 | `bgMine` → `art/bg-mine.webp` | — |

@@ -24,11 +24,11 @@
 
 ## 상업 이용 확인 현황 (#197)
 
-기준의 Git 추적 파일은 208개입니다. 파일별 목록 기준 A 22개, P 25개, F 5개, T 1개, U 155개입니다. U에는 원본 후보, 앱 아이콘과 게임용 변환 파일이 함께 들어 있어 그림의 원본 수나 교체해야 할 그림 수와 같지 않습니다. 아래 목록은 파일 수이며, 생성 경로별 분류와 상업 이용 판단은 별도로 확인합니다.
+기준의 Git 추적 파일은 208개입니다. 파일별 목록 기준 A 27개, P 25개, F 5개, T 1개, U 150개입니다. U에는 원본 후보, 앱 아이콘과 게임용 변환 파일이 함께 들어 있어 그림의 원본 수나 교체해야 할 그림 수와 같지 않습니다. 아래 목록은 파일 수이며, 생성 경로별 분류와 상업 이용 판단은 별도로 확인합니다.
 
 - **참조 사용이 기록된 파일 4개:** `art/bg/bg-mine-forge.webp`, `art/bg/bg-mine-king-arena.webp`, `art/bg/bg-mine-lair.webp`, `art/bg/bg-mine-vein.webp`은 각각 `art/bg-mine.webp`를 구도 참고로 사용했습니다. 참고 이미지의 출처와 권리 및 상업 이용 가능 여부는 소유자 확인 대기입니다.
 - **텍스트 프롬프트 제작이 기록된 파일 1개:** `art/bg/bg-login-spring.webp`. 참조 이미지 사용 여부와 권리 판단은 별도 확인이 필요합니다.
-- **참조 여부가 확정되지 않은 파일:** U 155개는 아래 파일별 목록의 U 행 전체입니다. A 중 위 5개와 참조 이미지 없이 생성한 메달 3개를 제외한 14개도 참조 사용 여부가 파일별로 확정되지 않았습니다. U를 단순히 다른 코드로 변경해 확인 완료로 취급하지 않습니다.
+- **참조 여부가 확정되지 않은 파일:** U 150개는 아래 파일별 목록의 U 행 전체입니다. A 중 위 5개와 참조 이미지 없이 생성한 메달 3개 및 숲 배경 5개를 제외한 14개도 참조 사용 여부가 파일별로 확정되지 않았습니다. U를 단순히 다른 코드로 변경해 확인 완료로 취급하지 않습니다.
 - **상업 이용 판단 및 교체:** 참조를 사용한 파일과 출처가 불명확한 파일 모두 소유자 판단 대기입니다. 상업 이용 불가로 확정된 파일은 아직 없으며, 교체 대상과 수량·일정은 미정입니다. 판단 대기 수를 교체 확정 수로 해석하지 않습니다.
 
 ### 도구와 이용 조건
@@ -54,18 +54,18 @@
 | `art/app/icon-512.png` | U | `d758538` |
 | `art/app/icon-maskable-512.png` | U | `d758538` |
 | `art/avatar-roro.webp` | U | `3d5a904` |
-| `art/bg-forest.webp` | U | `3d5a904` |
+| `art/bg-forest.webp` | A | 2026-12-02, OpenAI 이미지 생성 도구로 텍스트에서 새로 제작; 참조 이미지 없음 |
 | `art/bg-mine.webp` | U | `3d5a904` |
 | `art/bg-sky.webp` | U | `3d5a904` |
-| `art/bg/bg-forest-bridge.webp` | U | `3d5a904` |
+| `art/bg/bg-forest-bridge.webp` | A | 2026-12-02, OpenAI 이미지 생성 도구로 텍스트에서 새로 제작; 참조 이미지 없음 |
 | `art/bg/bg-forest-clearing.webp` | U | `3d5a904` |
 | `art/bg/bg-forest-deep.webp` | U | `3d5a904` |
-| `art/bg/bg-forest-gate.webp` | U | `3d5a904` |
+| `art/bg/bg-forest-gate.webp` | A | 2026-12-02, OpenAI 이미지 생성 도구로 텍스트에서 새로 제작; 참조 이미지 없음 |
 | `art/bg/bg-forest-king-ground.webp` | A | `5354a0e` |
 | `art/bg/bg-forest-king-sanctuary.webp` | A | `5354a0e` |
-| `art/bg/bg-forest-mushrooms.webp` | U | `3d5a904` |
+| `art/bg/bg-forest-mushrooms.webp` | A | 2026-12-02, OpenAI 이미지 생성 도구로 텍스트에서 새로 제작; 참조 이미지 없음 |
 | `art/bg/bg-forest-roots.webp` | U | `3d5a904` |
-| `art/bg/bg-forest-stones.webp` | U | `3d5a904` |
+| `art/bg/bg-forest-stones.webp` | A | 2026-12-02, OpenAI 이미지 생성 도구로 텍스트에서 새로 제작; 참조 이미지 없음 |
 | `art/bg/bg-login-spring.webp` | A | 2026-12-01, OpenAI 이미지 생성 도구로 텍스트 프롬프트에서 제작 |
 | `art/bg/bg-mine-forge.webp` | A | 2026-12-02, OpenAI 이미지 생성 도구로 제작. 구도 참고는 `art/bg-mine.webp` |
 | `art/bg/bg-mine-king-arena.webp` | A | 2026-12-02, OpenAI 이미지 생성 도구로 제작. 구도 참고는 `art/bg-mine.webp` |
