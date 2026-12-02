@@ -23,12 +23,6 @@ function renderStageHeading() {
   renderStagePower(stage);
 }
 // #193: recommended power (the §13 build, interpolated by stage) next to the party's own.
-function recommendedPower(stage) {
-  const rows = RECOMMENDED_POWER, i = rows.findIndex(([s]) => s >= stage);
-  if (i <= 0) return rows[i < 0 ? rows.length - 1 : 0][1];
-  const [s0, p0] = rows[i - 1], [s1, p1] = rows[i];
-  return Math.round((p0 + (p1 - p0) * (stage - s0) / (s1 - s0)) / 100) * 100;
-}
 let stagePowerKey = '', growthHintShown = false; // in memory only: the hint shows once per session
 function renderStagePower(stage) {
   const el = document.getElementById('stage-power');

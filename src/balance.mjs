@@ -203,8 +203,9 @@ export function campaignBossFightSec(s, stage, step) {
 }
 // Seconds between two waves with nothing to hit: the last corpse fades, the party walks on, the next wave
 // walks in to Roro's reach.
-export function waveTransitionSec(stage = 1) {
-  const distance = D.MOB_START_X + D.MOB_START_JITTER / 2 - (R.HEROES.roro.range - 4);
+// #220: `pace` is the WAVE_PACE row the party's power earns (the base row by default).
+export function waveTransitionSec(stage = 1, pace = D.WAVE_PACE.at(-1)) {
+  const distance = Math.max(0, pace.startX + D.MOB_START_JITTER / 2 - (R.HEROES.roro.range - 4));
   let walk = distance / D.MOB_WALK_SPEED;
   if (stage >= 21 && stage <= 40) {
     const mix = D.MOB_MIX.find(row => stage <= row.maxStage).mix;
@@ -212,7 +213,25 @@ export function waveTransitionSec(stage = 1) {
     const bat = 1 - goblin - golem;
     walk *= bat / D.MINE_BAT_SPEED_MUL + goblin + golem / D.MINE_GOLEM_SPEED_MUL;
   }
-  return D.MOB_DEATH_LINGER + D.WAVE_ADVANCE_SEC + walk;
+  return pace.linger + pace.advance + walk;
+}
+// #220: one normal campaign step as played, from one step clear to the next: the step walk, three waves (or a
+// merged 1+2 wave and wave 3) with their transitions, never under STEP_MIN_SEC. `killSec` is one wave's kill time.
+export function normalStepSec(killSec, stage, pace = D.WAVE_PACE.at(-1)) {
+  const t = waveTransitionSec(stage, pace);
+  const waves = pace.merge ? (2 * killSec + t) + (killSec + t) : 3 * (killSec + t);
+  return Math.max(D.STEP_MIN_SEC, pace.stepAdvance + waves);
+}
+export const paceOf = (s, stage) => D.wavePaceOf(R.powerV1(s) / D.recommendedPower(stage));
+// #220 table: the stage-10 step at a few power ratios, kill time scaled down by the ratio, base pace vs earned pace.
+export const PACE_RATIOS = [1, 1.5, 2, 3, 4, 6];
+export function paceRows(stage = 10) {
+  const sc = SCENARIOS.find(x => x.stage === stage), s = scenarioState(sc), kill = waveKillSec(s, stage, sampleStep(stage));
+  const base = normalStepSec(kill, stage);
+  return PACE_RATIOS.map(ratio => {
+    const before = normalStepSec(kill / ratio, stage), after = normalStepSec(kill / ratio, stage, D.wavePaceOf(ratio));
+    return { ratio, before: round(before), after: round(after), speedBefore: round(base / before), speedAfter: round(base / after) };
+  });
 }
 // GS-030: one normal wave as the player waits for it: kill time with basic attacks, skills and support buffs,
 // plus the transition.
@@ -330,6 +349,10 @@ function printTable(rows) {
   for (const { stage, level, roroSkills: skill } of rows) {
     out.push(`| ${stage} | ${level} | ${skill.signatureDps} | ${skill.bladeDanceDps} | ${skill.elementalChainDps} | ${skill.ultimateDps} | ${skill.guardReductionPct}% |`);
   }
+  out.push('', '#220 10스테이지 일반 단계: 전투력÷권장 배율별 단계 초(처치 시간은 배율로 줄임)', '',
+    '| 배율 | 단계 초: 기본 속도 | 단계 초: 바뀐 속도 | 1배 대비 속도: 기본 | 1배 대비 속도: 바뀐 속도 |',
+    '| ---: | ---: | ---: | ---: | ---: |');
+  for (const r of paceRows()) out.push(`| ${r.ratio} | ${r.before} | ${r.after} | ×${r.speedBefore} | ×${r.speedAfter} |`);
   console.log(out.join('\n'));
 }
 

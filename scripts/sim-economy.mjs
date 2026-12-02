@@ -30,7 +30,7 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as R from '../src/rules.js';
 import * as D from '../src/game-data.js';
-import { campaignBossFightSec, partyDps, waveKillSec, waveTransitionSec } from '../src/balance.mjs';
+import { campaignBossFightSec, normalStepSec, paceOf, partyDps, waveKillSec, waveTransitionSec } from '../src/balance.mjs';
 import { createPlayer, stepKills, DUNGEON_OPEN_STAGE } from '../src/newplayer.mjs';
 
 export const DAYS = 30;
@@ -41,10 +41,11 @@ export const GOLD_GLUT = 10;
 export const SNAPSHOT = new URL('../tests/economy.snapshot.json', import.meta.url);
 
 const isBoss = (stage, step) => R.isBossStep(stage, step);
-export function stepSec(s, stage, step, fightSec = isBoss(stage, step) ? campaignBossFightSec(s, stage, step) : null) {
-  const waves = isBoss(stage, step) ? 2 : 3;
+export function stepSec(s, stage, step, fightSec = isBoss(stage, step) ? campaignBossFightSec(s, stage, step) : null, farming = false) {
+  // #220: new normal steps speed up with the pace the player's power earns; farming and boss steps keep the base pace.
+  if (!isBoss(stage, step)) return normalStepSec(waveKillSec(s, stage, step), stage, farming ? undefined : paceOf(s, stage));
   const t = waveTransitionSec(stage);
-  return waves * (waveKillSec(s, stage, step) + t) + (fightSec === null ? 0 : fightSec + t);
+  return 2 * (waveKillSec(s, stage, step) + t) + fightSec + t;
 }
 
 export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
@@ -87,7 +88,7 @@ export function simulateEconomy({ days = DAYS, activeSec = ACTIVE_SEC } = {}) {
       const fightSec = boss ? campaignBossFightSec(s, pos.stage, step) : null;
       const limit = boss ? R.bossTimeLimit(pos.stage, step) : 0;
       const timeout = boss && fightSec > limit;
-      t += stepSec(s, pos.stage, step, timeout ? limit : fightSec);
+      t += stepSec(s, pos.stage, step, timeout ? limit : fightSec, farming);
       if (farming) {
         p.clearStep(pos.stage, step, false);
         farmBeforeRetry = false;
