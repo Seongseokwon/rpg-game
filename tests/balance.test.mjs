@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as R from '../src/rules.js';
 import * as D from '../src/game-data.js';
-import { SCENARIOS, SNAPSHOT, balanceRows, campaignBossFightSec, sampleStep, levelAtStage, scenarioState, partySkillDps, skillUnits, supportBuffOf, waveTransitionSec, waveKillSec } from '../src/balance.mjs';
+import { SCENARIOS, SNAPSHOT, balanceRows, campaignBossFightSec, sampleStep, levelAtStage, scenarioState, partySkillDps, skillUnits, supportBuffOf, waveTransitionSec, waveKillSec, stageBossPatternRows, normalStepSec, paceRows } from '../src/balance.mjs';
 import { simulateNewPlayer } from '../src/newplayer.mjs';
 
 // §13 table: normal enemy HP and attack at each stage's representative step, before the wave HP multiplier
@@ -176,4 +176,26 @@ test('GS-024: the welcome mail adds at most 30% power at stage 10 in the new-pla
   // The tutorial's first enhance (GS-040) is paid by the mail alone.
   const mail = k => R.MAIL_SEED.reduce((a, m) => a + m.rewards.filter(r => r.typ === k).reduce((b, r) => b + r.amount, 0), 0);
   assert.ok(mail('gold') >= 45 && mail('stone') >= 3 && mail('star') >= 100);
+});
+
+test('#220: an overpowered party clears a normal step faster, never under STEP_MIN_SEC', () => {
+  assert.equal(D.wavePaceOf(1), D.WAVE_PACE.at(-1));
+  assert.ok(D.STEP_MIN_SEC > R.ACTIVE_STEP_MIN_SEC, 'the client floor stays above the server pace bound');
+  assert.ok(normalStepSec(0, 10, D.wavePaceOf(100)) >= D.STEP_MIN_SEC);
+  const rows = paceRows();
+  assert.equal(rows[0].after, rows[0].before, 'no change near the recommended power');
+  const four = rows.find(r => r.ratio === 4);
+  assert.ok(four.after * 1.8 <= four.before, `4x: ${four.after}s vs ${four.before}s`);
+});
+
+test('#221: forest stage bosses 5, 10 and 15 want a lineup without raising boss HP or timers', () => {
+  for (const r of stageBossPatternRows()) {
+    const step = R.stageStepCount(r.stage);
+    assert.equal(R.bossTimeLimit(r.stage, step), R.BOSS_TIME_LIMIT);
+    assert.ok(r.matched <= 0.6, `${r.stage}: matching party ${r.matched}`);
+    assert.ok(r.unmatched >= 0.8 && r.unmatched <= 1, `${r.stage}: other party ${r.unmatched}`);
+  }
+  assert.equal(R.regionBossPattern(5, R.stageMidBossStep(5)), undefined, 'mid-bosses keep no shield');
+  const guard = R.regionBossPattern(10, R.stageStepCount(10));
+  assert.ok(guard.any && R.regionBossSkillAction(guard, { party: [] }, 'byeorak', {}) === 'guard');
 });

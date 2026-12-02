@@ -228,7 +228,7 @@ function counterBossBarrier(hid, skill, targets) {
   const action = regionBossSkillAction(boss.pattern, S, hid, skill);
   if (!action) return;
   boss.barrier.actions.add(action);
-  if (!boss.pattern.actions.every(required => boss.barrier.actions.has(required))) return;
+  if (!boss.pattern.any && !boss.pattern.actions.every(required => boss.barrier.actions.has(required))) return;
   boss.barrier = null;
   battle.floats.push({x:boss.x, y:boss.y - 65, text:'보호막 파괴!', t:0, vy:-28});
   sfx('armorBreak');
@@ -237,7 +237,8 @@ function counterBossBarrier(hid, skill, targets) {
 function bossBarrierHint(m) {
   const barrier = activeBossBarrier(m);
   if (!barrier) return '';
-  if (m.pattern.actions.includes('element')) return '분열 보호막 · 같은 속성 2명 편성 후 공격 스킬';
+  if (m.pattern.actions.includes('element')) return (m.pattern.name || '분열 보호막') + ' · 같은 속성 2명 편성 후 공격 스킬';
+  if (m.pattern.any) return m.pattern.name + ' · 방어나 지원 스킬로 해제';
   if (m.pattern.actions.includes('ranged')) return '돌풍 보호막 · 궁수의 스킬로 해제';
   const missing = m.pattern.actions.filter(action => !barrier.actions.has(action));
   const skills = missing.map(action => action === 'guard' ? '방어' : '지원').join('·');
@@ -947,6 +948,9 @@ function advanceStep() {
     S.wave = 1;
     markHighest();
     save(false);
+    // #221: name the lineup a shielded stage boss wants before the player taps the challenge button.
+    const pattern = regionBossPattern(S.stage, stageStepCount(S.stage));
+    if (pattern?.tip && !bossRepeatAt(S.stage, stageStepCount(S.stage), S.clearedStage)) toast(`다음 보스: ${pattern.name} · ${pattern.tip}`);
     beginAdvance(0.75);
     battle.stepStart = battle.time;
     battle.bossActive = false;

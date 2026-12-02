@@ -187,6 +187,8 @@ function renderBattleStatus() {
     status = '반복 사냥 중';
     goal = '보스 도전 준비';
     detail = '사냥은 도전 버튼을 누를 때까지 계속됩니다.';
+    const pattern = S.pendingStage && !bossRepeatAt(S.stage, stageStepCount(S.stage), S.clearedStage) && regionBossPattern(S.stage, stageStepCount(S.stage));
+    if (pattern?.tip) detail = `${pattern.name} · ${pattern.tip}. ` + detail;
   } else if (battle.dungeon) {
     mode = 'boss';
     status = '일일 던전';

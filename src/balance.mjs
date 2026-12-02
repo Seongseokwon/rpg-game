@@ -192,7 +192,7 @@ export function campaignBossFightSec(s, stage, step) {
     const action = R.regionBossSkillAction(pattern, s, id, skill);
     if (action) waits[action] = Math.min(waits[action], D.skillCooldownOf(s, skill.cd) / 2);
   }
-  const counterSec = Math.min(pattern.seconds, Math.max(...Object.values(waits)));
+  const counterSec = Math.min(pattern.seconds, (pattern.any ? Math.min : Math.max)(...Object.values(waits)));
   for (const [i, threshold] of pattern.thresholds.entries()) {
     const next = pattern.thresholds[i + 1] ?? 0;
     const phaseHp = hp * (threshold - next);
@@ -223,6 +223,26 @@ export function normalStepSec(killSec, stage, pace = D.WAVE_PACE.at(-1)) {
   return Math.max(D.STEP_MIN_SEC, pace.stepAdvance + waves);
 }
 export const paceOf = (s, stage) => D.wavePaceOf(R.powerV1(s) / D.recommendedPower(stage));
+// #221 table: forest stage bosses with shields, on the design build at that stage (interpolated between the §13
+// rows), with the party §13 uses and with one companion swapped for one that breaks the shield.
+const lerp = (a, b, t) => Math.round(a + (b - a) * t);
+export function designScenario(stage) {
+  const i = SCENARIOS.findIndex(sc => sc.stage >= stage), hi = SCENARIOS[i], lo = SCENARIOS[Math.max(0, i - 1)];
+  const t = hi.stage === lo.stage ? 1 : (stage - lo.stage) / (hi.stage - lo.stage);
+  const stars = hi.stars.map((x, k) => lerp(lo.stars[k] ?? 1, x, t));   // companions join by stage 3
+  return { stage, weapon: lerp(lo.weapon, hi.weapon, t), atkTrain: lerp(lo.atkTrain, hi.atkTrain, t), stars };
+}
+const SHIELD_BREAKER = { element: ['hwasan', 'miri'], guard: ['hwasan', 'byeorak'] };   // first companions of a matching party
+export function stageBossPatternRows() {
+  return Object.keys(R.STAGE_BOSS_PATTERNS).map(Number).map(stage => {
+    const step = R.stageStepCount(stage), pattern = R.regionBossPattern(stage, step), limit = R.bossTimeLimit(stage, step);
+    const s = scenarioState(designScenario(stage));
+    const plain = R.bossHpAt(stage, step) / ((partyWaveDps(s, 1) + partySkillDps(s, 1)) * (1 + supportBuffOf(s)));
+    const matched = structuredClone(s), pick = SHIELD_BREAKER[pattern.actions[0]];
+    pick.forEach((id, k) => { const old = matched.party[k + 1]; matched.party[k + 1] = id; matched.owned[id] = matched.owned[old] || { star: 1, shards: 0 }; });
+    return { stage, limit, plain: round(plain / limit), unmatched: round(campaignBossFightSec(s, stage, step) / limit), matched: round(campaignBossFightSec(matched, stage, step) / limit) };
+  });
+}
 // #220 table: the stage-10 step at a few power ratios, kill time scaled down by the ratio, base pace vs earned pace.
 export const PACE_RATIOS = [1, 1.5, 2, 3, 4, 6];
 export function paceRows(stage = 10) {
@@ -349,6 +369,8 @@ function printTable(rows) {
   for (const { stage, level, roroSkills: skill } of rows) {
     out.push(`| ${stage} | ${level} | ${skill.signatureDps} | ${skill.bladeDanceDps} | ${skill.elementalChainDps} | ${skill.ultimateDps} | ${skill.guardReductionPct}% |`);
   }
+  out.push('', '#221 숲 스테이지 보스 보호막: 처치÷제한(기획서 기준 성장)', '', '| 스테이지 보스 | 보호막 없을 때 | 안 맞는 파티 | 맞는 파티 |', '| ---: | ---: | ---: | ---: |');
+  for (const r of stageBossPatternRows()) out.push(`| ${r.stage}-${R.stageStepCount(r.stage)} | ${r.plain} | ${r.unmatched} | ${r.matched} |`);
   out.push('', '#220 10스테이지 일반 단계: 전투력÷권장 배율별 단계 초(처치 시간은 배율로 줄임)', '',
     '| 배율 | 단계 초: 기본 속도 | 단계 초: 바뀐 속도 | 1배 대비 속도: 기본 | 1배 대비 속도: 바뀐 속도 |',
     '| ---: | ---: | ---: | ---: | ---: |');
