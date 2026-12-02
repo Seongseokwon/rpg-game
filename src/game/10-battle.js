@@ -943,6 +943,7 @@ function advanceStep() {
       S.step = stageStepCount(S.stage) - 1; S.wave = 1; S.pendingStage = true;
     }
   } else if (S.step === stageStepCount(S.stage) - 1) {
+    const arriving = !S.pendingStage;   // the farm loop clears this step again and again
     S.pendingStage = true;
     S.farmBoss = false;
     S.wave = 1;
@@ -950,7 +951,7 @@ function advanceStep() {
     save(false);
     // #221: name the lineup a shielded stage boss wants before the player taps the challenge button.
     const pattern = regionBossPattern(S.stage, stageStepCount(S.stage));
-    if (pattern?.tip && !bossRepeatAt(S.stage, stageStepCount(S.stage), S.clearedStage)) toast(`다음 보스: ${pattern.name} · ${pattern.tip}`);
+    if (arriving && pattern?.tip && !bossRepeatAt(S.stage, stageStepCount(S.stage), S.clearedStage)) toast(`다음 보스: ${pattern.name} · ${pattern.tip}`);
     beginAdvance(0.75);
     battle.stepStart = battle.time;
     battle.bossActive = false;
