@@ -105,7 +105,9 @@ with sync_playwright() as p:
  assert positions[1]['x'] < positions[0]['x'] < positions[2]['x']
  assert positions[0]['y'] < positions[1]['y'] < positions[2]['y']
  page.set_viewport_size({'width':320,'height':580})
- assert page.evaluate("document.scrollingElement.scrollWidth <= innerWidth"), 'ranking panel overflowed on a narrow screen'
+ # The tutorial bubble is placed from a measured rect and only moves on the next renderUI after a resize, so
+ # measuring straight away reads its old position and fails on a bubble, not on the ranking panel.
+ page.wait_for_function("document.scrollingElement.scrollWidth <= innerWidth", timeout=5000)
  assert all(page.locator(f'#rank-list .rank-row.r{place} .rank-name').is_visible() for place in (1,2,3))
  page.set_viewport_size({'width':390,'height':844})
  assert page.locator('#rank-list .rank-row').first.locator('.rank-score').inner_text()=='12-5'
