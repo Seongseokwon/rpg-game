@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handleSave } from '../functions/save/handler.mjs';
+import { econHourlyCap, ECON_REJECT_FACTOR, CHEST_MAX, CHEST_STAR_PER_CHARGE } from '../../src/rules.js';
 const env = { url:'https://example.test', anonKey:'public-key', serviceKey:'private-key', allowedOrigin:'https://pink-island-eight.vercel.app' };
 const uid = '00000000-0000-0000-0000-000000000001';
 const sessionId = '00000000-0000-0000-0000-000000000002';
@@ -217,7 +218,9 @@ test('#67: a currency gain over the bound is flagged for ranked and guest accoun
   }
 });
 test('GS-006: a gain at 3 times the bound or more is refused before the write, and flagged', async () => {
-  for (const [label, data] of [['star', save({ gold:1000, star:10 + 3 * 267 })], ['star', save({ gold:1000, star:500000 })],
+  // Derived from the rules, not pinned: the star bound moves whenever an idle reward does (#202).
+  const starLimit = Math.ceil(1.25 * econHourlyCap(1).star * 0.25);   // the 15-minute baseline below
+  for (const [label, data] of [['star', save({ gold:1000, star:10 + ECON_REJECT_FACTOR * starLimit })], ['star', save({ gold:1000, star:500000 })],
     ['gold', save({ gold:1000, star:10, protect:3000 })], ['gold', save({ gold:1000, star:10, plusTicket:999 })]]) {
     const m = rankMock({ backups:() => old(save({ gold:1000, star:10 }), 15) });
     const r = await handleSave(post({ base_revision:1, save_ver:4, data }), env, m.fetcher, at);

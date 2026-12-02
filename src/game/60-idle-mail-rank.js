@@ -43,7 +43,9 @@ function showOfflineModal() {
   if (!r) return;
   const h = Math.floor(r.hours), m = Math.floor((r.hours-h)*60);
   document.getElementById('offline-body').innerHTML =
-    `<p>이미 클리어한 ${r.stage}-${r.step} 스텝을 약 ${h}시간 ${m}분 동안 반복 사냥한 보상입니다. 보스는 포함되지 않습니다.${r.doubled ? ' <b>2배 적용됨</b>' : ''}</p>` + idleRewardHtml(r);
+    `<p>이미 클리어한 ${r.stage}-${r.step} 스텝을 약 ${h}시간 ${m}분 동안 반복 사냥한 보상입니다. 보스는 포함되지 않습니다.${r.doubled ? ' <b>2배 적용됨</b>' : ''}</p>`
+    + `<p class="offline-note">보스는 접속 중에만 싸울 수 있고, 보스를 깨야 다음 구간이 열립니다. 켜 두는 동안에는 방치 상자를 직접 받아 보상 ${Math.round(CHEST_CLAIM_BONUS * 100)}%를 더 챙기세요.</p>`
+    + idleRewardHtml(r);
   // #199: no ad SDK yet, so players do not get a 2x button that does nothing; ?test keeps it for checks.
   document.getElementById('offline-double').hidden = !!r.doubled || !TEST_MODE;
   const dlg = document.getElementById('offline-modal');
@@ -108,7 +110,8 @@ function renderChest() {
   }
   document.getElementById('idle-chest-n').textContent = full ? '가득' : S.chestStored + '/' + CHEST_MAX;
   const left = Math.ceil((CHEST_FILL_MS - (S.chestAccMs||0)) / 60000);
-  btn.setAttribute('aria-label', '방치 상자, ' + S.chestStored + '회분 쌓임' + (full ? ', 가득 참' : ', 다음까지 ' + left + '분'));
+  btn.setAttribute('aria-label', '방치 상자, ' + S.chestStored + '회분 쌓임' + (full ? ', 가득 차서 더 쌓이지 않습니다' : ', 다음까지 ' + left + '분')
+    + ', 직접 받으면 보상 ' + Math.round(CHEST_CLAIM_BONUS * 100) + '% 추가');
 }
 function claimChest() {
   const n = S.chestStored;
@@ -120,7 +123,7 @@ function claimChest() {
   S.chestStored = 0;
   save();
   renderChest();
-  toast('방치 상자 ' + n + '회분: 골드 ' + fmt(r.gold) + ' · 샘빛돌 ' + fmt(r.stone) + ' · 별 구슬 ' + r.star + (gear.count ? ' · ' + gearSummaryText(gear) : '') + (learned ? ' · ' + learned : ''));
+  toast('방치 상자 ' + n + '회분 · 직접 받기 보너스 +' + Math.round(CHEST_CLAIM_BONUS * 100) + '%: 골드 ' + fmt(r.gold) + ' · 샘빛돌 ' + fmt(r.stone) + ' · 별 구슬 ' + r.star + (gear.count ? ' · ' + gearSummaryText(gear) : '') + (learned ? ' · ' + learned : ''));
   renderUI();
 }
 

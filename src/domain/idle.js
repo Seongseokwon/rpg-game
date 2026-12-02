@@ -5,7 +5,7 @@
 // the clock rules live here rather than inside grantOffline.
 import {
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE,
-  CHEST_FILL_MS, CHEST_MAX, stepStoneOf, MAIL_DAY,
+  CHEST_FILL_MS, CHEST_MAX, CHEST_CLAIM_BONUS, CHEST_STAR_PER_CHARGE, chestClaimReward, stepStoneOf, MAIL_DAY,
 } from '../rules.js';
 import { OFFLINE_MIN_MS } from '../game-data.js';
 
@@ -60,11 +60,14 @@ export function chestFill({ stored = 0, accMs = 0 }, dt) {
   return stored >= CHEST_MAX ? { stored, accMs: 0 } : { stored, accMs };
 }
 
-// One claim of `n` chest charges, each worth half an hour of idle farming. Star is rounded per charge, as the
-// spec pays it, so the server's per-charge allowance matches.
+// One claim of `n` chest charges, each worth half an hour of idle farming plus the claim bonus (#202: pressing the
+// chest is what makes an hour of watching beat an hour away). Star is counted per charge, as the server's
+// per-charge allowance is, so a real claim never trips economyViolation.
 export function chestReward(n, stage, step) {
   const r = idleReward(0.5 * n, stage, step);
-  r.star = n * Math.floor(0.5 * OFFLINE_STAR_PER_HOUR);
+  r.exp = Math.floor(r.exp * (1 + CHEST_CLAIM_BONUS));   // experience is not a currency the server bounds
+  Object.assign(r, chestClaimReward(n, stage));
+  r.bonus = CHEST_CLAIM_BONUS;
   return r;
 }
 

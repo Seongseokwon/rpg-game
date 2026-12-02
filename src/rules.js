@@ -571,6 +571,27 @@ function offlineGoldFor(hours, stage) {
 }
 const CHEST_FILL_MS = 30 * 60000;
 const CHEST_MAX = 4;
+const CHEST_CHARGES_PER_HOUR = 3600000 / CHEST_FILL_MS;
+// #202: claiming the idle chest by hand pays this much extra. The chest fills only while the page is alive and at
+// the offline rate, so an hour of watching was worth an hour away plus the kills on screen -- a tie the moment the
+// chest sat full (CHEST_MAX is two hours' worth). The bonus makes pressing it strictly better than closing the app
+// without touching the offline reward itself. econHourlyCap and econEventAllowance below allow for it.
+const CHEST_CLAIM_BONUS = 0.2;
+// 7.5 star a charge, which the old floor rounded down to 7; the bonus brings it to exactly 9. The client pays this
+// and the server allows this, so a real claim never trips economyViolation.
+const CHEST_STAR_PER_CHARGE = Math.floor(0.5 * OFFLINE_STAR_PER_HOUR * (1 + CHEST_CLAIM_BONUS));
+// What one claim of `n` idle chest charges pays at `stage`. Both the client (src/domain/idle.js chestReward) and
+// the server's event allowance use this one formula, so a real claim can never be more than what is allowed.
+// The client farms an already-cleared step, which is never a later stage than the save's own, so passing the
+// save's stage on the server is an upper bound.
+function chestClaimReward(n, stage) {
+  const steps = 0.5 * n * OFFLINE_STEPS_PER_HOUR, bonus = 1 + CHEST_CLAIM_BONUS;
+  return {
+    gold: Math.floor(Math.floor(steps * IDLE_GOLD_PER_STAGE * stage) * bonus),
+    stone: Math.floor(Math.floor(steps * stepStoneOf(stage)) * bonus),
+    star: n * CHEST_STAR_PER_CHARGE,
+  };
+}
 const GEAR_DROP = { normal: 0.004, elite: 0.015, mini: 0.15, stage: 0.25, king: 0.40 };
 const GEAR_SALVAGE = [null, { stone: 2, gold: 10 }, { stone: 6, gold: 30 }, { stone: 20, gold: 80 }, { stone: 60, gold: 200 }];
 function salvageRewardOf(it) { const t = GEAR_SALVAGE[it.grade]; return { stone: t.stone, gold: t.gold * it.ilv }; }
@@ -687,8 +708,12 @@ const ECON_BASELINE_MS = 10 * 60000;   // the server compares against a save at 
 // A step is 3 waves; each wave waits 0.7 s (0.75 s after a step) to advance and 0.25 s for the last death fade.
 const ACTIVE_STEP_MIN_SEC = 0.7 + 0.7 + 0.75 + 3 * 0.25;
 const STEP_KILLS_MAX = 15;             // waveCount tops out at 5 mobs in each of the 3 waves
-const IDLE_STEPS_PER_HOUR = 3 * OFFLINE_STEPS_PER_HOUR;   // ad-doubled offline reward plus the idle chest
-const ECON_IDLE_STAR_PER_HOUR = 3 * OFFLINE_STAR_PER_HOUR;
+// Ad-doubled offline reward plus the idle chest with its claim bonus (#202). Both at once is already more than a
+// real hour can pay -- the offline reward needs the player away and the chest needs the page alive -- so this
+// stays a bound, not a target.
+const IDLE_STEPS_PER_HOUR = 2 * OFFLINE_STEPS_PER_HOUR
+  + CHEST_CHARGES_PER_HOUR * 0.5 * OFFLINE_STEPS_PER_HOUR * (1 + CHEST_CLAIM_BONUS);
+const ECON_IDLE_STAR_PER_HOUR = 2 * OFFLINE_STAR_PER_HOUR + CHEST_CHARGES_PER_HOUR * CHEST_STAR_PER_CHARGE;
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 // A save's or a reward's amount of one currency, scrolls included at their shop price (star has no scroll value).
 function econWorth(d, k) {
@@ -781,10 +806,12 @@ function econEventAllowance(prev, next, nowMs, linked = false) {
       sum[kind] += used * best[kind];
     }
   }
-  // GS-022: idle chest charges claimed since `prev` (star per charge as claimChest pays; gold and stone fit the
-  // idle part of the time bound).
+  // GS-022: idle chest charges claimed since `prev`, at the amounts claimChest pays. All three currencies are
+  // here: gold and stone used to rely on the hourly idle term alone, which only covers them over a long enough
+  // window, so a full chest claimed soon after the baseline save flagged an innocent player (#202).
   const charges = d => (isNum(d.chestStored) ? Math.max(0, Math.min(CHEST_MAX, Math.floor(d.chestStored))) : 0);
-  sum.star += Math.max(0, charges(prev) - charges(next)) * Math.floor(0.5 * OFFLINE_STAR_PER_HOUR);
+  const spentCharges = Math.max(0, charges(prev) - charges(next));
+  if (spentCharges) addReward(sum, chestClaimReward(spentCharges, econStageOf(prev)));
   // Welcome mails, paid by id at the server's amounts; a mail is paid once (claimed in `next`, not in `prev`).
   const claimedIds = d => new Set((obj(d.mail).items || []).filter(m => m && m.claimed === true).map(m => m.id));
   const was = claimedIds(prev), now = claimedIds(next);
@@ -882,7 +909,7 @@ export {
   stepClearExp, expToNext, miniBossType, bossKindAt, bossTypeAt, bossHpAt, regionBossPattern, regionBossPhase, regionBossSkillAction,
   SAVE_VER, SAVE_MIN_INTERVAL_MS, MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
   KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, BOSS_REWARD, bossRewardOf, FIRST_CLEAR_GOLD_PER_STAGE, FIRST_CLEAR_STAR, STAGE_FIRST_CLEAR_BONUS, firstClearRewardOf,
-  OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE, offlineGoldFor, CHEST_FILL_MS, CHEST_MAX, GEAR_DROP, GEAR_SALVAGE, salvageRewardOf,
+  OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE, offlineGoldFor, CHEST_FILL_MS, CHEST_MAX, CHEST_CLAIM_BONUS, CHEST_STAR_PER_CHARGE, chestClaimReward, GEAR_DROP, GEAR_SALVAGE, salvageRewardOf,
   DAILY_MISSIONS, DAILY_CHESTS, WEEKLY_MISSIONS, WEEKLY_CHESTS, ATTEND_7, ATTEND_MONTH, DUNGEON_TICKETS, DUNGEON_DIFFS, DUNGEON_LEVEL_MAX, dungeonLevelStage, dungeonLevelTime, dungeonLevelReward, MAIL_DAY, MAIL_SEED, MAIL_SEED_LEGACY, LINK_MAIL,
   seoulDayOf, dayShift, weekKeyOf, ECON_BASELINE_MS, ACTIVE_STEP_MIN_SEC, econHourlyCap, econEventAllowance, economyViolation, paceViolation, trainSpentOf, trainViolation,
   PLUS_PRICE, SHOP_PRICES, ECON_ITEM_PRICE, ECON_REJECT_FACTOR,

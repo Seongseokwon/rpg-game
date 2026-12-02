@@ -97,8 +97,9 @@ import {
 } from '../src/domain/idle.js';
 import {
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE,
-  CHEST_FILL_MS, CHEST_MAX, stepStoneOf, MAIL_DAY,
+  CHEST_FILL_MS, CHEST_MAX, CHEST_STAR_PER_CHARGE, chestClaimReward, stepStoneOf, MAIL_DAY,
 } from '../src/rules.js';
+const CHEST_CHARGES_PER_HOUR = 3600000 / CHEST_FILL_MS;
 import { OFFLINE_MIN_MS, CHEST_TICK_CAP } from '../src/game-data.js';
 
 test('the farmed step is a cleared, non-boss step', () => {
@@ -120,14 +121,19 @@ test('idle rewards scale with hours and stage, and chest charges pay half an hou
     exp: steps * 13, star: 2 * OFFLINE_STAR_PER_HOUR, doubled: false,
   });
   assert.equal(idleReward(0, 5, 9).gold, 0);
-  // Star rounds per charge, not per claim, so the server's per-charge allowance matches what is paid.
-  const perCharge = Math.floor(0.5 * OFFLINE_STAR_PER_HOUR);
+  // #202: claiming by hand pays the bonus, which is what makes an hour of watching beat an hour away. Star is
+  // counted per charge, as the server's allowance is, so a real claim never trips economyViolation.
   for (const n of [1, 2, 3, CHEST_MAX]) {
     const c = chestReward(n, 3, 4);
-    assert.equal(c.star, n * perCharge, 'charges ' + n);
     assert.equal(c.hours, 0.5 * n);
-    assert.equal(c.gold, idleReward(0.5 * n, 3, 4).gold);
+    assert.equal(c.star, n * CHEST_STAR_PER_CHARGE, 'charges ' + n);
+    assert.deepEqual({ gold: c.gold, stone: c.stone, star: c.star }, chestClaimReward(n, 3), 'charges ' + n);
+    assert.ok(c.gold > idleReward(0.5 * n, 3, 4).gold, 'the bonus is paid');
   }
+  // The chest fills at the offline rate while the page is alive, so with the bonus an hour of watching pays more
+  // idle reward than an hour away, before the kills on screen are counted.
+  const perHour = chestReward(CHEST_CHARGES_PER_HOUR, 3, 4);
+  assert.ok(perHour.gold > idleReward(1, 3, 4).gold);
 });
 
 test('the offline settlement obeys both clocks and the cap', () => {

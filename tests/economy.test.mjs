@@ -168,10 +168,34 @@ test('GS-024: first clears of stages 1-5 pay the bonus, and the server bound all
 });
 
 test('GS-022: an idle chest claim is an event, so a full chest fits right after a boss', () => {
-  const prev = save({ stage: 30, step: 20, highest: { stage: 30, step: 19 }, chestStored: 4 });
-  const star = R.BOSS_REWARD.stage.star + 4 * Math.floor(0.5 * R.OFFLINE_STAR_PER_HOUR);
+  const prev = save({ stage: 30, step: 20, highest: { stage: 30, step: 19 }, chestStored: R.CHEST_MAX });
+  const star = R.BOSS_REWARD.stage.star + R.CHEST_MAX * R.CHEST_STAR_PER_CHARGE;
   assert.equal(check(prev, { ...prev, chestStored: 0, star }, 3000), null);
-  assert.equal(R.econEventAllowance(save({ chestStored: 0 }), save({ chestStored: 4 }), NOW).star, 0);
+  assert.equal(R.econEventAllowance(save({ chestStored: 0 }), save({ chestStored: R.CHEST_MAX }), NOW).star, 0);
+});
+
+// #202: the claim bonus is paid by the client, so the server must allow it. The short window is the case that
+// breaks: `elapsedMs` is floored at ECON_MIN_WINDOW_MS, so the hourly rate contributes almost nothing and the
+// claim has to fit the event allowance plus that floor.
+test('#202: a full idle chest claimed with its bonus fits the bound in the shortest window', () => {
+  for (const stage of [1, 5, 20, 40, 60]) {
+    for (const n of [1, 2, 3, R.CHEST_MAX]) {
+      const prev = save({ stage, highest: { stage, step: 9 }, chestStored: n, gold: 0, stone: 0, star: 0 });
+      const r = R.chestClaimReward(n, stage);
+      const next = { ...prev, chestStored: 0, gold: r.gold, stone: r.stone, star: r.star };
+      // The shortest window the server ever compares over, and a 10-minute baseline like a live save.
+      for (const elapsed of [0, 1000, R.ECON_BASELINE_MS]) {
+        assert.equal(check(prev, next, elapsed), null, `stage ${stage}, ${n} charges, ${elapsed} ms`);
+      }
+    }
+  }
+  // An hour of watching now beats an hour away: active kills plus the chest at 120% of the offline rate.
+  assert.ok(R.CHEST_CLAIM_BONUS > 0);
+  assert.equal(R.CHEST_STAR_PER_CHARGE, Math.floor(0.5 * R.OFFLINE_STAR_PER_HOUR * (1 + R.CHEST_CLAIM_BONUS)));
+  // The offline reward itself is untouched: the promise of an idle game stands (#202 criterion 2).
+  assert.equal(R.OFFLINE_STEPS_PER_HOUR, 100);
+  assert.equal(R.OFFLINE_CAP_HOURS, 8);
+  assert.equal(R.offlineGoldFor(8, 10), 880000);
 });
 
 test('GS-027: 8-hour gold grows more slowly after stage 20; older pending rewards still fit', () => {
