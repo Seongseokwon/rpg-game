@@ -91,7 +91,7 @@ def main() -> int:
         check(weekly("summon")["p"] == 11, "free summon counts 1", weekly("summon"))
 
         # steps and mail
-        js("for (let i=0;i<10;i++) stepClearReward()")
+        js("for (let i=0;i<10;i++) payStepClear()")
         check(daily("step")["p"] == 10, "step clears counted", daily("step"))
         js("__gs.claimAllMail(); __gs.closeMail()")
         check(daily("mail")["p"] == 1, "claiming mail counts once", daily("mail"))

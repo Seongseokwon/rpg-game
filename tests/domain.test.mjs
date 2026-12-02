@@ -186,3 +186,68 @@ test('mail items carry their own reward copies, and spent gear mail leaves the s
   assert.equal(mailLive({ ...live, claimed: true }, now), false);
   assert.equal(mailLive({ ...live, expireAt: now }, now), false);
 });
+
+// ---- Battle rewards (#148, GS-064 / 06 audit doc §4) ----
+import {
+  killReward, stepClearReward, bossRepeatAt, bossClearReward, firstClearReward, levelAfterExp, highestAfter,
+} from '../src/domain/battle-reward.js';
+import {
+  KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepClearExp, expToNext,
+  BOSS_REWARD, firstClearRewardOf, isRegionBossStage,
+} from '../src/rules.js';
+
+test('a kill pays gold by stage and stone on its own roll', () => {
+  assert.deepEqual(killReward(7, () => 0.99), { gold: KILL_GOLD_PER_STAGE * 7, stone: 0 });
+  assert.deepEqual(killReward(7, () => 0), { gold: KILL_GOLD_PER_STAGE * 7, stone: 1 });
+  assert.equal(killReward(1, () => KILL_STONE_CHANCE - 1e-9).stone, 1, 'just under the chance drops stone');
+  assert.equal(killReward(1, () => KILL_STONE_CHANCE).stone, 0, 'at the chance it does not');
+});
+
+test('a step clear pays gold, stone and experience by stage', () => {
+  for (const stage of [1, 10, 40]) {
+    assert.deepEqual(stepClearReward(stage),
+      { gold: STEP_GOLD_PER_STAGE * stage, stone: stepStoneOf(stage), exp: stepClearExp(stage) });
+  }
+  assert.ok(stepClearReward(10).gold > stepClearReward(1).gold);
+});
+
+test('GS-022: a boss on a cleared stage pays nothing the second time', () => {
+  assert.equal(bossRepeatAt(5, 20, { 5: true }), true);
+  assert.equal(bossRepeatAt(5, 20, {}), false);
+  assert.equal(bossRepeatAt(5, 10, { 5: true }), false, 'only the stage boss at step 20 repeats');
+  assert.deepEqual(bossClearReward(5, 10, {}), BOSS_REWARD.mini);
+  assert.deepEqual(bossClearReward(5, 20, {}), BOSS_REWARD.stage);
+  assert.equal(bossClearReward(5, 20, { 5: true }), null, 'a cleared stage pays no boss bonus again');
+  assert.equal(bossClearReward(5, 9, {}), null, 'a normal step is not a boss');
+  const region = [20, 40, 60].find(isRegionBossStage);
+  assert.deepEqual(bossClearReward(region, 20, {}), BOSS_REWARD.region);
+});
+
+test('a first clear pays once', () => {
+  assert.deepEqual(firstClearReward(3, {}), firstClearRewardOf(3));
+  assert.equal(firstClearReward(3, { 3: true }), null);
+  assert.deepEqual(firstClearReward(3, { 2: true }), firstClearRewardOf(3), 'another stage does not count');
+});
+
+test('experience carries over level ups and never loses the remainder', () => {
+  assert.deepEqual(levelAfterExp(1, 0, 0), { level: 1, exp: 0 });
+  const need = expToNext(1);
+  assert.deepEqual(levelAfterExp(1, 0, need - 1), { level: 1, exp: need - 1 });
+  assert.deepEqual(levelAfterExp(1, 0, need), { level: 2, exp: 0 });
+  assert.deepEqual(levelAfterExp(1, 1, need), { level: 2, exp: 1 });
+  // One big grant crosses many levels, and the total spent plus the leftover is what went in.
+  const big = levelAfterExp(1, 0, 1e6);
+  let spent = 0;
+  for (let lv = 1; lv < big.level; lv++) spent += expToNext(lv);
+  assert.equal(spent + big.exp, 1e6);
+  assert.ok(big.level > 10);
+});
+
+test('the highest step only moves forward, so farming a cleared step never raises it', () => {
+  assert.deepEqual(highestAfter({ stage: 3, step: 5 }, 3, 6), { stage: 3, step: 6 });
+  assert.deepEqual(highestAfter({ stage: 3, step: 5 }, 4, 1), { stage: 4, step: 1 });
+  assert.deepEqual(highestAfter({ stage: 3, step: 5 }, 3, 4), { stage: 3, step: 5 });
+  assert.deepEqual(highestAfter({ stage: 3, step: 5 }, 2, 20), { stage: 3, step: 5 });
+  const h = { stage: 3, step: 5 };
+  assert.equal(highestAfter(h, 3, 5), h, 'the same step returns the same object');
+});
