@@ -2,7 +2,8 @@
 import { HEROES, SLOTS, STAR_MAX, GEAR_BAG_MAX, validGearItem, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError, tempNickname, MIN_CLIENT_VERSION, clientVersionSupported, ECON_BASELINE_MS, economyViolation, paceViolation, trainViolation, ECON_REJECT_FACTOR, TRAIN_KEYS, trainCapLevel, CHEST_MAX, CHEST_FILL_MS, OFFLINE_CAP_HOURS, DUNGEON_TICKETS } from '../../../src/rules.js';
 const HERO_IDS = new Set(Object.keys(HEROES));
 // GS-071: the behaviour events the game sends (same list as the game_events.name check).
-const GAME_EVENTS = new Set(['first_run', 'tutorial_step', 'stage_reach', 'boss_fail', 'summon', 'offline_claim', 'session_start', 'session_end']);
+const GAME_EVENTS = new Set(['first_run', 'tutorial_step', 'stage_reach', 'boss_fail', 'summon', 'offline_claim', 'session_start', 'session_end',
+  'shop_pack_view', 'shop_pack_tap']);   // #196: the star bead package fake shop
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 // #67: past MAX_SAFE_INTEGER a currency loses precision, which no real save reaches.

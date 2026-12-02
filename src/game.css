@@ -372,6 +372,10 @@ html, body {
 .shop-item .info { flex: 1; }
 .shop-item .info b { display: block; font-size: 14px; }
 .shop-item .info span { font-size: 11px; color: #6a5335; }
+/* #196: star bead packages are not on sale yet, so they read as an announcement, not a buy button. */
+.pack-title { margin-top: 14px; }
+.pack-note { font-size: 11px; color: #6a5335; margin: 0 0 8px; line-height: 1.5; }
+.shop-item.pack button { background: #e8dcc4; color: #6a5335; box-shadow: 0 3px 0 #b8a583; }
 
 /* nav */
 #nav {

@@ -15,7 +15,8 @@
 | `migrations/20261124040000_leaderboard.sql` | 닉네임, `leaderboard_entries`(보드별 최고 기록, 그림자 숨김), `cheat_flags`, 서비스 역할 전용 함수 |
 | `migrations/20261128020000_client_errors.sql` | `client_errors`(플레이어 기기의 처리되지 않은 오류 요약), 서비스 역할 전용 `record_client_error`(계정·오류당 1행, 계정당 시간당 10건, 계정당 100건, 90일 보관) (GS-070) |
 | `migrations/20261202000000_temp_nickname.sql` | 서비스 역할 전용 `ensure_nickname`: 닉네임이 없으면 임시 닉네임 `u_` + 서울 날짜(yyyymmdd) + 숫자 6자리를 만들어 돌려줌. 직접 정하는 닉네임에는 `_`를 못 써서 겹치지 않음 |
-| `migrations/20261128030000_game_events.sql` | `game_events`(행동 이벤트 8종, 계정 id만), 서비스 역할 전용 `record_game_events`(묶음당 50건, 계정당 시간당 300건, 90일 보관) (GS-071) |
+| `migrations/20261128030000_game_events.sql` | `game_events`(행동 이벤트, 계정 id만), 서비스 역할 전용 `record_game_events`(묶음당 50건, 계정당 시간당 300건, 90일 보관) (GS-071) |
+| `migrations/20261202010000_shop_pack_events.sql` | `game_events.name`에 별 구슬 꾸러미 이벤트 `shop_pack_view`·`shop_pack_tap` 추가 (#196) |
 | `functions/save/handler.mjs` | Edge Function 본체. `index.ts`가 환경변수를 넣어 실행. 배포할 때 CLI가 `src/rules.js`를 함께 묶음 |
 | `tests/` | 핸들러 Node 테스트, SQL 테스트 |
 
@@ -32,7 +33,7 @@
 | `GET ?operation=leaderboard&board=stage\|power` | 상위 100명과 내 순위 |
 | `POST ?operation=delete_account` (본문 `{"confirm":"delete"}`) | 활성 세션에서만 인증 사용자를 서비스 키로 삭제. 모든 게임 테이블이 `auth.users`를 `on delete cascade`로 참조하므로 저장·백업·세션·활동·랭킹·의심 기록이 함께 지워짐 (#34) |
 | `POST ?operation=client_error` (본문 `signature`, `message`, `stack`, `app_version`, `screen`, `user_agent`) | 게임의 `onGameError`가 잡은 오류 요약을 `client_errors`에 기록(GS-070). 본문 4KB, 메시지 500자, 스택 2000자 제한. 같은 계정의 같은 오류는 `{recorded:false}`, 시간당 10건을 넘으면 429. 기기도 같은 오류(메시지·스택 앞부분·앱 버전)는 한 번만, 페이지당 최대 3건만 보냄 |
-| `POST ?operation=events` (본문 `app_version`, `events:[{name, detail, at}]`) | 행동 이벤트 묶음을 `game_events`에 기록(GS-071). 본문 8KB, 묶음당 50건, `detail` 200자, 이름은 `first_run`·`tutorial_step`·`stage_reach`·`boss_fail`·`summon`·`offline_claim`·`session_start`·`session_end`만. 시간당 300건을 넘으면 429. 기기는 이벤트를 모아 30초마다와 화면을 떠날 때(`keepalive`) 보내고, 서버가 실패하면(5xx·오프라인) 다음에 다시 보냄. `?test`와 기기 전용 플레이는 보내지 않음 |
+| `POST ?operation=events` (본문 `app_version`, `events:[{name, detail, at}]`) | 행동 이벤트 묶음을 `game_events`에 기록(GS-071). 본문 8KB, 묶음당 50건, `detail` 200자, 이름은 `first_run`·`tutorial_step`·`stage_reach`·`boss_fail`·`summon`·`offline_claim`·`session_start`·`session_end`·`shop_pack_view`·`shop_pack_tap`만. 시간당 300건을 넘으면 429. 기기는 이벤트를 모아 30초마다와 화면을 떠날 때(`keepalive`) 보내고, 서버가 실패하면(5xx·오프라인) 다음에 다시 보냄. `?test`와 기기 전용 플레이는 보내지 않음 |
 | `GET ?operation=nickname` | 지금 닉네임과 임시 여부 `{ nickname, temporary }` (없으면 임시 닉네임을 만듦, 첫 안내용) |
 | `POST ?operation=nickname` | 닉네임 등록 (한글 2~10자, 영문·숫자 4~16자, 중복 409). 게스트도 정할 수 있지만 게스트 기록은 랭킹에 오르지 않음 |
 
@@ -94,6 +95,8 @@ group by message, app_version, screen order by accounts desc, last_seen desc lim
 | `offline_claim` | `hours`, `doubled` | 자리 비움 보상 수령 |
 | `session_start` | `stage`(최고 스테이지) | 게임 시작, 화면으로 돌아옴 |
 | `session_end` | `sec`(세션 길이) | 화면을 떠남(탭 전환·닫기) |
+| `shop_pack_view` | 없음 | 별 구슬 꾸러미가 보일 때 — 상점을 '일반' 탭으로 열거나, '동료 스킨'에서 '일반'으로 돌아올 때 (#196) |
+| `shop_pack_tap` | `pack`(`small`·`medium`·`large`) | 꾸러미 카드를 누를 때. 결제는 없고 재화도 변하지 않음 (#196) |
 
 ```sql
 -- 스테이지별 도달 계정 수(이탈 구간)
@@ -102,6 +105,10 @@ from public.game_events where name = 'stage_reach' group by 1 order by 1;
 -- 최근 7일 평균 세션 길이(분)
 select round(avg((detail->>'sec')::int) / 60.0, 1) from public.game_events
 where name = 'session_end' and occurred_at > now() - interval '7 days';
+-- #196: 별 구슬 꾸러미 노출 대비 탭률(%). 3% 이상이면 실제 결제 도입을 검토합니다.
+select count(*) filter (where name = 'shop_pack_tap') as taps, count(*) filter (where name = 'shop_pack_view') as views,
+  round(100.0 * count(*) filter (where name = 'shop_pack_tap') / nullif(count(*) filter (where name = 'shop_pack_view'), 0), 1) as tap_pct
+from public.game_events where name in ('shop_pack_view', 'shop_pack_tap');
 ```
 
 ## 배포 후 확인

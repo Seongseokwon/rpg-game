@@ -215,13 +215,22 @@ const RECOMMENDED_POWER = [[1, 688], [10, 9202], [20, 23458], [21, 23963], [30, 
 // Idle chest: each tick adds at most this, so time spent frozen/closed is paid only by the offline popup, never twice.
 const CHEST_TICK_CAP = 65000;
 
+// ---- Star bead packages (#196) ----
+// A fake shop: the cards are shown and taps are counted, nothing is sold and no currency moves. Amounts sit
+// around the 50-pull hard pity (5,000 beads); the prices are placeholders for the measurement, not decided.
+const STAR_PACKS = [
+  { id: 'small',  name: '작은 샘빛',   star: 600,   won: 4900 },
+  { id: 'medium', name: '넉넉한 샘빛', star: 3300,  won: 24900 },
+  { id: 'large',  name: '가득한 샘빛', star: 7000,  won: 49000 },
+];
+
 export {
   ENHANCE, PITY_N, PLUS_ODDS_MUL, PLUS_BONUS, SUMMON_PRICE, JOB_REQUIREMENTS, PROTECT_FROM,
   SHARD_TICKET_PRICE, SHARD_TICKET_WEAPON_LV, canBuyShardTicket,
   GACHA_RATE, PITY_SOFT, PITY_STEP, PITY_HARD, DUP_SHARDS, SHARD_NEED, ULT_GOLD_BASE,
   EARLY_FOREST_STAGES, MOB_MIX, WAVE_COUNTS, ELITE_FREE_STAGE, ELITE_CHANCE,
   ATK_PERIOD, ATK_RANGE, SKILL_LV_MAX, SKILL_LV_BONUS, TRAIN_MILE, TRAIN_TRACK,
-  GEAR_GRADE_ODDS, WEAPON_QUALITY_ODDS, GEAR_PITY, GEAR_OFFLINE_RATE, GEAR_MAIL_DAYS, GEAR_MAIL_MAX, OFFLINE_MIN_MS, CHEST_TICK_CAP,
+  GEAR_GRADE_ODDS, WEAPON_QUALITY_ODDS, GEAR_PITY, GEAR_OFFLINE_RATE, GEAR_MAIL_DAYS, GEAR_MAIL_MAX, OFFLINE_MIN_MS, CHEST_TICK_CAP, STAR_PACKS,
   MAX_TARGETS, RANGED_BASIC_TARGETS, CASTER_BASIC_MUL, CASTER_BASIC_RADIUS,
   MOB_START_X, MOB_START_JITTER, MOB_WALK_SPEED, WAVE_ADVANCE_SEC, STEP_ADVANCE_SEC, MOB_DEATH_LINGER, skillRankOfStar, heroSkillDef,
   MINE_BAT_SPEED_MUL, MINE_GOLEM_SPEED_MUL, MINE_GOBLIN_ATTACK_SEC, MINE_GOLEM_DAMAGE_MUL, MINE_KING_ARMOR_HP, MINE_KING_DAMAGE_MUL,
