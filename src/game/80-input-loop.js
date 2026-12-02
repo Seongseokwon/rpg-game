@@ -1,7 +1,7 @@
 function bind() {
   document.querySelectorAll('button[data-tab]').forEach(b => b.onclick = e => setTab(b.dataset.tab === S.tab && S.tab !== 'battle' ? 'battle' : b.dataset.tab, e.detail === 0));
-  document.getElementById('tutor-skip').onclick = endTutorial;
-  document.getElementById('tutor-ok').onclick = endTutorial;
+  document.getElementById('tutor-skip').onclick = () => endTutorial(true);
+  document.getElementById('tutor-ok').onclick = () => endTutorial(false);
   document.getElementById('intro-next').onclick = nextIntro;
   document.getElementById('intro-skip').onclick = endIntro;
   document.querySelectorAll('[data-shop-tab]').forEach(b => b.onclick = () => showShopTab(b.dataset.shopTab === 'skins'));

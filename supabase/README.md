@@ -90,7 +90,7 @@ group by message, app_version, screen order by accounts desc, last_seen desc lim
 | 이벤트 | `detail` | 언제 |
 |---|---|---|
 | `first_run` | 없음 | 계정에 저장이 없는 첫 시작 |
-| `tutorial_step` | `step`(다음 단계 번호), 건너뛰면 `skip:true` | 초보자 안내 한 단계를 마칠 때 |
+| `tutorial_step` | `step`(다음 단계 번호), '안내 건너뛰기'를 누르면 `skip:true` | 초보자 안내 한 단계를 마칠 때. 마지막 단계의 '확인'은 `step:8`(완료)이고 `skip`이 없습니다(#228, v0.1.78까지는 둘 다 `skip:true`) |
 | `stage_reach` | `stage` | 처음 도달한 스테이지 |
 | `boss_fail` | `stage`, `step`(10 중간·20 스테이지 보스) | 보스 시간 초과 |
 | `summon` | `count`, `free`, `best`(최고 등급) | 소환 |
