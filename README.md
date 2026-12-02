@@ -53,6 +53,17 @@ npm run check
 - Node 테스트만(브라우저 없이): `npm run check -- --node`
 - 검사 하나를 단독으로: `python3 src/check-idle.py` (필요한 빌드를 임시 폴더에 직접 만듭니다)
 
+장시간 실행(soak) 검사는 `npm run check`에 들어 있지 않습니다. 30분이 걸려서 매번 돌릴 수 없고, 밸런스나
+루프를 건드린 뒤에만 돌리면 됩니다(GS-064, #149).
+
+```bash
+python3 src/soak.py       # 기본 2분
+python3 src/soak.py 30    # 감사 문서가 요구하는 30분
+```
+
+루프가 살아 있는지, JS 힙이 끝없이 커지지 않는지, 프레임마다 쓰는 배열(피해 숫자·투사체·전리품·몬스터)이
+계속 쌓이지 않는지, 가방·장비 우편·방치 상자가 저장 한계 안에 있는지, 오류가 없는지를 봅니다.
+
 Playwright는 처음 한 번 설치합니다. Windows에서는 `pip`, `python`으로 바꿔 씁니다.
 
 ```bash

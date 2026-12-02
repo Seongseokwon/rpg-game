@@ -251,3 +251,60 @@ test('the highest step only moves forward, so farming a cleared step never raise
   const h = { stage: 3, step: 5 };
   assert.equal(highestAfter(h, 3, 5), h, 'the same step returns the same object');
 });
+
+// ---- Target picking (#148, GS-064 / 06 audit doc §4 대상 선택) ----
+import { pickFrom, densestCluster, nearestMobs, mobsAround, randomMobs, distSq } from '../src/domain/targeting.js';
+
+const mob = (x, y = 0, hp = 10, maxhp = 10) => ({ x, y, hp, maxhp });
+
+test('a basic attack picks by the hero rule', () => {
+  const front = mob(10), mid = mob(50), back = mob(90);
+  assert.equal(pickFrom([mid, back, front], 'front'), front, 'front takes the leftmost');
+  assert.equal(pickFrom([mid, back, front]), front, 'front is the default');
+  assert.equal(pickFrom([], 'front'), null, 'nothing in range picks nothing');
+  // lowhp compares the fraction of health, not the amount: the 2/10 is weaker than the 5/100.
+  const hurt = mob(90, 0, 2, 10), tanky = mob(10, 0, 5, 100);
+  assert.equal(pickFrom([tanky, hurt], 'lowhp'), tanky, '5/100 is a smaller fraction than 2/10');
+  const a = mob(50, 0, 3, 10), b = mob(10, 0, 3, 10);
+  assert.equal(pickFrom([a, b], 'lowhp'), b, 'a tie goes to the one further left');
+});
+
+test('the cluster rule picks the middle of the biggest clump', () => {
+  // Three in a row on the right, one alone on the left. Spaced 50 apart, only the middle one has both others
+  // inside the 58 radius, so it wins; the lone enemy on the left loses despite being nearer the party.
+  const lone = mob(0);
+  const clump = [mob(300), mob(350), mob(400)];
+  assert.equal(pickFrom([lone, ...clump], 'cluster'), clump[1], 'the middle of the three');
+  // Packed tight enough that all three are mutual neighbours, the tie goes to the leftmost.
+  const tight = [mob(300), mob(320), mob(340)];
+  assert.equal(densestCluster(tight), tight[0], 'a three-way tie takes the leftmost');
+  // Every enemy alone: the tie goes to the leftmost, so the pick never depends on spawn order.
+  const spread = [mob(400), mob(0), mob(800)];
+  assert.equal(densestCluster(spread), spread[1]);
+  assert.equal(densestCluster([lone]), lone);
+});
+
+test('multi-target picks stop at n and never repeat an enemy', () => {
+  const from = { x: 0, y: 0 };
+  const mobs = [mob(100), mob(10), mob(50), mob(200)];
+  assert.deepEqual(nearestMobs(from, mobs, 2).map(m => m.x), [10, 50]);
+  assert.equal(nearestMobs(from, mobs, 99).length, 4, 'asking for more than there are gives them all');
+  const before = mobs.map(m => m.x);
+  nearestMobs(from, mobs, 2);
+  assert.deepEqual(mobs.map(m => m.x), before, 'the input order is left alone');
+  // mobsAround always leads with the main target and counts it towards n.
+  const main = mobs[1];
+  const around = mobsAround(main, mobs, 3, 60);
+  assert.equal(around[0], main);
+  assert.equal(around.length, 2, 'only one other enemy is within 60 of x=10');
+  assert.ok(!around.slice(1).includes(main), 'the main target is not picked twice');
+  assert.equal(mobsAround(main, mobs, 3, 1000).length, 3, 'a wide radius fills up to n');
+  // randomMobs is a shuffle: n different enemies, all of them from the pool.
+  const picked = randomMobs(mobs, 3, () => 0.99);
+  assert.equal(picked.length, 3);
+  assert.equal(new Set(picked).size, 3, 'no repeats');
+  assert.ok(picked.every(m => mobs.includes(m)));
+  assert.equal(randomMobs(mobs, 99, () => 0).length, 4);
+  assert.equal(randomMobs([], 3).length, 0);
+  assert.equal(distSq({ x: 0, y: 0 }, { x: 3, y: 4 }), 25);
+});

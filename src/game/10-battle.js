@@ -604,46 +604,11 @@ function mobsInRange(p) {
   const reach = atkRangeOf(p.id);
   return battle.mobs.filter(m => m.hp > 0 && m.x <= reach && m.x >= p.x + 24);
 }
-function densestCluster(mobs) {
-  let best = mobs[0], bestN = -1;
-  for (const m of mobs) {
-    let n = 0;
-    for (const o of mobs) {
-      const dx = m.x - o.x, dy = m.y - o.y;
-      if (dx*dx + dy*dy < 58*58) n++;
-    }
-    if (n > bestN || (n === bestN && m.x < best.x)) { best = m; bestN = n; }
-  }
-  return best;
-}
+// GS-060 (#148): who an attack hits is a pure function in src/domain/targeting.js (pickFrom, densestCluster,
+// nearestMobs, mobsAround, randomMobs). What is in range stays here, since it reads `battle`.
+// #95 target picking: every multi-target attack stops at MAX_TARGETS.
 function pickTarget(p) {
-  const mobs = mobsInRange(p);
-  if (!mobs.length) return null;
-  const rule = (HEROES[p.id] && HEROES[p.id].target) || 'front';
-  if (rule === 'lowhp') return mobs.reduce((a,b) => (a.hp/a.maxhp) < (b.hp/b.maxhp) ? a : (a.hp===b.hp && a.x<b.x ? a : b));
-  if (rule === 'cluster') return densestCluster(mobs);
-  return mobs.reduce((a,b) => a.x <= b.x ? a : b);
-}
-
-// ---- #95 target picking: every multi-target attack stops at MAX_TARGETS ----
-function distSq(a, b) { const dx = a.x - b.x, dy = a.y - b.y; return dx*dx + dy*dy; }
-// The n enemies closest to `from` (nearest first).
-function nearestMobs(from, mobs, n) {
-  return mobs.slice().sort((a, b) => distSq(a, from) - distSq(b, from)).slice(0, n);
-}
-// `main` plus the enemies closest to it inside `radius`, n in all.
-function mobsAround(main, mobs, n, radius) {
-  const near = mobs.filter(m => m !== main && distSq(m, main) <= radius * radius);
-  return [main, ...nearestMobs(main, near, n - 1)];
-}
-// n different enemies picked at random.
-function randomMobs(mobs, n) {
-  const pool = mobs.slice();
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  return pool.slice(0, n);
+  return pickFrom(mobsInRange(p), (HEROES[p.id] && HEROES[p.id].target) || 'front');
 }
 // Archer basic attack: 1 enemy below 5 stars, more at the RANGED_BASIC_TARGETS thresholds.
 function rangedBasicTargets(id) {
