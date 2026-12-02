@@ -49,6 +49,11 @@ function renderUI() {
   renderCurrencies();
   if (typeof renderMailBadge === 'function') renderMailBadge();
   setText(document.getElementById('lv-text'), 'Lv.' + S.level);
+  const nextExp = expToNext(S.level);
+  setText(document.getElementById('player-level'), '로로 Lv.' + S.level);
+  setProp(document.getElementById('player-exp'), 'max', nextExp);
+  setProp(document.getElementById('player-exp'), 'value', S.exp);
+  setText(document.getElementById('player-exp-text'), fmt(S.exp) + ' / ' + fmt(nextExp));
   renderStageHeading();
   renderBattleStatus();
 

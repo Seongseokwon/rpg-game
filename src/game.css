@@ -1977,3 +1977,12 @@ button { min-width: 44px !important; min-height: 44px !important; }
   #phone:has(#game-main:not(.pane-mode)) #wave-tag { left: 8px; right: auto; }
   #phone:has(#game-main:not(.pane-mode)) #toast { top: auto; bottom: 58px; transform: translateX(-50%); max-width: 70%; }
 }
+
+/* Show the player level even when the nameplate is hidden. */
+#player-progress { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: #f4e7c2; font-size: 11px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+#player-level { color: #f6cf70; font-weight: 800; white-space: nowrap; }
+#player-exp { flex: 1; min-width: 24px; height: 7px; border: 0; border-radius: 7px; overflow: hidden; accent-color: #e6bb55; }
+#player-exp::-webkit-progress-bar { background: #304331; }
+#player-exp::-webkit-progress-value { background: #e6bb55; }
+#player-exp::-moz-progress-bar { background: #e6bb55; }
+#player-exp-text { color: #c4d2c3; white-space: nowrap; }
