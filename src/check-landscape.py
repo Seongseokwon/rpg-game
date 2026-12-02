@@ -14,6 +14,13 @@ with sync_playwright() as p:
     page.goto(game_url() + '?test')
     page.wait_for_function('window.__gs && battle.mobs.length > 0', timeout=30000)
     page.evaluate('S.tutorial = -1')
+    page.evaluate('S.level = 2; S.exp = 10; renderUI()')
+    assert page.locator('#player-level').inner_text() == '로로 Lv.2'
+    assert page.locator('#player-exp-text').inner_text() == '10 / 40'
+    assert page.locator('#player-exp').evaluate('(e) => e.value === 10 && e.max === 40')
+    page.evaluate('addExp(30); renderUI()')
+    assert page.locator('#player-level').inner_text() == '로로 Lv.3'
+    assert page.locator('#player-exp-text').inner_text() == '0 / 60'
     shot_dir = os.environ.get('LANDSCAPE_SHOTS')
     if shot_dir:
         Path(shot_dir).mkdir(parents=True, exist_ok=True)
