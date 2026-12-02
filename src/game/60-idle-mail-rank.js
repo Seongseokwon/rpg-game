@@ -301,6 +301,11 @@ async function renderRank() {
   const me = data.me || {};
   list.replaceChildren(...(data.top || []).map(row => rankRow(row, me.nickname && row.nickname === me.nickname)));
   if (!list.children.length) list.innerHTML = '<li class="rank-empty">아직 순위에 오른 모험가가 없습니다.</li>';
+  // #92: the two players above and below, so a rank outside the top 100 still has someone to chase.
+  const near = Array.isArray(data.near) ? data.near : [];
+  const show = near.length > 1 && !near.every(row => row.rank <= 100);
+  setHidden(document.getElementById('rank-near-wrap'), !show);
+  if (show) document.getElementById('rank-near').replaceChildren(...near.map(row => rankRow(row, row.me === true)));
   const GUEST = '게스트 계정은 랭킹에 오르지 않습니다. 설정에서 Google이나 이메일 계정을 연결하면 참여할 수 있습니다.';
   if (!me.nickname || tempNickname(me.nickname)) {
     meBox.innerHTML = (data.guest ? GUEST + ' 닉네임은 미리 정해 둘 수 있어요. ' : '랭킹에 표시할 닉네임을 정해 주세요. ') + '한글은 2~10자, 영문·숫자는 4~16자입니다.' +

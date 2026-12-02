@@ -17,6 +17,7 @@
 | `migrations/20261202000000_temp_nickname.sql` | 서비스 역할 전용 `ensure_nickname`: 닉네임이 없으면 임시 닉네임 `u_` + 서울 날짜(yyyymmdd) + 숫자 6자리를 만들어 돌려줌. 직접 정하는 닉네임에는 `_`를 못 써서 겹치지 않음 |
 | `migrations/20261128030000_game_events.sql` | `game_events`(행동 이벤트, 계정 id만), 서비스 역할 전용 `record_game_events`(묶음당 50건, 계정당 시간당 300건, 90일 보관) (GS-071) |
 | `migrations/20261202010000_shop_pack_events.sql` | `game_events.name`에 별 구슬 꾸러미 이벤트 `shop_pack_view`·`shop_pack_tap` 추가 (#196) |
+| `migrations/20261202020000_leaderboard_near.sql` | `get_leaderboard`에 내 앞뒤 2명(`near`)과, Edge Function이 상위 100명 목록을 캐시했을 때 건너뛰는 `p_with_top` 추가 (#92) |
 | `functions/save/handler.mjs` | Edge Function 본체. `index.ts`가 환경변수를 넣어 실행. 배포할 때 CLI가 `src/rules.js`를 함께 묶음 |
 | `tests/` | 핸들러 Node 테스트, SQL 테스트 |
 
@@ -36,6 +37,7 @@
 | `POST ?operation=events` (본문 `app_version`, `events:[{name, detail, at}]`) | 행동 이벤트 묶음을 `game_events`에 기록(GS-071). 본문 8KB, 묶음당 50건, `detail` 200자, 이름은 `first_run`·`tutorial_step`·`stage_reach`·`boss_fail`·`summon`·`offline_claim`·`session_start`·`session_end`·`shop_pack_view`·`shop_pack_tap`만. 시간당 300건을 넘으면 429. 기기는 이벤트를 모아 30초마다와 화면을 떠날 때(`keepalive`) 보내고, 서버가 실패하면(5xx·오프라인) 다음에 다시 보냄. `?test`와 기기 전용 플레이는 보내지 않음 |
 | `GET ?operation=nickname` | 지금 닉네임과 임시 여부 `{ nickname, temporary }` (없으면 임시 닉네임을 만듦, 첫 안내용) |
 | `POST ?operation=nickname` | 닉네임 등록 (한글 2~10자, 영문·숫자 4~16자, 중복 409). 게스트도 정할 수 있지만 게스트 기록은 랭킹에 오르지 않음 |
+| `GET ?operation=leaderboard&board=stage|power` | `{ top, near, me, guest }`. `top`은 상위 100명으로 모든 호출자에게 같아서 함수 인스턴스 안에서 30초 동안 캐시하고, 그 사이에는 DB가 상위 목록 조회를 건너뜀. `near`는 내 앞뒤 2명(내 행은 `me:true`)이고 캐시하지 않음. 기록이나 닉네임이 없으면 `me.rank`는 null이고 `near`는 빈 배열. 숨겨진 계정은 공개 목록에 없지만 자기 순위와 주변은 봄 (#34, #92) |
 
 - 클라이언트는 5초마다 기기에 저장하고, 서버에는 중요한 행동 직후(3초 디바운스), 바뀐 내용이 있을 때 60초마다, 화면을 떠날 때(`keepalive`)만 보냅니다.
 - 서버 응답의 `server_time`으로 기기 시계를 보정합니다. 오프라인 보상과 서울 날짜 초기화는 보정된 시각을 쓰고, 오프라인 보상은 서버가 마지막 저장 이후 본 시간을 넘지 않습니다.

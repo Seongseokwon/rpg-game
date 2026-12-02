@@ -1702,7 +1702,11 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 #rank-tabs { display: flex; gap: 6px; margin-bottom: 8px; flex: none; }
 #rank-tabs button { flex: 1; min-height: 40px; border: 1px solid #c9a36a; border-radius: 9px; background: #efe3c6; color: #5a3a16; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
 #rank-tabs button[aria-selected="true"] { background: var(--amber); color: #37280d; }
-#rank-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+#rank-list, #rank-near { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+#rank-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+/* #92: the two ranks above and below the player, shown when they are outside the top list. */
+#rank-near-wrap { flex: none; }
+.rank-near-title { font-family: Jua, "Do Hyeon", sans-serif; font-size: 12px; color: #6a5335; margin: 10px 0 4px; }
 .rank-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 10px; background: #fffaf0; border: 1px solid #e0cfa6; border-radius: 10px; color: #4a3318; font-size: 14px; }
 .rank-row.mine { border-color: var(--amber); background: #fff3cf; }
 .rank-no { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #efe3c6; color: #6a5335; font-size: 13px; font-weight: 900; }

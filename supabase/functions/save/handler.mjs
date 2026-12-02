@@ -10,6 +10,10 @@ const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const isAmount = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= Number.MAX_SAFE_INTEGER;
 // Bounds check only the fields a save carries: catches edited localStorage, not every cheat.
 let ceiling; // computed on first ranked save (~150ms), then cached for the instance
+// #92: the shared top-100 list, per board, for as long as it is fresh. Lives only in this instance, so it costs
+// no storage and disappears with the isolate.
+const LEADERBOARD_TTL_MS = 30000;
+const topCache = new Map();
 // Scores for the leaderboard plus the first cheat rule the save breaks (null when clean). Never throws.
 export function scoreSave(d) {
   try {
@@ -146,9 +150,17 @@ export async function handleSave(request, env, fetcher = fetch, now = Date.now) 
       if (request.method !== 'GET') return reply({ error: 'method_not_allowed' }, 405);
       const board = new URL(request.url).searchParams.get('board');
       if (board !== 'stage' && board !== 'power') return reply({ error: 'invalid_request' }, 400);
-      const result = await rpc('get_leaderboard', { p_board: board, p_user_id: user.id });
+      // #92: the top-100 list is the same for every caller, so one short-lived copy per board serves every
+      // request this instance handles and the database skips the scan. `me` and `near` are per caller, so they
+      // are always computed. A ranking at most LEADERBOARD_TTL_MS stale is fine: saves land continuously.
+      const cached = topCache.get(board);
+      const fresh = cached && now() - cached.at < LEADERBOARD_TTL_MS;
+      const result = await rpc('get_leaderboard', { p_board: board, p_user_id: user.id, p_with_top: !fresh });
       if (!result.ok) return reply({ error: 'storage_error' }, 502);
-      return reply({ ...(await result.json()), guest: user.is_anonymous === true });
+      const body = await result.json();
+      if (fresh) body.top = cached.top;
+      else topCache.set(board, { at: now(), top: body.top });
+      return reply({ ...body, guest: user.is_anonymous === true });
     }
     if (operation === 'nickname') {
       // GET: the current name, made on first ask as a temporary 'u_…' name for the new-player guide.

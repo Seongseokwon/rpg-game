@@ -38,7 +38,9 @@ with sync_playwright() as p:
    top=[{'rank':1,'nickname':'샘빛용사','score':'98765' if board=='power' else '1205','detail':{'stage':12,'step':5,'power_ver':1}},
         {'rank':2,'nickname':rank['nick'] or '두번째','score':'4321' if board=='power' else '307','detail':{'stage':3,'step':7,'power_ver':1}},
         {'rank':3,'nickname':'Roro2026','score':'1200' if board=='power' else '205','detail':{'stage':2,'step':5,'power_ver':1}}]
-   r.fulfill(status=200,json={'top':top,'me':me,'guest':False})
+   # #92: two above and two below, well outside the top list, so the panel shows the near block.
+   near=[{'rank':119+i,'nickname':'이웃%d'%i,'score':'9','detail':{'stage':3,'step':7,'power_ver':1},'me':i==2} for i in range(5)] if rank['nick'] else []
+   r.fulfill(status=200,json={'top':top,'me':me,'near':near,'guest':False})
   elif 'operation=nickname' in u:
    rank['nick']=r.request.post_data_json['nickname'];r.fulfill(status=200,json={'nickname':rank['nick']})
   elif '/functions/v1/save' in u:
@@ -90,10 +92,14 @@ with sync_playwright() as p:
  assert rank['nick'] is None, 'invalid nickname reached the server'
  page.fill('#rank-nick','샘빛로로');page.click('#rank-nick-form button')
  page.wait_for_function("document.getElementById('rank-me').textContent.includes('내 순위')",timeout=5000)
- assert rank['nick']=='샘빛로로' and page.locator('.rank-row').count()==3 and page.locator('.rank-row.mine').count()==1
+ assert rank['nick']=='샘빛로로' and page.locator('#rank-list .rank-row').count()==3 and page.locator('#rank-list .rank-row.mine').count()==1
  assert page.locator('.rank-row.r1 .rank-no img').count()==1
- assert page.locator('.rank-row').first.locator('.rank-score').inner_text()=='12-5'
- page.locator('#rank-tabs [data-board=power]').click();page.wait_for_function("document.querySelector('.rank-row .rank-score')?.textContent === '9.9만'",timeout=5000)
+ assert page.locator('#rank-list .rank-row').first.locator('.rank-score').inner_text()=='12-5'
+ # #92: the two ranks above and below, with the player marked, shown because they sit outside the top list.
+ assert page.locator('#rank-near-wrap').is_visible(), 'near ranks not shown'
+ assert page.locator('#rank-near .rank-row').count()==5 and page.locator('#rank-near .rank-row.mine').count()==1
+ assert page.locator('#rank-near .rank-row.mine .rank-no').inner_text()=='121'
+ page.locator('#rank-tabs [data-board=power]').click();page.wait_for_function("document.querySelector('#rank-list .rank-row .rank-score')?.textContent === '9.9만'",timeout=5000)
  assert page.evaluate('document.scrollingElement.scrollHeight <= innerHeight + 1'), 'ranking panel made the page scroll'
  page.screenshot(path=os.environ.get('RANK_SHOT','/dev/null'),type='png') if os.environ.get('RANK_SHOT') else None
  page.locator('#rank-close').click();assert page.locator('#rank-overlay').is_hidden()
