@@ -139,6 +139,16 @@ try:
         page.locator('#tutor-skip').click()
         skipped = guide_events(6)
         check(skipped == [{'step': 6, 'skip': True}], '안내 건너뛰기 is still recorded as a skip', skipped)
+
+        # #228: entering a daily dungeon is the funnel's third step.
+        guide_at(8, 5)
+        page.evaluate("document.getElementById('btn-dungeon').click()")
+        page.wait_for_selector('[data-go=gold]:not([disabled])', timeout=5000)
+        page.locator('[data-go=gold]').click()
+        page.evaluate("__setHidden(true)")
+        page.wait_for_function(f"{SENT}.length === 7")
+        dungeon = [e['detail'] for e in page.evaluate(f"{SENT}[6].body.events") if e['name'] == 'dungeon_enter']
+        check(dungeon == [{'kind': 'gold', 'diff': 1}], 'entering a dungeon is recorded with its kind and level', dungeon)
         browser.close()
 finally:
     server.shutdown()

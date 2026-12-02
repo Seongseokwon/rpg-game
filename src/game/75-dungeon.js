@@ -107,6 +107,7 @@ function startDungeon(kind, diffId) {
   if (why) { toast(why); return false; }
   const diff = dungeonDef(kind, diffId);
   S.dungeon.tickets[kind]--;              // spent at start; defeat or giving up does not refund
+  track('dungeon_enter', { kind, diff: diff.id });   // #228: the third funnel step (first summon, boss, dungeon)
   save();
   battle.dungeon = { kind, diff: diff.id, time: diff.time };
   clearMineStory();

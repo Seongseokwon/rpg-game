@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { handleSave } from '../functions/save/handler.mjs';
 import { econHourlyCap, ECON_REJECT_FACTOR, CHEST_MAX, CHEST_STAR_PER_CHARGE } from '../../src/rules.js';
 const env = { url:'https://example.test', anonKey:'public-key', serviceKey:'private-key', allowedOrigin:'https://pink-island-eight.vercel.app' };
@@ -523,6 +524,16 @@ test('GS-071: behaviour events are recorded for the verified account through the
   assert.equal((await handleSave(new Request('https://api.test/save?operation=events', { headers:auth }), env, bad.fetcher)).status, 405);
   assert.equal(bad.calls.filter(([u]) => u.includes('/rpc/')).length, 0);
   assert.equal((await handleSave(req({ events:[{ name:'summon' }] }), env, mock({ error:'rate_limited' }).fetcher)).status, 429);
+});
+test('#228: the handler accepts exactly the event names the latest game_events migration allows', async () => {
+  const dir = new URL('../migrations/', import.meta.url);
+  const latest = readdirSync(dir).sort().map(f => readFileSync(new URL(f, dir), 'utf8'))
+    .filter(sql => sql.includes('game_events_name_check check')).pop();
+  const names = [...latest.slice(latest.indexOf('game_events_name_check check')).split(');')[0].matchAll(/'([a-z_]+)'/g)].map(x => x[1]);
+  assert.ok(names.includes('dungeon_enter'), names.join());
+  const req = body => new Request('https://api.test/save?operation=events', { method:'POST', headers:auth, body:JSON.stringify(body) });
+  for (const name of names) assert.equal((await handleSave(req({ events:[{ name }] }), env, mock({ recorded:1 }).fetcher)).status, 200, name);
+  assert.equal((await handleSave(req({ events:[{ name:'dungeon_clear' }] }), env, mock({ recorded:1 }).fetcher)).status, 400);
 });
 test('GS-007: ping answers the active check and server clock without reading the save', async () => {
   const calls = [];
