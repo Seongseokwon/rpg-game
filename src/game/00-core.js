@@ -150,7 +150,8 @@ async function loadInitialArt() {
 }
 
 async function loadBackgroundArt() {
-  const keys = [...new Set([...BATTLE_HUD_ART, ...Object.keys(ART)])].filter(key => !artRequests.has(key));
+  const keys = [...new Set([...BATTLE_HUD_ART, ...Object.keys(ART)])]
+    .filter(key => !artRequests.has(key) && !MINE_ON_DEMAND_ART.has(key));
   let next = 0;
   await Promise.all(Array.from({length:4}, async () => {
     while (next < keys.length) await loadArt(keys[next++], 'low');

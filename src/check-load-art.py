@@ -58,11 +58,14 @@ def assert_critical_first(page, held, allowed):
 def main():
     url = game_url()
     hud = ["avatar-roro", "cur-gold", "cur-stone", "cur-star", "nav-battle", "nav-enhance"]
+    mine_backdrops = ["bg-mine-forge", "bg-mine-vein", "bg-mine-lair", "bg-mine-king-arena"]
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=chrome_path())
         page = browser.new_page(viewport={"width": 390, "height": 844})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        mine_requests = []
+        page.on("request", lambda request: mine_requests.append(request.url) if asset_matches(request.url, mine_backdrops) else None)
         held, allowed, release = hold_optional_art(page, ["bg-forest", "roro", "slime", *hud])
         page.goto(url + "?test", wait_until="domcontentloaded")
         page.wait_for_function("window.__gs && battle.mobs.length > 0")
@@ -92,25 +95,28 @@ def main():
         assert portrait.evaluate("(img) => img.complete && img.naturalWidth > 0")
         page.locator('[data-tab="enhance"]').click()
         assert weapon.get_attribute("src") is None and not errors, errors
+        page.evaluate("loadBackgroundArt()")
+        assert not mine_requests, mine_requests
         page.close()
 
         page = browser.new_page(viewport={"width": 390, "height": 844})
         heroes = ["roro", "miri", "tani", "haneul"]
         saved = {
-            "ver": 5, "stage": 21, "step": 4, "wave": 1,
-            "highest": {"stage": 21, "step": 4}, "tutorial": -1,
+            "ver": 5, "stage": 30, "step": 4, "wave": 1,
+            "highest": {"stage": 30, "step": 4}, "tutorial": -1,
             "lastSeen": int(time.time() * 1000), "party": heroes,
             "owned": {hero: {"star": 1, "shards": 0} for hero in heroes},
         }
         page.add_init_script("localStorage.setItem('goddess-spring-v03', " + json.dumps(json.dumps(saved)) + ")")
         held, allowed, release = hold_optional_art(
-            page, ["bg-mine", "slime", "mushroom", "wolf", *heroes, *hud[:2]])
+            page, ["bg-mine-forge", "slime", "mushroom", "wolf", *heroes, *hud[:2]])
         page.goto(url, wait_until="domcontentloaded")
         page.wait_for_function("window.__gs && battle.mobs.length > 0")
         assert_critical_first(page, held, allowed)
-        assert page.evaluate("""() => S.stage === 21 && currentBgImg() === imgs.bgMine
+        assert page.evaluate("""() => S.stage === 30 && currentBgImg() === imgs['mine-forge']
           && S.party.length === 4 && S.party.every(id => !!imgs[id])""")
         release()
+        page.close()
 
         # #204: the first load fetches only the core Jua subset; a common syllable outside the UI text (a nickname)
         # pulls in the rest file, and a syllable the font never had falls back without errors.
@@ -129,6 +135,7 @@ def main():
         assert [f.split("-")[1] for f in fonts] == ["core", "rest"], fonts
         browser.close()
     print("PASS first load: new and resumed games play before other art, and late/failed images are safe")
+    print("PASS mine backgrounds wait until their location is needed")
     print("PASS #204: only the core font subset loads first; the rest loads when a nickname needs it")
 
 

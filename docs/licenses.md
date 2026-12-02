@@ -45,6 +45,10 @@
 | `art/bg/bg-forest-roots.webp` | U | `3d5a904` |
 | `art/bg/bg-forest-stones.webp` | U | `3d5a904` |
 | `art/bg/bg-login-spring.webp` | A | 2026-12-01, OpenAI 이미지 생성 도구로 텍스트 프롬프트에서 제작 |
+| `art/bg/bg-mine-forge.webp` | A | 2026-12-02, OpenAI 이미지 생성 도구로 제작. 구도 참고는 `art/bg-mine.webp` |
+| `art/bg/bg-mine-king-arena.webp` | A | 2026-12-02, OpenAI 이미지 생성 도구로 제작. 구도 참고는 `art/bg-mine.webp` |
+| `art/bg/bg-mine-lair.webp` | A | 2026-12-02, OpenAI 이미지 생성 도구로 제작. 구도 참고는 `art/bg-mine.webp` |
+| `art/bg/bg-mine-vein.webp` | A | 2026-12-02, OpenAI 이미지 생성 도구로 제작. 구도 참고는 `art/bg-mine.webp` |
 | `art/bingha.webp` | U | `3d5a904` |
 | `art/boss/forest-boss-mushroom.webp` | U | `3d5a904` |
 | `art/boss/forest-boss-slime.webp` | U | `3d5a904` |

@@ -952,9 +952,12 @@ function advanceStep() {
     S.farmBoss = false;
     firstClear = !!stageFirstClearReward(S.stage);
     if (S.stage < STAGE_OPEN) {
-      const location = forestLocation(S.stage);
+      const location = campaignLocation(S.stage);
       S.stage++; S.step = 1; S.wave = 1;
-      if (forestLocation(S.stage) !== location) battle.bgx = 0;
+      if (campaignLocation(S.stage) !== location) {
+        battle.bgx = 0;
+        getArt(backgroundArtKey(S.stage));
+      }
     } else {
       S.step = 19; S.wave = 1; S.pendingStage = true;
     }

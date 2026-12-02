@@ -108,6 +108,42 @@ def main():
         assert story['stage']['visible'] and '챕터 2' in story['stage']['title'], story  # #194: chapter card after the forest king
         assert story['stage']['lines'] == 2 and story['stage']['phase'] in ('advance', 'fight') and story['stage']['pointer'] == 'none', story
         assert story['hiddenDungeon'] and story['hiddenSky'], story
+        locations = page.evaluate('''async () => {
+          const keys = ['bgMine', 'mine-forge', 'mine-vein', 'mine-lair', 'mine-king-arena'];
+          await Promise.all(keys.map(key => loadArt(key)));
+          const scene = () => [keys.find(key => currentBgImg() === imgs[key]), document.getElementById('st-region').textContent];
+          const visits = [21, 27, 28, 30, 34, 35, 38, 39, 40].map(stage => {
+            __gs.go(stage, stage === 40 ? 19 : 1);
+            return scene();
+          });
+          __gs.go(34, 20, 3);
+          advanceStep();
+          const clearing = scene();
+          tickStageClear(STAGE_CLEAR_DARK);
+          const next = scene();
+          tickStageClear(STAGE_CLEAR_END);
+          __gs.go(40, 20, 2);
+          const approach = scene();
+          __gs.go(40, 20, 3); spawnWave(); renderUI();
+          const king = scene();
+          advanceStep();
+          const kingClear = scene();
+          tickStageClear(STAGE_CLEAR_END);
+          const retry = scene();
+          return {visits, clearing, next, approach, king, kingClear, retry};
+        }''')
+        entrance = ['bgMine', '갱도 입구']
+        forge = ['mine-forge', '용광로']
+        vein = ['mine-vein', '깊은 광맥']
+        lair = ['mine-lair', '바위왕의 굴']
+        arena = ['mine-king-arena', '바위왕의 굴']
+        assert locations == {
+            'visits': [entrance] * 2 + [forge] * 3 + [vein] * 3 + [lair],
+            'clearing': forge, 'next': vein, 'approach': lair,
+            'king': arena, 'kingClear': arena, 'retry': lair,
+        }, locations
+        print('PASS four mine locations, background and HUD transitions, and the rock king arena')
+
         assert not errors, errors
         print('PASS stage and boss dialogue is non-blocking and restricted to the mine campaign')
         browser.close()

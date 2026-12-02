@@ -13,7 +13,7 @@ function renderStageHeading() {
   const step = fromStage == null ? S.step : 20;
   const regionEl = document.getElementById('st-region');
   if (regionEl) {
-    const location = battle.dungeon ? null : forestLocation(stage);
+    const location = battle.dungeon ? null : campaignLocation(stage);
     setText(regionEl, location?.name ?? regionName(stage));
   }
   setText(document.getElementById('st-name'), stage + '스테이지');
