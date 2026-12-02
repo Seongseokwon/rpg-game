@@ -192,7 +192,7 @@ export function campaignBossFightSec(s, stage, step) {
     const action = R.regionBossSkillAction(pattern, s, id, skill);
     if (action) waits[action] = Math.min(waits[action], D.skillCooldownOf(s, skill.cd) / 2);
   }
-  const counterSec = Math.min(pattern.seconds, Math.max(...Object.values(waits)));
+  const counterSec = Math.min(pattern.seconds, (pattern.any ? Math.min : Math.max)(...Object.values(waits)));
   for (const [i, threshold] of pattern.thresholds.entries()) {
     const next = pattern.thresholds[i + 1] ?? 0;
     const phaseHp = hp * (threshold - next);
@@ -203,8 +203,9 @@ export function campaignBossFightSec(s, stage, step) {
 }
 // Seconds between two waves with nothing to hit: the last corpse fades, the party walks on, the next wave
 // walks in to Roro's reach.
-export function waveTransitionSec(stage = 1) {
-  const distance = D.MOB_START_X + D.MOB_START_JITTER / 2 - (R.HEROES.roro.range - 4);
+// #220: `pace` is the WAVE_PACE row the party's power earns (the base row by default).
+export function waveTransitionSec(stage = 1, pace = D.WAVE_PACE.at(-1)) {
+  const distance = Math.max(0, pace.startX + D.MOB_START_JITTER / 2 - (R.HEROES.roro.range - 4));
   let walk = distance / D.MOB_WALK_SPEED;
   if (stage >= 21 && stage <= 40) {
     const mix = D.MOB_MIX.find(row => stage <= row.maxStage).mix;
@@ -212,7 +213,45 @@ export function waveTransitionSec(stage = 1) {
     const bat = 1 - goblin - golem;
     walk *= bat / D.MINE_BAT_SPEED_MUL + goblin + golem / D.MINE_GOLEM_SPEED_MUL;
   }
-  return D.MOB_DEATH_LINGER + D.WAVE_ADVANCE_SEC + walk;
+  return pace.linger + pace.advance + walk;
+}
+// #220: one normal campaign step as played, from one step clear to the next: the step walk, three waves (or a
+// merged 1+2 wave and wave 3) with their transitions, never under STEP_MIN_SEC. `killSec` is one wave's kill time.
+export function normalStepSec(killSec, stage, pace = D.WAVE_PACE.at(-1)) {
+  const t = waveTransitionSec(stage, pace);
+  const waves = pace.merge ? (2 * killSec + t) + (killSec + t) : 3 * (killSec + t);
+  return Math.max(D.STEP_MIN_SEC, pace.stepAdvance + waves);
+}
+export const paceOf = (s, stage) => D.wavePaceOf(R.powerV1(s) / D.recommendedPower(stage));
+// #221 table: forest stage bosses with shields, on the design build at that stage (interpolated between the §13
+// rows), with the party §13 uses and with one companion swapped for one that breaks the shield.
+const lerp = (a, b, t) => Math.round(a + (b - a) * t);
+export function designScenario(stage) {
+  const i = SCENARIOS.findIndex(sc => sc.stage >= stage), hi = SCENARIOS[i], lo = SCENARIOS[Math.max(0, i - 1)];
+  const t = hi.stage === lo.stage ? 1 : (stage - lo.stage) / (hi.stage - lo.stage);
+  const stars = hi.stars.map((x, k) => lerp(lo.stars[k] ?? 1, x, t));   // companions join by stage 3
+  return { stage, weapon: lerp(lo.weapon, hi.weapon, t), atkTrain: lerp(lo.atkTrain, hi.atkTrain, t), stars };
+}
+const SHIELD_BREAKER = { element: ['hwasan', 'miri'], guard: ['hwasan', 'byeorak'] };   // first companions of a matching party
+export function stageBossPatternRows() {
+  return Object.keys(R.STAGE_BOSS_PATTERNS).map(Number).map(stage => {
+    const step = R.stageStepCount(stage), pattern = R.regionBossPattern(stage, step), limit = R.bossTimeLimit(stage, step);
+    const s = scenarioState(designScenario(stage));
+    const plain = R.bossHpAt(stage, step) / ((partyWaveDps(s, 1) + partySkillDps(s, 1)) * (1 + supportBuffOf(s)));
+    const matched = structuredClone(s), pick = SHIELD_BREAKER[pattern.actions[0]];
+    pick.forEach((id, k) => { const old = matched.party[k + 1]; matched.party[k + 1] = id; matched.owned[id] = matched.owned[old] || { star: 1, shards: 0 }; });
+    return { stage, limit, plain: round(plain / limit), unmatched: round(campaignBossFightSec(s, stage, step) / limit), matched: round(campaignBossFightSec(matched, stage, step) / limit) };
+  });
+}
+// #220 table: the stage-10 step at a few power ratios, kill time scaled down by the ratio, base pace vs earned pace.
+export const PACE_RATIOS = [1, 1.5, 2, 3, 4, 6];
+export function paceRows(stage = 10) {
+  const sc = SCENARIOS.find(x => x.stage === stage), s = scenarioState(sc), kill = waveKillSec(s, stage, sampleStep(stage));
+  const base = normalStepSec(kill, stage);
+  return PACE_RATIOS.map(ratio => {
+    const before = normalStepSec(kill / ratio, stage), after = normalStepSec(kill / ratio, stage, D.wavePaceOf(ratio));
+    return { ratio, before: round(before), after: round(after), speedBefore: round(base / before), speedAfter: round(base / after) };
+  });
 }
 // GS-030: one normal wave as the player waits for it: kill time with basic attacks, skills and support buffs,
 // plus the transition.
@@ -275,6 +314,7 @@ function roroSkillImpact(s, stage) {
     bladeDanceDps: round(skillDps('job-light', 'light'), 1),
     elementalChainDps: round(skillDps('job-elem', 'elem'), 1),
     ultimateDps: round(skillDps('roro-ult'), 1),
+    guardDps: round(skillDps('job-guard', 'guard'), 1),
     guardReductionPct: round(guardReduction * 100, 1),
   };
 }
@@ -325,11 +365,17 @@ function printTable(rows) {
     const d = SCENARIOS[i].doc;
     out.push(`| ${r.stage}-${r.step} | ${r.level} | ${n(r.mobHp)} / ${n(r.mobAtk)} | ${n(r.power)} (${n(d.power)}) | ${r.gearPct}% (${d.gearPct}%) | ${r.waveSec} (${d.waveSec}) | ${r.boss || '—'} | ${n(r.bossSec)} (${n(d.bossSec)}) | ${n(r.bossPatternSec)} | ${n(r.bossLimit)} | ${n(r.bossRatio)} | ${r.hits} / ${r.hitsEven} / ${n(r.bossHitsEven)} |`);
   });
-  out.push('', '| 스테이지 | 계정 레벨 | 빛의 베기 DPS | 빛의 검무 추가 DPS | 원소 연쇄 추가 DPS | 여신의 일격 추가 DPS | 샘의 가호 평균 피해 감소 |',
-    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
+  out.push('', '| 스테이지 | 계정 레벨 | 빛의 베기 DPS | 빛의 검무 추가 DPS | 원소 연쇄 추가 DPS | 여신의 일격 추가 DPS | 샘의 가호 추가 DPS | 샘의 가호 평균 피해 감소 |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
   for (const { stage, level, roroSkills: skill } of rows) {
-    out.push(`| ${stage} | ${level} | ${skill.signatureDps} | ${skill.bladeDanceDps} | ${skill.elementalChainDps} | ${skill.ultimateDps} | ${skill.guardReductionPct}% |`);
+    out.push(`| ${stage} | ${level} | ${skill.signatureDps} | ${skill.bladeDanceDps} | ${skill.elementalChainDps} | ${skill.ultimateDps} | ${skill.guardDps} | ${skill.guardReductionPct}% |`);
   }
+  out.push('', '#221 숲 스테이지 보스 보호막: 처치÷제한(기획서 기준 성장)', '', '| 스테이지 보스 | 보호막 없을 때 | 안 맞는 파티 | 맞는 파티 |', '| ---: | ---: | ---: | ---: |');
+  for (const r of stageBossPatternRows()) out.push(`| ${r.stage}-${R.stageStepCount(r.stage)} | ${r.plain} | ${r.unmatched} | ${r.matched} |`);
+  out.push('', '#220 10스테이지 일반 단계: 전투력÷권장 배율별 단계 초(처치 시간은 배율로 줄임)', '',
+    '| 배율 | 단계 초: 기본 속도 | 단계 초: 바뀐 속도 | 1배 대비 속도: 기본 | 1배 대비 속도: 바뀐 속도 |',
+    '| ---: | ---: | ---: | ---: | ---: |');
+  for (const r of paceRows()) out.push(`| ${r.ratio} | ${r.before} | ${r.after} | ×${r.speedBefore} | ×${r.speedAfter} |`);
   console.log(out.join('\n'));
 }
 

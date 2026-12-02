@@ -17,6 +17,9 @@ const battle = {
   bossActive: false,
   pendingAdvance: false,
   defenseBuffUntil: 0,
+  pace: null,       // #220: WAVE_PACE row of the wave on the field
+  merged: false,    // #220: this wave holds waves 1 and 2 of the step
+  stepStart: 0,     // battle.time the current step began (STEP_MIN_SEC)
 };
 
 const GROUND_TOP = 0.62;
@@ -104,13 +107,23 @@ function syncPartyCombat(joinId) {
   });
 }
 
+// #220: the dead time between waves shrinks as the party outgrows the stage. Only new progress speeds up:
+// dungeons and the farm loop before a boss (S.pendingStage / S.farmBoss, also the open end) keep the base pace.
+function currentWavePace() {
+  const base = WAVE_PACE[WAVE_PACE.length - 1];
+  return battle.dungeon || S.pendingStage || S.farmBoss ? base : wavePaceOf(combatPower() / recommendedPower(S.stage));
+}
+
 function spawnWave() {
+  battle.pace = currentWavePace();
+  battle.merged = false;
   if (battle.dungeon) { spawnDungeonBoss(); return; }
   const stage = S.stage, step = S.step, wave = S.wave;
   const forestStage = EARLY_FOREST_STAGES[stage];
-  const lineup = forestStage?.waves[wave - 1];
+  const lineupOf = w => forestStage?.waves[w - 1];
+  const lineup = lineupOf(wave);
   const mix = mixFor(stage);
-  const monsterAt = index => lineup ? lineup[(step - 1 + index) % lineup.length] : pickType(mix);
+  const monsterAt = (index, list = lineup) => list ? list[(step - 1 + index) % list.length] : pickType(mix);
   const isBossWave = isBossStep(stage, step) && wave === 3;
   const mobs = [];
   if (isBossWave) {
@@ -139,10 +152,14 @@ function spawnWave() {
     showMineStory('boss', stage, kind);
     battle.bossTicking = false;
   } else {
-    const n = waveCount(step, wave);
-    const elP = eliteChance(step, wave);
+    // #220: far ahead of the stage, waves 1 and 2 of a normal step walk in together (same monsters, one walk).
+    battle.merged = battle.pace.merge && wave === 1 && !isBossStep(stage, step);
+    const n1 = waveCount(step, wave);
+    const n = battle.merged ? n1 + waveCount(step, 2) : n1;
     for (let i = 0; i < n; i++) {
-      const type = monsterAt(i);
+      const w = i < n1 ? wave : 2;
+      const type = monsterAt(i < n1 ? i : i - n1, lineupOf(w));
+      const elP = eliteChance(step, w);
       let elite = Math.random() < elP || (mix.eliteMix && Math.random() < mix.eliteMix);
       if (stage <= 2) elite = false;
       const hp = mobHp(type, elite, 'normal', stage, step);
@@ -166,7 +183,7 @@ function spawnWave() {
 let _mobSeq = 1;
 
 function makeMob(o) {
-  const startX = MOB_START_X + Math.random()*MOB_START_JITTER;
+  const startX = (o.boss ? MOB_START_X : (battle.pace?.startX ?? MOB_START_X)) + Math.random()*MOB_START_JITTER;
   const mine = !battle.dungeon && S.stage >= 21 && S.stage <= 40;
   const mineRole = mine && !o.boss ? {slime:'bat', mushroom:'goblin', wolf:'golem'}[o.type]
     : (mine && S.stage === 40 && S.step === 20 && o.boss && o.kind === 'king' ? 'king' : null);
@@ -211,7 +228,7 @@ function counterBossBarrier(hid, skill, targets) {
   const action = regionBossSkillAction(boss.pattern, S, hid, skill);
   if (!action) return;
   boss.barrier.actions.add(action);
-  if (!boss.pattern.actions.every(required => boss.barrier.actions.has(required))) return;
+  if (!boss.pattern.any && !boss.pattern.actions.every(required => boss.barrier.actions.has(required))) return;
   boss.barrier = null;
   battle.floats.push({x:boss.x, y:boss.y - 65, text:'보호막 파괴!', t:0, vy:-28});
   sfx('armorBreak');
@@ -220,7 +237,8 @@ function counterBossBarrier(hid, skill, targets) {
 function bossBarrierHint(m) {
   const barrier = activeBossBarrier(m);
   if (!barrier) return '';
-  if (m.pattern.actions.includes('element')) return '분열 보호막 · 같은 속성 2명 편성 후 공격 스킬';
+  if (m.pattern.actions.includes('element')) return (m.pattern.name || '분열 보호막') + ' · 같은 속성 2명 편성 후 공격 스킬';
+  if (m.pattern.any) return m.pattern.name + ' · 방어나 지원 스킬로 해제';
   if (m.pattern.actions.includes('ranged')) return '돌풍 보호막 · 궁수의 스킬로 해제';
   const missing = m.pattern.actions.filter(action => !barrier.actions.has(action));
   const skills = missing.map(action => action === 'guard' ? '방어' : '지원').join('·');
@@ -738,12 +756,12 @@ function fireSkill(caster, skillId = skillIdOf(caster.id)) {
     battle.defenseBuffUntil = battle.time + def.sec;
     battle.floats.push({ x:caster.x, y:caster.y-40, text:def.name, t:0, vy:-28 });
     counterBossBarrier(hid, def);
-    return true;
+    if (!def.mul || !pickTarget(caster)) return true;   // #223: 샘의 가호 also strikes when an enemy is in reach
   }
   const main = pickTarget(caster);
   if (!main) return false;
   const st = heroCombatStats(hid);
-  if (hid === 'roro' && skillId !== 'roro-sig') {
+  if (hid === 'roro' && skillId !== 'roro-sig' && !def.defBuff) {
     battle.floats.push({ x:caster.x, y:caster.y-40, text:def.name, t:0, vy:-28 });
   }
   sfx(def.effect === 'meteor' ? 'meteorCast' : 'skill');
@@ -925,12 +943,17 @@ function advanceStep() {
       S.step = stageStepCount(S.stage) - 1; S.wave = 1; S.pendingStage = true;
     }
   } else if (S.step === stageStepCount(S.stage) - 1) {
+    const arriving = !S.pendingStage;   // the farm loop clears this step again and again
     S.pendingStage = true;
     S.farmBoss = false;
     S.wave = 1;
     markHighest();
     save(false);
+    // #221: name the lineup a shielded stage boss wants before the player taps the challenge button.
+    const pattern = regionBossPattern(S.stage, stageStepCount(S.stage));
+    if (arriving && pattern?.tip && !bossRepeatAt(S.stage, stageStepCount(S.stage), S.clearedStage)) toast(`다음 보스: ${pattern.name} · ${pattern.tip}`);
     beginAdvance(0.75);
+    battle.stepStart = battle.time;
     battle.bossActive = false;
     return;
   } else {
@@ -941,7 +964,8 @@ function advanceStep() {
   const changedStage = previousStage !== S.stage;
   // #198: chapter bosses (20, 40) get the bigger clear; 40 is the open end, so it plays even without a stage change.
   const chapter = firstClear && isRegionBossStage(previousStage);
-  beginAdvance(changedStage ? 0.25 : STEP_ADVANCE_SEC);
+  beginAdvance(changedStage ? 0.25 : (battle.pace?.stepAdvance ?? STEP_ADVANCE_SEC));
+  battle.stepStart = battle.time;
   if (changedStage || chapter) {
     battle.parts = battle.parts.filter(part => part.typ !== 'meteor-impact');
     startStageClear(previousStage, previousScroll, chapter,
@@ -1016,7 +1040,7 @@ function wipeOrTimer() {
 function beginAdvance(sec) {
   if (battle.stageClear) finishStageClear();
   // #198: the next wave walking in does not cut the clear result card short; a dungeon still does.
-  if (battle.dungeon || ((S.stage < 21 || S.stage > 40) && !document.getElementById('mine-story').classList.contains('clear'))) clearMineStory();
+  if (battle.dungeon || (!isStoryStage(S.stage) && !document.getElementById('mine-story').classList.contains('clear'))) clearMineStory();
   // A cast aimed at the departing wave cannot land on the next wave or a dungeon.
   battle.parts = battle.parts.filter(part => part.typ !== 'meteor' && part.typ !== 'king-split');
   if (isForestKingWave()) battle.bgx = 0;
@@ -1173,12 +1197,15 @@ function updateBattle(dt) {
     if (battle.party.every(p=>p.down>0)) { wipeOrTimer(); return; }
 
     // wave clear
-    if (battle.mobs.length && battle.mobs.every(m => m.hp<=0 && m.dead>MOB_DEATH_LINGER)) {
+    const pace = battle.pace || WAVE_PACE[WAVE_PACE.length - 1];
+    const lastWave = battle.dungeon || S.wave + (battle.merged ? 2 : 1) > 3;
+    if (battle.mobs.length && battle.mobs.every(m => m.hp<=0 && m.dead>pace.linger)
+      && (!lastWave || battle.dungeon || battle.time - battle.stepStart >= STEP_MIN_SEC)) {
       if (battle.dungeon) { finishDungeon(true); return; }
-      if (S.wave < 3) {
-        S.wave++;
+      if (!lastWave) {
+        S.wave += battle.merged ? 2 : 1;
         battle.bossActive = false;
-        beginAdvance(WAVE_ADVANCE_SEC);
+        beginAdvance(pace.advance);
       } else {
         advanceStep();
         resetPartyCombat(true);

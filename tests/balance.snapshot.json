@@ -23,6 +23,7 @@
       "bladeDanceDps": 0,
       "elementalChainDps": 0,
       "ultimateDps": 0,
+      "guardDps": 0,
       "guardReductionPct": 0
     }
   },
@@ -50,6 +51,7 @@
       "bladeDanceDps": 0,
       "elementalChainDps": 0,
       "ultimateDps": 0,
+      "guardDps": 0,
       "guardReductionPct": 0
     }
   },
@@ -78,6 +80,7 @@
       "bladeDanceDps": 0,
       "elementalChainDps": 0,
       "ultimateDps": 0,
+      "guardDps": 0,
       "guardReductionPct": 0
     }
   },
@@ -105,6 +108,7 @@
       "bladeDanceDps": 163.3,
       "elementalChainDps": 128.1,
       "ultimateDps": 0,
+      "guardDps": 106.8,
       "guardReductionPct": 2.9
     }
   },
@@ -132,6 +136,7 @@
       "bladeDanceDps": 232.7,
       "elementalChainDps": 182.6,
       "ultimateDps": 0,
+      "guardDps": 152.2,
       "guardReductionPct": 3.4
     }
   },
@@ -160,6 +165,7 @@
       "bladeDanceDps": 280.4,
       "elementalChainDps": 220,
       "ultimateDps": 247.5,
+      "guardDps": 183.4,
       "guardReductionPct": 3.9
     }
   },
@@ -187,6 +193,7 @@
       "bladeDanceDps": 281.5,
       "elementalChainDps": 220.9,
       "ultimateDps": 248.5,
+      "guardDps": 184.1,
       "guardReductionPct": 4
     }
   },
@@ -214,6 +221,7 @@
       "bladeDanceDps": 377,
       "elementalChainDps": 295.8,
       "ultimateDps": 332.8,
+      "guardDps": 246.5,
       "guardReductionPct": 4.3
     }
   },
@@ -242,6 +250,7 @@
       "bladeDanceDps": 438.8,
       "elementalChainDps": 344.3,
       "ultimateDps": 387.3,
+      "guardDps": 286.9,
       "guardReductionPct": 4.7
     }
   }

@@ -153,6 +153,16 @@ const MINE_GOLEM_DAMAGE_MUL = 0.9, MINE_KING_ARMOR_HP = 0.85, MINE_KING_DAMAGE_M
 const WAVE_ADVANCE_SEC = 0.7;     // the party walks on this long between the waves of a step
 const STEP_ADVANCE_SEC = 0.75;    // ... and between steps of the same stage
 const MOB_DEATH_LINGER = 0.25;    // a wave counts as cleared once its last monster has been dead this long
+// #220: a party far above the recommended power gets less dead time between waves, so growth shows as speed.
+// Rows are checked top-down against power / recommended power; `merge` sends waves 1 and 2 of a normal step together.
+const WAVE_PACE = [
+  { ratio: 3,   startX: 380, advance: 0.3,  stepAdvance: 0.35, linger: 0.1,  merge: true },
+  { ratio: 1.5, startX: 420, advance: 0.45, stepAdvance: 0.5,  linger: 0.15, merge: false },
+  { ratio: 0,   startX: MOB_START_X, advance: WAVE_ADVANCE_SEC, stepAdvance: STEP_ADVANCE_SEC, linger: MOB_DEATH_LINGER, merge: false },
+];
+// A campaign step never clears faster than this, which keeps play above the server's ACTIVE_STEP_MIN_SEC (2.9 s).
+const STEP_MIN_SEC = 3.0;
+function wavePaceOf(ratio) { return WAVE_PACE.find(row => ratio >= row.ratio); }
 
 // ---- Party roles (#76) ----
 // Support skills: heal the ally with the lowest HP ratio, or raise the whole party's attack for a while.
@@ -190,7 +200,8 @@ function heroSkillDef(id, hero, motion, r) {
 const RORO_SKILLS = {
   'roro-sig': { name:'빛의 베기', mul:1.9, typ:'slashwave' },
   'job-light': { name:'빛의 검무', level:20, branch:'light', cd:9, mul:2.6, typ:'slashwave' },
-  'job-guard': { name:'샘의 가호', level:20, branch:'guard', cd:9, defBuff:0.20, sec:5 },
+  // #223: the guard branch also strikes, so it keeps pace with the other branches (about 83% of 원소 연쇄).
+  'job-guard': { name:'샘의 가호', level:20, branch:'guard', cd:9, defBuff:0.20, sec:5, mul:2.0, typ:'slashwave' },
   'job-elem': { name:'원소 연쇄', level:20, branch:'elem', cd:9, mul:2.4, typ:'mbolt' },
   'roro-ult': { name:'여신의 일격', level:40, cd:14, mul:4.2, typ:'slashwave' },
 };
@@ -211,6 +222,12 @@ const OFFLINE_MIN_MS = 2 * 60000;   // shorter absences pay no offline reward
 // #193: recommended combat power by stage = the power of the design §13 build there (src/balance.mjs rows);
 // stages in between interpolate. tests/balance.test.mjs keeps this equal to the estimator.
 const RECOMMENDED_POWER = [[1, 688], [10, 9202], [20, 23458], [21, 23963], [30, 41715], [40, 59134], [41, 59979], [50, 104127], [60, 140647]];
+function recommendedPower(stage) {
+  const rows = RECOMMENDED_POWER, i = rows.findIndex(([s]) => s >= stage);
+  if (i <= 0) return rows[i < 0 ? rows.length - 1 : 0][1];
+  const [s0, p0] = rows[i - 1], [s1, p1] = rows[i];
+  return Math.round((p0 + (p1 - p0) * (stage - s0) / (s1 - s0)) / 100) * 100;
+}
 
 // Idle chest: each tick adds at most this, so time spent frozen/closed is paid only by the offline popup, never twice.
 const CHEST_TICK_CAP = 65000;
@@ -232,8 +249,8 @@ export {
   ATK_PERIOD, ATK_RANGE, SKILL_LV_MAX, SKILL_LV_BONUS, TRAIN_MILE, TRAIN_TRACK,
   GEAR_GRADE_ODDS, WEAPON_QUALITY_ODDS, GEAR_PITY, GEAR_OFFLINE_RATE, GEAR_MAIL_DAYS, GEAR_MAIL_MAX, OFFLINE_MIN_MS, CHEST_TICK_CAP, STAR_PACKS,
   MAX_TARGETS, RANGED_BASIC_TARGETS, CASTER_BASIC_MUL, CASTER_BASIC_RADIUS,
-  MOB_START_X, MOB_START_JITTER, MOB_WALK_SPEED, WAVE_ADVANCE_SEC, STEP_ADVANCE_SEC, MOB_DEATH_LINGER, skillRankOfStar, heroSkillDef,
+  MOB_START_X, MOB_START_JITTER, MOB_WALK_SPEED, WAVE_ADVANCE_SEC, STEP_ADVANCE_SEC, MOB_DEATH_LINGER, WAVE_PACE, STEP_MIN_SEC, wavePaceOf, skillRankOfStar, heroSkillDef,
   MINE_BAT_SPEED_MUL, MINE_GOLEM_SPEED_MUL, MINE_GOBLIN_ATTACK_SEC, MINE_GOLEM_DAMAGE_MUL, MINE_KING_ARMOR_HP, MINE_KING_DAMAGE_MUL,
   SUPPORT_SKILL, SUPPORT_HEAL, SUPPORT_BUFF, TAUNT_CHANCE,
-  RORO_SKILLS, RORO_EXTRA_SKILLS, roroSkillLearned, skillCooldownOf, RECOMMENDED_POWER,
+  RORO_SKILLS, RORO_EXTRA_SKILLS, roroSkillLearned, skillCooldownOf, RECOMMENDED_POWER, recommendedPower,
 };

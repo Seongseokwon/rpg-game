@@ -17,7 +17,7 @@ function skillTargetText(def, h) {
 function skillDamageText(def) {
   if (def.heal) return '최대 체력 ' + Math.round(def.heal * 100) + '% 회복';
   if (def.buff) return '공격력 +' + Math.round(def.buff * 100) + '% · ' + def.sec + '초';
-  if (def.defBuff) return '방어력 +' + Math.round(def.defBuff * 100) + '% · ' + def.sec + '초';
+  if (def.defBuff) return (def.mul ? '공격력 ' + Math.round(def.mul * 100) + '% · ' : '') + '방어력 +' + Math.round(def.defBuff * 100) + '% · ' + def.sec + '초';
   const multiplier = def.effect === 'meteor' ? def.mul * def.hits : def.mul;
   return '공격력 ' + Math.round(multiplier * 100) + '%';
 }

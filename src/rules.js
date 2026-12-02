@@ -320,8 +320,16 @@ const REGION_BOSS_PATTERNS = {
   40: { thresholds: [0.65], damageMul: 0.10, seconds: Infinity, actions: ['guard', 'support'] },
   60: { thresholds: [0.50], damageMul: 0.25, seconds: 8, actions: ['ranged'] },
 };
+// #221: lighter first-clear shields on forest stage bosses, so the lineup matters before the region boss.
+// `any`: one listed action breaks the shield (region patterns need every action). Boss HP and timers stay as they are;
+// on the design build a matching party lands near 0.55 of the timer and any other party near 0.8-0.85 (npm run balance).
+const STAGE_BOSS_PATTERNS = {
+  5:  { thresholds: [0.50], damageMul: 0.2, seconds: 16, actions: ['element'], name: '이끼 보호막', tip: '추천: 같은 속성 동료 2명' },
+  10: { thresholds: [0.50], damageMul: 0.2, seconds: 16, actions: ['guard', 'support'], any: true, name: '가시 보호막', tip: '추천: 방어형이나 지원형 동료' },
+  15: { thresholds: [0.50], damageMul: 0.2, seconds: 16, actions: ['element'], name: '이끼 보호막', tip: '추천: 같은 속성 동료 2명' },
+};
 function regionBossPattern(stage, step) {
-  return step === stageStepCount(stage) ? REGION_BOSS_PATTERNS[stage] : undefined;
+  return step === stageStepCount(stage) ? (REGION_BOSS_PATTERNS[stage] || STAGE_BOSS_PATTERNS[stage]) : undefined;
 }
 function regionBossPhase(pattern, hpRatio) {
   return pattern.thresholds.filter(threshold => hpRatio <= threshold).length;
@@ -914,7 +922,7 @@ export {
   elAtkMulOf, heroCombatStatsOf, powerV1, powerCeiling, stageScoreOf, nicknameError, tempNickname,
   MOB_HP_BASE, MOB_ATK_BASE, MOB_STEP_K, MOB_WALL_21, MOB_WALL_41, MOB_MINI_MUL, MOB_STAGE_MUL, MOB_REGION_MUL,
   BOSS_TIME_LIMIT, BOSS_HP_REGION_MUL, WAVE_HP_KNOTS, waveHpMul, REGION_BOSS_HP_MUL, REGION_BOSS_TIME, regionIndexOf, bossTimeLimit, isRegionBossStage, mobGrowth, mobStepMul, mobScale, mobKindMul, mobHp, mobAtkValue,
-  stepClearExp, expToNext, miniBossType, bossKindAt, bossTypeAt, bossHpAt, regionBossPattern, regionBossPhase, regionBossSkillAction,
+  stepClearExp, expToNext, miniBossType, bossKindAt, bossTypeAt, bossHpAt, regionBossPattern, regionBossPhase, regionBossSkillAction, STAGE_BOSS_PATTERNS,
   stageStepCount, stageMidBossStep, isBossStep, canonicalStep, SAVE_VER, SAVE_MIN_INTERVAL_MS, MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
   KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, BOSS_REWARD, bossRewardOf, FIRST_CLEAR_GOLD_PER_STAGE, FIRST_CLEAR_STAR, STAGE_FIRST_CLEAR_BONUS, firstClearRewardOf,
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE, offlineGoldFor, CHEST_FILL_MS, CHEST_MAX, CHEST_CLAIM_BONUS, CHEST_STAR_PER_CHARGE, chestClaimReward, GEAR_DROP, GEAR_SALVAGE, salvageRewardOf,
