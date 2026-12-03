@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOWER_MAX_FLOOR, towerFloor, nextTowerFloor, towerTitles, blessingChoices, validBlessing,
-  blessingAttackMultiplier, blessingExtraSeconds, activeBlessing, BLESSINGS, GUARDIAN_TRIALS } from '../src/domain/strategy-challenges.js';
+  blessingAttackMultiplier, blessingExtraSeconds, activeBlessing, orderBlessings, BLESSINGS, GUARDIAN_TRIALS } from '../src/domain/strategy-challenges.js';
 
 test('tower floors advance in order and rotate three distinct counters', () => {
   assert.equal(nextTowerFloor(0), 1);
@@ -41,6 +41,22 @@ test('#225: every hero element has a blessing that some stage offers', async () 
   assert.equal(activeBlessing(3, {stage:3, id:'lightning'})?.name, '번개의 울림');
   assert.equal(activeBlessing(4, {stage:3, id:'lightning'}), null);
   assert.equal(activeBlessing(3, {stage:3, id:'forged'}), null);
+});
+test('PR #268 review: party-matching cards come first without changing the three cards', () => {
+  for (let stage = 1; stage <= 40; stage++) {
+    const choices = blessingChoices(stage);
+    for (const party of [[], ['빛'], ['불', '불', '빛'], ['번개', '얼음']]) {
+      const ordered = orderBlessings(choices, party);
+      assert.deepEqual(ordered.map(c => c.id).sort(), choices.map(c => c.id).sort());
+    }
+  }
+  const ids = (cards, party) => orderBlessings(cards, party).map(c => c.id);
+  const pool = id => BLESSINGS.find(b => b.id === id);
+  const cards = ['fire', 'ice', 'guard'].map(pool);
+  assert.deepEqual(ids(cards, ['빛']), ['guard', 'fire', 'ice']);
+  assert.deepEqual(ids(cards, ['얼음', '빛']), ['ice', 'guard', 'fire']);
+  assert.deepEqual(ids(cards, ['불', '얼음', '얼음']), ['ice', 'fire', 'guard']);
+  assert.deepEqual(ids(cards, []), ['guard', 'fire', 'ice']);
 });
 test('guardian trials describe independent counter mechanics', () => {
   assert.deepEqual(GUARDIAN_TRIALS.map(x => x.shield.id), ['element', 'guard', 'ranged']);

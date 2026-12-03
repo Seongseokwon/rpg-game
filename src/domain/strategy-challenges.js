@@ -45,6 +45,14 @@ export function blessingChoices(stage) {
   const start = (stage - 1) % BLESSINGS.length;
   return Array.from({length:3}, (_, i) => BLESSINGS[(start + i) % BLESSINGS.length]);
 }
+// PR #268 review: the same three cards, with the ones that fit the party first, so the 10-second automatic choice
+// (the first card) helps the party: an element card by how many party members share it, then 단단한 발걸음 (every
+// party), then element cards nobody in the party has. The rotation and validBlessing() are unchanged.
+export function orderBlessings(choices, partyElements) {
+  const els = Array.isArray(partyElements) ? partyElements : [];
+  const rank = c => c.element ? (els.filter(e => e === c.element).length ? 2 + els.filter(e => e === c.element).length : 0) : 1;
+  return choices.map((c, i) => [c, i]).sort((a, b) => rank(b[0]) - rank(a[0]) || a[1] - b[1]).map(x => x[0]);
+}
 export function validBlessing(stage, id) { return blessingChoices(stage).some(choice => choice.id === id); }
 export function blessingAttackMultiplier(stage, selected, element) {
   if (!selected || selected.stage !== stage || !validBlessing(stage, selected.id)) return 1;

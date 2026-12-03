@@ -17,7 +17,7 @@ function offerStageBlessing() {
   if (stage < 2 || (S.stageBlessing?.stage === stage && validBlessing(stage, S.stageBlessing.id))) return;
   if (blessingOfferStage === stage) return;
   clearTimeout(blessingTimer);
-  const choices = blessingChoices(stage);
+  const choices = orderBlessings(blessingChoices(stage), S.party.map(id => HEROES[id]?.el));
   if (!choices.length) return;
   blessingOfferStage = stage;
   const container = document.getElementById('stage-blessing-choices');
