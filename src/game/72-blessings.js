@@ -9,6 +9,7 @@ function chooseStageBlessing(stage, id) {
   S.stageBlessing = { stage, id };
   setHidden(document.getElementById('stage-blessing'), true);
   save();
+  renderStageHeading();
   return true;
 }
 function offerStageBlessing() {

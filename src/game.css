@@ -562,6 +562,8 @@ button:focus-visible, input:focus-visible {
 #stagebar { display: block; height: auto; margin: 0; padding: 10px 12px; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .stage-heading { display: grid; align-items: end; grid-template-columns: auto minmax(0, 1fr); gap: 14px; }
 .stage-region { color: #c4d2c3; font-size: var(--fs-xs); }
+#stage-blessing-badge { display: inline-block; margin-top: 2px; padding: 1px 6px; border: 1px solid #c9a36a; border-radius: 6px; background: #2a3a26; color: #f3dca8; font-size: var(--fs-xs); white-space: nowrap; }
+#stage-blessing-badge[hidden] { display: none; }
 #stagebar .st-name { font: var(--fs-xl)/1.1 var(--ui-font); color: var(--sand); text-shadow: none; }
 .stage-progress { padding-bottom: 3px; }
 .progress-label { display: flex; justify-content: space-between; align-items: end; gap: 4px 10px; flex-wrap: wrap; color: #c4d2c3; font-size: var(--fs-xs); margin-bottom: 5px; }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOWER_MAX_FLOOR, towerFloor, nextTowerFloor, towerTitles, blessingChoices, validBlessing,
-  blessingAttackMultiplier, blessingExtraSeconds, GUARDIAN_TRIALS } from '../src/domain/strategy-challenges.js';
+  blessingAttackMultiplier, blessingExtraSeconds, activeBlessing, BLESSINGS, GUARDIAN_TRIALS } from '../src/domain/strategy-challenges.js';
 
 test('tower floors advance in order and rotate three distinct counters', () => {
   assert.equal(nextTowerFloor(0), 1);
@@ -23,8 +23,24 @@ test('blessing choices survive re-creation and effects apply only to the selecte
   }
   assert.equal(blessingAttackMultiplier(1, {stage:1, id:'light'}, '빛'), 1.2);
   assert.equal(blessingAttackMultiplier(2, {stage:1, id:'light'}, '빛'), 1);
-  assert.equal(blessingExtraSeconds(2, {stage:2, id:'guard'}), 5);
-  assert.equal(blessingExtraSeconds(1, {stage:1, id:'guard'}), 0);
+  const guardStage = [...Array(40).keys()].map(i => i + 1).find(n => validBlessing(n, 'guard'));
+  const noGuard = [...Array(40).keys()].map(i => i + 1).find(n => !validBlessing(n, 'guard'));
+  assert.equal(blessingExtraSeconds(guardStage, {stage:guardStage, id:'guard'}), 5);
+  assert.equal(blessingExtraSeconds(noGuard, {stage:noGuard, id:'guard'}), 0);
+});
+test('#225: every hero element has a blessing that some stage offers', async () => {
+  const { HEROES } = await import('../src/rules.js');
+  const elements = new Set(Object.values(HEROES).map(h => h.el));
+  const offered = new Set();
+  for (let stage = 2; stage <= 40; stage++) for (const c of blessingChoices(stage)) offered.add(c.id);
+  for (const el of elements) {
+    const card = BLESSINGS.find(b => b.element === el);
+    assert.ok(card, 'no blessing for ' + el);
+    assert.ok(offered.has(card.id), card.id + ' is never offered');
+  }
+  assert.equal(activeBlessing(3, {stage:3, id:'lightning'})?.name, '번개의 울림');
+  assert.equal(activeBlessing(4, {stage:3, id:'lightning'}), null);
+  assert.equal(activeBlessing(3, {stage:3, id:'forged'}), null);
 });
 test('guardian trials describe independent counter mechanics', () => {
   assert.deepEqual(GUARDIAN_TRIALS.map(x => x.shield.id), ['element', 'guard', 'ranged']);

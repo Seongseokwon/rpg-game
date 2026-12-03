@@ -15,6 +15,8 @@ export const BLESSINGS = [
   { id:'light', name:'빛의 인도', description:'빛 속성 동료의 공격력 +20%', element:'빛', multiplier:1.2 },
   { id:'fire', name:'불꽃의 기세', description:'불 속성 동료의 공격력 +20%', element:'불', multiplier:1.2 },
   { id:'ice', name:'서리의 기운', description:'얼음 속성 동료의 공격력 +20%', element:'얼음', multiplier:1.2 },
+  // #225: every hero element has a card, so a 번개 party is not left without one.
+  { id:'lightning', name:'번개의 울림', description:'번개 속성 동료의 공격력 +20%', element:'번개', multiplier:1.2 },
   { id:'guard', name:'단단한 발걸음', description:'보스 제한 시간 +5초', extraSeconds:5 },
 ];
 export const GUARDIAN_TRIALS = [
@@ -48,6 +50,10 @@ export function blessingAttackMultiplier(stage, selected, element) {
   if (!selected || selected.stage !== stage || !validBlessing(stage, selected.id)) return 1;
   const choice = BLESSINGS.find(x => x.id === selected.id);
   return choice.element && choice.element === element ? choice.multiplier : 1;
+}
+export function activeBlessing(stage, selected) {
+  if (!selected || selected.stage !== stage || !validBlessing(stage, selected.id)) return null;
+  return BLESSINGS.find(x => x.id === selected.id);
 }
 export function blessingExtraSeconds(stage, selected) {
   if (!selected || selected.stage !== stage || !validBlessing(stage, selected.id)) return 0;

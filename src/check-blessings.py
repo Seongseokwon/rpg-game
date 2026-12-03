@@ -22,13 +22,20 @@ def main():
         page.locator('#stage-blessing-choices button').first.click()
         selected = page.evaluate('S.stageBlessing')
         assert selected == {'stage': 2, 'id': 'fire'}, selected
+        badge = page.locator('#stage-blessing-badge')
+        assert badge.is_visible() and badge.inner_text() == '축복 · 불꽃의 기세', badge.inner_text()
         page.reload()
         page.wait_for_function('window.__gs && battle.mobs.length > 0')
         assert page.evaluate('S.stageBlessing') == selected
         assert page.locator('#stage-blessing').is_hidden()
+        page.wait_for_function("document.getElementById('stage-blessing-badge').textContent === '축복 · 불꽃의 기세'")
+        assert page.evaluate("document.scrollingElement.scrollWidth <= innerWidth"), 'no sideways scroll'
         page.evaluate("S.stage=3; S.stageBlessing=null; offerStageBlessing()")
         page.wait_for_function("S.stageBlessing?.stage === 3", timeout=12000)
         assert page.evaluate('S.stageBlessing.id') == 'ice'
+        # The badge follows the stage: a choice from another stage is not shown.
+        page.evaluate("S.stage=4; S.stageBlessing={stage:3, id:'ice'}; clearTimeout(blessingTimer); blessingOfferStage=4; renderStageHeading()")
+        assert page.locator('#stage-blessing-badge').is_hidden()
         assert not errors, errors
         browser.close()
     print('PASS stage blessing choice, automatic fallback, progress and reload')
