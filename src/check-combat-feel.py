@@ -36,15 +36,17 @@ with sync_playwright() as playwright:
       for (let i=0; i<10; i++) addFloat(300, 100, 1, false, mob);
       const maxFloatRise = 100 - Math.min(...battle.floats.map(f => f.y));
       const uniqueSlots = new Set(battle.floats.slice(0, 9).map(f => f.slot)).size;
+      const floatXs = battle.floats.map(f => f.x);
       battle.parts = Array.from({length:60}, () => ({typ:'dust'}));
       hitSpark(0, 0, false, 'roro');
-      return {impact, maxOffset, before, after, returnStart, returnNext, maxFloatRise, uniqueSlots, parts:battle.parts.length};
+      return {impact, maxOffset, before, after, returnStart, returnNext, maxFloatRise, uniqueSlots, floatXs, parts:battle.parts.length};
     }''')
     assert result['impact'] is not None and result['impact'] <= 0.25, result
     assert 0 <= result['maxOffset'] <= 90, result
     assert abs(result['after'] - result['before']) < 20, result
     assert abs(result['returnNext'] - result['returnStart']) < 2, result
     assert result['maxFloatRise'] <= 40 and result['uniqueSlots'] == 9, result
+    assert min(result['floatXs']) >= 30 and max(result['floatXs']) <= 400, result
     assert result['parts'] == 60, result
     flash = page.evaluate('''() => {
       const source = document.createElement('canvas'); source.width=2; source.height=1;

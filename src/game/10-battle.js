@@ -326,8 +326,9 @@ function addFloat(x, y, n, crit, target, hurt = false) {
   const used = new Set(recent.map(f => f.slot));
   let slot = 0;
   while (slot < 8 && used.has(slot)) slot++;
-  const dx = [0, -28, 28][slot % 3];
-  battle.floats.push({ x:x + dx, y:y - Math.floor(slot/3)*20, n, crit, target, slot, hurt, t:0, vy:-28, angle:(Math.random()-.5)*0.21 });
+  const dx = [0, -40, 40][slot % 3];
+  const center = target ? Math.max(70, Math.min(360, x)) : x;
+  battle.floats.push({ x:center + dx, y:y - Math.floor(slot/3)*20, n, crit, target, slot, hurt, t:0, vy:-28, angle:(Math.random()-.5)*0.21 });
 }
 function spawnLoot(x, y, typ, amt, item) {
   // Gear stands in a grade-coloured light pillar before it flies to the enhance tab.
