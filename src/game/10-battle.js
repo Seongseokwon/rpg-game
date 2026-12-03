@@ -232,6 +232,7 @@ function counterBossBarrier(hid, skill, targets) {
   boss.barrier.actions.add(action);
   if (!boss.pattern.any && !boss.pattern.actions.every(required => boss.barrier.actions.has(required))) return;
   boss.barrier = null;
+  if (boss.strategyChallenge) boss.strategyCountered = true;
   battle.floats.push({x:boss.x, y:boss.y - 65, text:'보호막 파괴!', t:0, vy:-28});
   sfx('armorBreak');
 }
@@ -254,6 +255,9 @@ function hitMob(m, dmg, crit) {
   const damageMul = armorMul * (activeBossBarrier(m) ? m.pattern.damageMul : 1);
   if (damageMul < 1) dmg = Math.max(1, Math.floor(dmg * damageMul));
   m.hp -= dmg;
+  // Strategy encounters require the player to answer the shield at least once;
+  // an overpowered party must not defeat the boss before the mechanic appears.
+  if (m.strategyChallenge && !m.strategyCountered && m.hp <= 0) m.hp = 1;
   updateBossBarrier(m);
   m.hit = MOB_HIT_FLASH_SEC;
   const recoil = m.boss ? (crit ? 6 : 4) : (crit ? 12 : 8);
@@ -274,6 +278,9 @@ function hitMob(m, dmg, crit) {
 }
 
 function onKill(m) {
+  // These challenges can be retried without tickets, so their enemies cannot
+  // pay campaign kill rewards or advance kill missions.
+  if (battle.dungeon?.kind === 'strategy') return;
   if (!m.boss) sfx('kill');
   missionAdd('kill', 1);
   // GS-060 (#148): what a kill, a step clear and a boss pay are pure functions in src/domain/battle-reward.js.

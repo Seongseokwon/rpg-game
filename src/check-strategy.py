@@ -30,11 +30,14 @@ def main():
             assert page.evaluate('battle.dungeon.manual && S.auto')
             assert page.locator('#btn-auto').is_disabled()
             assert page.evaluate("""() => {
-              const boss = battle.mobs[0]; boss.hp = boss.maxhp * .4;
-              updateBossBarrier(boss);
+              const boss = battle.mobs[0];
+              hitMob(boss, boss.maxhp * 10, false);
               const raised = !!activeBossBarrier(boss);
               counterBossBarrier('tani', {defBuff:1});
-              return raised && !activeBossBarrier(boss);
+              const countered = raised && boss.hp > 0 && !activeBossBarrier(boss) && boss.strategyCountered;
+              const before = [S.gold, S.stone, S.star, JSON.stringify(S.mission)];
+              hitMob(boss, boss.maxhp * 10, false);
+              return countered && boss.hp === 0 && JSON.stringify(before) === JSON.stringify([S.gold, S.stone, S.star, JSON.stringify(S.mission)]);
             }""")
             page.evaluate('finishStrategy(false)')
             assert page.evaluate('S.auto && S.strategy.trials.length === 0')

@@ -25,7 +25,7 @@ function startStrategy(id) {
   const floorDef = floor && towerFloor(floor);
   const trial = GUARDIAN_TRIALS.find(t => t.id === id);
   if (!floorDef && !trial) return false;
-  const shield = floorDef ? floorDef.shield : { ...trial.shield, thresholds:[0.5], damageMul:0.2, seconds:16 };
+  const shield = { ...(floorDef ? floorDef.shield : { ...trial.shield, thresholds:[0.5], damageMul:0.2 }), seconds:Infinity };
   battle.dungeon = {kind:'strategy', mode:id, floor, shield, referenceStage: floorDef?.referenceStage || Math.max(1, Math.min(40, S.stage)), time:45, manual:!!trial};
   clearMineStory();
   if (dungeonOpen) closeDungeon(true);
@@ -38,7 +38,7 @@ function spawnStrategyBoss() {
   const name = dg.mode === 'tower' ? `도전의 탑 ${dg.floor}층` : GUARDIAN_TRIALS.find(t => t.id === dg.mode).name;
   battle.mobs = [makeMob({ type:'kingslime', boss:true, elite:false, name, hp, maxhp:hp,
     atk:mobAtkValue(false, true, 'stage', dg.referenceStage, 20), homeX:338, y:groundY(0.58),
-    scale:depthScale(0.58), groundT:0.58, atkCd:1.2, speed:110, pattern:dg.shield })];
+    scale:depthScale(0.58), groundT:0.58, atkCd:1.2, speed:110, pattern:dg.shield, strategyChallenge:true })];
   battle.bossTimer = dg.time; battle.bossActive = true; battle.bossTicking = false; battle.phase = 'fight';
   sfx('bossAppear');
 }
