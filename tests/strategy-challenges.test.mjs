@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TOWER_MAX_FLOOR, towerFloor, nextTowerFloor, blessingChoices, validBlessing,
+import { TOWER_MAX_FLOOR, towerFloor, nextTowerFloor, towerTitles, blessingChoices, validBlessing,
   blessingAttackMultiplier, blessingExtraSeconds, GUARDIAN_TRIALS } from '../src/domain/strategy-challenges.js';
 
 test('tower floors advance in order and rotate three distinct counters', () => {
@@ -10,6 +10,9 @@ test('tower floors advance in order and rotate three distinct counters', () => {
   assert.deepEqual([1, 2, 3].map(n => towerFloor(n).shield.id), ['element', 'guard', 'ranged']);
   assert.equal(towerFloor(5).boss, true);
   assert.equal(towerFloor(4).boss, false);
+  assert.deepEqual(towerTitles(0), []);
+  assert.deepEqual(towerTitles(5).map(t => t.floor), [1, 5]);
+  assert.equal(towerTitles(41).length, 0);
 });
 test('blessing choices survive re-creation and effects apply only to the selected stage', () => {
   for (let stage = 1; stage <= 40; stage++) {

@@ -10,9 +10,12 @@ function strategyCards(busy) {
   const progress = strategyProgress();
   const floor = nextTowerFloor(progress.towerBest);
   const rule = floor && towerFloor(floor);
+  const earned = towerTitles(progress.towerBest).map(t => t.name);
+  const nextTitle = TOWER_TITLES.find(t => t.floor > progress.towerBest);
   const disabled = busy ? 'disabled' : '';
   const tower = `<section class="dg-card"><div class="dg-head"><h3>도전의 탑</h3></div>
     <p class="dg-desc">입장권 없이 다시 도전할 수 있습니다. 최고 ${progress.towerBest}층</p>
+    <p class="dg-desc">획득 칭호: ${earned.length ? earned.join(' · ') : '아직 없음'}${nextTitle ? ` · 다음 ${nextTitle.floor}층: ${nextTitle.name}` : ''}</p>
     <p class="dg-info">${rule ? `다음 ${floor}층 · ${rule.shield.name} · ${rule.shield.tip}` : '모든 층을 완료했습니다.'}</p>
     <button type="button" class="dg-go" data-strategy="tower" ${busy || !rule ? 'disabled' : ''}>${floor || TOWER_MAX_FLOOR}층 도전</button></section>`;
   const trials = GUARDIAN_TRIALS.map(t => `<button type="button" class="dg-diff" data-strategy="${t.id}" ${disabled}>${t.name}<small>${t.shield.tip}${progress.trials.includes(t.id) ? ' · 완료' : ''}</small></button>`).join('');
@@ -47,9 +50,14 @@ function finishStrategy(won) {
   if (!dg || dg.kind !== 'strategy') return;
   battle.dungeon = null; battle.bossActive = false;
   const progress = strategyProgress();
-  if (won && dg.mode === 'tower' && dg.floor === progress.towerBest + 1) progress.towerBest = dg.floor;
+  let award = '';
+  if (won && dg.mode === 'tower' && dg.floor === progress.towerBest + 1) {
+    progress.towerBest = dg.floor;
+    const title = TOWER_TITLES.find(t => t.floor === dg.floor);
+    if (title) award = `<p>칭호 획득: <b>${title.name}</b></p>`;
+  }
   if (won && dg.mode !== 'tower' && !progress.trials.includes(dg.mode)) progress.trials.push(dg.mode);
   save(); sfx(won ? 'bossClear' : 'bossFail'); resetPartyCombat(); beginAdvance(0.6);
-  showDungeonResult({title:won ? '도전 성공' : '도전 종료', body:won ? '<p>도전 기록을 저장했습니다.</p>' : '<p>입장권 소모 없이 다시 도전할 수 있습니다.</p>'});
+  showDungeonResult({title:won ? '도전 성공' : '도전 종료', body:won ? '<p>도전 기록을 저장했습니다.</p>' + award : '<p>입장권 소모 없이 다시 도전할 수 있습니다.</p>'});
   renderUI();
 }

@@ -23,6 +23,7 @@ def main():
             page.evaluate('finishStrategy(true)')
             assert page.evaluate('S.strategy.towerBest') == 1
             assert page.evaluate('S.stage') == 7
+            assert '탑의 도전자' in page.locator('#dungeon-result-body').inner_text()
             page.locator('#dungeon-result-ok').click()
             page.evaluate('openDungeon()')
             page.locator('[data-strategy="protection"]').click()

@@ -1,6 +1,11 @@
 // Deterministic rules for the strategy challenges. These functions do not grant
 // rewards or mutate a save; callers must persist progress and validate rewards.
 export const TOWER_MAX_FLOOR = 40;
+export const TOWER_TITLES = [
+  { floor:1, name:'탑의 도전자' }, { floor:5, name:'별을 딛는 자' },
+  { floor:10, name:'구름을 넘은 자' }, { floor:20, name:'하늘의 수호자' },
+  { floor:30, name:'별빛의 정복자' }, { floor:40, name:'탑의 지배자' },
+];
 const SHIELDS = [
   { id:'element', name:'공명의 보호막', tip:'같은 속성 동료 2명의 공격 스킬', actions:['element'], any:false },
   { id:'guard', name:'수호의 보호막', tip:'방어형 또는 지원형 스킬', actions:['guard', 'support'], any:true },
@@ -26,6 +31,10 @@ export function towerFloor(floor) {
 export function nextTowerFloor(best) {
   if (!Number.isInteger(best) || best < 0 || best > TOWER_MAX_FLOOR) return null;
   return best === TOWER_MAX_FLOOR ? null : best + 1;
+}
+export function towerTitles(best) {
+  if (!Number.isInteger(best) || best < 0 || best > TOWER_MAX_FLOOR) return [];
+  return TOWER_TITLES.filter(title => title.floor <= best);
 }
 export function blessingChoices(stage) {
   if (!Number.isInteger(stage) || stage < 1) return [];
