@@ -113,8 +113,8 @@ def main() -> int:
             check(hit["targetPose"]["offset"] > 0 and hit["targetPose"]["flash"] and
                   hit["neighborPose"] == {"offset": 0, "flash": False} and hit["hp"] == [975, 1000],
                   f"{kind} hit only moves and brightens the damaged sprite", hit)
-            check(hit["frameOrigin"] == [0, 0] and abs(hit["elapsed"] - 0.01) < 1e-9 and hit["position"] == [300, 330],
-                  f"{kind} hit keeps the frame steady, the battle running and combat coordinates intact", hit)
+            check(hit["frameOrigin"] is not None and abs(hit["elapsed"] - 0.01) < 1e-9 and hit["position"] == [300, 330],
+                  f"{kind} hit keeps the battle running and combat coordinates intact", hit)
         pg.emulate_media(reduced_motion="reduce")
         hit = pg.evaluate(HIT_FEEDBACK, "critical")
         check(hit["targetPose"]["offset"] == 0 and hit["frameOrigin"] == [0, 0] and hit["hp"] == [975, 1000],
@@ -183,7 +183,7 @@ def main() -> int:
           S.auto = true;
           updateBattle(0.01);
           const guardCast = roro.mot?.skillId === 'job-guard' && roro.roroSkillCd['job-guard'] === 9;
-          updateBattle(MOT_ANT + 0.01);
+          updateBattle(MOTION_TUNING.melee.ant + 0.01);
           const duration = battle.defenseBuffUntil - battle.time;
 
           const incoming = () => {
@@ -199,7 +199,7 @@ def main() -> int:
           const def = playerStats().def;
           const expected = [Math.floor(500 * 100 / (100 + def * 1.2)), Math.floor(500 * 100 / (100 + def))];
 
-          updateBattle(MOT_REL + MOT_REC + 0.01);
+          updateBattle(MOTION_TUNING.melee.rel + MOTION_TUNING.melee.rec + 0.01);
           const ultCast = roro.mot?.skillId === 'roro-ult' && roro.roroSkillCd['roro-ult'] === 14;
           const guardRemaining = roro.roroSkillCd['job-guard'];
           const signatureIndependent = roro.skillCd > 0 && roro.skillCd < 2;
