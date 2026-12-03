@@ -17,8 +17,9 @@ import sys
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
-from check_env import chrome_path
+from check_env import chrome_path, save_ver
 from check_build import game_url
+SAVE_VER = save_ver()
 
 ROOT = Path(__file__).resolve().parent.parent
 SAVE_KEY = "goddess-spring-v03"
@@ -61,6 +62,9 @@ OLD_SAVE = {
     "clearedBoss": {},
     "lastSeen": 0,
     "showNames": False,
+    # The stage blessing is already chosen, so the choice panel (#236) does not cover the training tab. 'guard' only
+    # lengthens boss time and leaves the stats this check reads unchanged.
+    "stageBlessing": {"stage": 3, "id": "guard"},
 }
 
 TRAIN_KEYS = ["atk", "hp", "crit", "cdmg", "aspd"]
@@ -139,7 +143,7 @@ def main() -> int:
         )
         check(isinstance(boot.get("train"), dict) and boot.get("hasTrainKeys"),
               "old-save train migration", str(boot.get("train")))
-        check(boot.get("ver") == 6, "save version migrated to 6", str(boot.get("ver")))
+        check(boot.get("ver") == SAVE_VER, f"save version migrated to {SAVE_VER}", str(boot.get("ver")))
         check(boot.get("party") == ["roro", "miri"], "ver 3 party preserved", str(boot.get("party")))
         check(boot.get("gold") >= 100_000_000, "TEST_WEALTH gold applied", str(boot.get("gold")))
 
