@@ -496,7 +496,7 @@ function powerCeiling() {
 // Save format version. game.js stamps it on every save and the cloud runtime sends it on every read
 // (sync.readServer(SAVE_VER)), so raising it here moves both together (#59). Raise it only with a migration in
 // game.js; the server refuses reads from clients whose SAVE_VER is below the stored save_ver.
-const SAVE_VER = 6;
+const SAVE_VER = 7;
 // #92: the server refuses a save closer than this to the account's last one (429, nothing lost: the device resends).
 // Enforced in write_game_save (supabase/migrations/20261128000000_save_rate_limit.sql); keep the two equal. The
 // client's own debounce is 3 s, so normal play stays under it.

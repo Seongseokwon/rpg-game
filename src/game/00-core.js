@@ -222,6 +222,8 @@ function defaultState() {
     highest: { stage: 1, step: 0 },
     clearedBoss: {},
     clearedStage: {},
+    strategy: { towerBest:0, trials:[] },
+    stageBlessing: null,
     lastSeen: gameNow(),
     showNames: false,
     mail: { items: [], seeded: false },
