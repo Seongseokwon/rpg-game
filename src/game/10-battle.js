@@ -118,6 +118,7 @@ function spawnWave() {
   battle.pace = currentWavePace();
   battle.merged = false;
   if (battle.dungeon) { spawnDungeonBoss(); return; }
+  offerStageBlessing();
   const stage = S.stage, step = S.step, wave = S.wave;
   const forestStage = EARLY_FOREST_STAGES[stage];
   const lineupOf = w => forestStage?.waves[w - 1];
@@ -146,7 +147,7 @@ function spawnWave() {
       mobs.push(makeMob({ type:typ, elite:false, boss:false, name:'', hp:eh, maxhp:eh,
         homeX: ENGAGE_X + 8 + i*30, y: groundY(t), scale: depthScale(t), groundT: t, atkCd: 1+Math.random(), speed: MOB_WALK_SPEED }));
     }
-    battle.bossTimer = bossTimeLimit(stage, step);
+    battle.bossTimer = bossTimeLimit(stage, step) + blessingExtraSeconds(stage, S.stageBlessing);
     battle.bossActive = true;
     sfx('bossAppear');
     showMineStory('boss', stage, kind);
@@ -201,6 +202,7 @@ function makeMob(o) {
 function dmgToMob(base, isSkill, isCrit, hid) {
   const st = hid ? heroCombatStats(hid) : playerStats();
   let d = base * (isSkill ? (1.35 + st.sk) : 1);
+  if (!battle.dungeon && hid && HEROES[hid]) d *= blessingAttackMultiplier(S.stage, S.stageBlessing, HEROES[hid].el);
   if (isCrit) d *= (st.cdmg || 1.8);
   if (battle.buff && battle.buff.t > 0) d *= 1 + battle.buff.pct;   // #76 support attack buff
   return Math.max(1, Math.floor(d * (0.9 + Math.random()*0.2)));
@@ -689,7 +691,7 @@ function castSkill(hid, skillId = skillIdOf(hid)) {
 }
 
 function tryPrimarySkill(p) {
-  if (p.skillCd > 0 || p.mot || (!S.auto && !p.queued)) return;
+  if (p.skillCd > 0 || p.mot || ((!S.auto || battle.dungeon?.manual) && !p.queued)) return;
   if (castSkill(p.id)) {
     p.skillCd = skillDef(p.id).cd;
     p.queued = false;
@@ -703,7 +705,7 @@ function tickRoroSkills(p, dt) {
     if (!roroSkillLearned(S, id)) continue;
     const remaining = Math.max(0, (p.roroSkillCd[id] || 0) - dt);
     p.roroSkillCd[id] = remaining;
-    if (remaining === 0 && S.auto && castSkill('roro', id)) {
+    if (remaining === 0 && S.auto && !battle.dungeon?.manual && castSkill('roro', id)) {
       p.roroSkillCd[id] = skillDef('roro', id).cd;
     }
   }
