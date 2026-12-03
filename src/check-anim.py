@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Check the pilot atlas, animation frame selection and static-art fallback."""
+from playwright.sync_api import sync_playwright
+from check_env import chrome_path
+from check_build import game_url
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=chrome_path(), headless=True)
+    page = browser.new_page(viewport={'width': 390, 'height': 844})
+    errors = []
+    page.on('pageerror', lambda err: errors.append(str(err)))
+    page.goto(game_url('device') + '?test')
+    page.wait_for_function('window.__gs && battle.mobs.length > 0', timeout=15000)
+    result = page.evaluate('''async () => {
+      await loadArt('anim/roro');
+      const hero = battle.party.find(p => p.id === 'roro');
+      const target = battle.mobs[0]; hero.target = target;
+      startAttackMotion(hero, 'basic');
+      const indices = [0, 0.07, 0.14, 0.20, 0.27, 0.34].map(t => {
+        hero.mot.t = t; return heroAnimationFrame(hero)?.index;
+      });
+      const valid = heroAnimationFrame(hero);
+      const sheet = imgs['anim/roro']; delete imgs['anim/roro'];
+      const missing = heroAnimationFrame(hero) === null;
+      imgs['anim/roro'] = sheet;
+      const other = {...hero, id:'tani'};
+      const otherFallback = heroAnimationFrame(other) === null;
+      hero.mot = null;
+      return {indices, missing, otherFallback, size:[sheet.width,sheet.height],
+        duration:valid.meta.anims.atk1.frames.length / valid.meta.anims.atk1.fps,
+        hitFrame:valid.meta.anims.atk1.events.hit};
+    }''')
+    assert result['indices'] == [0,1,2,3,4,5], result
+    assert result['missing'] and result['otherFallback'], result
+    assert result['size'][0] <= 2048 and result['duration'] == 0.4 and result['hitFrame'] == 3, result
+    assert not errors, errors
+    print('PASS animation pilot', result)
+    browser.close()
