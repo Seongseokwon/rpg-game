@@ -94,6 +94,7 @@ test('enhancedGear applies a plan without touching the input', () => {
 // ---- Idle, offline and mail (#148, GS-064 / 06 audit doc §4) ----
 import {
   farmStepForOffline, idleReward, offlineSettlement, chestFill, chestReward, mailFrom, pruneMail, mailLive,
+  purchaseMailFrom, newPurchaseMails, isPurchaseMail, PURCHASE_MAIL_DAYS,
 } from '../src/domain/idle.js';
 import {
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE,
@@ -307,4 +308,20 @@ test('multi-target picks stop at n and never repeat an enemy', () => {
   assert.equal(randomMobs(mobs, 99, () => 0).length, 4);
   assert.equal(randomMobs([], 3).length, 0);
   assert.equal(distSq({ x: 0, y: 0 }, { x: 3, y: 4 }), 25);
+});
+
+test('#230: a verified purchase becomes one mail per receipt, at the server amounts, never pruned', () => {
+  const now = 1_000_000;
+  const g = { receipt_id: 'GPA.1', product: 'large', rewards: { star: 7000, ruby: 5, gold: -1 }, granted_at: 'x' };
+  const m = purchaseMailFrom(g, now);
+  assert.deepEqual(m, { id: 'purchase:GPA.1', title: '가득한 샘빛', sender: '상점', message: '구매해 주셔서 고맙습니다. 구매한 상품을 보냅니다.',
+    rewards: [{ typ: 'star', amount: 7000 }], createdAt: now, expireAt: now + PURCHASE_MAIL_DAYS * MAIL_DAY, claimed: false });
+  assert.ok(isPurchaseMail(m) && mailLive(m, now));
+  assert.equal(purchaseMailFrom({ receipt_id: 'x', product: 'unknown', rewards: { gold: 10 } }, now).title, '구매 상품');
+  for (const bad of [null, {}, { receipt_id: '', rewards: { star: 1 } }, { receipt_id: 'x', rewards: { star: 1.5 } }, { receipt_id: 'x', rewards: {} }]) assert.equal(purchaseMailFrom(bad, now), null);
+  // Already received (claimed or not) or twice in one answer: no second mail.
+  const items = [{ ...m, claimed: true }];
+  assert.deepEqual(newPurchaseMails(items, [g, { ...g, receipt_id: 'GPA.2' }, { ...g, receipt_id: 'GPA.2' }], now).map(x => x.id), ['purchase:GPA.2']);
+  assert.deepEqual(newPurchaseMails(items, null, now), []);
+  assert.equal(pruneMail([...items], now + 100 * MAIL_DAY).length, 1);
 });

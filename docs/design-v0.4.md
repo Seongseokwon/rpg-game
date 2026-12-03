@@ -27,7 +27,7 @@ v0.3까지는 기획을 먼저 쓰고 코드를 맞췄습니다. v0.4는 **코�
 | 스킨 | `rules.js` `SKINS`, `SKIN_SET`, `skinBonusOf` | `game/30-ui.js`, `game/55-shop-tabs.js` | `src/check-fixes.py` |
 | 전직·로로 스킬 | `game-data.js` `JOB_REQUIREMENTS`, `RORO_SKILLS` | `game/30-ui.js`, `game/50-skills-summon.js` | `src/check-tabs.py` |
 | 방치·오프라인·방치 상자 | `rules.js` `OFFLINE_*`, `offlineGoldFor`, `CHEST_*` | `game/60-idle-mail-rank.js` | `src/check-idle.py` |
-| 우편 | `rules.js` `MAIL_SEED`, `LINK_MAIL` | `game/60-idle-mail-rank.js` | `src/check-fixes.py`, `src/check-save-size.py` |
+| 우편 | `rules.js` `MAIL_SEED`, `LINK_MAIL`, `PURCHASE_MAIL_PREFIX`, `creditedPurchases` | `game/60-idle-mail-rank.js`, `domain/idle.js` | `src/check-fixes.py`, `src/check-save-size.py`, `src/check-purchase-mail.py` |
 | 미션·출석 | `rules.js` `DAILY_MISSIONS`, `WEEKLY_MISSIONS`, `ATTEND_7`, `ATTEND_MONTH` | `game/70-missions.js` | `src/check-missions.py` |
 | 일일 던전 | `rules.js` `DUNGEON_*`, `dungeonLevelStage`, `dungeonLevelReward` | `game/75-dungeon.js` | `src/check-dungeon.py` |
 | 탭 해금·튜토리얼 | `game/55-shop-tabs.js` `UNLOCKS`, `TUTORIAL` | `game/55-shop-tabs.js` | `src/check-unlock.py` |
@@ -570,6 +570,7 @@ v0.3 이후 코드에 들어간 변경입니다. 괄호는 이슈·PR 번호입�
 
 - **계정 연결 선물(#91, `LINK_MAIL`):** 게스트가 Google 계정을 연결하면 별 구슬 1,000개(10회 소환분) 우편을 한 번 받습니다. 기한은 30일입니다.
 - **장비 보관 우편:** 가방이 찼을 때의 영웅·전설 장비입니다(8장). 기한 30일, 기다리는 것은 30통까지이고, 받았거나 기한이 지나면 저장에서 지웁니다. 환영·연결 우편은 서버가 수령 여부로 재화를 인정하므로 받은 뒤에도 남깁니다.
+- **구매 우편(#230, `purchase:<영수증>`):** 서버가 확인한 구매 기록(`purchase_grants`)마다 한 통을 넣습니다. 보낸 이는 '상점', 금액은 서버 기록 그대로이고 기한은 없습니다. 게임은 시작할 때와 화면으로 돌아올 때 구매 목록을 묻습니다(성공한 뒤 30초 안에는 다시 묻지 않습니다). 받은 뒤에도 저장에 남겨야 합니다. 지우면 다음에 물을 때 같은 우편이 다시 옵니다.
 
 ---
 
@@ -671,7 +672,7 @@ v0.3 이후 코드에 들어간 변경입니다. 괄호는 이슈·PR 번호입�
 - **크기:** 서버는 64KB를 넘는 저장을 받지 않습니다. 모든 상한까지 채운 저장도 약 28KB(42.8%)이며, 넘으면 '저장 용량 초과 · 기기에만 저장 중'을 표시합니다(GS-008).
 - **세션:** 한 계정은 한 기기에서만 진행합니다. 다른 기기에서 로그인하면 이전 기기는 로그아웃되며 진행은 보존합니다. 활성 확인은 화면이 보일 때 15초마다 가벼운 ping으로 합니다(GS-007).
 - **시간:** 로그인 상태에서는 서버 시각을 씁니다. 기기 시계를 앞으로 돌려도 오프라인 보상과 날짜 초기화가 늘지 않습니다(GS-005).
-- **서버 검사(`supabase/functions/save`):** 값 범위(`validGameData`, 벗어나면 422) → 재화 증가 상한(`economyViolation`, 3배 이상이면 422로 거절, 그 아래는 기록만) → 저장 → 진행 속도와 훈련 비용 검사(기록만) → 랭킹 기록. 같은 계정의 저장은 2초 간격보다 촘촘하면 429로 미룹니다(#92).
+- **서버 검사(`supabase/functions/save`):** 값 범위(`validGameData`, 벗어나면 422) → 재화 증가 상한(`economyViolation`, 3배 이상이면 422로 거절, 그 아래는 기록만. 구매 우편을 새로 받은 저장은 서버 구매 기록의 금액만 상한에 더합니다, `creditedPurchases`) → 저장 → 진행 속도와 훈련 비용 검사(기록만) → 랭킹 기록. 같은 계정의 저장은 2초 간격보다 촘촘하면 429로 미룹니다(#92).
 - **앱 버전:** `package.json`의 `version` 하나이며, main에 병합할 때마다 자동으로 올라갑니다. 강제 업데이트와 최저 지원 버전은 `FORCE_UPDATE`, `MIN_CLIENT_VERSION`으로 정합니다(`DEPLOY.md`).
 
 ---

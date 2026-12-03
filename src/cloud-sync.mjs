@@ -191,6 +191,14 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     saveMeta();
     return result.data;
   }
+  // #230: the account's verified purchases, [{ receipt_id, product, rewards, granted_at }].
+  async function purchases() {
+    const r = await fetcher(`${endpoint}?operation=purchases`, { headers: await headers() });
+    if (!r.ok) throw new Error(`cloud_purchases_${r.status}`);
+    const result = await r.json();
+    if (!Array.isArray(result.purchases)) throw new Error('invalid_purchases_response');
+    return result.purchases;
+  }
   // GS-070: one uncaught error report. Resolves true when the server answered for good (recorded, already known,
   // refused or rate limited), so the device does not send it again; false when it should try another time.
   async function reportError(report) {
@@ -202,7 +210,7 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
     const r = await fetcher(`${endpoint}?operation=events`, { method: 'POST', headers: await headers(), body: JSON.stringify(batch), keepalive: true });
     return r.status < 500;
   }
-  return { stage, pending, activate, ping, reportError, sendEvents, deleteAccount, backups, restore, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, nickname, setNickname, revision: () => meta.revision };
+  return { stage, pending, activate, ping, reportError, sendEvents, deleteAccount, backups, restore, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, nickname, setNickname, purchases, revision: () => meta.revision };
 }
 
 function sameJson(a, b) {

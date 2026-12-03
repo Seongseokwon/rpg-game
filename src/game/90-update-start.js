@@ -240,7 +240,8 @@ async function startGame() {
   // Returning settles the hidden gap like a fresh boot, whether or not the browser froze the tab (GS-004: save()
   // stops moving lastSeen once hidden). No save on hide here: it would also run on unload and overwrite saves that
   // restore flows write just before reloading; the cloud runtime already saves on hide.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { chestLastTick = Date.now(); grantOffline(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { chestLastTick = Date.now(); grantOffline(); syncPurchaseMail(); } });
+  syncPurchaseMail();
   // GS-071: a session is one visible stretch of the page; hiding (including closing) ends it and sends the batch.
   let sessionAt = Date.now();
   track('session_start', { stage: S.highest.stage });

@@ -695,6 +695,29 @@ const MAIL_SEED_LEGACY = [
 // #91: once per linked (non-guest) account, 10 summons' worth of star (a 10-pull costs 1000).
 const LINK_MAIL = { id:'link-star', title:'계정 연결 선물', sender:'운영팀', days:30,
   message:'계정을 연결해 주셔서 고맙습니다. 동료 소환 10회분 별 구슬을 보냅니다.', rewards:[{ typ:'star', amount:1000 }] };
+// #230: a purchase is paid as a mail `purchase:<receipt id>`. The amounts come only from the server's own record
+// (purchase_grants), never from the save. A grant counts toward the bound in the save that first shows its mail
+// claimed against the baseline, and again only while that baseline is older than the last save the server credited
+// it in (consecutive saves against one old baseline), or when a restore rewound past that credit.
+const PURCHASE_MAIL_PREFIX = 'purchase:';
+const isPlainObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const purchaseMailId = receiptId => PURCHASE_MAIL_PREFIX + receiptId;
+// grants: [{ receipt_id, rewards: { gold?, stone?, star? }, credited_at: ISO or null }] for this account.
+// baselineMs: server time of `prev`; restoredMs: the account's last restore (or null). Returns the grants to credit.
+function creditedPurchases(prev, next, grants, baselineMs, restoredMs = null) {
+  if (!Array.isArray(grants) || !grants.length) return [];
+  const claimed = d => new Set((obj(obj(d).mail).items || []).filter(m => m && m.claimed === true && typeof m.id === 'string').map(m => m.id));
+  const was = claimed(prev), now = claimed(next);
+  return grants.filter(g => {
+    if (!g || typeof g.receipt_id !== 'string' || !isPlainObj(g.rewards)) return false;
+    const id = purchaseMailId(g.receipt_id);
+    if (!now.has(id) || was.has(id)) return false;
+    const at = g.credited_at == null ? null : Date.parse(g.credited_at);
+    if (at == null) return true;
+    if (!Number.isFinite(at)) return false;
+    return at > baselineMs || (isNum(restoredMs) && at <= restoredMs);
+  });
+}
 // Asia/Seoul has no daylight saving, so its day is UTC+9.
 function seoulDayOf(ms) { return new Date(ms + 9 * 3600000).toISOString().slice(0, 10); }
 function dayShift(day, n) { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
@@ -787,7 +810,7 @@ function boardAllowance(sum, prevBoard, nextBoard, moves, defs, chests) {
 const obj = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
 // One-time rewards that the change between two saves proves were claimed. `nowMs` is the server time;
 // `linked` is the server's word that the account is not a guest (only then is the link reward paid).
-function econEventAllowance(prev, next, nowMs, linked = false) {
+function econEventAllowance(prev, next, nowMs, linked = false, purchases = []) {
   const sum = { gold:0, stone:0, star:0 };
   const today = dayShift(seoulDayOf(nowMs), 1);   // one day of slack for a device clock slightly ahead
   const week = weekKeyOf(today), month = today.slice(0, 7);
@@ -828,6 +851,8 @@ function econEventAllowance(prev, next, nowMs, linked = false) {
   const claimedIds = d => new Set((obj(d.mail).items || []).filter(m => m && m.claimed === true).map(m => m.id));
   const was = claimedIds(prev), now = claimedIds(next);
   for (const m of [...MAIL_SEED, ...MAIL_SEED_LEGACY, ...(linked ? [LINK_MAIL] : [])]) if (now.has(m.id) && !was.has(m.id)) for (const r of m.rewards) if (r.typ in sum) sum[r.typ] += r.amount;
+  // #230: purchases the server recorded and creditedPurchases picked for this window, at the recorded amounts.
+  for (const g of (Array.isArray(purchases) ? purchases : [])) for (const k of ECON_CURRENCIES) if (g && isPlainObj(g.rewards) && isNum(g.rewards[k]) && g.rewards[k] > 0) sum[k] += g.rewards[k];
   // First clears of a stage.
   const pc = obj(prev.clearedStage), nc = obj(next.clearedStage);
   for (const k of Object.keys(nc)) {
@@ -856,11 +881,11 @@ function econEventAllowance(prev, next, nowMs, linked = false) {
   return sum;
 }
 // The first currency whose gain from `prev` to `next` is over the bound, or null. `elapsedMs` is server time.
-function economyViolation(prev, next, elapsedMs, nowMs, linked = false) {
+function economyViolation(prev, next, elapsedMs, nowMs, linked = false, purchases = []) {
   if (!prev || !next || !isNum(elapsedMs) || elapsedMs < 0) return null;
   const hours = Math.max(elapsedMs, ECON_MIN_WINDOW_MS) / 3600000;
   const rate = econHourlyCap(Math.max(econStageOf(prev), econStageOf(next)));
-  const events = econEventAllowance(prev, next, nowMs, linked);
+  const events = econEventAllowance(prev, next, nowMs, linked, purchases);
   for (const k of ECON_CURRENCIES) {
     const before = econWorth(prev, k), after = econWorth(next, k);
     const gain = after - before;
@@ -902,13 +927,13 @@ function trainSpentOf(prev, next) {
 }
 // Training bought with gold the account never had: what it cost is more than the gold it lost since `prev` plus the
 // most gold it could have earned meanwhile (the economy bound). Gold spent elsewhere only makes the real cost smaller.
-function trainViolation(prev, next, elapsedMs, nowMs, linked = false) {
+function trainViolation(prev, next, elapsedMs, nowMs, linked = false, purchases = []) {
   if (!prev || !next || !isNum(elapsedMs) || elapsedMs < 0) return null;
   const spent = trainSpentOf(prev, next);
   if (!spent) return null;
   const hours = Math.max(elapsedMs, ECON_MIN_WINDOW_MS) / 3600000;
   const income = Math.ceil(ECON_SLACK * (econHourlyCap(Math.max(econStageOf(prev), econStageOf(next))).gold * hours
-    + econEventAllowance(prev, next, nowMs, linked).gold));
+    + econEventAllowance(prev, next, nowMs, linked, purchases).gold));
   const available = econWorth(prev, 'gold') - econWorth(next, 'gold') + income;
   return spent > available ? { spent, available, train: next.train, elapsedSec: Math.round(elapsedMs / 1000) } : null;
 }
@@ -926,7 +951,7 @@ export {
   stageStepCount, stageMidBossStep, isBossStep, canonicalStep, SAVE_VER, SAVE_MIN_INTERVAL_MS, MIN_CLIENT_VERSION, FORCE_UPDATE, LEGACY_CLIENT_VERSION, parseVersion, compareVersions, versionManifest, updateKind, clientVersionSupported,
   KILL_GOLD_PER_STAGE, KILL_STONE_CHANCE, STEP_GOLD_PER_STAGE, stepStoneOf, BOSS_REWARD, bossRewardOf, FIRST_CLEAR_GOLD_PER_STAGE, FIRST_CLEAR_STAR, STAGE_FIRST_CLEAR_BONUS, firstClearRewardOf,
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE, offlineGoldFor, CHEST_FILL_MS, CHEST_MAX, CHEST_CLAIM_BONUS, CHEST_STAR_PER_CHARGE, chestClaimReward, GEAR_DROP, GEAR_SALVAGE, salvageRewardOf,
-  DAILY_MISSIONS, DAILY_CHESTS, WEEKLY_MISSIONS, WEEKLY_CHESTS, ATTEND_7, ATTEND_MONTH, DUNGEON_TICKETS, DUNGEON_DIFFS, DUNGEON_LEVEL_MAX, dungeonLevelStage, dungeonLevelTime, dungeonLevelReward, MAIL_DAY, MAIL_SEED, MAIL_SEED_LEGACY, LINK_MAIL,
+  DAILY_MISSIONS, DAILY_CHESTS, WEEKLY_MISSIONS, WEEKLY_CHESTS, ATTEND_7, ATTEND_MONTH, DUNGEON_TICKETS, DUNGEON_DIFFS, DUNGEON_LEVEL_MAX, dungeonLevelStage, dungeonLevelTime, dungeonLevelReward, MAIL_DAY, MAIL_SEED, MAIL_SEED_LEGACY, LINK_MAIL, PURCHASE_MAIL_PREFIX, purchaseMailId, creditedPurchases, ECON_CURRENCIES,
   seoulDayOf, dayShift, weekKeyOf, ECON_BASELINE_MS, ACTIVE_STEP_MIN_SEC, econHourlyCap, econEventAllowance, economyViolation, paceViolation, trainSpentOf, trainViolation,
   PLUS_PRICE, SHOP_PRICES, ECON_ITEM_PRICE, ECON_REJECT_FACTOR,
 };
