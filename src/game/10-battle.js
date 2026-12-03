@@ -3,6 +3,7 @@ const ENGAGE_X = 318;
 const combatMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const MOB_HIT_FLASH_SEC = 0.15;
 const HERO_RECOIL_SEC = 0.18;
+const HERO_DOWN_SEC = 8;
 const battle = {
   phase: 'advance',
   advanceT: 0,
@@ -250,7 +251,15 @@ function bossBarrierHint(m) {
   return `광맥 장벽 · ${skills} 스킬 필요`;
 }
 
-function hitMob(m, dmg, crit) {
+function shakeBattle(amp, dur) {
+  if (combatMotion.matches) return;
+  if (!battle.shake || battle.shake.t >= battle.shake.dur || amp > battle.shake.amp)
+    battle.shake = { amp, t:0, dur };
+}
+function hitSpark(x, y, crit, owner) {
+  addPart({ typ:'hitSpark', x, y, crit, col: owner ? elemColor(owner)[0] : '255,255,255', t:0, life:0.18 });
+}
+function hitMob(m, dmg, crit, owner) {
   sfx(crit ? 'crit' : 'hit');
   const armored = m.mineRole === 'king' && m.hp > m.maxhp * MINE_KING_ARMOR_HP;
   const armorMul = armored ? MINE_KING_DAMAGE_MUL : m.mineRole === 'golem' ? MINE_GOLEM_DAMAGE_MUL : 1;
@@ -264,7 +273,17 @@ function hitMob(m, dmg, crit) {
   m.hit = MOB_HIT_FLASH_SEC;
   const recoil = m.boss ? (crit ? 6 : 4) : (crit ? 12 : 8);
   m.kb = Math.max(m.kb || 0, recoil);
-  addFloat(m.x, m.y - 28, dmg, crit);
+  addFloat(m.x, m.y - 28, dmg, crit, m);
+  hitSpark(m.x, m.y - 28, crit, owner);
+  if (!combatMotion.matches) {
+    const freeze = m.hp <= 0 ? 0.12 : crit ? 0.08 : 0.04;
+    m.freeze = Math.max(m.freeze || 0, freeze);
+    const attacker = battle.party.find(p => p.id === owner && p.mot);
+    if (attacker) { attacker.poseFreeze = freeze; attacker.poseTime = attacker.mot.t; }
+  }
+  if (m.hp <= 0 && m.boss) shakeBattle(6, 0.3);
+  else if (crit) shakeBattle(2, 0.12);
+  else if (m.boss) shakeBattle(1.5, 0.12);
   if (armored && m.hp > 0 && m.hp <= m.maxhp * MINE_KING_ARMOR_HP) {
     addFloat(m.x, m.y - 65, 0, false);
     battle.floats[battle.floats.length - 1].text = '외피 파괴!';
@@ -274,6 +293,7 @@ function hitMob(m, dmg, crit) {
     m.hp = 0;
     m.dead = 0.01;
     if (m.boss && battle.dungeon && battle.dungeon.clearSec == null) battle.dungeon.clearSec = Math.max(0, battle.dungeon.time - battle.bossTimer);
+    for (let i=0; i<6; i++) addPart({typ:'dust', x:m.x, y:m.y, vx:(Math.random()-.5)*80, vy:-Math.random()*40, t:0, life:0.35});
     onKill(m);
   } else if (m.boss && m.type === 'kingslime' && isForestKingWave()) {
     cueForestKingSplit(m);
@@ -301,14 +321,24 @@ function onKill(m) {
   }
 }
 
-function addFloat(x, y, n, crit) {
-  battle.floats.push({ x, y, n, crit, t: 0, vy: -28 });
+function addFloat(x, y, n, crit, target, hurt = false) {
+  const recent = target ? battle.floats.filter(f => f.target === target && f.t < 0.3) : [];
+  const used = new Set(recent.map(f => f.slot));
+  let slot = 0;
+  while (slot < 8 && used.has(slot)) slot++;
+  const dx = [0, -40, 40][slot % 3];
+  const center = target ? Math.max(70, Math.min(360, x)) : x;
+  battle.floats.push({ x:center + dx, y:y - Math.floor(slot/3)*20, n, crit, target, slot, hurt, t:0, vy:-28, angle:(Math.random()-.5)*0.21 });
 }
 function spawnLoot(x, y, typ, amt, item) {
   // Gear stands in a grade-coloured light pillar before it flies to the enhance tab.
   battle.loots.push({ x, y, typ, amt, item, t: 0, delay: Math.random()*0.15, hold: typ === 'gear' ? 1.2 : 0 });
 }
-function addPart(p) { battle.parts.push(p); }
+function addPart(p) {
+  // Projectiles and other gameplay-bearing effects must never be dropped.
+  if (battle.parts.length >= 60 && ['trail', 'dust', 'swing', 'castglow', 'hitSpark'].includes(p.typ)) return;
+  battle.parts.push(p);
+}
 
 // Skills that are cast in battle, keyed by skillList id -> hero id.
 const SKILL_HERO = { 'roro-sig':'roro', 'miri-rain':'miri', 'tani-hammer':'tani', 'haneul-spear':'haneul' };
@@ -487,22 +517,28 @@ function elemColor(id) {
   if (el==='얼음') return ['140,210,255','230,250,255'];
   return ['200,200,200','255,255,255'];
 }
-const MOT_ANT = 0.14, MOT_REL = 0.08, MOT_REC = 0.18;
+const MOTION_TUNING = { melee:{ ant:0.15, rel:0.06, rec:0.19 }, ranged:{ ant:0.12, rel:0.05, rec:0.23 }, caster:{ ant:0.20, rel:0.07, rec:0.13 } };
 
 function startAttackMotion(p, kind, skillId) {
-  p.mot = { kind, skillId, role: motionRoleOf(p.id), t: 0, fired: false };
+  p.poseFreeze = 0;
+  const role = motionRoleOf(p.id);
+  const reach = role === 'melee' && p.target ? Math.max(0, (p.target.x - 36 - p.x) * 0.6) : 0;
+  p.mot = { kind, skillId, role, reach, t: 0, fired: false };
 }
 function tickHeroMotion(p, dt) {
   if (p.joinT > 0) p.joinT = Math.max(0, p.joinT - dt);
   if (!p.mot) return;
+  if (p.poseFreeze > 0) p.poseFreeze = Math.max(0, p.poseFreeze - dt);
   p.mot.t += dt;
-  if (!p.mot.fired && p.mot.t >= MOT_ANT) {
+  const timing = MOTION_TUNING[p.mot.role];
+  const fireAt = p.mot.kind === 'basic' && p.mot.role === 'melee' ? timing.ant + timing.rel * 0.8 : timing.ant;
+  if (!p.mot.fired && p.mot.t >= fireAt) {
     p.mot.fired = true;
     if (p.mot.kind==='skill') fireSkill(p, p.mot.skillId);
     else fireBasic(p);
     spawnAttackTrail(p);
   }
-  if (p.mot.t >= MOT_ANT+MOT_REL+MOT_REC) p.mot = null;
+  if (p.mot.t >= timing.ant+timing.rel+timing.rec) p.mot = null;
 }
 function spawnAttackTrail(p) {
   const [a,b] = elemColor(p.id);
@@ -511,7 +547,7 @@ function spawnAttackTrail(p) {
     addPart({ typ:'trail', x:p.x+10, y:p.y-6, vx: 40+Math.random()*80, vy:(Math.random()-.5)*40,
       t:0, life:0.28+Math.random()*0.12, col: i%2?a:b });
   }
-  if (role==='melee') addPart({ typ:'swing', x:p.x+18, y:p.y, t:0, life:0.22, col:a, owner:p.id });
+
   if (role==='caster') addPart({ typ:'castglow', x:p.x, y:p.y-8, t:0, life:0.3, col:a });
 }
 function heroPose(p) {
@@ -532,23 +568,27 @@ function heroPose(p) {
   const ranged = role==='ranged';
   const rotCap = ranged ? 0.07 : 0.20; // ranged lean capped at ~4°
   if (p.mot) {
-    const t = p.mot.t;
+    const t = p.poseFreeze > 0 && !combatMotion.matches ? p.poseTime : p.mot.t;
+    const { ant:MOT_ANT, rel:MOT_REL, rec:MOT_REC } = MOTION_TUNING[role];
+    const distance = role === 'melee' ? Math.min(combatMotion.matches ? 20 : 90, p.mot.reach) : 0;
     if (t < MOT_ANT) {
       const k = easeInCubic(t/MOT_ANT);
-      pose.ox = -7*k; pose.oy = 2*k;
+      pose.ox = role === 'melee' ? -10*k : 0; pose.oy = role === 'caster' ? -4*k : 2*k;
       pose.sx = 1+0.12*k; pose.sy = 1-0.14*k;
       pose.rot = Math.max(-rotCap, -0.18*k);
       pose.draw = k; pose.glow = p.mot.role==='caster' ? k : 0;
     } else if (t < MOT_ANT+MOT_REL) {
       const k = easeOutBack((t-MOT_ANT)/MOT_REL);
-      pose.ox = -7 + 16*k; pose.oy = 2-4*k;
+      pose.ox = role === 'melee' ? -10 + (distance+10)*Math.min(1,k) : role === 'ranged' ? -4*Math.min(1,k) : 0; pose.oy = 2-4*k;
       pose.sx = 1.12-0.28*k; pose.sy = 0.86+0.28*k;
       pose.rot = Math.max(-rotCap, Math.min(rotCap, -0.18 + 0.42*k));
       pose.swing = k; pose.flash = k > 0.2 && k < 0.85 ? 1 : 0;
       pose.glow = p.mot.role==='caster' ? 1-k : 0;
     } else {
-      const k = easeOutCubic((t-MOT_ANT-MOT_REL)/MOT_REC);
-      pose.ox = 9*(1-k); pose.oy = 0;
+      // Start and finish the return at zero velocity so the lunge doesn't snap back.
+      const u = Math.max(0, Math.min(1, (t-MOT_ANT-MOT_REL)/MOT_REC));
+      const k = u*u*(3-2*u);
+      pose.ox = (role === 'melee' ? distance : role === 'ranged' ? -4 : 0)*(1-k); pose.oy = 0;
       pose.sx = 1; pose.sy = 1; pose.rot = Math.min(rotCap, 0.24*(1-k));
     }
   } else if (walk && p.down<=0) {
@@ -566,7 +606,12 @@ function heroPose(p) {
     pose.oy = breath*1.15;
     pose.shadow = 1 - breath*0.08;
   } else {
-    pose.sy = 0.92; pose.rot = 0.15; pose.oy = 4;
+    const fall = Math.min(1, (HERO_DOWN_SEC-p.down)/0.4);
+    pose.sy = 1-0.15*fall; pose.rot = -0.9*fall; pose.oy = 4*fall;
+  }
+  if (p.reviveT > 0 && p.down <= 0) {
+    const k = easeOutBack(1-p.reviveT/0.3);
+    pose.rot = -0.9*(1-k); pose.sy = 0.85+0.15*k; pose.oy = 4*(1-k); pose.flash = p.reviveT/0.3;
   }
   if (p.recoil > 0) {
     const amount = p.recoil / HERO_RECOIL_SEC;
@@ -581,10 +626,10 @@ function mobPose(m) {
   const pose = { sx:1, sy:1, rot:0, ox:combatMotion.matches ? 0 : m.kb || 0, oy:0, shadow:1, flash };
   if (m.mot && !m.mot.fired) {
     const k = easeInCubic(Math.min(1, m.mot.t/0.22));
-    pose.ox += -8*k; pose.sx += 0.1*k; pose.sy -= 0.1*k; pose.rot = 0.2*k;
+    pose.ox -= (combatMotion.matches ? 0 : Math.min(50, Math.max(0, m.x - (m.mot.tgt?.x || m.x) - 36)))*k; pose.sx += 0.1*k; pose.sy -= 0.1*k; pose.rot = 0.2*k;
   } else if (m.mot && m.mot.fired) {
     const k = easeOutBack(Math.min(1, (m.mot.t-0.22)/0.16));
-    pose.ox += -8+18*k; pose.rot = 0.2-0.45*k;
+    pose.ox -= (combatMotion.matches ? 0 : Math.min(50, Math.max(0, m.x - (m.mot.tgt?.x || m.x) - 36)))*(1-k); pose.rot = 0.2-0.45*k;
   } else if (!m.arrived) {
     const step = battle.time * 3.4 * Math.PI + (m.bob||0);
     const bob = Math.sin(step);
@@ -597,6 +642,9 @@ function mobPose(m) {
     pose.rot = w*0.05; pose.oy = w*1.2;
     pose.shadow = 1-w*0.08;
   }
+  if (m.boss && !m.mot && m.atkCd > 0 && m.atkCd < 0.3) { const k = 1-m.atkCd/0.3; pose.sx += 0.12*k; pose.sy -= 0.12*k; pose.warning = 0.3*k; }
+  if (m.hit > 0) { const k = Math.max(0, 1 - easeOutBack(1-Math.min(1, m.hit/MOB_HIT_FLASH_SEC))); pose.sx += 0.15*k; pose.sy -= 0.15*k; if (!m.boss && !combatMotion.matches) { pose.oy -= 6*k; pose.rot -= 0.12*k; } }
+  if (m.hp <= 0) { const k = Math.min(1, m.dead/(m.boss ? 0.6 : 0.25)); const size = k < 0.35 ? 1 + 0.25*k/0.35 : 1.25*(1-k)/0.65; pose.sx *= size; pose.sy *= size; pose.rot += 0.3*k; pose.flash = Math.max(pose.flash, 1-k); }
   if (m.mineRole === 'bat') pose.hover = 7 + Math.sin(battle.time * 4 + (m.bob || 0)) * 2;
   if (m.kind === 'king') {
     const split = battle.parts.find(part => part.typ === 'king-split' && part.boss === m);
@@ -661,14 +709,14 @@ function launchWave(typ, from, y, vx, life, shots) {
   life = Math.max(life, (atkRangeOf(from.id) - from.x - 22) / vx);
   addPart({
     typ, x: from.x + 22, y, vx, t: 0, life, shots: shots || [],
-    hitIds: {}, lastX: from.x + 22,
+    owner: from.id, hitIds: {}, lastX: from.x + 22,
   });
 }
 
 function applyShot(shot) {
   if (shot.hitDone) return;
   const m = shot.target;
-  if (m && m.hp > 0) hitMob(m, shot.dmg, shot.crit);
+  if (m && m.hp > 0) hitMob(m, shot.dmg, shot.crit, shot.owner);
   shot.hitDone = true;
 }
 
@@ -680,7 +728,7 @@ function applyWaveHits(wave, prevX, curX) {
     if (!m || m.hp <= 0 || wave.hitIds[m._id]) continue;
     const crossed = (prevX <= m.x && curX >= m.x - 8) || (curX > m.x - 20 && curX < m.x + 24);
     if (!crossed) continue;
-    hitMob(m, shot.dmg, shot.crit);
+    hitMob(m, shot.dmg, shot.crit, wave.owner);
     wave.hitIds[m._id] = true;
   }
 }
@@ -837,6 +885,7 @@ function impactMeteor(drop) {
       hitMob(shot.target, shot.dmg * drop.hits, shot.crit);
     }
   }
+  shakeBattle(4, 0.2);
   sfx('meteorImpact');
   addPart({
     typ:'meteor-impact', t:0, life:METEOR_BLAST, x:drop.x, groundT:drop.groundT,
@@ -861,7 +910,11 @@ function fireBasic(p) {
   const base = st.atk * (p.id==='tani'?0.85:1);
   const shotAt = (t, mul) => { const crit = Math.random() < st.crit; return { target: t, dmg: dmgToMob(base * mul, false, crit, p.id), crit }; };
   let shots;
-  if (p.id==='roro' || typ==='slashwave') {
+  if (motionRoleOf(p.id) === 'melee') {
+    const shot = shotAt(m, 1);
+    hitMob(m, shot.dmg, shot.crit, p.id);
+    addPart({ typ:'swing', x:m.x-14, y:m.y-30, t:0, life:0.22, col:elemColor(p.id)[0], angle:(Math.random()-.5)*0.7 });
+  } else if (p.id==='roro' || typ==='slashwave') {
     shots = [shotAt(m, 1)];
     launchWave('slashwave', p, p.y - 8, 260, 0.55, shots);
   } else if (p.id==='tani' || typ==='shock') {
@@ -1118,6 +1171,7 @@ function updateBattle(dt) {
     return;
   }
   battle.time += dt;
+  if (battle.shake) battle.shake.t += dt;
   maybeWalkDust(dt);
 
   if (battle.phase === 'advance') {
@@ -1141,10 +1195,11 @@ function updateBattle(dt) {
     }
     // skills / attacks from fixed slots, staggered cadence
     for (const p of battle.party) {
+      if (p.reviveT > 0) p.reviveT = Math.max(0, p.reviveT-dt);
       if (p.recoil > 0) p.recoil = Math.max(0, p.recoil - dt);
       if (p.down > 0) {
         p.down -= dt;
-        if (p.down <= 0) p.hp = p.maxhp * 0.3;
+        if (p.down <= 0) { p.hp = p.maxhp * 0.3; p.reviveT = 0.3; }
         p.target = null;
         continue;
       }
@@ -1165,8 +1220,8 @@ function updateBattle(dt) {
     // mob attacks only after they stop at the line
     const aliveP = battle.party.filter(p=>p.down<=0);
     for (const m of battle.mobs) {
-      if (m.hit > 0) m.hit = Math.max(0, m.hit - dt);
-      if (m.kb > 0) m.kb = Math.max(0, m.kb - 80 * dt);
+      if (m.freeze > 0 && !combatMotion.matches) m.freeze = Math.max(0, m.freeze-dt);
+      else { if (m.hit > 0) m.hit = Math.max(0, m.hit-dt); if (m.kb > 0) m.kb = Math.max(0, m.kb-80*dt); }
       if (m.hp<=0) { if (m.dead>=0) m.dead += dt; continue; }
       if (m.mot) {
         m.mot.t += dt;
@@ -1180,8 +1235,10 @@ function updateBattle(dt) {
             tgt.hp -= dmg;
             sfx('hurt');
             punchRecoil(tgt);
-            addFloat(tgt.x, tgt.y-30, dmg, false);
-            if (tgt.hp<=0) { tgt.hp=0; tgt.down=8; }
+            addFloat(tgt.x, tgt.y-30, dmg, false, tgt, true);
+            hitSpark(tgt.x, tgt.y-30, false);
+            shakeBattle(2, 0.12);
+            if (tgt.hp<=0) { tgt.hp=0; tgt.down=HERO_DOWN_SEC; }
           }
         }
         if (m.mot.t >= 0.42) { m.mot = null; m.atkCd = m.boss ? 1.6 : m.mineRole === 'goblin' ? MINE_GOBLIN_ATTACK_SEC : 2.1; }
@@ -1228,7 +1285,7 @@ function updateBattle(dt) {
   // particles / floats / loot
   if (battle.buff) battle.buff.t -= dt;
   for (const f of battle.floats) { f.t += dt; f.y += f.vy * dt; f.vy += 40*dt; }
-  battle.floats = battle.floats.filter(f => f.t < 0.9);
+  battle.floats = battle.floats.filter(f => f.t < (f.crit ? 1 : 0.9));
   // Effects spawned by an impact start on the next frame at t = 0.
   const partCount = battle.parts.length;
   for (let i = 0; i < partCount; i++) {

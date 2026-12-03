@@ -1,5 +1,29 @@
 /* ===== canvas render ===== */
 const canvas = () => document.getElementById('field');
+// Reuse each image's offscreen canvas and context across frames and resize only when needed.
+const spriteSurfaces = new WeakMap();
+function spriteSurface(img, width, height, tint, flash) {
+  let surface = spriteSurfaces.get(img);
+  if (!surface) {
+    const canvas = document.createElement('canvas');
+    surface = { canvas, ctx:canvas.getContext('2d') };
+    spriteSurfaces.set(img, surface);
+  }
+  const { canvas, ctx } = surface;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(img, 0, 0, width, height);
+  ctx.globalCompositeOperation = 'source-atop';
+  if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, width, height); }
+  if (flash) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, flash));
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height);
+    ctx.globalAlpha = 1;
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  return canvas;
+}
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -141,6 +165,10 @@ function draw() {
   const Y = (y) => (y + yOff) * sx;
   const meteorGround = p => H * (GROUND_TOP + p.groundT * (GROUND_BOT - GROUND_TOP));
   ctx.save();
+  if (!combatMotion.matches && battle.shake && battle.shake.t < battle.shake.dur) {
+    const strength = battle.shake.amp * Math.exp(-4*battle.shake.t/battle.shake.dur)*sx;
+    ctx.translate((Math.random()-.5)*2*strength, (Math.random()-.5)*2*strength);
+  }
   // background: mirror-tiled so left/right edges never show a seam
   const fromStage = battle.stageClear?.fromStage;
   const stage = fromStage ?? S.stage;
@@ -228,8 +256,7 @@ function draw() {
     ctx.save();
     ctx.translate(bodyX, bodyY);
     ctx.rotate(pose.rot||0);
-    ctx.scale((flip?-1:1)*(pose.sx||1), pose.sy||1);
-    if (pose.flash) ctx.filter = `brightness(${1 + pose.flash})`;
+    ctx.scale((flip?-1:1)*(pose.sx ?? 1), pose.sy ?? 1);
     if (!img) {
       ctx.fillStyle = fallbackColor;
       ctx.strokeStyle = '#273526';
@@ -237,19 +264,9 @@ function draw() {
       roundRect(ctx, -w/2, -h*0.92, w, h*0.9, w*0.28);
       ctx.fill();
       ctx.stroke();
-    } else if (tint) {
+    } else if (tint || pose.flash) {
       const tw = Math.max(2, Math.ceil(w)), th = Math.max(2, Math.ceil(h));
-      const oc = drawSprite._cv || (drawSprite._cv = document.createElement('canvas'));
-      if (oc.width !== tw) oc.width = tw;
-      if (oc.height !== th) oc.height = th;
-      const ox = oc.getContext('2d');
-      ox.clearRect(0,0,tw,th);
-      ox.drawImage(img, 0, 0, tw, th);
-      ox.globalCompositeOperation = 'source-atop';
-      ox.fillStyle = tint;
-      ox.fillRect(0,0,tw,th);
-      ox.globalCompositeOperation = 'source-over';
-      ctx.drawImage(oc, -w/2, -h, w, h);
+      ctx.drawImage(spriteSurface(img, tw, th, tint, pose.flash), -w/2, -h, w, h);
     } else {
       ctx.drawImage(img, -w/2, -h, w, h);
     }
@@ -321,7 +338,7 @@ function draw() {
     drawUnits.push({ kind:'hero', u:p, pose, sortY: p.y });
   }
   for (const m of battle.mobs) {
-    if (m.hp<=0 && m.dead>0.4) continue;
+    if (m.hp<=0 && m.dead>(m.boss ? 0.6 : 0.25)) continue;
     const pose = mobPose(m);
     pose.scale = m.scale || pose.scale || 1;
     drawUnits.push({ kind:'mob', u:m, pose, sortY: m.y });
@@ -359,9 +376,10 @@ function draw() {
       const key = mobArtKey(m);
       const img = getArt(key) || getArt('slime');
       const h = mobH(m);
-      const a = m.hp<=0 ? Math.max(0, 1-m.dead*2.5) : 1;
+      const a = m.hp<=0 ? Math.max(0, 1-m.dead/(m.boss ? 0.6 : 0.25)) : 1;
       ctx.globalAlpha = a;
-      const laid = drawSprite(img, m.x, m.y, h, !!SPRITE_FLIP[key], null, null, pose, '#925457');
+      const warningTint = pose.warning ? `rgba(255,40,40,${pose.warning})` : null;
+      const laid = drawSprite(img, m.x, m.y, h, !!SPRITE_FLIP[key], warningTint, null, pose, '#925457');
       ctx.globalAlpha = 1;
       if (m.hp>0 && laid) {
         if (m.mineRole === 'king' && m.hp > m.maxhp * MINE_KING_ARMOR_HP) {
@@ -401,9 +419,14 @@ function draw() {
       ctx.fillStyle = `rgba(${p.col||'255,220,120'},${1-k})`;
       ctx.beginPath(); ctx.arc(X(p.x+p.vx*p.t), Y(p.y+p.vy*p.t), (5*(1-k)+2)*sx/2, 0, 7); ctx.fill();
     } else if (p.typ==='swing') {
-      ctx.strokeStyle = `rgba(${p.col||'255,230,140'},${1-k})`;
-      ctx.lineWidth = (6*(1-k)+2)*sx/2;
-      ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), (24+k*22)*sx/2, -0.8, 0.9); ctx.stroke();
+      ctx.save(); ctx.translate(X(p.x), Y(p.y)); ctx.rotate(p.angle || 0);
+      const r = (20+20*Math.min(1,k*3))*sx/2;
+      ctx.fillStyle = `rgba(${p.col||'255,230,140'},${1-k})`;
+      ctx.beginPath(); ctx.moveTo(0,-r); ctx.quadraticCurveTo(r*1.2,0,0,r); ctx.quadraticCurveTo(r*0.55,0,0,-r); ctx.fill(); ctx.restore();
+    } else if (p.typ==='hitSpark') {
+      ctx.save(); ctx.translate(X(p.x),Y(p.y)); ctx.strokeStyle = `rgba(${p.col},${1-k})`; ctx.lineWidth = 2*sx/2;
+      for (let i=0; i<(p.crit ? 10 : 8); i++) { const a=i*Math.PI*2/(p.crit ? 10 : 8); ctx.beginPath(); ctx.moveTo(Math.cos(a)*5*sx,Math.sin(a)*5*sx); ctx.lineTo(Math.cos(a)*(10+k*12)*sx,Math.sin(a)*(10+k*12)*sx); ctx.stroke(); }
+      if (p.crit) { ctx.beginPath(); ctx.arc(0,0,(8+k*18)*sx,0,Math.PI*2); ctx.stroke(); } ctx.restore();
     } else if (p.typ==='castglow') {
       ctx.fillStyle = `rgba(${p.col||'255,160,60'},${0.45*(1-k)})`;
       ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), (18+k*28)*sx/2, 0, 7); ctx.fill();
@@ -532,26 +555,29 @@ function draw() {
 
   // floats
   for (const f of battle.floats) {
-    const a = f.t<0.6 ? 1 : 1-(f.t-0.6)/0.3;
+    const life = f.crit ? 1 : 0.9;
+    const a = f.t<life-0.3 ? 1 : 1-(f.t-(life-0.3))/0.3;
+    ctx.save(); ctx.translate(X(f.x),Y(f.y)); const pop = f.t < 0.1 ? 1 + 0.5*(1-easeOutBack(f.t/0.1)) : 1; ctx.scale(pop,pop); if (f.crit) ctx.rotate(f.angle || 0);
     ctx.globalAlpha = Math.max(0,a);
     ctx.textAlign = 'center';
     if (f.crit) {
-      ctx.fillStyle = '#ff3b2e';
-      ctx.font = '900 '+Math.round(22*sx)+'px '+GAME_FONT;
+      const gradient = ctx.createLinearGradient(0,-26*sx,0,0); gradient.addColorStop(0,'#ffae35'); gradient.addColorStop(1,'#ef2020'); ctx.fillStyle = gradient;
+      ctx.font = '900 '+Math.round(26*sx)+'px '+GAME_FONT;
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
-      ctx.strokeText(fmt(f.n)+'!', X(f.x), Y(f.y));
-      ctx.fillText(fmt(f.n)+'!', X(f.x), Y(f.y));
+      ctx.strokeText(fmt(f.n)+'!', 0, 0);
+      ctx.fillText(fmt(f.n)+'!', 0, 0);
       ctx.font = '700 '+Math.round(11*sx)+'px '+GAME_FONT;
       ctx.fillStyle = '#fff';
-      ctx.fillText('치명타!', X(f.x), Y(f.y)-28);
+      ctx.fillText('치명타!', 0, -28);
     } else {
       const txt = f.text || (f.heal ? '+' : '') + fmt(f.n);   // #76: heals are green, buffs carry their own text
-      ctx.fillStyle = f.heal ? '#7dff8a' : f.text ? '#ffd36b' : '#fff8d0';
+      ctx.fillStyle = f.heal ? '#7dff8a' : f.text ? '#ffd36b' : f.hurt ? '#ff7777' : '#fff8d0';
       ctx.font = '800 '+Math.round(16*sx)+'px '+GAME_FONT;
       ctx.strokeStyle = '#3a2a10'; ctx.lineWidth = 4;
-      ctx.strokeText(txt, X(f.x), Y(f.y));
-      ctx.fillText(txt, X(f.x), Y(f.y));
+      ctx.strokeText(txt, 0, 0);
+      ctx.fillText(txt, 0, 0);
     }
+    ctx.restore();
     ctx.globalAlpha = 1;
   }
 
