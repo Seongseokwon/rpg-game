@@ -1150,10 +1150,10 @@ button:focus-visible, input:focus-visible {
 #gacha-result .rcard.r2 .rb { background: #2f7cc4; color: #fff; }
 #gacha-result .rcard.r3 .rb { background: #8a2ee0; color: #fff; }
 #gacha-result .rcard.r4 .rb { background: linear-gradient(90deg,#d4a017,#f0c14b,#d4a017); color:#3a2a10; }
-#gacha-result .rcard.r1 { --rarity-frame: url('../art/grade/g1/frame-card.png'); --rarity-bg: url('../art/grade/g1/card-bg.png'); --rarity-badge: url('../art/grade/g1/badge.png'); }
-#gacha-result .rcard.r2 { --rarity-frame: url('../art/grade/g2/frame-card.png'); --rarity-bg: url('../art/grade/g2/card-bg.png'); --rarity-badge: url('../art/grade/g2/badge.png'); }
-#gacha-result .rcard.r3 { --rarity-frame: url('../art/grade/g3/frame-card.png'); --rarity-bg: url('../art/grade/g3/card-bg.png'); --rarity-badge: url('../art/grade/g3/badge.png'); }
-#gacha-result .rcard.r4 { --rarity-frame: url('../art/grade/g4/frame-card.png'); --rarity-bg: url('../art/grade/g4/card-bg.png'); --rarity-badge: url('../art/grade/g4/badge.png'); }
+#gacha-result .rcard.r1 { --rarity-frame: url('../art/grade/g1/frame-card.webp'); --rarity-bg: url('../art/grade/g1/card-bg.webp'); --rarity-badge: url('../art/grade/g1/badge.webp'); }
+#gacha-result .rcard.r2 { --rarity-frame: url('../art/grade/g2/frame-card.webp'); --rarity-bg: url('../art/grade/g2/card-bg.webp'); --rarity-badge: url('../art/grade/g2/badge.webp'); }
+#gacha-result .rcard.r3 { --rarity-frame: url('../art/grade/g3/frame-card.webp'); --rarity-bg: url('../art/grade/g3/card-bg.webp'); --rarity-badge: url('../art/grade/g3/badge.webp'); }
+#gacha-result .rcard.r4 { --rarity-frame: url('../art/grade/g4/frame-card.webp'); --rarity-bg: url('../art/grade/g4/card-bg.webp'); --rarity-badge: url('../art/grade/g4/badge.webp'); }
 #gacha-result .rcard .face::after {
   content: ''; position: absolute; inset: -2px; z-index: 2; pointer-events: none;
   border: 12px solid transparent; border-image: var(--rarity-frame) 24 / 12px stretch;
@@ -1840,10 +1840,10 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 .gear-card.base { border-color: #d7c196; border-style: dashed; }
 .gico { position: relative; width: 44px; height: 44px; border-radius: 10px; background: radial-gradient(circle at 50% 35%, #fff, #ecd9ae); display: flex; align-items: center; justify-content: center; }
 .gico img { width: 34px; height: 34px; object-fit: contain; }
-.gslot.g1, .gear-card.g1 .gico { --gear-frame: url('../art/grade/g1/frame-slot.png'); }
-.gslot.g2, .gear-card.g2 .gico { --gear-frame: url('../art/grade/g2/frame-slot.png'); }
-.gslot.g3, .gear-card.g3 .gico { --gear-frame: url('../art/grade/g3/frame-slot.png'); }
-.gslot.g4, .gear-card.g4 .gico { --gear-frame: url('../art/grade/g4/frame-slot.png'); }
+.gslot.g1, .gear-card.g1 .gico { --gear-frame: url('../art/grade/g1/frame-slot.webp'); }
+.gslot.g2, .gear-card.g2 .gico { --gear-frame: url('../art/grade/g2/frame-slot.webp'); }
+.gslot.g3, .gear-card.g3 .gico { --gear-frame: url('../art/grade/g3/frame-slot.webp'); }
+.gslot.g4, .gear-card.g4 .gico { --gear-frame: url('../art/grade/g4/frame-slot.webp'); }
 .gslot:is(.g1, .g2, .g3, .g4)::before, .gear-card:is(.g1, .g2, .g3, .g4) .gico::before {
   content: ''; position: absolute; inset: -3px; z-index: 1; pointer-events: none;
   border: 12px solid transparent; border-image: var(--gear-frame) 24 / 12px stretch;

@@ -6,6 +6,22 @@ import { fileURLToPath } from 'node:url';
 import { pickBump, bumpVersion, forceFlag } from '../scripts/release.mjs';
 import { BASELINE, baselineToRepair, checkOrigins } from '../scripts/deploy-server.mjs';
 import { buildKind } from '../vite.config.mjs';
+import { join, relative } from 'node:path';
+
+test('game art uses WebP; only app icons may remain PNG', () => {
+  const root = fileURLToPath(new URL('../art/', import.meta.url));
+  const icons = new Set(['app/icon-192.png', 'app/icon-512.png', 'app/icon-maskable-512.png',
+    'app/favicon-16.png', 'app/favicon-32.png', 'app/apple-touch-icon.png']);
+  function scan(dir) {
+    return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return entry.name === 'raw-new' ? [] : scan(path);
+      const name = relative(root, path).replaceAll('\\', '/');
+      return /\.png$/i.test(name) && !icons.has(name) ? [name] : [];
+    });
+  }
+  assert.deepEqual(scan(root), []);
+});
 
 test('bump is patch unless a label, message or flag asks for more', () => {
   assert.equal(pickBump(), 'patch');
