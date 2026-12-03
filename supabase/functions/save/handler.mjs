@@ -46,8 +46,11 @@ async function purchaseGrants(env, userId, fetcher) {
   const rows = await res.json();
   return Array.isArray(rows) ? rows : null;
 }
-const claimsPurchaseMail = d => isObj(d.mail) && Array.isArray(d.mail.items)
-  && d.mail.items.some(m => m && m.claimed === true && typeof m.id === 'string' && m.id.startsWith(PURCHASE_MAIL_PREFIX));
+const claimedPurchaseIds = d => new Set((isObj(d.mail) && Array.isArray(d.mail.items) ? d.mail.items : [])
+  .filter(m => m && m.claimed === true && typeof m.id === 'string' && m.id.startsWith(PURCHASE_MAIL_PREFIX)).map(m => m.id));
+// Purchase mails stay in the save once claimed, so only a save that claims one the baseline had not claimed reads
+// the grants (creditedPurchases credits nothing else anyway).
+const newlyClaimsPurchase = (before, after) => { const was = claimedPurchaseIds(before); return [...claimedPurchaseIds(after)].some(id => !was.has(id)); };
 // The baseline above, read once per save, and every rule that compares against it. Never throws; each flag is
 // [rule, detail] or null. econ can refuse the save (GS-006); #92's pace and train only flag. `purchases` lists the
 // receipt ids this save was credited for (#230), to stamp once the save has landed.
@@ -70,7 +73,7 @@ export async function saveFlags(env, auth, userId, data, nowIso, fetcher = fetch
     if (!row || !row.data || typeof row.data !== 'object') return none;
     const elapsed = now - Date.parse(row.server_saved_at);
     // A failed read credits nothing: a bought pack then waits in the queue like any refused save, never paid twice.
-    const grants = claimsPurchaseMail(data) ? await purchaseGrants(env, userId, fetcher).catch(() => null) : null;
+    const grants = newlyClaimsPurchase(row.data, data) ? await purchaseGrants(env, userId, fetcher).catch(() => null) : null;
     const credited = grants ? creditedPurchases(row.data, data, grants, Date.parse(row.server_saved_at),
       profile && profile.restored_at ? Date.parse(profile.restored_at) : null) : [];
     const flag = (rule, check) => { try { const v = check(); return v ? [rule, v] : null; } catch { return null; } };
@@ -329,7 +332,12 @@ export async function handleSave(request, env, fetcher = fetch, now = Date.now) 
     if (!outcome.conflict && !outcome.error) {
       // #230: stamp the credited purchases with this save's server time, so a later save cannot be credited for
       // them again against a newer baseline. Best effort like the rest: the save has landed.
-      if (purchases.length) await rpc('mark_purchases_credited', { p_user_id: user.id, p_receipt_ids: purchases, p_at: outcome.server_time ?? new Date(now()).toISOString() }).catch(() => {});
+      // A failed stamp leaves credited_at null (credited again until stamped), so it is logged; the next save that
+      // is credited for the grant stamps it again.
+      if (purchases.length) {
+        const stamp = await rpc('mark_purchases_credited', { p_user_id: user.id, p_receipt_ids: purchases, p_at: outcome.server_time ?? new Date(now()).toISOString() }).catch(() => null);
+        if (!stamp || !stamp.ok) console.error('mark_purchases_credited failed', purchases);
+      }
       // Ranking and cheat flags are best effort: a failure here must never fail the save that already landed.
       for (const f of [econ, pace, train]) if (f) await rpc('record_cheat_flag', { p_user_id: user.id, p_rule: f[0], p_detail: f[1] }).catch(() => {});
       const score = user.is_anonymous !== true && scoreSave(body.data);

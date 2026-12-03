@@ -6,6 +6,7 @@
 import {
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE,
   CHEST_FILL_MS, CHEST_MAX, CHEST_CLAIM_BONUS, CHEST_STAR_PER_CHARGE, chestClaimReward, stepStoneOf, MAIL_DAY, stageStepCount, isBossStep, purchaseMailId,
+  PURCHASE_MAIL_PREFIX, ECON_CURRENCIES,
 } from '../rules.js';
 import { OFFLINE_MIN_MS, STAR_PACKS } from '../game-data.js';
 
@@ -83,10 +84,9 @@ export function mailFrom(m, now) {
 
 // #230: a purchase the server verified, as the mail that pays it. Paid goods do not run out: the expiry is ten years.
 export const PURCHASE_MAIL_DAYS = 3650;
-const PURCHASE_CURRENCIES = ['gold', 'stone', 'star'];
 export function purchaseMailFrom(grant, now) {
   if (!grant || typeof grant.receipt_id !== 'string' || !grant.receipt_id || !grant.rewards || typeof grant.rewards !== 'object') return null;
-  const rewards = PURCHASE_CURRENCIES.filter(k => Number.isSafeInteger(grant.rewards[k]) && grant.rewards[k] > 0).map(k => ({ typ: k, amount: grant.rewards[k] }));
+  const rewards = ECON_CURRENCIES.filter(k => Number.isSafeInteger(grant.rewards[k]) && grant.rewards[k] > 0).map(k => ({ typ: k, amount: grant.rewards[k] }));
   if (!rewards.length) return null;
   const pack = STAR_PACKS.find(p => p.id === grant.product);
   return {
@@ -106,7 +106,7 @@ export function newPurchaseMails(items, grants, now) {
   }
   return out;
 }
-export const isPurchaseMail = m => !!m && typeof m.id === 'string' && m.id.startsWith('purchase:');
+export const isPurchaseMail = m => !!m && typeof m.id === 'string' && m.id.startsWith(PURCHASE_MAIL_PREFIX);
 
 export const isGearMail = m => !!m && typeof m.id === 'string' && m.id.startsWith('gear-');
 export const mailLive = (m, now) => !m.claimed && (m.expireAt || 0) > now;

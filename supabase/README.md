@@ -37,7 +37,7 @@
 | `POST ?operation=delete_account` (본문 `{"confirm":"delete"}`) | 활성 세션에서만 인증 사용자를 서비스 키로 삭제. 모든 게임 테이블이 `auth.users`를 `on delete cascade`로 참조하므로 저장·백업·세션·활동·랭킹·의심 기록이 함께 지워짐 (#34) |
 | `POST ?operation=client_error` (본문 `signature`, `message`, `stack`, `app_version`, `screen`, `user_agent`) | 게임의 `onGameError`가 잡은 오류 요약을 `client_errors`에 기록(GS-070). 본문 4KB, 메시지 500자, 스택 2000자 제한. 같은 계정의 같은 오류는 `{recorded:false}`, 시간당 10건을 넘으면 429. 기기도 같은 오류(메시지·스택 앞부분·앱 버전)는 한 번만, 페이지당 최대 3건만 보냄 |
 | `POST ?operation=events` (본문 `app_version`, `events:[{name, detail, at}]`) | 행동 이벤트 묶음을 `game_events`에 기록(GS-071). 본문 8KB, 묶음당 50건, `detail` 200자, 이름은 `first_run`·`tutorial_step`·`stage_reach`·`boss_fail`·`summon`·`offline_claim`·`session_start`·`session_end`·`shop_pack_view`·`shop_pack_tap`·`dungeon_enter`만. 시간당 300건을 넘으면 429. 기기는 이벤트를 모아 30초마다와 화면을 떠날 때(`keepalive`) 보내고, 서버가 실패하면(5xx·오프라인) 다음에 다시 보냄. `?test`와 기기 전용 플레이는 보내지 않음 |
-| `GET ?operation=purchases` | 이 계정의 검증된 구매 `{ purchases:[{ receipt_id, product, rewards, granted_at }] }` (#230). 게임은 시작할 때와 화면으로 돌아올 때 물어서, 아직 없는 영수증마다 `purchase:<receipt_id>` 우편을 하나 넣음(기한 없음, 정리되지 않음). `?test`와 기기 전용 플레이는 묻지 않음 |
+| `GET ?operation=purchases` | 이 계정의 검증된 구매 `{ purchases:[{ receipt_id, product, rewards, granted_at }] }` (#230). 게임은 시작할 때와 화면으로 돌아올 때 물어서(성공한 뒤 30초 안에는 다시 묻지 않음), 아직 없는 영수증마다 `purchase:<receipt_id>` 우편을 하나 넣음(기한 없음, 정리되지 않음). `?test`와 기기 전용 플레이는 묻지 않음 |
 | `GET ?operation=nickname` | 지금 닉네임과 임시 여부 `{ nickname, temporary }` (없으면 임시 닉네임을 만듦, 첫 안내용) |
 | `POST ?operation=nickname` | 닉네임 등록 (한글 2~10자, 영문·숫자 4~16자, 중복 409). 게스트도 정할 수 있지만 게스트 기록은 랭킹에 오르지 않음 |
 | `GET ?operation=leaderboard&board=stage|power` | `{ top, near, me, guest }`. `top`은 상위 100명으로 모든 호출자에게 같아서 함수 인스턴스 안에서 30초 동안 캐시하고, 그 사이에는 DB가 상위 목록 조회를 건너뜀. `near`는 내 앞뒤 2명(내 행은 `me:true`)이고 캐시하지 않음. 기록이나 닉네임이 없으면 `me.rank`는 null이고 `near`는 빈 배열. 숨겨진 계정은 공개 목록에 없지만 자기 순위와 주변은 봄 (#34, #92) |
@@ -123,8 +123,8 @@ from public.game_events where name in ('shop_pack_view', 'shop_pack_tap');
 
 1. 결제 검증기(나중에 붙일 웹훅) 또는 운영자가 `grant_purchase(계정, 영수증 id, 상품 id, 재화)`로 구매를 기록합니다. 같은 영수증을 다시 넣어도 `granted:false`로 한 번만 지급되고, 다른 계정이 쓴 영수증은 `receipt_used`로 거절됩니다.
 2. 게임이 `GET ?operation=purchases`로 받아 `purchase:<영수증 id>` 우편을 넣고, 플레이어가 받으면 재화가 늘어납니다.
-3. 저장할 때 `saveFlags`가 그 우편이 기준 스냅숏 이후 새로 받아진 것을 보고 **서버 기록의 금액**만 경제 상한에 더합니다(`creditedPurchases`, `src/rules.js`). 저장 본문에 적힌 금액이나 기록에 없는 영수증은 더하지 않으므로, 재화만 올리거나 우편을 지어낸 저장은 지금처럼 거부됩니다.
-4. 저장이 들어가면 `mark_purchases_credited`가 그 저장의 서버 시각을 남깁니다. 같은 기준 스냅숏에 대한 다음 저장들(재시도 포함)에는 계속 더하지만, 그 시각보다 나중 스냅숏을 기준으로는 다시 더하지 않습니다. 그래서 받은 우편을 저장에서 지웠다가 다시 받는 식으로 두 번 인정받을 수 없습니다. 저장 기록 복구로 받기 전 시점으로 되돌아간 경우만 한 번 더 받을 수 있습니다(되돌린 만큼 재화도 함께 되돌아감).
+3. 저장할 때 `saveFlags`가 그 우편이 기준 스냅숏 이후 새로 받아진 것을 보고 **서버 기록의 금액**만 경제 상한에 더합니다(`creditedPurchases`, `src/rules.js`). 저장 본문에 적힌 금액이나 기록에 없는 영수증은 더하지 않으므로, 재화만 올리거나 우편을 지어낸 저장은 지금처럼 거부됩니다. 구매 목록은 기준 스냅숏에서 받지 않았던 구매 우편이 이번 저장에서 받아졌을 때만 읽습니다.
+4. 저장이 들어가면 `mark_purchases_credited`가 그 저장의 서버 시각을 남깁니다. 같은 기준 스냅숏에 대한 다음 저장들(재시도 포함)에는 계속 더하지만, 그 시각보다 나중 스냅숏을 기준으로는 다시 더하지 않습니다. 그래서 받은 우편을 저장에서 지웠다가 다시 받는 식으로 두 번 인정받을 수 없습니다. 저장 기록 복구로 받기 전 시점으로 되돌아간 경우만 한 번 더 받을 수 있습니다(되돌린 만큼 재화도 함께 되돌아감). 시각 기록이 실패하면 저장은 그대로 성공하고 함수 로그에 `mark_purchases_credited failed`가 남습니다. 그 영수증은 다음에 인정되는 저장에서 다시 기록됩니다.
 
 운영자 테스트 지급(SQL Editor):
 

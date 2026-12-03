@@ -37,6 +37,8 @@ INIT = '''(() => {
     if (!url.startsWith('https://example.invalid/functions/v1/save')) return oldFetch(url, options);
     if (url.includes('operation=purchases')) {
       localStorage.setItem('mock-purchase-asks', String(Number(localStorage.getItem('mock-purchase-asks') || 0) + 1));
+      // Down until the check says otherwise, so the first ask (at start) fails.
+      if (!localStorage.getItem('mock-purchases-up')) return reply({error:'storage_error'}, 502);
       return reply({purchases: JSON.parse(localStorage.getItem('mock-purchases') || '[]')});
     }
     if (url.includes('operation=activate')) return reply({active:true});
@@ -67,7 +69,9 @@ try:
         page.evaluate("window.__persistGame()")
         check(page.evaluate(f"{PURCHASE_MAILS}.length") == 0, 'no purchase, no purchase mail')
 
-        # A purchase is verified while the game is in the background; coming back delivers it.
+        # A purchase is verified while the game is in the background; coming back delivers it. The ask at start
+        # failed, so coming back asks again at once (a failure is not remembered).
+        page.evaluate("localStorage.setItem('mock-purchases-up', '1')")
         page.evaluate("""localStorage.setItem('mock-purchases', JSON.stringify([{receipt_id:'GPA.1', product:'large', rewards:{star:7000}, granted_at:new Date().toISOString()}]))""")
         page.evaluate("__setHidden(true)")
         page.evaluate("__setHidden(false)")
@@ -89,10 +93,13 @@ try:
         page.wait_for_function("(JSON.parse(localStorage.getItem('mock-last-save') || '{}').mail?.items || []).some(m => m.id === 'purchase:GPA.1' && m.claimed)", timeout=10000)
         check(True, 'the claimed purchase mail is sent to the server with the save')
 
-        # The server keeps listing the grant; neither coming back nor a reload sends a second mail.
+        # The server keeps listing the grant; neither coming back nor a reload sends a second mail. Coming back
+        # within 30 seconds of a successful ask does not ask again.
+        asks = page.evaluate("Number(localStorage.getItem('mock-purchase-asks'))")
         page.evaluate("__setHidden(true)")
         page.evaluate("__setHidden(false)")
         page.wait_for_timeout(500)
+        check(page.evaluate("Number(localStorage.getItem('mock-purchase-asks'))") == asks, 'coming back right after an ask does not ask again', asks)
         page.evaluate("window.__persistGame()")
         page.reload()
         page.wait_for_function(READY, timeout=15000)

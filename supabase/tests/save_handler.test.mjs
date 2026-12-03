@@ -249,11 +249,29 @@ test('#230: saves without a claimed purchase mail do not read grants; a conflict
   const plain = rankMock({ backups });
   assert.equal((await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1000, star:10 }) }), env, plain.fetcher, at)).status, 200);
   assert.equal(plain.rpcCall('list_purchase_grants'), undefined);
+  // The baseline already claimed the same purchase mail (it stays in the save): nothing new to credit, no read.
+  const kept = rankMock({ backups:() => old(save({ gold:1000, star:10, mail:buyMail(true) }), 15) });
+  assert.equal((await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1000, star:20, mail:buyMail(true) }) }), env, kept.fetcher, at)).status, 200);
+  assert.equal(kept.rpcCall('list_purchase_grants'), undefined);
   const grants = [{ receipt_id:'gp-7000', rewards:{ star:7000 }, credited_at:null }];
   const conflict = rankMock({ backups, rpc:{ list_purchase_grants:grants, write_game_save:{ conflict:true, revision:5 } } });
   const r = await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1000, star:7010, mail:buyMail(true) }) }), env, conflict.fetcher, at);
   assert.equal(r.status, 409);
   assert.equal(conflict.rpcCall('mark_purchases_credited'), undefined);
+});
+test('#230: a failed stamp does not fail the landed save and is logged', async () => {
+  const before = save({ gold:1000, star:10, mail:{ items:[] } });
+  const grants = [{ receipt_id:'gp-7000', product:'large', rewards:{ star:7000 }, granted_at:new Date(T0 - 60000).toISOString(), credited_at:null }];
+  const m = rankMock({ backups:() => [{ data:before, server_saved_at:new Date(T0 - 5000).toISOString() }],
+    rpc:{ list_purchase_grants:grants, mark_purchases_credited:() => new Response('{}', { status:500 }) } });
+  const logged = [];
+  const error = console.error;
+  console.error = (...a) => logged.push(a);
+  try {
+    const r = await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1000, star:7010, mail:buyMail(true) }) }), env, m.fetcher, at);
+    assert.equal(r.status, 200);
+  } finally { console.error = error; }
+  assert.ok(logged.some(a => a[0] === 'mark_purchases_credited failed' && a[1].includes('gp-7000')), JSON.stringify(logged));
 });
 test('#230: GET ?operation=purchases lists the account\'s verified purchases without the internal stamp', async () => {
   const m = rankMock({ rpc:{ list_purchase_grants:[{ receipt_id:'gp-1', product:'large', rewards:{ star:7000 }, granted_at:'2026-11-24T00:00:00Z', credited_at:'2026-11-24T00:01:00Z' }] } });
