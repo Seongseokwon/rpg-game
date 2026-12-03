@@ -28,6 +28,23 @@
   auth.onAuthStateChange?.(event => { if (event === 'PASSWORD_RECOVERY') recovery = true; });
   let release;
   window.__startGate = new Promise(resolve => { release = resolve; });
+  // #228: a returning device-only player sees their progress first, as the main button.
+  const OFFLINE_KEY = 'goddess-spring-offline-v1';
+  let deviceStage = 0;
+  try {
+    const saved = JSON.parse(localStorage.getItem(OFFLINE_KEY) || 'null');
+    if (saved && typeof saved === 'object') deviceStage = Math.max(1, Math.floor(Number(saved.highest?.stage) || Number(saved.stage) || 1));
+  } catch { /* unreadable: the game itself handles a corrupt save */ }
+  if (deviceStage) {
+    offline.textContent = '이 기기의 모험 이어하기';
+    offline.classList.add('cloud-resume');
+    const where = document.createElement('span');
+    where.className = 'cloud-resume-where';
+    where.textContent = deviceStage + '스테이지 · 이 기기에 저장됨';
+    offline.appendChild(where);
+    panel.querySelector('.cloud-quick').prepend(offline);
+    guest.textContent = '가입 없이 새로 시작';
+  }
   let busy = false;
   function setBusy(value) {
     busy = value;
@@ -51,7 +68,10 @@
         status.textContent = '저장 확인이 지연되어 기기에서 시작합니다.';
       }
     } else {
-      window.__CLOUD_SAVE_KEY = 'goddess-spring-offline-v1';
+      window.__CLOUD_SAVE_KEY = OFFLINE_KEY;
+      // #228: a device-only game never connects; say where the progress lives instead of '클라우드 연결 중'.
+      const state = document.getElementById('cloud-state');
+      if (state) { state.textContent = '이 기기에 저장됨'; state.setAttribute('aria-label', '저장 위치: 이 기기'); }
     }
     panel.classList.add('cloud-restoring');
     panel.setAttribute('aria-busy', 'true');
@@ -142,7 +162,7 @@
 
   guest.addEventListener('click', async () => {
     if (busy) return;
-    setBusy(true); status.textContent = '게스트로 시작하는 중…';
+    setBusy(true); status.textContent = '가입 없이 시작하는 중…';
     try {
       const { data, error } = await auth.signInAnonymously();
       if (error || !data.session || !data.session.user?.is_anonymous) throw error || Error('missing session');

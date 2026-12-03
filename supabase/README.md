@@ -17,6 +17,7 @@
 | `migrations/20261202000000_temp_nickname.sql` | 서비스 역할 전용 `ensure_nickname`: 닉네임이 없으면 임시 닉네임 `u_` + 서울 날짜(yyyymmdd) + 숫자 6자리를 만들어 돌려줌. 직접 정하는 닉네임에는 `_`를 못 써서 겹치지 않음 |
 | `migrations/20261128030000_game_events.sql` | `game_events`(행동 이벤트, 계정 id만), 서비스 역할 전용 `record_game_events`(묶음당 50건, 계정당 시간당 300건, 90일 보관) (GS-071) |
 | `migrations/20261202010000_shop_pack_events.sql` | `game_events.name`에 별 구슬 꾸러미 이벤트 `shop_pack_view`·`shop_pack_tap` 추가 (#196) |
+| `migrations/20261203000000_first_session_funnel.sql` | `game_events.name`에 `dungeon_enter` 추가, 서비스 역할 전용 `first_session_report`(신규 클라우드 계정의 첫 소환·첫 보스·첫 던전 도달과 D1/D7) (#228) |
 | `migrations/20261202020000_leaderboard_near.sql` | `get_leaderboard`에 내 앞뒤 2명(`near`)과, Edge Function이 상위 100명 목록을 캐시했을 때 건너뛰는 `p_with_top` 추가 (#92) |
 | `functions/save/handler.mjs` | Edge Function 본체. `index.ts`가 환경변수를 넣어 실행. 배포할 때 CLI가 `src/rules.js`를 함께 묶음 |
 | `tests/` | 핸들러 Node 테스트, SQL 테스트 |
@@ -90,7 +91,7 @@ group by message, app_version, screen order by accounts desc, last_seen desc lim
 | 이벤트 | `detail` | 언제 |
 |---|---|---|
 | `first_run` | 없음 | 계정에 저장이 없는 첫 시작 |
-| `tutorial_step` | `step`(다음 단계 번호), 건너뛰면 `skip:true` | 초보자 안내 한 단계를 마칠 때 |
+| `tutorial_step` | `step`(다음 단계 번호), '안내 건너뛰기'를 누르면 `skip:true` | 초보자 안내 한 단계를 마칠 때. 마지막 단계의 '확인'은 `step:8`(완료)이고 `skip`이 없습니다(#228, v0.1.78까지는 둘 다 `skip:true`) |
 | `stage_reach` | `stage` | 처음 도달한 스테이지 |
 | `boss_fail` | `stage`, `step`(10 중간·20 스테이지 보스) | 보스 시간 초과 |
 | `summon` | `count`, `free`, `best`(최고 등급) | 소환 |
@@ -99,6 +100,7 @@ group by message, app_version, screen order by accounts desc, last_seen desc lim
 | `session_end` | `sec`(세션 길이) | 화면을 떠남(탭 전환·닫기) |
 | `shop_pack_view` | 없음 | 별 구슬 꾸러미가 보일 때 — 상점을 '일반' 탭으로 열거나, '동료 스킨'에서 '일반'으로 돌아올 때 (#196) |
 | `shop_pack_tap` | `pack`(`small`·`medium`·`large`) | 꾸러미 카드를 누를 때. 결제는 없고 재화도 변하지 않음 (#196) |
+| `dungeon_enter` | `kind`(`gold`·`stone`·`shard`), `diff`(단계 번호 또는 난이도 id) | 일일 던전에 도전해 입장권을 쓸 때. 소탕은 넣지 않음 (#228) |
 
 ```sql
 -- 스테이지별 도달 계정 수(이탈 구간)
@@ -111,6 +113,31 @@ where name = 'session_end' and occurred_at > now() - interval '7 days';
 select count(*) filter (where name = 'shop_pack_tap') as taps, count(*) filter (where name = 'shop_pack_view') as views,
   round(100.0 * count(*) filter (where name = 'shop_pack_tap') / nullif(count(*) filter (where name = 'shop_pack_view'), 0), 1) as tap_pct
 from public.game_events where name in ('shop_pack_view', 'shop_pack_tap');
+```
+
+### 첫 세션 퍼널과 D1/D7 (#228)
+
+`first_session_report(시작일, 끝일[, 앱 버전])`은 첫 플레이 날짜(서울 기준)가 기간 안에 있는 **신규 클라우드 계정**을 한 행으로 집계합니다. 모든 수는 계정 수라서 같은 계정의 중복은 빠집니다.
+
+- **신규 계정:** `first_run`을 보낸 계정입니다. 게임은 계정에 저장이 없을 때만 보내므로, 기존 계정이 새 기기에서 들어온 경우는 빠집니다. 가장 이른 `first_run`의 서울 날짜가 0일째이고, 앱 버전을 주면 그 `first_run`의 버전으로 거릅니다. 기기 저장(로그인 없이 이 기기에만 저장하기) 플레이는 이벤트를 보내지 않아 집계에 없습니다.
+- **퍼널:** `first_summon` 소환을 한 번이라도 함, `first_boss` 1스테이지 보스를 잡고 2스테이지에 도달, `first_dungeon` 일일 던전에 입장. 기간 제한 없이 지금까지를 셉니다.
+- **D1/D7:** 0일째 + 1일 / + 7일에 저장 기록(`activity_days`)이 있으면 복귀입니다. 그날이 서울 기준으로 다 지난 계정만 분모(`d1_eligible`, `d7_eligible`)에 넣어서, 아직 관측 기간을 채우지 못한 계정이 비율을 낮추지 않습니다.
+- 행동 이벤트는 90일만 보관하므로 시작일은 최근 90일 안으로 잡습니다. `dungeon_enter`와 `tutorial_step`의 확인·건너뛰기 구분은 #228이 배포된 버전부터 정확합니다. 그 전에 시작한 계정은 `first_dungeon`이 0으로 나옵니다.
+
+```sql
+-- 최근 30일 신규 계정의 퍼널과 D1/D7(%)
+select *, round(100.0 * first_summon / nullif(new_accounts, 0), 1) as summon_pct,
+  round(100.0 * first_boss / nullif(new_accounts, 0), 1) as boss_pct,
+  round(100.0 * first_dungeon / nullif(new_accounts, 0), 1) as dungeon_pct,
+  round(100.0 * d1_returned / nullif(d1_eligible, 0), 1) as d1_pct,
+  round(100.0 * d7_returned / nullif(d7_eligible, 0), 1) as d7_pct
+from public.first_session_report((now() at time zone 'Asia/Seoul')::date - 30, (now() at time zone 'Asia/Seoul')::date);
+-- 특정 버전으로 시작한 계정만: 세 번째 인자에 앱 버전
+select * from public.first_session_report('2026-12-03', '2026-12-31', '0.1.80');
+-- 튜토리얼: 마지막 '확인'으로 끝낸 계정과 건너뛴 계정(#228 배포 이후 기록만, 날짜는 배포일로 바꿉니다)
+select count(distinct user_id) filter (where detail->>'skip' is null and (detail->>'step')::int = 8) as finished,
+  count(distinct user_id) filter (where detail->>'skip' = 'true') as skipped
+from public.game_events where name = 'tutorial_step' and occurred_at >= '2026-12-03';
 ```
 
 ## 배포 후 확인
@@ -139,7 +166,7 @@ console.log(r.status, await r.json());   // 422 invalid_game_data
 - `npm run test:cloud`: 클라우드 동기화와 `save` 핸들러(랭킹 포함)
 - `npm run test:rules`: 능력치·전투력·닉네임 규칙, 재화 증가 상한(`economyViolation`), 수치표
 - `npm run test:balance`: 몬스터 스케일링과 기획서 §13 밸런스 시나리오
-- SQL 테스트는 Docker Postgres에 최소 `auth` 스키마(`auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`, `anon`·`authenticated`·`service_role` 역할)를 만든 뒤 마이그레이션을 순서대로 적용하고 `tests/*.sql`을 실행합니다. 그대로 실행할 수 있는 파일은 `active_session.sql`, `activity_days.sql`, `economy_flag.sql`, `leaderboard.sql`(임시 닉네임 포함), `save_history.sql`, `save_rate_limit.sql`, `client_errors.sql`, `game_events.sql`입니다. 같은 계정으로 연달아 저장하는 테스트는 저장 간격 제한(#92, 2초)을 넘기려고 `saves.server_saved_at`을 1분 앞당긴 뒤 다시 저장합니다. `cloud_save.sql`만 세션 도입 전에 지워진 5인자 `write_game_save`를 호출해서, 전체 마이그레이션 뒤에는 `ON_ERROR_STOP`으로 중단됩니다(고쳐야 함).
+- SQL 테스트는 Docker Postgres에 최소 `auth` 스키마(`auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`, `anon`·`authenticated`·`service_role` 역할)를 만든 뒤 마이그레이션을 순서대로 적용하고 `tests/*.sql`을 실행합니다. 그대로 실행할 수 있는 파일은 `active_session.sql`, `activity_days.sql`, `economy_flag.sql`, `leaderboard.sql`(임시 닉네임 포함), `save_history.sql`, `save_rate_limit.sql`, `client_errors.sql`, `game_events.sql`, `first_session_report.sql`입니다. 같은 계정으로 연달아 저장하는 테스트는 저장 간격 제한(#92, 2초)을 넘기려고 `saves.server_saved_at`을 1분 앞당긴 뒤 다시 저장합니다. `cloud_save.sql`만 세션 도입 전에 지워진 5인자 `write_game_save`를 호출해서, 전체 마이그레이션 뒤에는 `ON_ERROR_STOP`으로 중단됩니다(고쳐야 함).
 
 ## 남은 일
 
