@@ -1,4 +1,5 @@
-/* Cloud preview: local state always remains available if the network fails. */
+/* Cloud preview: the server save is this account's record and the device copy is only its cache.
+   Without the server the game does not run, so a stale or edited device copy never becomes the progress. */
 window.__prepareCloud = async function (client, session, {newLogin = false} = {}) {
   const id = session.user.id;
   const localKey = 'goddess-spring-account-v1:' + id;
@@ -55,8 +56,6 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   window.__cloudTrack = batch => sync.sendEvents(batch);   // GS-071, called by the game's flushEvents
   window.__cloudRank = { leaderboard: board => sync.leaderboard(board), nickname: () => sync.nickname(), setNickname: name => sync.setNickname(name) };
   const indicator = document.getElementById('cloud-state');
-  const dialog = document.getElementById('cloud-conflict');
-  const conflictStatus = document.getElementById('cloud-conflict-status');
   function report(text) { if (indicator) indicator.textContent = text; }
   // Server time drives offline rewards and Seoul-day resets in game.js (#34); RTT error (~0.1s) is irrelevant at that scale.
   function syncClock(serverTime, savedAt) {
@@ -92,99 +91,75 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   }
   async function activate(replace = false) {
     try { await sync.activate(replace); activated = true; return true; }
-    catch (error) { if (error.message === 'session_replaced') throw error; report('오프라인 · 기기에 저장 중'); return false; }
+    catch (error) { if (error.message === 'session_replaced') throw error; report('연결 확인 중…'); return false; }
   }
-  function showConflict() {
-    blocked = true; report('저장 충돌 · 기기 기록 보존 중');
-    if (dialog && !dialog.open) dialog.showModal();
-    const comparison = document.getElementById('cloud-conflict-comparison');
-    if (comparison) {
-      const summarize = (label, data) => {
-        const line = document.createElement('p');
-        line.textContent = data ? `${label}: ${data.stage || 1}스테이지 · Lv.${data.level || 1} · 골드 ${data.gold || 0}` : `${label}: 기록 없음`;
-        return line;
-      };
-      comparison.replaceChildren();
-      try { comparison.appendChild(summarize('이 기기', JSON.parse(localStorage.getItem(localKey)))); }
-      catch { comparison.appendChild(summarize('이 기기', null)); }
-      sync.readServer(SAVE_VER).then(remote => comparison.appendChild(summarize('서버', remote.save?.data)))
-        .catch(error => { if (error.message === 'session_replaced') revokeLocalSession(); else conflictStatus.textContent = '서버 기록을 확인하지 못했습니다.'; });
-    }
+  // The server copy replaces whatever this device holds. The replaced copies are kept once, so a
+  // player who hits this can still be helped, but the game only ever continues from the server.
+  function adoptServer(save) {
+    const raw = JSON.stringify(save.data);
+    const current = localStorage.getItem(localKey);
+    // The same save, read back through jsonb, can come with its object keys in another order.
+    let same = false;
+    try { same = sameJson(JSON.parse(current), save.data); } catch { /* no readable copy here */ }
+    // Already continuing the server's own save: an identical copy, or unsent progress on its revision.
+    if (save.revision === sync.revision() && (sync.pending() || same)) return;
+    if (current && !same) localStorage.setItem(localKey + '-conflict-backup', current);
+    const staged = sync.pending();
+    if (staged) localStorage.setItem(localKey + '-pending-backup', JSON.stringify(staged));
+    localStorage.setItem(localKey, raw);
+    sync.discardPending();
+    sync.adoptRevision(save.revision);
   }
-  if (indicator) indicator.addEventListener('click', () => { if (blocked) showConflict(); });
-  if (dialog) {
-    document.getElementById('cloud-conflict-later').onclick = () => dialog.close();
-    document.getElementById('cloud-use-device').onclick = async () => {
-      try {
-        conflictStatus.textContent = '저장 중…';
-        const remote = await sync.readServer(SAVE_VER);
-        const raw = localStorage.getItem(localKey);
-        if (!raw) throw new Error('missing_local');
-        sync.stage(JSON.parse(raw));
-        sync.rebasePending(remote.save?.revision || 0);
-        blocked = false;
-        const result = await sync.flush();
-        if (result.status === 'session_replaced') { await revokeLocalSession(); return; }
-        if (result.status === 'client_outdated') { dialog.close(); markOutdated(result.minClientVersion); return; }
-        if (result.status === 'conflict') { showConflict(); throw new Error('conflict'); }
-        dialog.close(); report('클라우드 저장됨');
-        if (result.status === 'pending') schedule();
-      } catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); else { blocked = true; conflictStatus.textContent = '저장하지 못했습니다. 기록은 보존되어 있습니다. 다시 시도해 주세요.'; } }
-    };
-    document.getElementById('cloud-use-server').onclick = async () => {
-      try {
-        conflictStatus.textContent = '서버 기록을 불러오는 중…';
-        const remote = await sync.readServer(SAVE_VER);
-        if (!remote.save) throw new Error('missing_server');
-        const raw = localStorage.getItem(localKey);
-        if (raw) localStorage.setItem(localKey + '-conflict-backup', raw);
-        const staged = sync.pending();
-        if (staged) localStorage.setItem(localKey + '-pending-backup', JSON.stringify(staged));
-        localStorage.setItem(localKey, JSON.stringify(remote.save.data));
-        sync.discardPending(); sync.adoptRevision(remote.save.revision);
-        location.reload();
-      } catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); else conflictStatus.textContent = '기록을 불러오지 못했습니다. 다시 시도해 주세요.'; }
-    };
+  // The server moved on without this device (another device wrote, or this one was refused). The game
+  // is already running on the old copy, so reload: the startup path takes the server save.
+  function takeServer() {
+    if (blocked) return;
+    blocked = true; clearTimeout(timer);
+    if (window.__haltGameSaves) window.__haltGameSaves(true);
+    report('서버 기록으로 맞추는 중…');
+    location.reload();
   }
-  if (!await activate(newLogin)) report('오프라인 · 기기에 저장 중');
-  else if (newLogin && !session.user.is_anonymous && client.auth.signOut) {
+  // No connection, no play: the session ends instead of running on a copy the server cannot confirm.
+  // Only the 15-second session check counts, in failed contacts rather than elapsed time: it is a plain
+  // reachability call, and a hidden tab skips it instead of failing it.
+  const MAX_MISSES = 3;   // ~45s of failed checks
+  let misses = 0;
+  function missed() { if (++misses >= MAX_MISSES) haltOffline(); }
+  function haltOffline() {
+    if (blocked) return;
+    blocked = true; clearTimeout(timer);
+    if (window.__haltGameSaves) window.__haltGameSaves(true);
+    report('연결 끊김');
+    const panel = document.getElementById('cloud-start');
+    const status = document.getElementById('cloud-start-status');
+    if (panel) { panel.hidden = false; panel.classList.remove('cloud-restoring'); panel.removeAttribute('aria-busy'); }
+    if (status) status.textContent = '인터넷 연결이 끊겨 게임을 멈췄습니다. 연결을 확인한 뒤 새로고침해 주세요.';
+  }
+  // Both of these throw on a network failure; cloud-start then keeps the player on the start screen.
+  if (!await activate(newLogin)) throw new Error('offline');
+  if (newLogin && !session.user.is_anonymous && client.auth.signOut) {
     // Refresh tokens on other devices are revoked; the server session gate blocks their still-valid JWTs.
     try { await client.auth.signOut({scope:'others'}); } catch { /* The server gate remains authoritative. */ }
   }
-  try {
-    if (!activated) throw new Error('offline');
+  {
     const remote = await sync.readServer(SAVE_VER);
     syncClock(remote.server_time, remote.save && remote.save.server_saved_at);
-    // Recognize our own page-exit upload whose response never arrived; real conflicts still block.
+    // Recognize our own page-exit upload whose response never arrived, so it is not read as divergence.
     if (remote.save) sync.acknowledgeLanded(remote.save);
-    // #50: the first email login on this device carries device-only progress into the account.
-    // The source key is never removed; a different server save goes through the conflict dialog below.
-    if (newLogin && CloudEmail.isEmailUser(session.user) && !localStorage.getItem(localKey) && !sync.pending()) {
+    // #50: the first email login on this device carries device-only progress into the account, but only
+    // into an empty account. With a server save the account already has its record, and the device key is
+    // left untouched (not even marked as moved) so that progress stays reachable from another account.
+    if (newLogin && CloudEmail.isEmailUser(session.user) && !remote.save && !localStorage.getItem(localKey) && !sync.pending()) {
       const found = CloudEmail.pickDeviceSave(localStorage);
       if (found) {
         localStorage.setItem(localKey, found.raw);
         localStorage.setItem(CloudEmail.movedKey(found.key), id);
-        if (!remote.save) { try { sync.stage(found.data); } catch { /* The game stages its own copy after loading. */ } }
-        else if (found.raw === JSON.stringify(remote.save.data)) sync.adoptRevision(remote.save.revision);
+        try { sync.stage(found.data); } catch { /* The game stages its own copy after loading. */ }
       }
     }
-    if (remote.save && !sync.pending()) {
-      const current = localStorage.getItem(localKey);
-      // A different local snapshot can contain unsynced progress even when queue metadata was lost.
-      if (current && current !== JSON.stringify(remote.save.data) && remote.save.revision !== sync.revision()) {
-        blocked = true;
-      } else if (!current) {
-        localStorage.setItem(localKey, JSON.stringify(remote.save.data));
-        sync.adoptRevision(remote.save.revision);
-      } else if (remote.save.revision === sync.revision()) {
-        // Keep the local snapshot: it may be newer than the acknowledged server state.
-      } else blocked = true;
-    }
-    if (sync.pending() && remote.save && remote.save.revision !== sync.revision()) blocked = true;
-    if (blocked) showConflict(); else report('클라우드 연결됨');
-  } catch (error) {
-    if (error.message === 'session_replaced') throw error;
-    report('오프라인 · 기기에 저장 중');
+    // The game has not loaded yet (cloud-start releases its gate after this), so adopting needs no reload.
+    if (remote.save) adoptServer(remote.save);
+    report('클라우드 연결됨');
   }
   async function flush(options = {}) {
     if (blocked || outdated) return false;
@@ -193,16 +168,17 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
       const result = await sync.flush(options);
       if (result.serverTime) syncClock(result.serverTime, result.serverTime);
       if (result.status === 'session_replaced') { await revokeLocalSession(); return false; }
-      if (result.status === 'conflict') { showConflict(); return false; }
+      if (result.status === 'conflict') { takeServer(); return false; }
       if (result.status === 'client_outdated') { markOutdated(result.minClientVersion); return false; }
+      misses = 0;
       report('클라우드 저장됨');
       if (result.status === 'pending') { schedule(); return false; }
       return true;
     } catch (error) {
       if (error.message === 'session_replaced') await revokeLocalSession();
       // GS-008: an oversized save is not a network problem; say so instead of "offline". It stays queued on the device.
-      else if (error.message === 'save_too_large' || error.message === 'cloud_write_413') report('저장 용량 초과 · 기기에만 저장 중');
-      else report('오프라인 · 기기에 저장 중');
+      else if (error.message === 'save_too_large' || error.message === 'cloud_write_413') report('저장 용량 초과 · 다시 시도 중');
+      else report('연결 확인 중…');
       return false;
     }
   }
@@ -401,8 +377,8 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
         if (halted) window.__haltGameSaves(false);
         yes.disabled = no.disabled = false;
         if (error.message === 'session_replaced') { restoreDialog.close(); await revokeLocalSession(); return; }
-        if (error.message === 'conflict') { restoreDialog.close(); showConflict(); return; }
-        if (blocked) { restoreDialog.close(); return; }   // the upload before it hit a conflict; that dialog is open
+        if (error.message === 'conflict') { restoreDialog.close(); takeServer(); return; }
+        if (blocked) { restoreDialog.close(); return; }   // the upload before it hit a conflict or lost the connection; that path owns the screen now
         restoreStatus.textContent = error.message === 'unsynced'
           ? '지금 진행을 서버에 저장하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.'
           : '되돌리지 못했습니다. 진행은 그대로 있습니다. 다시 시도해 주세요.';
@@ -450,12 +426,12 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     if (error) { accountStatus.textContent = '로그아웃하지 못했습니다.'; logout.disabled = false; return; }
     location.reload();
   };
-  window.addEventListener('online', () => { if (!blocked) flush(); });
+  window.addEventListener('online', () => { misses = 0; if (!blocked) flush(); });
   // GS-007: a light ping (no save data), and none while the tab is hidden; showing the tab checks at once below.
   async function checkActive() {
     if (revoked || !activated || document.hidden) return;
-    try { const remote = await sync.ping(); syncClock(remote.server_time); }
-    catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); }
+    try { const remote = await sync.ping(); syncClock(remote.server_time); misses = 0; }
+    catch (error) { if (error.message === 'session_replaced') await revokeLocalSession(); else missed(); }
   }
   setInterval(checkActive, 15000);
   setInterval(() => { if (!document.hidden && !blocked && sync.pending()) flush(); }, 60000);

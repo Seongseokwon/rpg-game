@@ -136,11 +136,9 @@ body:has(> #cloud-start:not([hidden])) > #page { visibility: hidden; }
   color: #e0edda;
 }
 #cloud-start-status:empty { margin: 0; padding: 0; }
-.cloud-start-alternatives { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.cloud-start-alternatives { display: grid; gap: 8px; margin-top: 10px; }
 #cloud-guest { border-color: var(--login-line); background: #192c26; color: var(--login-text); }
 #cloud-guest:not(:disabled):hover { background: #273e35; }
-#cloud-offline { background: transparent; color: var(--login-muted); }
-#cloud-offline:hover { text-decoration: underline; text-underline-offset: 3px; }
 #cloud-start .cloud-privacy { margin-top: 6px; color: var(--login-muted); text-underline-offset: 3px; }
 #cloud-start.cloud-restoring .cloud-actions > :not(#cloud-start-status) { display: none !important; }
 #cloud-start.cloud-restoring #cloud-start-status {
@@ -166,9 +164,9 @@ body:has(> #cloud-start:not([hidden])) > #page { visibility: hidden; }
   .cloud-or { margin-block: 12px; }
 }
 /* Sits under the nameplate: an absolute badge in the top-right covered the HUD buttons. */
-#cloud-state { display: block; width: fit-content; max-width: 100%; margin-top: 3px; text-align: left; word-break: keep-all; color: #d5dfd1; font: inherit; font-size: 10px; line-height: 1.4; border: 0; background: #173323; border-radius: 5px; padding: 1px 5px; cursor: pointer; }
-#cloud-conflict, #cloud-restore-confirm, #cloud-notice { margin: auto; width: min(90vw, 390px); border: 1px solid #c9a36a; border-radius: 18px; background: #f4e8ce; color: #402d18; padding: 18px; box-shadow: 0 12px 36px #0009; }
-#cloud-conflict::backdrop, #cloud-restore-confirm::backdrop, #cloud-notice::backdrop { background: #07110cc9; }
+#cloud-state { display: block; width: fit-content; max-width: 100%; margin-top: 3px; text-align: left; word-break: keep-all; color: #d5dfd1; font: inherit; font-size: 10px; line-height: 1.4; border: 0; background: #173323; border-radius: 5px; padding: 1px 5px; }
+#cloud-restore-confirm, #cloud-notice { margin: auto; width: min(90vw, 390px); border: 1px solid #c9a36a; border-radius: 18px; background: #f4e8ce; color: #402d18; padding: 18px; box-shadow: 0 12px 36px #0009; }
+#cloud-restore-confirm::backdrop, #cloud-notice::backdrop { background: #07110cc9; }
 .cloud-conflict-card h2 { font-size: 20px; margin-bottom: 8px; }
 .cloud-conflict-card p { font-size: 13px; line-height: 1.5; margin-bottom: 10px; }
 .cloud-conflict-card button { display: block; width: 100%; min-height: 44px; margin-top: 8px; border: 1px solid #a27d44; border-radius: 9px; background: #f7d58d; color: #402d18; font: inherit; cursor: pointer; }

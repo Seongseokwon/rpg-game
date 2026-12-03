@@ -100,13 +100,10 @@ try:
           // The injected snapshot represents a previous run, not the current in-memory game.
           window.__persistGame = null;
         }""")
-        page.reload(); page.wait_for_function("document.getElementById('cloud-conflict').open")
-        assert page.evaluate("JSON.parse(localStorage.getItem('goddess-spring-account-v1:test-account')).gold") == 42
-        with page.expect_navigation():
-            page.locator('#cloud-use-server').click()
-        page.wait_for_function("JSON.parse(localStorage.getItem('goddess-spring-account-v1:test-account')).gold === 15")
+        # The server copy is the record: it replaces the device snapshot without asking, before the game loads.
+        page.reload(); page.wait_for_function("document.getElementById('cloud-start').hidden && !!window.__persistGame")
         assert page.evaluate("JSON.parse(localStorage.getItem('goddess-spring-account-v1:test-account-conflict-backup')).gold") == 42
-        page.wait_for_function("document.getElementById('cloud-start').hidden && !!window.__persistGame")
+        assert page.evaluate("JSON.parse(localStorage.getItem('goddess-spring-account-v1:test-account')).gold") == 15, 'the game must start from the server save'
         page.evaluate("sessionStorage.setItem('mock-session-replaced','1'); document.dispatchEvent(new Event('visibilitychange'))")
         page.wait_for_function("document.getElementById('cloud-start-status').textContent.includes('다른 기기')")
         assert page.locator('#cloud-start').is_visible()
@@ -155,7 +152,7 @@ try:
         landed.wait_for_function("document.getElementById('cloud-state').textContent !== ''")
         landed.wait_for_timeout(500)
         assert int(landed.evaluate("localStorage.getItem('mock-server-writes')")) == writes + 1, 'page exit should upload once'
-        assert not landed.evaluate("document.getElementById('cloud-conflict').open"), 'landed keepalive upload shown as conflict'
+        assert not landed.evaluate("localStorage.getItem('goddess-spring-account-v1:test-account-conflict-backup')"), 'landed keepalive upload rolled back'
         server_revision = landed.evaluate("JSON.parse(localStorage.getItem('mock-server')).revision")
         local_revision = landed.evaluate("JSON.parse(localStorage[Object.keys(localStorage).find(k => k.endsWith(':meta'))]).revision")
         assert local_revision == server_revision, (local_revision, server_revision)
@@ -164,7 +161,9 @@ try:
           const stored = JSON.parse(localStorage.getItem('mock-server'));
           localStorage.setItem('mock-server', JSON.stringify({...stored, revision: stored.revision + 5, data: {...stored.data, gold: 123456789}}));
         }""")
-        landed.reload(); landed.wait_for_function("document.getElementById('cloud-conflict').open")
+        landed.reload(); landed.wait_for_function("document.getElementById('cloud-start').hidden && !!window.__persistGame")
+        assert landed.evaluate("JSON.parse(localStorage.getItem('goddess-spring-account-v1:test-account')).gold") == 123456789
+        assert landed.evaluate("localStorage.getItem('goddess-spring-account-v1:test-account-conflict-backup')"), 'the replaced device copy must be kept'
         context.close()
         # GS-007: the 15-second session check is a ping without save data, and a hidden tab sends none.
         context = browser.new_context(viewport={'width':390,'height':844})
@@ -183,14 +182,14 @@ try:
           let hidden = false;
           Object.defineProperty(document, 'hidden', { configurable:true, get: () => hidden });
           window.__hide = v => { hidden = v; };
-          const reply = body => Promise.resolve(new Response(JSON.stringify(body), {status:200}));
+          const reply = (body, status = 200) => Promise.resolve(new Response(JSON.stringify(body), {status}));
           const oldFetch = window.fetch;
           window.fetch = (url, options = {}) => {
             if (!String(url).startsWith('https://example.invalid/functions/v1/save')) return oldFetch(url, options);
             const u = new URL(url), op = u.searchParams.get('operation');
             window.__calls.push({ op, method: options.method || 'GET', read: u.searchParams.has('save_ver') });
             if (op === 'activate') return reply({active:true});
-            if (op === 'ping') return reply({active:true, server_time:new Date().toISOString()});
+            if (op === 'ping') return sessionStorage.getItem('mock-down') ? reply({}, 503) : reply({active:true, server_time:new Date().toISOString()});
             if (op) return reply({});
             return options.method === 'POST' ? reply({revision:1, server_time:new Date().toISOString()}) : reply({save:null, server_time:new Date().toISOString()});
           };
@@ -209,6 +208,13 @@ try:
         pinged.clock.run_for(46000)
         hidden_calls = pinged.evaluate(f'window.__calls.slice({start})')
         assert not [c for c in hidden_calls if c['op'] == 'ping' or c['read']], ('hidden tab still checks the session', hidden_calls)
+        # The server copy is the record, so an unreachable server ends the session instead of letting it drift.
+        pinged.evaluate("sessionStorage.setItem('mock-down','1')")
+        pinged.evaluate('window.__hide(false)')
+        pinged.clock.run_for(50000)
+        assert pinged.locator('#cloud-start').is_visible(), 'repeated failed session checks must stop the game'
+        assert '인터넷 연결' in pinged.locator('#cloud-start-status').inner_text()
+        assert pinged.locator('#cloud-state').text_content()   # the start panel covers the HUD, so read the node, not the render == '연결 끊김'
         context.close()
         assert not errors, errors
         browser.close()

@@ -2,7 +2,7 @@ import './game.css';
 import './cloud-start.css';
 import './sfx.js'; // #74: window.Sfx, before game.js
 import { createClient } from '@supabase/supabase-js';
-import { createCloudSync } from './cloud-sync.mjs';
+import { createCloudSync, sameJson } from './cloud-sync.mjs';
 import { holdTabLock } from './tab-lock.js';
 import { CloudEmail } from './cloud-email.mjs';
 import * as rules from './rules.js';
@@ -25,6 +25,7 @@ window.__CLOUD_CONFIG = { url: __SUPABASE_URL__, key: __SUPABASE_PUBLISHABLE_KEY
 // __TEST_SDK__ is only true in check builds (GAME_TEST_SDK=1); real builds drop this branch.
 window.SupabaseSDK = (__TEST_SDK__ && window.__fakeSDK) || { createClient };
 window.createCloudSync = createCloudSync;
+window.sameJson = sameJson;
 window.CloudEmail = CloudEmail;
 (async () => {
   await holdTabLock();

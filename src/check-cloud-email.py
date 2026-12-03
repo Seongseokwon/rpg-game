@@ -123,10 +123,10 @@ try:
             if not page.locator('#settings-pop').is_visible(): page.click('#btn-settings')
             page.wait_for_selector('#settings-pop[open]')
 
-        # 1. Layout: the email form sits beside Google, guest and device buttons, all on a small phone.
+        # 1. Layout: the email form sits beside the Google and guest buttons, all on a small phone.
         ctx, page, errors = fresh("if (!localStorage.getItem('goddess-spring-v03')) localStorage.setItem('goddess-spring-v03', '%s')" % LEGACY)
         page.goto(base); ready(page)
-        for sel in ['#cloud-email', '#cloud-password', '#cloud-email-submit', '#cloud-google', '#cloud-guest', '#cloud-offline']:
+        for sel in ['#cloud-email', '#cloud-password', '#cloud-email-submit', '#cloud-google', '#cloud-guest']:
             assert page.locator(sel).is_visible(), sel
         page.keyboard.press('Tab')
         assert page.locator('#cloud-start [role=tab][data-mode=signin]').evaluate('tab => document.activeElement === tab')
@@ -315,7 +315,8 @@ try:
         print('PASS failed Google link: notice in Korean, guest progress kept, URL cleaned')
         ctx.close()
 
-        # 10. A server save that differs from the device save opens the existing conflict dialog.
+        # 10. The account already has a server save: it is the record, so it is taken without asking and the
+        # device-only progress is left where it is (not copied, not marked moved) for a fresh account to claim.
         seed = ("if (!localStorage.getItem('mock-users')) {"
                 "localStorage.setItem('goddess-spring-v03', '%s');"
                 "localStorage.setItem('mock-users', JSON.stringify({'old@example.com':{id:'email-old', password:'oldpass12'}}));"
@@ -323,28 +324,24 @@ try:
         ctx, page, errors = fresh(seed)
         page.goto(base); ready(page)
         submit(page, 'old@example.com', 'oldpass12')
-        page.wait_for_function("document.getElementById('cloud-conflict').open", timeout=10000)
-        assert page.evaluate("JSON.parse(localStorage.getItem('mock-server'))['email-old'].data.gold") == 15, 'server save overwritten without a choice'
-        assert page.evaluate("localStorage.getItem('goddess-spring-v03')") == LEGACY
-        with page.expect_navigation():
-            page.click('#cloud-use-server')
         in_game(page)
         assert 15 <= gold(page) < 4321, gold(page)
-        assert page.evaluate("JSON.parse(localStorage.getItem('goddess-spring-account-v1:email-old-conflict-backup')).gold") == 4321
+        assert page.evaluate("localStorage.getItem('goddess-spring-v03')") == LEGACY, 'device-only save must be left alone'
+        assert page.evaluate("localStorage.getItem('goddess-spring-v03-moved-to-account')") is None
         assert not errors, errors
-        print('PASS existing server save: conflict dialog, device save kept as backup')
+        print('PASS existing server save: taken without asking, device-only save left alone')
         ctx.close()
 
-        # 11. Google and offline still work as before.
+        # 11. Google still works, and there is no way into the game without an account any more.
         ctx, page, errors = fresh()
         page.goto(base); ready(page)
         page.click('#cloud-google')
         assert page.evaluate('window.__oauthCalled === true')
         page.reload(); ready(page)
-        page.click('#cloud-offline'); page.wait_for_function("document.getElementById('cloud-start').hidden")
-        assert page.evaluate('window.__CLOUD_SAVE_KEY') == 'goddess-spring-offline-v1'
+        assert page.locator('#cloud-offline').count() == 0, 'the device-only start must be gone'
+        assert page.evaluate('window.__CLOUD_SAVE_KEY') is None
         assert not errors, errors
-        print('PASS Google and device-only start unchanged')
+        print('PASS Google unchanged, no device-only start')
         ctx.close()
         browser.close()
 finally: server.shutdown()

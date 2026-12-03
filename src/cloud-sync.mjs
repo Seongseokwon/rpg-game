@@ -205,7 +205,8 @@ export function createCloudSync({ endpoint, apiKey, accountId, accessToken, stor
   return { stage, pending, activate, ping, reportError, sendEvents, deleteAccount, backups, restore, readServer, flush, adoptRevision, rebasePending, acknowledgeLanded, discardPending, leaderboard, nickname, setNickname, revision: () => meta.revision };
 }
 
-function sameJson(a, b) {
+// Exported for the runtime's load check: the server stores jsonb, which may reorder object keys.
+export function sameJson(a, b) {
   if (a === b) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
   const ka = Object.keys(a), kb = Object.keys(b);
