@@ -18,6 +18,7 @@
 | `migrations/20261128030000_game_events.sql` | `game_events`(행동 이벤트, 계정 id만), 서비스 역할 전용 `record_game_events`(묶음당 50건, 계정당 시간당 300건, 90일 보관) (GS-071) |
 | `migrations/20261202010000_shop_pack_events.sql` | `game_events.name`에 별 구슬 꾸러미 이벤트 `shop_pack_view`·`shop_pack_tap` 추가 (#196) |
 | `migrations/20261203000000_first_session_funnel.sql` | `game_events.name`에 `dungeon_enter` 추가, 서비스 역할 전용 `first_session_report`(신규 클라우드 계정의 첫 소환·첫 보스·첫 던전 도달과 D1/D7) (#228) |
+| `migrations/20261203010000_purchase_grants.sql` | `purchase_grants`(검증된 구매, 영수증이 기본 키), 서비스 역할 전용 `grant_purchase`(영수증당 한 번, 다른 계정의 영수증은 `receipt_used`)·`list_purchase_grants`·`mark_purchases_credited` (#230) |
 | `migrations/20261202020000_leaderboard_near.sql` | `get_leaderboard`에 내 앞뒤 2명(`near`)과, Edge Function이 상위 100명 목록을 캐시했을 때 건너뛰는 `p_with_top` 추가 (#92) |
 | `functions/save/handler.mjs` | Edge Function 본체. `index.ts`가 환경변수를 넣어 실행. 배포할 때 CLI가 `src/rules.js`를 함께 묶음 |
 | `tests/` | 핸들러 Node 테스트, SQL 테스트 |
@@ -35,7 +36,8 @@
 | `GET ?operation=leaderboard&board=stage\|power` | 상위 100명과 내 순위 |
 | `POST ?operation=delete_account` (본문 `{"confirm":"delete"}`) | 활성 세션에서만 인증 사용자를 서비스 키로 삭제. 모든 게임 테이블이 `auth.users`를 `on delete cascade`로 참조하므로 저장·백업·세션·활동·랭킹·의심 기록이 함께 지워짐 (#34) |
 | `POST ?operation=client_error` (본문 `signature`, `message`, `stack`, `app_version`, `screen`, `user_agent`) | 게임의 `onGameError`가 잡은 오류 요약을 `client_errors`에 기록(GS-070). 본문 4KB, 메시지 500자, 스택 2000자 제한. 같은 계정의 같은 오류는 `{recorded:false}`, 시간당 10건을 넘으면 429. 기기도 같은 오류(메시지·스택 앞부분·앱 버전)는 한 번만, 페이지당 최대 3건만 보냄 |
-| `POST ?operation=events` (본문 `app_version`, `events:[{name, detail, at}]`) | 행동 이벤트 묶음을 `game_events`에 기록(GS-071). 본문 8KB, 묶음당 50건, `detail` 200자, 이름은 `first_run`·`tutorial_step`·`stage_reach`·`boss_fail`·`summon`·`offline_claim`·`session_start`·`session_end`·`shop_pack_view`·`shop_pack_tap`만. 시간당 300건을 넘으면 429. 기기는 이벤트를 모아 30초마다와 화면을 떠날 때(`keepalive`) 보내고, 서버가 실패하면(5xx·오프라인) 다음에 다시 보냄. `?test`와 기기 전용 플레이는 보내지 않음 |
+| `POST ?operation=events` (본문 `app_version`, `events:[{name, detail, at}]`) | 행동 이벤트 묶음을 `game_events`에 기록(GS-071). 본문 8KB, 묶음당 50건, `detail` 200자, 이름은 `first_run`·`tutorial_step`·`stage_reach`·`boss_fail`·`summon`·`offline_claim`·`session_start`·`session_end`·`shop_pack_view`·`shop_pack_tap`·`dungeon_enter`만. 시간당 300건을 넘으면 429. 기기는 이벤트를 모아 30초마다와 화면을 떠날 때(`keepalive`) 보내고, 서버가 실패하면(5xx·오프라인) 다음에 다시 보냄. `?test`와 기기 전용 플레이는 보내지 않음 |
+| `GET ?operation=purchases` | 이 계정의 검증된 구매 `{ purchases:[{ receipt_id, product, rewards, granted_at }] }` (#230). 게임은 시작할 때와 화면으로 돌아올 때 물어서, 아직 없는 영수증마다 `purchase:<receipt_id>` 우편을 하나 넣음(기한 없음, 정리되지 않음). `?test`와 기기 전용 플레이는 묻지 않음 |
 | `GET ?operation=nickname` | 지금 닉네임과 임시 여부 `{ nickname, temporary }` (없으면 임시 닉네임을 만듦, 첫 안내용) |
 | `POST ?operation=nickname` | 닉네임 등록 (한글 2~10자, 영문·숫자 4~16자, 중복 409). 게스트도 정할 수 있지만 게스트 기록은 랭킹에 오르지 않음 |
 | `GET ?operation=leaderboard&board=stage|power` | `{ top, near, me, guest }`. `top`은 상위 100명으로 모든 호출자에게 같아서 함수 인스턴스 안에서 30초 동안 캐시하고, 그 사이에는 DB가 상위 목록 조회를 건너뜀. `near`는 내 앞뒤 2명(내 행은 `me:true`)이고 캐시하지 않음. 기록이나 닉네임이 없으면 `me.rank`는 null이고 `near`는 빈 배열. 숨겨진 계정은 공개 목록에 없지만 자기 순위와 주변은 봄 (#34, #92) |
@@ -115,6 +117,22 @@ select count(*) filter (where name = 'shop_pack_tap') as taps, count(*) filter (
 from public.game_events where name in ('shop_pack_view', 'shop_pack_tap');
 ```
 
+## 구매 지급 (#230)
+
+결제 연동 전에 지급 경로부터 준비했습니다. 지금은 상점이 아무것도 팔지 않으므로(#196) 운영 중에는 변화가 없습니다.
+
+1. 결제 검증기(나중에 붙일 웹훅) 또는 운영자가 `grant_purchase(계정, 영수증 id, 상품 id, 재화)`로 구매를 기록합니다. 같은 영수증을 다시 넣어도 `granted:false`로 한 번만 지급되고, 다른 계정이 쓴 영수증은 `receipt_used`로 거절됩니다.
+2. 게임이 `GET ?operation=purchases`로 받아 `purchase:<영수증 id>` 우편을 넣고, 플레이어가 받으면 재화가 늘어납니다.
+3. 저장할 때 `saveFlags`가 그 우편이 기준 스냅숏 이후 새로 받아진 것을 보고 **서버 기록의 금액**만 경제 상한에 더합니다(`creditedPurchases`, `src/rules.js`). 저장 본문에 적힌 금액이나 기록에 없는 영수증은 더하지 않으므로, 재화만 올리거나 우편을 지어낸 저장은 지금처럼 거부됩니다.
+4. 저장이 들어가면 `mark_purchases_credited`가 그 저장의 서버 시각을 남깁니다. 같은 기준 스냅숏에 대한 다음 저장들(재시도 포함)에는 계속 더하지만, 그 시각보다 나중 스냅숏을 기준으로는 다시 더하지 않습니다. 그래서 받은 우편을 저장에서 지웠다가 다시 받는 식으로 두 번 인정받을 수 없습니다. 저장 기록 복구로 받기 전 시점으로 되돌아간 경우만 한 번 더 받을 수 있습니다(되돌린 만큼 재화도 함께 되돌아감).
+
+운영자 테스트 지급(SQL Editor):
+
+```sql
+select public.grant_purchase('<계정 uuid>', 'test-' || gen_random_uuid(), 'large', '{"star":7000}');
+select public.list_purchase_grants('<계정 uuid>');
+```
+
 ### 첫 세션 퍼널과 D1/D7 (#228)
 
 `first_session_report(시작일, 끝일[, 앱 버전])`은 첫 플레이 날짜(서울 기준)가 기간 안에 있는 **신규 클라우드 계정**을 한 행으로 집계합니다. 모든 수는 계정 수라서 같은 계정의 중복은 빠집니다.
@@ -166,7 +184,7 @@ console.log(r.status, await r.json());   // 422 invalid_game_data
 - `npm run test:cloud`: 클라우드 동기화와 `save` 핸들러(랭킹 포함)
 - `npm run test:rules`: 능력치·전투력·닉네임 규칙, 재화 증가 상한(`economyViolation`), 수치표
 - `npm run test:balance`: 몬스터 스케일링과 기획서 §13 밸런스 시나리오
-- SQL 테스트는 Docker Postgres에 최소 `auth` 스키마(`auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`, `anon`·`authenticated`·`service_role` 역할)를 만든 뒤 마이그레이션을 순서대로 적용하고 `tests/*.sql`을 실행합니다. 그대로 실행할 수 있는 파일은 `active_session.sql`, `activity_days.sql`, `economy_flag.sql`, `leaderboard.sql`(임시 닉네임 포함), `save_history.sql`, `save_rate_limit.sql`, `client_errors.sql`, `game_events.sql`, `first_session_report.sql`입니다. 같은 계정으로 연달아 저장하는 테스트는 저장 간격 제한(#92, 2초)을 넘기려고 `saves.server_saved_at`을 1분 앞당긴 뒤 다시 저장합니다. `cloud_save.sql`만 세션 도입 전에 지워진 5인자 `write_game_save`를 호출해서, 전체 마이그레이션 뒤에는 `ON_ERROR_STOP`으로 중단됩니다(고쳐야 함).
+- SQL 테스트는 Docker Postgres에 최소 `auth` 스키마(`auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`, `anon`·`authenticated`·`service_role` 역할)를 만든 뒤 마이그레이션을 순서대로 적용하고 `tests/*.sql`을 실행합니다. 그대로 실행할 수 있는 파일은 `active_session.sql`, `activity_days.sql`, `economy_flag.sql`, `leaderboard.sql`(임시 닉네임 포함), `save_history.sql`, `save_rate_limit.sql`, `client_errors.sql`, `game_events.sql`, `first_session_report.sql`, `purchase_grants.sql`입니다. 같은 계정으로 연달아 저장하는 테스트는 저장 간격 제한(#92, 2초)을 넘기려고 `saves.server_saved_at`을 1분 앞당긴 뒤 다시 저장합니다. `cloud_save.sql`만 세션 도입 전에 지워진 5인자 `write_game_save`를 호출해서, 전체 마이그레이션 뒤에는 `ON_ERROR_STOP`으로 중단됩니다(고쳐야 함).
 
 ## 남은 일
 

@@ -150,6 +150,24 @@ function grantLinkMail() {
   return true;
 }
 
+// #230: verified purchases arrive from the cloud server as mails (one per receipt). Device-only and ?test builds
+// have no server. Asked on start and whenever the page comes back; a failure just waits for the next time.
+let purchaseSyncing = false;
+function syncPurchaseMail() {
+  if (TEST_MODE || purchaseSyncing || typeof window.__cloudPurchases !== 'function') return;
+  purchaseSyncing = true;
+  Promise.resolve(window.__cloudPurchases()).then(grants => {
+    ensureMail();
+    const add = newPurchaseMails(S.mail.items, grants, gameNow());
+    if (!add.length) return;
+    S.mail.items.push(...add);
+    save();
+    renderMailBadge();
+    if (document.getElementById('phone').classList.contains('mail-open')) renderMailList();
+    toast('구매한 상품이 우편함에 도착했습니다.');
+  }, () => {}).finally(() => { purchaseSyncing = false; });
+}
+
 function ensureMail() {
   if (!S.mail || typeof S.mail !== 'object') S.mail = { items: [], seeded: false };
   if (!Array.isArray(S.mail.items)) S.mail.items = [];
@@ -194,6 +212,7 @@ function renderMailBadge() {
 
 function mailExpiryText(m, now) {
   if (m.claimed) return '수령 완료';
+  if (isPurchaseMail(m)) return '기한 없음';
   const left = (m.expireAt||0) - now;
   if (left <= 0) return '기간 만료';
   const days = Math.ceil(left / MAIL_DAY);
