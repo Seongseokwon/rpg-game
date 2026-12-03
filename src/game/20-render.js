@@ -1,5 +1,29 @@
 /* ===== canvas render ===== */
 const canvas = () => document.getElementById('field');
+// Reuse each image's offscreen canvas and context across frames and resize only when needed.
+const spriteSurfaces = new WeakMap();
+function spriteSurface(img, width, height, tint, flash) {
+  let surface = spriteSurfaces.get(img);
+  if (!surface) {
+    const canvas = document.createElement('canvas');
+    surface = { canvas, ctx:canvas.getContext('2d') };
+    spriteSurfaces.set(img, surface);
+  }
+  const { canvas, ctx } = surface;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(img, 0, 0, width, height);
+  ctx.globalCompositeOperation = 'source-atop';
+  if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, width, height); }
+  if (flash) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, flash));
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height);
+    ctx.globalAlpha = 1;
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  return canvas;
+}
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -233,7 +257,6 @@ function draw() {
     ctx.translate(bodyX, bodyY);
     ctx.rotate(pose.rot||0);
     ctx.scale((flip?-1:1)*(pose.sx ?? 1), pose.sy ?? 1);
-    if (pose.flash) ctx.filter = `brightness(${1 + pose.flash})`;
     if (!img) {
       ctx.fillStyle = fallbackColor;
       ctx.strokeStyle = '#273526';
@@ -241,19 +264,9 @@ function draw() {
       roundRect(ctx, -w/2, -h*0.92, w, h*0.9, w*0.28);
       ctx.fill();
       ctx.stroke();
-    } else if (tint) {
+    } else if (tint || pose.flash) {
       const tw = Math.max(2, Math.ceil(w)), th = Math.max(2, Math.ceil(h));
-      const oc = drawSprite._cv || (drawSprite._cv = document.createElement('canvas'));
-      if (oc.width !== tw) oc.width = tw;
-      if (oc.height !== th) oc.height = th;
-      const ox = oc.getContext('2d');
-      ox.clearRect(0,0,tw,th);
-      ox.drawImage(img, 0, 0, tw, th);
-      ox.globalCompositeOperation = 'source-atop';
-      ox.fillStyle = tint;
-      ox.fillRect(0,0,tw,th);
-      ox.globalCompositeOperation = 'source-over';
-      ctx.drawImage(oc, -w/2, -h, w, h);
+      ctx.drawImage(spriteSurface(img, tw, th, tint, pose.flash), -w/2, -h, w, h);
     } else {
       ctx.drawImage(img, -w/2, -h, w, h);
     }

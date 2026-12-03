@@ -23,6 +23,10 @@ with sync_playwright() as playwright:
       }
       hero.target = mob; startAttackMotion(hero, 'basic');
       hero.mot.t = 0.21;
+      const returnStart = heroPose(hero).ox;
+      hero.mot.t += 0.01;
+      const returnNext = heroPose(hero).ox;
+      hero.mot.t = 0.21;
       const before = heroPose(hero).ox;
       hero.target = null; battle.mobs = [];
       hero.mot.t += 0.01;
@@ -31,15 +35,25 @@ with sync_playwright() as playwright:
       battle.floats = [];
       for (let i=0; i<10; i++) addFloat(300, 100, 1, false, mob);
       const maxFloatRise = 100 - Math.min(...battle.floats.map(f => f.y));
+      const uniqueSlots = new Set(battle.floats.slice(0, 9).map(f => f.slot)).size;
       battle.parts = Array.from({length:60}, () => ({typ:'dust'}));
       hitSpark(0, 0, false, 'roro');
-      return {impact, maxOffset, before, after, maxFloatRise, parts:battle.parts.length};
+      return {impact, maxOffset, before, after, returnStart, returnNext, maxFloatRise, uniqueSlots, parts:battle.parts.length};
     }''')
     assert result['impact'] is not None and result['impact'] <= 0.25, result
     assert 0 <= result['maxOffset'] <= 90, result
     assert abs(result['after'] - result['before']) < 20, result
-    assert result['maxFloatRise'] <= 42, result
+    assert abs(result['returnNext'] - result['returnStart']) < 2, result
+    assert result['maxFloatRise'] <= 40 and result['uniqueSlots'] == 9, result
     assert result['parts'] == 60, result
+    flash = page.evaluate('''() => {
+      const source = document.createElement('canvas'); source.width=2; source.height=1;
+      const ctx = source.getContext('2d'); ctx.fillStyle='#204060'; ctx.fillRect(0,0,1,1);
+      const a = spriteSurface(source, 2, 1, null, 1);
+      const pixel = Array.from(a.getContext('2d').getImageData(0,0,2,1).data);
+      return {pixel, reused:a === spriteSurface(source, 2, 1, null, 0.5)};
+    }''')
+    assert flash['pixel'] == [255,255,255,255,0,0,0,0] and flash['reused'], flash
     page.emulate_media(reduced_motion='reduce')
     reduced = page.evaluate('''() => {
       battle.shake = null; shakeBattle(6, 0.3);

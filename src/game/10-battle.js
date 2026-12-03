@@ -322,8 +322,12 @@ function onKill(m) {
 }
 
 function addFloat(x, y, n, crit, target, hurt = false) {
-  const overlapping = target ? Math.min(3, battle.floats.filter(f => f.target === target && f.t < 0.3).length) : 0;
-  battle.floats.push({ x:x + (overlapping ? (Math.random()-.5)*28 : 0), y:y - overlapping*14, n, crit, target, hurt, t:0, vy:-28, angle:(Math.random()-.5)*0.21 });
+  const recent = target ? battle.floats.filter(f => f.target === target && f.t < 0.3) : [];
+  const used = new Set(recent.map(f => f.slot));
+  let slot = 0;
+  while (slot < 8 && used.has(slot)) slot++;
+  const dx = [0, -28, 28][slot % 3];
+  battle.floats.push({ x:x + dx, y:y - Math.floor(slot/3)*20, n, crit, target, slot, hurt, t:0, vy:-28, angle:(Math.random()-.5)*0.21 });
 }
 function spawnLoot(x, y, typ, amt, item) {
   // Gear stands in a grade-coloured light pillar before it flies to the enhance tab.
@@ -580,7 +584,9 @@ function heroPose(p) {
       pose.swing = k; pose.flash = k > 0.2 && k < 0.85 ? 1 : 0;
       pose.glow = p.mot.role==='caster' ? 1-k : 0;
     } else {
-      const k = easeOutCubic((t-MOT_ANT-MOT_REL)/MOT_REC);
+      // Start and finish the return at zero velocity so the lunge doesn't snap back.
+      const u = Math.max(0, Math.min(1, (t-MOT_ANT-MOT_REL)/MOT_REC));
+      const k = u*u*(3-2*u);
       pose.ox = (role === 'melee' ? distance : role === 'ranged' ? -4 : 0)*(1-k); pose.oy = 0;
       pose.sx = 1; pose.sy = 1; pose.rot = Math.min(rotCap, 0.24*(1-k));
     }
