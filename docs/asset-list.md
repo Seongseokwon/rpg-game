@@ -674,7 +674,7 @@ art/
 | 광산 엘리트 2종 | 전투 21~40 | 적용 | `mine-{goblin,golem}-elite` → 광산 일반 → 숲 일반 | `mob/mine-{goblin,golem}-elite.png` |
 | 큰 골렘(광산 중간·스테이지 보스) | 전투 21~39 | 적용 | `mine-boss-golem`, 없으면 `wolf` | `boss/mine-boss-golem.png` |
 | 바위왕(광산 지역 보스) | 전투 40 | 적용 | `mine-king`, 없으면 `kingslime` | `boss/mine-king.png` |
-| 하늘 몬스터 6장(3-1-2 순서 2) | 전투 41~60 | 매핑 완료, 그림 대기 | 41이 열리지 않아(`STAGE_OPEN = 40`) 화면에 나오지 않음 | `mob/sky-*`, `boss/sky-*` |
+| 하늘 몬스터 6장(3-1-2 순서 2) | 전투 41~60 | 적용(미개방) | 41이 열리지 않아(`STAGE_OPEN = 40`) 화면에 나오지 않음 | `mob/sky-*`, `boss/sky-*` |
 | ③ 편성 변경용 11장(3-1-2 순서 3) | — | 없음 | — | 3-1-2 표 |
 | 몬스터 투사체 4종 | 전투 | 없음 | 지금은 몬스터가 투사체를 쏘지 않음 | `fx/` |
 | 사망 연기, 보스 등장 배너, 엘리트 표식 | 전투 | 대체 표현 | Canvas 투명도·글자(`src/game/20-render.js`) | `fx/`, `ui/` |
@@ -693,7 +693,7 @@ art/
 | 바위왕의 굴 | 전투 40 일반 웨이브 | 있음 | `mine-lair` → `art/bg/bg-mine-lair.webp` | — |
 | 바위왕 전용 무대 | 광산 40스테이지 스텝 20 웨이브 3 | 있음 | `mine-king-arena` → `art/bg/bg-mine-king-arena.webp` | — |
 | 하늘 전투 배경 | 전투 41~60 | 있음(미적용) | `bgSky` → `art/bg-sky.webp`, 41이 열리면 나옴 | `bg/bg-sky.webp` |
-| 하늘 보스 배경, 원경 레이어 | 전투 | 없음 | — | `bg/bg-sky-boss.webp` |
+| 하늘 보스 배경 | 전투 41~60 | 적용(미개방) | 보스 웨이브에 사용, 별도 원경 레이어 없음 | `bg/bg-sky-boss.webp` |
 | 스플래시 | cloud 빌드 시작·로딩 화면 | 있음 | `art/bg/bg-login-spring.webp`(`src/cloud-start.css`에서 사용) | `bg/bg-splash.webp` |
 | 소환 배경(세로·가로) | 소원 우물 | 있음 | `summonBgPortrait`·`summonBgWide` | `bg/bg-summon-{portrait,wide}.webp` |
 | 대장간, 던전 선택, 던전 카드, 미션·랭킹·우편 배너, 전직·성급 연출 배경, 업데이트 모달 그림, 픽업·장비 소환 | 각 화면 | 없음 | 지금은 CSS 색·그라데이션 | `bg/bg-{screen}.webp` |

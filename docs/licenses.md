@@ -43,10 +43,21 @@
 
 이 문구는 확인 중인 초안이며 제출용 확정 문구가 아닙니다. 생성 시점과 참조 자료를 확인한 후 각 스토어의 최신 질문과 요구사항에 맞춰 작성합니다.
 
+## 하늘 지역 아트 제작 기록 (#233)
+
+2026-12-03 이 작업 대화에서 OpenAI 이미지 생성 도구로 몬스터 6장과 보스 배경 1장을 제작했습니다. 구름 슬라임·박쥐새는 `art/mob/mine-bat.webp`, 날개 늑대·엘리트는 `art/mob/mine-golem.webp`, 두 보스는 `art/boss/mine-king.webp`, 배경은 `art/bg-sky.webp`를 화풍·구도 참조로 사용했습니다. 참조 이미지의 권리 상태는 별도 확인이 필요합니다. 크기 조정과 WebP 변환 후 배포합니다.
+
 ## 파일별 목록
 
 | 파일 | 분류 | 마지막 변경 |
 | --- | --- | --- |
+| `art/mob/sky-cloudslime.webp` | A | 2026-12-03, OpenAI 이미지 생성 도구. 참조 이미지와 권리 확인은 위 제작 기록 참조 |
+| `art/mob/sky-batbird.webp` | A | 2026-12-03, OpenAI 이미지 생성 도구. 참조 이미지와 권리 확인은 위 제작 기록 참조 |
+| `art/mob/sky-wingwolf.webp` | A | 2026-12-03, OpenAI 이미지 생성 도구. 참조 이미지와 권리 확인은 위 제작 기록 참조 |
+| `art/mob/sky-wingwolf-elite.webp` | A | 2026-12-03, OpenAI 이미지 생성 도구. 참조 이미지와 권리 확인은 위 제작 기록 참조 |
+| `art/boss/sky-boss-wingwolf.webp` | A | 2026-12-03, OpenAI 이미지 생성 도구. 참조 이미지와 권리 확인은 위 제작 기록 참조 |
+| `art/boss/sky-king.webp` | A | 2026-12-03, OpenAI 이미지 생성 도구. 참조 이미지와 권리 확인은 위 제작 기록 참조 |
+| `art/bg/bg-sky-boss.webp` | A | 2026-12-03, OpenAI 이미지 생성 도구. 참조 이미지와 권리 확인은 위 제작 기록 참조 |
 | `art/app/apple-touch-icon.png` | U | `d758538` |
 | `art/app/favicon-16.png` | U | `d758538` |
 | `art/app/favicon-32.png` | U | `d758538` |
