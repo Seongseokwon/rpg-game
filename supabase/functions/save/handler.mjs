@@ -4,7 +4,8 @@ const HERO_IDS = new Set(Object.keys(HEROES));
 // GS-071: the behaviour events the game sends (same list as the game_events.name check).
 const GAME_EVENTS = new Set(['first_run', 'tutorial_step', 'stage_reach', 'boss_fail', 'summon', 'offline_claim', 'session_start', 'session_end',
   'shop_pack_view', 'shop_pack_tap',   // #196: the star bead package fake shop
-  'dungeon_enter']);   // #228: the first-session funnel's dungeon step
+  'dungeon_enter',   // #228: the first-session funnel's dungeon step
+  'dungeon_result']);   // #228: how a dungeon entry ended (won, shield broken, clear time)
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 // #67: past MAX_SAFE_INTEGER a currency loses precision, which no real save reaches.

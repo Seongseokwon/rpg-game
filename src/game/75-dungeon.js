@@ -34,6 +34,9 @@ function ensureDungeon() {
 function dungeonNeverEntered() {
   const d = S.dungeon;
   if (!d || typeof d !== 'object') return true;
+  // Tickets refill every day and a loss leaves best at 0, so the entry itself is recorded (PR #268 review).
+  // The guess below stays for saves from before the flag.
+  if (d.entered) return false;
   const best = d.best || {}, cleared = d.cleared || {}, tickets = d.tickets || {};
   return !(best.gold > 0 || best.stone > 0) && !Object.values(cleared).some(x => Array.isArray(x) && x.length)
     && DUNGEONS.every(x => tickets[x.id] == null || tickets[x.id] >= DUNGEON_TICKETS);
@@ -58,8 +61,10 @@ function diffCleared(kind, diff) {
 }
 // #228: the stone dungeon reuses the forest stage-boss shields (#221) so the party is a choice there: odd levels
 // want two companions of one element, even levels a guard or support skill. Gold and shard dungeons stay plain.
+// Levels 1-2 have none (PR #268 review): at stage 5 a party of one or two may not meet either condition yet.
+const DUNGEON_SHIELD_FROM = 3;
 function dungeonShield(kind, level) {
-  if (kind !== 'stone' || !Number.isInteger(level)) return null;
+  if (kind !== 'stone' || !Number.isInteger(level) || level < DUNGEON_SHIELD_FROM) return null;
   return STAGE_BOSS_PATTERNS[level % 2 ? 5 : 10];
 }
 // The last run of each level, in memory only (no save change): the result compares a new lineup with it.
@@ -156,6 +161,7 @@ function startDungeon(kind, diffId) {
   if (why) { toast(why); return false; }
   const diff = dungeonDef(kind, diffId);
   S.dungeon.tickets[kind]--;              // spent at start; defeat or giving up does not refund
+  S.dungeon.entered = true;               // #228: ends the first-entry cue for good
   track('dungeon_enter', { kind, diff: diff.id });   // #228: the third funnel step (first summon, boss, dungeon)
   save();
   battle.dungeon = { kind, diff: diff.id, time: diff.time, party: S.party.slice(), shield: !!dungeonShield(kind, diff.id) };
@@ -201,6 +207,8 @@ function finishDungeon(won) {
     msg = { title:'던전 실패', body:'<p>' + (dg.gaveUp ? '도전을 포기했습니다.' : '제한 시간 안에 보스를 쓰러뜨리지 못했습니다.') + ' 입장권은 돌아오지 않습니다.</p>' + (dg.gaveUp ? '' : dungeonRunHtml(dg, false)) + hint };
   }
   msg.actions = dungeonResultActions(dg.kind, dg.diff);
+  track('dungeon_result', { kind: dg.kind, diff: dg.diff, won, shield: !!dg.shield, broken: !!dg.shieldBroken,
+    sec: won && dg.clearSec != null ? Math.round(dg.clearSec) : null, gaveUp: !!dg.gaveUp });
   save();
   resetPartyCombat();
   beginAdvance(0.6);            // campaign resumes at the same stage/step/wave
