@@ -11,6 +11,26 @@ const check = (prev, next, elapsed) => R.economyViolation(prev, next, elapsed, N
 const board = (defs, chests) => ({ tasks: Object.fromEntries(defs.map(d => [d.id, { p: d.goal, c: true }])), points: 999, chests: chests.map(c => c.pt) });
 const sumOf = (list, k) => list.reduce((a, r) => a + ((r.reward || r)[k] || 0), 0);
 
+test('#230: an unverified purchase mail cannot grant star currency', () => {
+  // Claimed mail IDs and amounts in a device save are client-controlled. Until a server-verified
+  // purchase exists, neither a fabricated receipt nor a fabricated mail may increase the allowance.
+  for (const amount of [600, 3300, 7000]) {
+    const prev = save({ stage: 40, highest: { stage: 40, step: 1 }, mail: { items: [] } });
+    const next = { ...prev, star: amount, mail: { items: [{
+      id: `purchase-${amount}`, claimed: true, rewards: [{ typ: 'star', amount }],
+    }] }, purchaseReceipt: { id: `receipt-${amount}`, amount } };
+    const violation = check(prev, next, 5000);
+    assert.equal(violation?.currency, 'star', `${amount}: forged mail must not grant an allowance`);
+    assert.ok(violation.gain >= R.ECON_REJECT_FACTOR * violation.limit, `${amount}: forged save must be rejected`);
+  }
+});
+
+for (const amount of [600, 3300, 7000]) {
+  test.todo(`#230: server-verified ${amount} star purchase is accepted and unflagged after 5 seconds`);
+}
+test.todo('#230: a verified receipt is delivered only once, including concurrent requests');
+test.todo('#230: retry and save restore cannot lose or duplicate a verified purchase');
+
 test('the fastest play the game allows for an hour fits the bound at every stage', () => {
   // Every step at the minimum step time, the most mobs per step, every kill dropping stone, a mini and a stage
   // boss every 20 steps (GS-022: a cleared stage's boss pays nothing), and on top of that both idle sources at
