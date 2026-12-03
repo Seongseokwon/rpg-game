@@ -16,7 +16,7 @@ with sync_playwright() as p:
       const hero = battle.party.find(p => p.id === 'roro');
       const target = battle.mobs[0]; hero.target = target;
       startAttackMotion(hero, 'basic');
-      const indices = [0, 0.07, 0.14, 0.20, 0.27, 0.34].map(t => {
+      const indices = [0, 0.07, 0.14, 0.197, 0.198, 0.20, 0.27, 0.34].map(t => {
         hero.mot.t = t; return heroAnimationFrame(hero)?.index;
       });
       const valid = heroAnimationFrame(hero);
@@ -30,7 +30,7 @@ with sync_playwright() as p:
         duration:valid.meta.anims.atk1.frames.length / valid.meta.anims.atk1.fps,
         hitFrame:valid.meta.anims.atk1.events.hit};
     }''')
-    assert result['indices'] == [0,1,2,3,4,5], result
+    assert result['indices'] == [0,1,2,2,3,3,4,5], result
     assert result['missing'] and result['otherFallback'], result
     assert result['size'][0] <= 2048 and result['duration'] == 0.4 and result['hitFrame'] == 3, result
     assert not errors, errors
