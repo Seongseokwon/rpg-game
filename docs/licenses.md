@@ -66,6 +66,8 @@
 | `art/app/icon-192.png` | U | `d758538` |
 | `art/app/icon-512.png` | U | `d758538` |
 | `art/app/icon-maskable-512.png` | U | `d758538` |
+| `art/anim/roro/roro.webp` | A | 2026-12-03, OpenAI 이미지 생성 도구. 기존 `art/roro.webp`를 참조한 기본 공격 파일럿. 참조 이미지의 권리는 #197에서 확인 필요 |
+| `art/fx/slash_crescent_A_5f.webp` | A | 2026-12-03, OpenAI 이미지 생성 도구로 텍스트에서 제작한 참격 VFX 시안 |
 | `art/avatar-roro.webp` | U | `3d5a904` |
 | `art/bg-forest.webp` | A | 2026-12-02, OpenAI 이미지 생성 도구로 텍스트에서 새로 제작; 참조 이미지 없음 |
 | `art/bg-mine.webp` | U | `3d5a904` |

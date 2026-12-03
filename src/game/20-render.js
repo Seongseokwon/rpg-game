@@ -427,6 +427,7 @@ function draw() {
       ctx.fillStyle = `rgba(${p.col||'255,220,120'},${1-k})`;
       ctx.beginPath(); ctx.arc(X(p.x+p.vx*p.t), Y(p.y+p.vy*p.t), (5*(1-k)+2)*sx/2, 0, 7); ctx.fill();
     } else if (p.typ==='swing') {
+      if (drawSlashFx(ctx, p, X(p.x), Y(p.y), sx)) continue;
       ctx.save(); ctx.translate(X(p.x), Y(p.y)); ctx.rotate(p.angle || 0);
       const r = (20+20*Math.min(1,k*3))*sx/2;
       ctx.fillStyle = `rgba(${p.col||'255,230,140'},${1-k})`;
