@@ -155,13 +155,14 @@ try:
         kept = after['backups'][-1]
         assert kept['data']['gold'] >= 500, 'the progress right before the restore is kept as a snapshot'
         assert 200 <= local(page)['gold'] < 500, local(page)['gold']
+        page.evaluate("window.__notReloaded = 1")
         page.wait_for_timeout(5500)   # the next autosave lands on the restored revision without a conflict
-        assert not page.locator('#cloud-conflict').evaluate('d => d.open')
+        assert page.evaluate("window.__notReloaded") == 1, 'the save after the restore was refused'
         assert server_state(page)['revision'] > after['revision'], 'autosave after restore'
         assert not errors, errors
         ctx.close()
 
-        # 3. Another device saved meanwhile: the existing conflict choice opens instead of anything being overwritten.
+        # 3. Another device saved meanwhile: the restore is refused and the server record is taken instead.
         ctx, page, errors = fresh(12)
         page.goto(base); in_game(page)
         open_settings(page)
@@ -169,10 +170,11 @@ try:
         page.wait_for_selector('#cloud-history-list li')
         page.evaluate("() => { const s = JSON.parse(localStorage.getItem('mock-server')); s.revision += 5; localStorage.setItem('mock-server', JSON.stringify(s)); }")
         page.locator('#cloud-history-list li').first.locator('button').click()
-        page.click('#cloud-restore-yes')
-        page.wait_for_function("document.getElementById('cloud-conflict').open")
-        assert page.locator('#cloud-restore-confirm').evaluate('d => !d.open')
+        with page.expect_navigation():
+            page.click('#cloud-restore-yes')
+        in_game(page)
         assert server_state(page)['data']['gold'] == 500, 'nothing restored'
+        assert local(page)['gold'] >= 500, 'the device continues from the server record'
         assert not errors, errors
         ctx.close()
 

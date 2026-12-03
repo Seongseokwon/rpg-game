@@ -128,7 +128,7 @@ rpg-game/
 │   ├── art-map.json     # 아트 키 → art/ 파일 이름
 │   ├── vite-main.js     # 진입점: cloud 빌드
 │   ├── vite-device.js   # 진입점: device 빌드
-│   ├── cloud-*.js/.mjs  # 로그인 화면, 클라우드 저장·동기화, 랭킹 API (cloud-*.html: 시작·계정·충돌 화면 조각)
+│   ├── cloud-*.js/.mjs  # 로그인 화면, 클라우드 저장·동기화, 랭킹 API (cloud-*.html: 시작·계정·안내 화면 조각)
 │   ├── vendor/          # Supabase JS (cloud 빌드가 씀)
 │   ├── check-*.py       # Playwright 검사 (check_build.py: 빌드와 로컬 서버, check_env.py: Chrome 경로)
 ├── scripts/             # check(검사), deploy-server(서버 배포), release(버전), sim-economy(경제 시뮬레이션)

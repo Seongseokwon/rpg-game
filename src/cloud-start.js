@@ -9,7 +9,6 @@
   const status = document.getElementById('cloud-start-status');
   const guest = document.getElementById('cloud-guest');
   const google = document.getElementById('cloud-google');
-  const offline = document.getElementById('cloud-offline');
   const form = document.getElementById('cloud-email-form');
   const email = document.getElementById('cloud-email');
   const password = document.getElementById('cloud-password');
@@ -28,23 +27,6 @@
   auth.onAuthStateChange?.(event => { if (event === 'PASSWORD_RECOVERY') recovery = true; });
   let release;
   window.__startGate = new Promise(resolve => { release = resolve; });
-  // #228: a returning device-only player sees their progress first, as the main button.
-  const OFFLINE_KEY = 'goddess-spring-offline-v1';
-  let deviceStage = 0;
-  try {
-    const saved = JSON.parse(localStorage.getItem(OFFLINE_KEY) || 'null');
-    if (saved && typeof saved === 'object') deviceStage = Math.max(1, Math.floor(Number(saved.highest?.stage) || Number(saved.stage) || 1));
-  } catch { /* unreadable: the game itself handles a corrupt save */ }
-  if (deviceStage) {
-    offline.textContent = '이 기기의 모험 이어하기';
-    offline.classList.add('cloud-resume');
-    const where = document.createElement('span');
-    where.className = 'cloud-resume-where';
-    where.textContent = deviceStage + '스테이지 · 이 기기에 저장됨';
-    offline.appendChild(where);
-    panel.querySelector('.cloud-quick').prepend(offline);
-    guest.textContent = '가입 없이 새로 시작';
-  }
   let busy = false;
   function setBusy(value) {
     busy = value;
@@ -53,25 +35,20 @@
     if (mode === 'recovery') guest.disabled = google.disabled = true;
   }
   let started = false;
-  async function startGame(session = null, newLogin = false) {
+  // The server save is the only record: the game starts only after the server answers. Without a
+  // connection there is no play, so a tampered or stale device copy can never become the progress.
+  async function startGame(session, newLogin = false) {
     if (started) return;
     started = true; setBusy(true);
-    if (session) {
-      status.textContent = '저장된 모험을 불러오는 중…';
-      try { await window.__prepareCloud(client, session, {newLogin}); }
-      catch (error) {
-        if (error.message === 'session_replaced') {
-          await auth.signOut({scope:'local'});
-          started = false;
-          return showError('다른 기기에서 로그인해 이 기기는 로그아웃되었습니다. 기기의 미동기화 기록은 보존됩니다.');
-        }
-        status.textContent = '저장 확인이 지연되어 기기에서 시작합니다.';
+    status.textContent = '저장된 모험을 불러오는 중…';
+    try { await window.__prepareCloud(client, session, {newLogin}); }
+    catch (error) {
+      started = false;
+      if (error.message === 'session_replaced') {
+        await auth.signOut({scope:'local'});
+        return showError('다른 기기에서 로그인해 이 기기는 로그아웃되었습니다. 다시 로그인하면 그 기기의 진행으로 이어합니다.');
       }
-    } else {
-      window.__CLOUD_SAVE_KEY = OFFLINE_KEY;
-      // #228: a device-only game never connects; say where the progress lives instead of '클라우드 연결 중'.
-      const state = document.getElementById('cloud-state');
-      if (state) { state.textContent = '이 기기에 저장됨'; state.setAttribute('aria-label', '저장 위치: 이 기기'); }
+      return showError('서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.');
     }
     panel.classList.add('cloud-restoring');
     panel.setAttribute('aria-busy', 'true');
@@ -167,7 +144,7 @@
       const { data, error } = await auth.signInAnonymously();
       if (error || !data.session || !data.session.user?.is_anonymous) throw error || Error('missing session');
       await startGame(data.session, true);
-    } catch { showError('게스트 로그인을 완료하지 못했습니다. 다시 시도하거나 기기에서 시작해 주세요.'); }
+    } catch { showError('게스트 로그인을 완료하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'); }
   });
   google.addEventListener('click', async () => {
     if (busy) return;
@@ -177,7 +154,6 @@
       if (error) throw error;
     } catch { showError('Google 로그인으로 이동하지 못했습니다. 다시 시도해 주세요.'); }
   });
-  offline.addEventListener('click', () => { if (!busy) startGame(); });
   (async () => {
     setBusy(true);
     try {
@@ -196,9 +172,9 @@
       if (revoked) sessionStorage.removeItem('cloud-session-replaced');
       const deleted = sessionStorage.getItem('cloud-account-deleted');
       if (deleted) sessionStorage.removeItem('cloud-account-deleted');
-      showError(deleted ? '계정과 서버 기록을 삭제했습니다. 새로 시작하려면 아래에서 골라 주세요.' : revoked ? '다른 기기에서 로그인해 로그아웃되었습니다. 기기의 미동기화 기록은 보존됩니다.'
+      showError(deleted ? '계정과 서버 기록을 삭제했습니다. 새로 시작하려면 아래에서 골라 주세요.' : revoked ? '다른 기기에서 로그인해 로그아웃되었습니다. 다시 로그인하면 그 기기의 진행으로 이어합니다.'
         : params.get('auth') === 'recovery' ? '재설정 링크가 만료되었거나 다른 브라우저에서 열렸습니다. 메일을 다시 받아 주세요.'
         : linkError ? '로그인을 마치지 못했습니다. 다시 시도해 주세요.' : '');
-    } catch { showError('로그인 상태를 확인하지 못했습니다. 다시 시도하거나 기기에서 시작해 주세요.'); }
+    } catch { showError('로그인 상태를 확인하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'); }
   })();
 })();
