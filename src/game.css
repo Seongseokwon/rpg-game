@@ -2003,3 +2003,11 @@ button { min-width: 44px !important; min-height: 44px !important; }
 #player-exp::-webkit-progress-value { background: #e6bb55; }
 #player-exp::-moz-progress-bar { background: #e6bb55; }
 #player-exp-text { color: #c4d2c3; white-space: nowrap; }
+
+/* A non-blocking choice: combat continues while the player chooses. */
+#stage-blessing { position:absolute; z-index:18; left:12px; right:12px; top:30%; padding:12px; border:2px solid #c9a36a; border-radius:14px; background:#132c20f5; color:#fff8e8; box-shadow:0 5px 22px #0008; }
+#stage-blessing[hidden] { display:none; }
+#stage-blessing p { margin:5px 0 8px; font-size:12px; }
+#stage-blessing-choices { display:grid; gap:6px; }
+#stage-blessing-choices button { min-height:44px; padding:6px 10px; border:1px solid #c9a36a; border-radius:8px; background:#fff8e8; color:#3a2a16; font:inherit; text-align:left; cursor:pointer; }
+#stage-blessing-choices small { display:block; font-size:12px; }
