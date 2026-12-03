@@ -49,6 +49,7 @@ step('node: test:cloud', npm, [...npmPre, 'run', 'test:cloud']);
 step('node: test:rules', npm, [...npmPre, 'run', 'test:rules']);
 step('node: test:balance', npm, [...npmPre, 'run', 'test:balance']);
 step('node: test:deploy', npm, [...npmPre, 'run', 'test:deploy']);
+step('node: animation assets', process.execPath, ['scripts/check-anim-assets.mjs']);
 // #67 B-2: the game script is joined from src/game/; check the joined result, as the build ships it.
 {
   const dir = mkdtempSync(join(tmpdir(), 'game-syntax-'));
