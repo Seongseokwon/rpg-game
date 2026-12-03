@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { handleSave } from '../functions/save/handler.mjs';
 import { econHourlyCap, ECON_REJECT_FACTOR, CHEST_MAX, CHEST_STAR_PER_CHARGE } from '../../src/rules.js';
 const env = { url:'https://example.test', anonKey:'public-key', serviceKey:'private-key', allowedOrigin:'https://pink-island-eight.vercel.app' };
@@ -216,6 +217,71 @@ test('#67: a currency gain over the bound is flagged for ranked and guest accoun
     if (anonymous) assert.equal(m.rpcCall('record_scores'), undefined);
     else assert.equal(JSON.parse(m.rpcCall('record_scores')[1].body).p_flag, 'economy_gain', 'ranking rows stay hidden');
   }
+});
+// #230: a verified purchase (purchase_grants) lets its star through the bound; the same gain without it is refused.
+const buyMail = (claimed, receipt = 'gp-7000') => ({ items:[{ id:'purchase:' + receipt, claimed, rewards:[{ typ:'star', amount:7000 }] }] });
+for (const amount of [600, 3300, 7000]) {
+  test(`#230: a verified ${amount} star purchase saved 5 seconds after the baseline lands unflagged and is stamped`, async () => {
+    const before = save({ gold:1000, star:10, mail:{ items:[] } });
+    const after = save({ gold:1000, star:10 + amount, mail:buyMail(true, 'gp-' + amount) });
+    const grants = [{ receipt_id:'gp-' + amount, product:'pack', rewards:{ star:amount }, granted_at:new Date(T0 - 60000).toISOString(), credited_at:null }];
+    const backups = () => [{ data:before, server_saved_at:new Date(T0 - 5000).toISOString() }];
+    const m = rankMock({ backups, rpc:{ list_purchase_grants:grants } });
+    const r = await handleSave(post({ base_revision:1, save_ver:4, data:after }), env, m.fetcher, at);
+    assert.equal(r.status, 200, `${amount}: verified purchase refused`);
+    assert.equal(m.rpcCall('record_cheat_flag'), undefined, `${amount}: verified purchase flagged`);
+    assert.equal(JSON.parse(m.rpcCall('record_scores')[1].body).p_flag, null);
+    const mark = JSON.parse(m.rpcCall('mark_purchases_credited')[1].body);
+    assert.deepEqual(mark, { p_user_id:uid, p_receipt_ids:['gp-' + amount], p_at:'2026-11-24T00:00:00Z' }, 'stamped with the write\'s server time');
+    assert.equal(m.rpcCall('list_purchase_grants')[1].headers.Authorization, 'Bearer private-key');
+    // No record (or a failed read): the same save is refused and nothing is stamped.
+    for (const rpc of [{ list_purchase_grants:[] }, { list_purchase_grants:() => new Response('{}', { status:500 }) }]) {
+      const bad = rankMock({ backups, rpc });
+      const refused = await handleSave(post({ base_revision:1, save_ver:4, data:after }), env, bad.fetcher, at);
+      assert.equal(refused.status, 422);
+      assert.equal(bad.rpcCall('mark_purchases_credited'), undefined);
+      assert.equal(bad.rpcCall('write_game_save'), undefined);
+    }
+  });
+}
+test('#230: saves without a claimed purchase mail do not read grants; a conflict stamps nothing', async () => {
+  const backups = () => old(save({ gold:1000, star:10 }), 15);
+  const plain = rankMock({ backups });
+  assert.equal((await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1000, star:10 }) }), env, plain.fetcher, at)).status, 200);
+  assert.equal(plain.rpcCall('list_purchase_grants'), undefined);
+  // The baseline already claimed the same purchase mail (it stays in the save): nothing new to credit, no read.
+  const kept = rankMock({ backups:() => old(save({ gold:1000, star:10, mail:buyMail(true) }), 15) });
+  assert.equal((await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1000, star:20, mail:buyMail(true) }) }), env, kept.fetcher, at)).status, 200);
+  assert.equal(kept.rpcCall('list_purchase_grants'), undefined);
+  const grants = [{ receipt_id:'gp-7000', rewards:{ star:7000 }, credited_at:null }];
+  const conflict = rankMock({ backups, rpc:{ list_purchase_grants:grants, write_game_save:{ conflict:true, revision:5 } } });
+  const r = await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1000, star:7010, mail:buyMail(true) }) }), env, conflict.fetcher, at);
+  assert.equal(r.status, 409);
+  assert.equal(conflict.rpcCall('mark_purchases_credited'), undefined);
+});
+test('#230: a failed stamp does not fail the landed save and is logged', async () => {
+  const before = save({ gold:1000, star:10, mail:{ items:[] } });
+  const grants = [{ receipt_id:'gp-7000', product:'large', rewards:{ star:7000 }, granted_at:new Date(T0 - 60000).toISOString(), credited_at:null }];
+  const m = rankMock({ backups:() => [{ data:before, server_saved_at:new Date(T0 - 5000).toISOString() }],
+    rpc:{ list_purchase_grants:grants, mark_purchases_credited:() => new Response('{}', { status:500 }) } });
+  const logged = [];
+  const error = console.error;
+  console.error = (...a) => logged.push(a);
+  try {
+    const r = await handleSave(post({ base_revision:1, save_ver:4, data:save({ gold:1000, star:7010, mail:buyMail(true) }) }), env, m.fetcher, at);
+    assert.equal(r.status, 200);
+  } finally { console.error = error; }
+  assert.ok(logged.some(a => a[0] === 'mark_purchases_credited failed' && a[1].includes('gp-7000')), JSON.stringify(logged));
+});
+test('#230: GET ?operation=purchases lists the account\'s verified purchases without the internal stamp', async () => {
+  const m = rankMock({ rpc:{ list_purchase_grants:[{ receipt_id:'gp-1', product:'large', rewards:{ star:7000 }, granted_at:'2026-11-24T00:00:00Z', credited_at:'2026-11-24T00:01:00Z' }] } });
+  const r = await handleSave(new Request('https://api.test/save?operation=purchases', { headers:auth }), env, m.fetcher);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { purchases:[{ receipt_id:'gp-1', product:'large', rewards:{ star:7000 }, granted_at:'2026-11-24T00:00:00Z' }] });
+  assert.equal(JSON.parse(m.rpcCall('list_purchase_grants')[1].body).p_user_id, uid);
+  assert.equal((await handleSave(post({}, '?operation=purchases'), env, m.fetcher)).status, 405);
+  const down = rankMock({ rpc:{ list_purchase_grants:() => new Response('{}', { status:500 }) } });
+  assert.equal((await handleSave(new Request('https://api.test/save?operation=purchases', { headers:auth }), env, down.fetcher)).status, 502);
 });
 test('GS-006: a gain at 3 times the bound or more is refused before the write, and flagged', async () => {
   // Derived from the rules, not pinned: the star bound moves whenever an idle reward does (#202).
@@ -523,6 +589,16 @@ test('GS-071: behaviour events are recorded for the verified account through the
   assert.equal((await handleSave(new Request('https://api.test/save?operation=events', { headers:auth }), env, bad.fetcher)).status, 405);
   assert.equal(bad.calls.filter(([u]) => u.includes('/rpc/')).length, 0);
   assert.equal((await handleSave(req({ events:[{ name:'summon' }] }), env, mock({ error:'rate_limited' }).fetcher)).status, 429);
+});
+test('#228: the handler accepts exactly the event names the latest game_events migration allows', async () => {
+  const dir = new URL('../migrations/', import.meta.url);
+  const latest = readdirSync(dir).sort().map(f => readFileSync(new URL(f, dir), 'utf8'))
+    .filter(sql => sql.includes('game_events_name_check check')).pop();
+  const names = [...latest.slice(latest.indexOf('game_events_name_check check')).split(');')[0].matchAll(/'([a-z_]+)'/g)].map(x => x[1]);
+  assert.ok(names.includes('dungeon_enter'), names.join());
+  const req = body => new Request('https://api.test/save?operation=events', { method:'POST', headers:auth, body:JSON.stringify(body) });
+  for (const name of names) assert.equal((await handleSave(req({ events:[{ name }] }), env, mock({ recorded:1 }).fetcher)).status, 200, name);
+  assert.equal((await handleSave(req({ events:[{ name:'dungeon_clear' }] }), env, mock({ recorded:1 }).fetcher)).status, 400);
 });
 test('GS-007: ping answers the active check and server clock without reading the save', async () => {
   const calls = [];

@@ -128,6 +128,9 @@ try:
         page.goto(base); ready(page)
         for sel in ['#cloud-email', '#cloud-password', '#cloud-email-submit', '#cloud-google', '#cloud-guest']:
             assert page.locator(sel).is_visible(), sel
+        # #228: starting without an account comes first, then the email form.
+        page.keyboard.press('Tab')
+        assert page.locator('#cloud-guest').evaluate('b => document.activeElement === b')
         page.keyboard.press('Tab')
         assert page.locator('#cloud-start [role=tab][data-mode=signin]').evaluate('tab => document.activeElement === tab')
         page.set_viewport_size({'width':375,'height':667})

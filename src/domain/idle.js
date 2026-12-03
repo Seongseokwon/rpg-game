@@ -5,9 +5,10 @@
 // the clock rules live here rather than inside grantOffline.
 import {
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE,
-  CHEST_FILL_MS, CHEST_MAX, CHEST_CLAIM_BONUS, CHEST_STAR_PER_CHARGE, chestClaimReward, stepStoneOf, MAIL_DAY, stageStepCount, isBossStep,
+  CHEST_FILL_MS, CHEST_MAX, CHEST_CLAIM_BONUS, CHEST_STAR_PER_CHARGE, chestClaimReward, stepStoneOf, MAIL_DAY, stageStepCount, isBossStep, purchaseMailId,
+  PURCHASE_MAIL_PREFIX, ECON_CURRENCIES,
 } from '../rules.js';
-import { OFFLINE_MIN_MS } from '../game-data.js';
+import { OFFLINE_MIN_MS, STAR_PACKS } from '../game-data.js';
 
 // The already-cleared step the idle reward farms: one step back, never a boss step and never past 1-1. A boss
 // still to beat (`farmBoss`) or a stage waiting to be entered (`pendingStage`) means the current step is already
@@ -80,6 +81,32 @@ export function mailFrom(m, now) {
     createdAt: now, expireAt: now + m.days * MAIL_DAY, claimed: false,
   };
 }
+
+// #230: a purchase the server verified, as the mail that pays it. Paid goods do not run out: the expiry is ten years.
+export const PURCHASE_MAIL_DAYS = 3650;
+export function purchaseMailFrom(grant, now) {
+  if (!grant || typeof grant.receipt_id !== 'string' || !grant.receipt_id || !grant.rewards || typeof grant.rewards !== 'object') return null;
+  const rewards = ECON_CURRENCIES.filter(k => Number.isSafeInteger(grant.rewards[k]) && grant.rewards[k] > 0).map(k => ({ typ: k, amount: grant.rewards[k] }));
+  if (!rewards.length) return null;
+  const pack = STAR_PACKS.find(p => p.id === grant.product);
+  return {
+    id: purchaseMailId(grant.receipt_id), title: pack ? pack.name : '구매 상품', sender: '상점',
+    message: '구매해 주셔서 고맙습니다. 구매한 상품을 보냅니다.', rewards,
+    createdAt: now, expireAt: now + PURCHASE_MAIL_DAYS * MAIL_DAY, claimed: false,
+  };
+}
+// Mails for the grants this save has not received yet (one per receipt, ever: a purchase mail is never pruned).
+export function newPurchaseMails(items, grants, now) {
+  if (!Array.isArray(grants)) return [];
+  const have = new Set((items || []).map(m => m && m.id));
+  const out = [];
+  for (const g of grants) {
+    const m = purchaseMailFrom(g, now);
+    if (m && !have.has(m.id)) { have.add(m.id); out.push(m); }
+  }
+  return out;
+}
+export const isPurchaseMail = m => !!m && typeof m.id === 'string' && m.id.startsWith(PURCHASE_MAIL_PREFIX);
 
 export const isGearMail = m => !!m && typeof m.id === 'string' && m.id.startsWith('gear-');
 export const mailLive = (m, now) => !m.claimed && (m.expireAt || 0) > now;

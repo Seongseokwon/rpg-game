@@ -113,6 +113,42 @@ try:
         page.wait_for_function(f"{SENT}.length === 4")
         later = [e['name'] for e in page.evaluate(f"{SENT}[3].body.events")]
         check(later == ['session_start', 'session_end'], 'a returning account sends no first run', later)
+
+        # #228: the guide's last '확인' is a finish, not a skip; '안내 건너뛰기' is still a skip.
+        def guide_at(step, stage):
+            page.evaluate("__setHidden(false)")
+            page.evaluate("""([step, stage]) => { window.__haltGameSaves(); const k = window.__CLOUD_SAVE_KEY, S = JSON.parse(localStorage.getItem(k));
+              S.tutorial = step; S.highest = { stage, step: 0 }; S.stage = stage; S.step = 1; S.tab = 'battle';
+              localStorage.setItem(k, JSON.stringify(S)); }""", [step, stage])
+            page.reload()
+            page.wait_for_function("document.getElementById('cloud-start').hidden && !!window.__persistGame", timeout=15000)
+
+        def guide_events(n):
+            page.evaluate("__setHidden(true)")
+            page.wait_for_function(f"{SENT}.length === {n}")
+            return [e['detail'] for e in page.evaluate(f"{SENT}[{n - 1}].body.events") if e['name'] == 'tutorial_step']
+
+        guide_at(7, 10)
+        page.locator('#nav [data-tab=skill]').click()
+        page.wait_for_selector('#tutor-ok', state='visible', timeout=5000)
+        page.locator('#tutor-ok').click()
+        done = guide_events(5)
+        check(done == [{'step': 8}], "the last step's 확인 is recorded as a finish without skip", done)
+        guide_at(6, 5)   # before stage 10, so step 6 is still waiting
+        page.wait_for_selector('#tutor-skip', state='visible', timeout=5000)
+        page.locator('#tutor-skip').click()
+        skipped = guide_events(6)
+        check(skipped == [{'step': 6, 'skip': True}], '안내 건너뛰기 is still recorded as a skip', skipped)
+
+        # #228: entering a daily dungeon is the funnel's third step.
+        guide_at(8, 5)
+        page.evaluate("document.getElementById('btn-dungeon').click()")
+        page.wait_for_selector('[data-go=gold]:not([disabled])', timeout=5000)
+        page.locator('[data-go=gold]').click()
+        page.evaluate("__setHidden(true)")
+        page.wait_for_function(f"{SENT}.length === 7")
+        dungeon = [e['detail'] for e in page.evaluate(f"{SENT}[6].body.events") if e['name'] == 'dungeon_enter']
+        check(dungeon == [{'kind': 'gold', 'diff': 1}], 'entering a dungeon is recorded with its kind and level', dungeon)
         browser.close()
 finally:
     server.shutdown()

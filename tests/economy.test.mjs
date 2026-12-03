@@ -11,6 +11,84 @@ const check = (prev, next, elapsed) => R.economyViolation(prev, next, elapsed, N
 const board = (defs, chests) => ({ tasks: Object.fromEntries(defs.map(d => [d.id, { p: d.goal, c: true }])), points: 999, chests: chests.map(c => c.pt) });
 const sumOf = (list, k) => list.reduce((a, r) => a + ((r.reward || r)[k] || 0), 0);
 
+test('#230: an unverified purchase mail cannot grant star currency', () => {
+  // Claimed mail IDs and amounts in a device save are client-controlled. Without a purchase the server
+  // recorded, neither a fabricated receipt nor a fabricated mail may increase the allowance.
+  for (const amount of [600, 3300, 7000]) {
+    const prev = save({ stage: 40, highest: { stage: 40, step: 1 }, mail: { items: [] } });
+    const next = { ...prev, star: amount, mail: { items: [{
+      id: `purchase-${amount}`, claimed: true, rewards: [{ typ: 'star', amount }],
+    }] }, purchaseReceipt: { id: `receipt-${amount}`, amount } };
+    const violation = check(prev, next, 5000);
+    assert.equal(violation?.currency, 'star', `${amount}: forged mail must not grant an allowance`);
+    assert.ok(violation.gain >= R.ECON_REJECT_FACTOR * violation.limit, `${amount}: forged save must be rejected`);
+  }
+});
+
+// #230: a purchase the server recorded (purchase_grants) is paid as the mail `purchase:<receipt>`; only the
+// server's record sets the amount. BASE is the baseline save's server time.
+const BASE = NOW - 10 * MIN;
+const bought = (amount, claimed = true, receipt = `r-${amount}`) => ({ id: R.purchaseMailId(receipt), claimed, rewards: [{ typ: 'star', amount }] });
+const grant = (amount, creditedAt = null, receipt = `r-${amount}`) => ({ receipt_id: receipt, rewards: { star: amount }, credited_at: creditedAt == null ? null : new Date(creditedAt).toISOString() });
+const atStage40 = (o = {}) => save({ stage: 40, highest: { stage: 40, step: 1 }, mail: { items: [] }, ...o });
+const verdict = (prev, next, grants, restored = null, elapsed = 5000) => {
+  const credited = R.creditedPurchases(prev, next, grants, BASE, restored);
+  return { credited, violation: R.economyViolation(prev, next, elapsed, NOW, true, credited) };
+};
+
+for (const amount of [600, 3300, 7000]) {
+  test(`#230: a server-verified ${amount} star purchase claimed 5 seconds after the baseline is neither refused nor flagged`, () => {
+    const prev = atStage40({ mail: { items: [bought(amount, false)] } });
+    const next = { ...prev, star: amount, mail: { items: [bought(amount)] } };
+    const { credited, violation } = verdict(prev, next, [grant(amount)]);
+    assert.deepEqual(credited.map(g => g.receipt_id), [`r-${amount}`]);
+    assert.equal(violation, null, `${amount}: ${JSON.stringify(violation)}`);
+    // The mail can also arrive and be claimed between two saves.
+    assert.equal(verdict(atStage40(), next, [grant(amount)]).violation, null);
+    // Without the server's record the same save is still refused (the forged-mail test above, here per pack).
+    const forged = verdict(prev, next, []).violation;
+    assert.ok(forged && forged.gain >= R.ECON_REJECT_FACTOR * forged.limit, `${amount}: unverified claim must be refused`);
+  });
+}
+
+test('#230: only the recorded amount counts, and only for the receipt the mail names', () => {
+  const prev = atStage40();
+  // The save claims 7000 on a 600 receipt: the server pays 600, the rest is unexplained.
+  const inflated = { ...prev, star: 7000, mail: { items: [bought(7000, true, 'r-600')] } };
+  const v = verdict(prev, inflated, [grant(600)]).violation;
+  assert.ok(v && v.gain >= R.ECON_REJECT_FACTOR * v.limit, JSON.stringify(v));
+  // Another account's receipt is not in this account's grants, and an unclaimed mail pays nothing.
+  assert.deepEqual(verdict(prev, { ...prev, star: 600, mail: { items: [bought(600, true, 'r-other')] } }, [grant(600)]).credited, []);
+  assert.deepEqual(verdict(prev, { ...prev, mail: { items: [bought(600, false)] } }, [grant(600)]).credited, []);
+});
+
+test('#230: a receipt is credited once: never again after the baseline holds its claim or after the mail is edited away', () => {
+  const claimedAt = BASE + 5000;   // the server stamped the save that first claimed it
+  const before = atStage40(), after = { ...before, star: 7000, mail: { items: [bought(7000)] } };
+  // Later saves against the same older baseline still see the gain, so the grant still counts (retry, next save).
+  assert.equal(verdict(before, { ...after, gold: 10 }, [grant(7000, claimedAt)]).violation, null);
+  // Once the baseline itself holds the claim, nothing more is credited.
+  assert.deepEqual(verdict(after, { ...after, star: 14000 }, [grant(7000, claimedAt)]).credited, []);
+  // Edited save: the claimed mail was dropped, a baseline without it became old, and the mail is claimed again.
+  const dropped = { ...after, mail: { items: [] } };
+  const replay = verdict(dropped, { ...after, star: 14000 }, [grant(7000, BASE - HOUR)]);
+  assert.deepEqual(replay.credited, []);
+  assert.ok(replay.violation && replay.violation.gain >= R.ECON_REJECT_FACTOR * replay.violation.limit);
+});
+
+test('#230: a restore that rewinds past the claim lets the purchase be claimed again, once', () => {
+  // Claimed and credited an hour ago, then the player restored a snapshot from before the purchase.
+  const credited = BASE - HOUR, restored = BASE - 30 * MIN;
+  const rewound = atStage40(), claimed = { ...rewound, star: 3300, mail: { items: [bought(3300)] } };
+  assert.equal(verdict(rewound, claimed, [grant(3300, credited)], restored).violation, null);
+  // Without that restore the same claim would be a replay.
+  assert.deepEqual(verdict(rewound, claimed, [grant(3300, credited)]).credited, []);
+  // The restored claim lands and is stamped again, after the restore: later saves against the same baseline still
+  // count it, but once a baseline after that stamp lacks the mail (edited away), a fresh claim is a replay.
+  assert.equal(verdict(rewound, claimed, [grant(3300, BASE + 3000)], restored).credited.length, 1);
+  assert.deepEqual(verdict({ ...claimed, mail: { items: [] } }, claimed, [grant(3300, BASE - 20 * MIN)], restored).credited, []);
+});
+
 test('the fastest play the game allows for an hour fits the bound at every stage', () => {
   // Every step at the minimum step time, the most mobs per step, every kill dropping stone, a mini and a stage
   // boss every 20 steps (GS-022: a cleared stage's boss pays nothing), and on top of that both idle sources at

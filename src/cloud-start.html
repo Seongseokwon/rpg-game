@@ -2,6 +2,11 @@
   <div class="cloud-hero" aria-hidden="true"></div>
   <div class="cloud-actions">
     <h1>모험 시작하기</h1>
+    <div class="cloud-quick">
+      <button type="button" id="cloud-guest">가입 없이 바로 시작</button>
+      <p class="cloud-quick-note">진행은 서버에 저장되고, 계정은 나중에 설정에서 연결할 수 있어요.</p>
+    </div>
+    <div class="cloud-or" aria-hidden="true">계정으로 시작</div>
     <form id="cloud-email-form" novalidate data-mode="signin">
       <div class="cloud-email-tabs" role="tablist" aria-label="이메일 계정">
         <button type="button" role="tab" data-mode="signin" aria-selected="true">로그인</button>
@@ -23,9 +28,6 @@
     <div class="cloud-or" aria-hidden="true">또는</div>
     <button type="button" id="cloud-google"><svg class="google-g" aria-hidden="true" viewBox="0 0 48 48"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-2 4.6-4.1 6v5.1h6.7c3.9-3.6 6-8.9 6-14.8z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.7-5.1c-1.8 1.2-4.1 2-6.8 2-5.3 0-9.8-3.6-11.4-8.5H5.7v5.3C9.1 39.4 16 44 24 44z"/><path fill="#FBBC05" d="M12.6 27.5a12 12 0 0 1 0-7v-5.3H5.7a20 20 0 0 0 0 17.6z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3.1l5.9-5.9A20 20 0 0 0 5.7 15.2l6.9 5.3C14.2 15.6 18.7 12 24 12z"/></svg><span>Google로 계속</span></button>
     <p id="cloud-start-status" role="status" aria-live="polite">모험을 불러오는 중…</p>
-    <div class="cloud-start-alternatives">
-      <button type="button" id="cloud-guest">게스트로 시작</button>
-    </div>
     <a class="cloud-privacy" href="/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>
   </div>
 </section>

@@ -118,6 +118,30 @@ def main():
         release()
         page.close()
 
+        # Future sky art can be exercised without opening stage 41 to players.
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.goto(url + "?test")
+        page.wait_for_function("window.__gs && battle.mobs.length > 0")
+        result = page.evaluate("""async () => {
+          const keys = ['sky-cloudslime', 'sky-batbird', 'sky-wingwolf', 'sky-wingwolf-elite',
+                        'sky-boss-wingwolf', 'sky-king', 'sky-boss'];
+          await Promise.all(keys.map(key => loadArt(key)));
+          S.stage = 41; S.step = 20; S.wave = 3; battle.dungeon = null; battle.bgOverride = null;
+          const bossBg = backgroundArtKey(41);
+          battle.stageClear = {fromStage: 41}; S.stage = 42;
+          const clearingBg = backgroundArtKey(41);
+          battle.stageClear = null; S.stage = 41;
+          const resolved = [mobArtKey({type:'slime'}), mobArtKey({type:'mushroom'}),
+            mobArtKey({type:'wolf'}), mobArtKey({type:'wolf', elite:true}), mobArtKey({type:'wolf', boss:true})];
+          S.stage = 60;
+          resolved.push(mobArtKey({type:'kingslime', boss:true}));
+          return {loaded: keys.every(key => imgs[key]?.naturalWidth > 0), bossBg, clearingBg, resolved};
+        }""")
+        assert result == {"loaded": True, "bossBg": "sky-boss", "clearingBg": "sky-boss", "resolved": [
+            "sky-cloudslime", "sky-batbird", "sky-wingwolf", "sky-wingwolf-elite",
+            "sky-boss-wingwolf", "sky-king"]}, result
+        page.close()
+
         # #204: the first load fetches only the core Jua subset; a common syllable outside the UI text (a nickname)
         # pulls in the rest file, and a syllable the font never had falls back without errors.
         page = browser.new_page(viewport={"width": 390, "height": 844})

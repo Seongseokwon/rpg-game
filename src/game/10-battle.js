@@ -118,6 +118,7 @@ function spawnWave() {
   battle.pace = currentWavePace();
   battle.merged = false;
   if (battle.dungeon) { spawnDungeonBoss(); return; }
+  offerStageBlessing();
   const stage = S.stage, step = S.step, wave = S.wave;
   const forestStage = EARLY_FOREST_STAGES[stage];
   const lineupOf = w => forestStage?.waves[w - 1];
@@ -146,7 +147,7 @@ function spawnWave() {
       mobs.push(makeMob({ type:typ, elite:false, boss:false, name:'', hp:eh, maxhp:eh,
         homeX: ENGAGE_X + 8 + i*30, y: groundY(t), scale: depthScale(t), groundT: t, atkCd: 1+Math.random(), speed: MOB_WALK_SPEED }));
     }
-    battle.bossTimer = bossTimeLimit(stage, step);
+    battle.bossTimer = bossTimeLimit(stage, step) + blessingExtraSeconds(stage, S.stageBlessing);
     battle.bossActive = true;
     sfx('bossAppear');
     showMineStory('boss', stage, kind);
@@ -201,6 +202,7 @@ function makeMob(o) {
 function dmgToMob(base, isSkill, isCrit, hid) {
   const st = hid ? heroCombatStats(hid) : playerStats();
   let d = base * (isSkill ? (1.35 + st.sk) : 1);
+  if (!battle.dungeon && hid && HEROES[hid]) d *= blessingAttackMultiplier(S.stage, S.stageBlessing, HEROES[hid].el);
   if (isCrit) d *= (st.cdmg || 1.8);
   if (battle.buff && battle.buff.t > 0) d *= 1 + battle.buff.pct;   // #76 support attack buff
   return Math.max(1, Math.floor(d * (0.9 + Math.random()*0.2)));
@@ -230,6 +232,7 @@ function counterBossBarrier(hid, skill, targets) {
   boss.barrier.actions.add(action);
   if (!boss.pattern.any && !boss.pattern.actions.every(required => boss.barrier.actions.has(required))) return;
   boss.barrier = null;
+  if (boss.strategyChallenge) boss.strategyCountered = true;
   battle.floats.push({x:boss.x, y:boss.y - 65, text:'보호막 파괴!', t:0, vy:-28});
   sfx('armorBreak');
 }
@@ -252,6 +255,9 @@ function hitMob(m, dmg, crit) {
   const damageMul = armorMul * (activeBossBarrier(m) ? m.pattern.damageMul : 1);
   if (damageMul < 1) dmg = Math.max(1, Math.floor(dmg * damageMul));
   m.hp -= dmg;
+  // Strategy encounters require the player to answer the shield at least once;
+  // an overpowered party must not defeat the boss before the mechanic appears.
+  if (m.strategyChallenge && !m.strategyCountered && m.hp <= 0) m.hp = 1;
   updateBossBarrier(m);
   m.hit = MOB_HIT_FLASH_SEC;
   const recoil = m.boss ? (crit ? 6 : 4) : (crit ? 12 : 8);
@@ -272,6 +278,9 @@ function hitMob(m, dmg, crit) {
 }
 
 function onKill(m) {
+  // These challenges can be retried without tickets, so their enemies cannot
+  // pay campaign kill rewards or advance kill missions.
+  if (battle.dungeon?.kind === 'strategy') return;
   if (!m.boss) sfx('kill');
   missionAdd('kill', 1);
   // GS-060 (#148): what a kill, a step clear and a boss pay are pure functions in src/domain/battle-reward.js.
@@ -689,7 +698,7 @@ function castSkill(hid, skillId = skillIdOf(hid)) {
 }
 
 function tryPrimarySkill(p) {
-  if (p.skillCd > 0 || p.mot || (!S.auto && !p.queued)) return;
+  if (p.skillCd > 0 || p.mot || ((!S.auto || battle.dungeon?.manual) && !p.queued)) return;
   if (castSkill(p.id)) {
     p.skillCd = skillDef(p.id).cd;
     p.queued = false;
@@ -703,7 +712,7 @@ function tickRoroSkills(p, dt) {
     if (!roroSkillLearned(S, id)) continue;
     const remaining = Math.max(0, (p.roroSkillCd[id] || 0) - dt);
     p.roroSkillCd[id] = remaining;
-    if (remaining === 0 && S.auto && castSkill('roro', id)) {
+    if (remaining === 0 && S.auto && !battle.dungeon?.manual && castSkill('roro', id)) {
       p.roroSkillCd[id] = skillDef('roro', id).cd;
     }
   }

@@ -107,6 +107,7 @@ function startDungeon(kind, diffId) {
   if (why) { toast(why); return false; }
   const diff = dungeonDef(kind, diffId);
   S.dungeon.tickets[kind]--;              // spent at start; defeat or giving up does not refund
+  track('dungeon_enter', { kind, diff: diff.id });   // #228: the third funnel step (first summon, boss, dungeon)
   save();
   battle.dungeon = { kind, diff: diff.id, time: diff.time };
   clearMineStory();
@@ -118,6 +119,7 @@ function startDungeon(kind, diffId) {
   return true;
 }
 function spawnDungeonBoss() {
+  if (battle.dungeon?.kind === 'strategy') { spawnStrategyBoss(); return; }
   const dg = battle.dungeon, diff = dungeonDef(dg.kind, dg.diff), def = DUNGEONS.find(x => x.id === dg.kind);
   const hp = dungeonBossHp(diff);
   battle.mobs = [makeMob({ type:'kingslime', elite:false, boss:true, name: def.name + ' ' + diff.name,
@@ -129,6 +131,7 @@ function spawnDungeonBoss() {
   battle.phase = 'fight';
 }
 function finishDungeon(won) {
+  if (battle.dungeon?.kind === 'strategy') { finishStrategy(won); return; }
   const dg = battle.dungeon;
   if (!dg) return;
   battle.dungeon = null;
@@ -216,7 +219,7 @@ function dungeonHtml() {
         <button type="button" class="dg-sweep" data-buy-shard-ticket ${extraWhy ? 'disabled' : ''}>추가 입장권 · 샘빛돌 ${fmt(SHARD_TICKET_PRICE)}</button>
         <p class="dg-desc">${extraWhy || '하루에 한 장 구매할 수 있습니다.'}</p>
       </div>` : ''}</section>`;
-  }).join('');
+  }).join('') + strategyCards(busy);
 }
 function renderDungeon() {
   const gu = document.getElementById('dungeon-giveup');
@@ -233,6 +236,7 @@ function renderDungeon() {
   const pick = kind => LEVEL_KINDS.includes(kind) ? dungeonPick(kind) : dungeonSel[kind];
   body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => startDungeon(b.dataset.go, pick(b.dataset.go)));
   body.querySelectorAll('[data-sweep]').forEach(b => b.onclick = () => sweepDungeon(b.dataset.sweep, pick(b.dataset.sweep)));
+  body.querySelectorAll('[data-strategy]').forEach(b => b.onclick = () => startStrategy(b.dataset.strategy));
   const buy = body.querySelector('[data-buy-shard-ticket]');
   if (buy) buy.onclick = buyShardTicket;
 }

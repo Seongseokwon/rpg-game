@@ -54,6 +54,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   let timer;
   window.__cloudReportError = report => sync.reportError(report);   // GS-070, called by the game's onGameError
   window.__cloudTrack = batch => sync.sendEvents(batch);   // GS-071, called by the game's flushEvents
+  window.__cloudPurchases = () => sync.purchases();   // #230, called by the game's syncPurchaseMail
   window.__cloudRank = { leaderboard: board => sync.leaderboard(board), nickname: () => sync.nickname(), setNickname: name => sync.setNickname(name) };
   const indicator = document.getElementById('cloud-state');
   function report(text) { if (indicator) indicator.textContent = text; }

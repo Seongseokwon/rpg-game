@@ -1,9 +1,10 @@
 // Pure request handler; injected dependencies make authentication and error paths testable.
-import { HEROES, SLOTS, STAR_MAX, GEAR_BAG_MAX, validGearItem, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError, tempNickname, MIN_CLIENT_VERSION, clientVersionSupported, ECON_BASELINE_MS, economyViolation, paceViolation, trainViolation, ECON_REJECT_FACTOR, TRAIN_KEYS, trainCapLevel, CHEST_MAX, CHEST_FILL_MS, OFFLINE_CAP_HOURS, DUNGEON_TICKETS } from '../../../src/rules.js';
+import { HEROES, SLOTS, STAR_MAX, GEAR_BAG_MAX, validGearItem, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError, tempNickname, MIN_CLIENT_VERSION, clientVersionSupported, ECON_BASELINE_MS, economyViolation, paceViolation, trainViolation, creditedPurchases, PURCHASE_MAIL_PREFIX, ECON_REJECT_FACTOR, TRAIN_KEYS, trainCapLevel, CHEST_MAX, CHEST_FILL_MS, OFFLINE_CAP_HOURS, DUNGEON_TICKETS } from '../../../src/rules.js';
 const HERO_IDS = new Set(Object.keys(HEROES));
 // GS-071: the behaviour events the game sends (same list as the game_events.name check).
 const GAME_EVENTS = new Set(['first_run', 'tutorial_step', 'stage_reach', 'boss_fail', 'summon', 'offline_claim', 'session_start', 'session_end',
-  'shop_pack_view', 'shop_pack_tap']);   // #196: the star bead package fake shop
+  'shop_pack_view', 'shop_pack_tap',   // #196: the star bead package fake shop
+  'dungeon_enter']);   // #228: the first-session funnel's dungeon step
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 // #67: past MAX_SAFE_INTEGER a currency loses precision, which no real save reaches.
@@ -36,10 +37,25 @@ export function scoreSave(d) {
 export async function economyFlag(env, auth, userId, data, nowIso, fetcher = fetch, linked = false) {
   return (await saveFlags(env, auth, userId, data, nowIso, fetcher, linked)).econ;
 }
+// #230: the account's verified purchases (purchase_grants) through the service-role function. Null on failure.
+async function purchaseGrants(env, userId, fetcher) {
+  const res = await fetcher(`${env.url}/rest/v1/rpc/list_purchase_grants`, { method: 'POST',
+    headers: { apikey: env.serviceKey || '', Authorization: `Bearer ${env.serviceKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_user_id: userId }) });
+  if (!res.ok) return null;
+  const rows = await res.json();
+  return Array.isArray(rows) ? rows : null;
+}
+const claimedPurchaseIds = d => new Set((isObj(d.mail) && Array.isArray(d.mail.items) ? d.mail.items : [])
+  .filter(m => m && m.claimed === true && typeof m.id === 'string' && m.id.startsWith(PURCHASE_MAIL_PREFIX)).map(m => m.id));
+// Purchase mails stay in the save once claimed, so only a save that claims one the baseline had not claimed reads
+// the grants (creditedPurchases credits nothing else anyway).
+const newlyClaimsPurchase = (before, after) => { const was = claimedPurchaseIds(before); return [...claimedPurchaseIds(after)].some(id => !was.has(id)); };
 // The baseline above, read once per save, and every rule that compares against it. Never throws; each flag is
-// [rule, detail] or null. econ can refuse the save (GS-006); #92's pace and train only flag.
+// [rule, detail] or null. econ can refuse the save (GS-006); #92's pace and train only flag. `purchases` lists the
+// receipt ids this save was credited for (#230), to stamp once the save has landed.
 export async function saveFlags(env, auth, userId, data, nowIso, fetcher = fetch, linked = false) {
-  const none = { econ: null, pace: null, train: null };
+  const none = { econ: null, pace: null, train: null, purchases: [] };
   try {
     const now = Date.parse(nowIso);
     if (!Number.isFinite(now)) return none;
@@ -56,11 +72,16 @@ export async function saveFlags(env, auth, userId, data, nowIso, fetcher = fetch
     const row = await get(`${base}&server_saved_at=lte.${encodeURIComponent(cutoff)}${since}&order=server_saved_at.desc`) || await get(`${base}${since}&order=server_saved_at.asc`);
     if (!row || !row.data || typeof row.data !== 'object') return none;
     const elapsed = now - Date.parse(row.server_saved_at);
+    // A failed read credits nothing: a bought pack then waits in the queue like any refused save, never paid twice.
+    const grants = newlyClaimsPurchase(row.data, data) ? await purchaseGrants(env, userId, fetcher).catch(() => null) : null;
+    const credited = grants ? creditedPurchases(row.data, data, grants, Date.parse(row.server_saved_at),
+      profile && profile.restored_at ? Date.parse(profile.restored_at) : null) : [];
     const flag = (rule, check) => { try { const v = check(); return v ? [rule, v] : null; } catch { return null; } };
     return {
-      econ: flag('economy_gain', () => economyViolation(row.data, data, elapsed, now, linked)),
+      econ: flag('economy_gain', () => economyViolation(row.data, data, elapsed, now, linked, credited)),
       pace: flag('progress_pace', () => paceViolation(row.data, data, elapsed)),
-      train: flag('train_unpaid', () => trainViolation(row.data, data, elapsed, now, linked)),
+      train: flag('train_unpaid', () => trainViolation(row.data, data, elapsed, now, linked, credited)),
+      purchases: credited.map(g => g.receipt_id),
     };
   } catch { return none; }
 }
@@ -268,6 +289,14 @@ export async function handleSave(request, env, fetcher = fetch, now = Date.now) 
       const outcome = await result.json();
       return reply(outcome, outcome.error === 'rate_limited' ? 429 : 200);
     }
+    if (operation === 'purchases') {
+      // #230: the account's verified purchases; the game turns each into a `purchase:<receipt>` mail once.
+      if (request.method !== 'GET') return reply({ error: 'method_not_allowed' }, 405);
+      const result = await rpc('list_purchase_grants', { p_user_id: user.id });
+      if (!result.ok) return reply({ error: 'storage_error' }, 502);
+      const rows = await result.json();
+      return reply({ purchases: (Array.isArray(rows) ? rows : []).map(g => ({ receipt_id: g.receipt_id, product: g.product, rewards: g.rewards, granted_at: g.granted_at })) });
+    }
     if (operation !== null) return reply({ error: 'invalid_request' }, 400);
     if (request.method === 'GET') {
       const active = await rpc('is_game_session_active', {p_user_id:user.id, p_session_id:sessionId});
@@ -292,7 +321,7 @@ export async function handleSave(request, env, fetcher = fetch, now = Date.now) 
     if (!validGameData(body.data)) return reply({ error: 'invalid_game_data' }, 422);
     // GS-006 (#146): the currency bound runs before the write. At ECON_REJECT_FACTOR times the bound or more the save
     // is refused (the device keeps it queued; it fits once enough real time has passed), below that it only flags.
-    const { econ, pace, train } = await saveFlags(env, auth, user.id, body.data, new Date(now()).toISOString(), fetcher, user.is_anonymous !== true);
+    const { econ, pace, train, purchases } = await saveFlags(env, auth, user.id, body.data, new Date(now()).toISOString(), fetcher, user.is_anonymous !== true);
     if (econ && econ[1].gain >= ECON_REJECT_FACTOR * econ[1].limit) {
       await rpc('record_cheat_flag', { p_user_id: user.id, p_rule: econ[0], p_detail: { ...econ[1], rejected: true } }).catch(() => {});
       return reply({ error: 'economy_rejected' }, 422);
@@ -301,6 +330,14 @@ export async function handleSave(request, env, fetcher = fetch, now = Date.now) 
     if (!result.ok) return reply({ error: 'storage_error' }, 502);
     const outcome = await result.json();
     if (!outcome.conflict && !outcome.error) {
+      // #230: stamp the credited purchases with this save's server time, so a later save cannot be credited for
+      // them again against a newer baseline. Best effort like the rest: the save has landed.
+      // A failed stamp leaves credited_at null (credited again until stamped), so it is logged; the next save that
+      // is credited for the grant stamps it again.
+      if (purchases.length) {
+        const stamp = await rpc('mark_purchases_credited', { p_user_id: user.id, p_receipt_ids: purchases, p_at: outcome.server_time ?? new Date(now()).toISOString() }).catch(() => null);
+        if (!stamp || !stamp.ok) console.error('mark_purchases_credited failed', purchases);
+      }
       // Ranking and cheat flags are best effort: a failure here must never fail the save that already landed.
       for (const f of [econ, pace, train]) if (f) await rpc('record_cheat_flag', { p_user_id: user.id, p_rule: f[0], p_detail: f[1] }).catch(() => {});
       const score = user.is_anonymous !== true && scoreSave(body.data);

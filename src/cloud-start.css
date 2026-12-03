@@ -97,8 +97,6 @@ body:has(> #cloud-start:not([hidden])) > #page { visibility: hidden; }
 }
 #cloud-email-error { color: #ffc7bb; }
 #cloud-email-error:empty { display: none; }
-#cloud-email-submit { background: var(--login-accent); color: #152417; }
-#cloud-email-submit:not(:disabled):hover { background: #def1cc; }
 #cloud-forgot {
   justify-self: end;
   margin-block: -5px;
@@ -136,9 +134,15 @@ body:has(> #cloud-start:not([hidden])) > #page { visibility: hidden; }
   color: #e0edda;
 }
 #cloud-start-status:empty { margin: 0; padding: 0; }
-.cloud-start-alternatives { display: grid; gap: 8px; margin-top: 10px; }
-#cloud-guest { border-color: var(--login-line); background: #192c26; color: var(--login-text); }
-#cloud-guest:not(:disabled):hover { background: #273e35; }
+/* #228: starting without an account is the first, largest choice. */
+.cloud-quick { display: grid; gap: 8px; }
+.cloud-actions .cloud-quick button { min-height: 52px; font-size: 16px; }
+#cloud-guest { background: var(--login-accent); color: #152417; }
+#cloud-guest:not(:disabled):hover { background: #def1cc; }
+.cloud-quick-note { color: var(--login-muted); font-size: 12px; line-height: 1.45; text-align: center; word-break: keep-all; }
+/* An account form below the quick start: keep it secondary. */
+#cloud-email-submit { background: #273b34; color: var(--login-text); border-color: #405850; }
+#cloud-email-submit:not(:disabled):hover { background: #314a41; }
 #cloud-start .cloud-privacy { margin-top: 6px; color: var(--login-muted); text-underline-offset: 3px; }
 #cloud-start.cloud-restoring .cloud-actions > :not(#cloud-start-status) { display: none !important; }
 #cloud-start.cloud-restoring #cloud-start-status {

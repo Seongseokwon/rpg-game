@@ -118,7 +118,12 @@ const TUTORIAL = [
   { tab:'battle', wait:true, at:'#stagebar', say:'5스테이지에서 일일 던전이, 10스테이지에서 전직이 열립니다.', done: () => tabOpen('skill') },
   { tab:'skill', ack:true, at:'#pane-skill .sec-title', say:'전직 조건을 확인해 보세요. 안내는 여기까지입니다.', done: () => false },
 ];
-function endTutorial() { track('tutorial_step', { step: S.tutorial, skip: true }); S.tutorial = TUTORIAL.length; save(); renderTutor(); }
+// #228: '확인' on the last step finishes the guide; only '안내 건너뛰기' is a skip. A finish is recorded like any
+// other step (the next step number, here the end), so the funnel no longer counts finishers as skippers.
+function endTutorial(skip) {
+  track('tutorial_step', skip ? { step: S.tutorial, skip: true } : { step: TUTORIAL.length });
+  S.tutorial = TUTORIAL.length; save(); renderTutor();
+}
 // GS-048: measuring the target forces a layout. Measure again only when the target or text changes, the screen
 // resizes or scrolls, or half a second has passed (the target may move or be covered).
 let tutorKey = '', tutorAt = 0, tutorDirty = true;

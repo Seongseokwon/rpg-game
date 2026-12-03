@@ -139,7 +139,7 @@
 
   guest.addEventListener('click', async () => {
     if (busy) return;
-    setBusy(true); status.textContent = '게스트로 시작하는 중…';
+    setBusy(true); status.textContent = '가입 없이 시작하는 중…';
     try {
       const { data, error } = await auth.signInAnonymously();
       if (error || !data.session || !data.session.user?.is_anonymous) throw error || Error('missing session');

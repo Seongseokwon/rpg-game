@@ -3,6 +3,7 @@
 // numbering does not assert when an individual field was introduced.
 import { SAVE_VER, SLOTS, OFFLINE_CAP_HOURS, CHEST_MAX, stageStepCount, stageMidBossStep } from './rules.js';
 import { PITY_HARD } from './game-data.js';
+import { TOWER_MAX_FLOOR, GUARDIAN_TRIALS, validBlessing } from './domain/strategy-challenges.js';
 
 export class FutureSaveError extends Error {
   constructor() { super('newer save version'); this.name = 'FutureSaveError'; }
@@ -43,6 +44,14 @@ export const SAVE_MIGRATIONS = [
     }
     return result;
   },
+  s => {
+    const old = s.strategy && typeof s.strategy === 'object' && !Array.isArray(s.strategy) ? s.strategy : {};
+    const towerBest = Number.isInteger(old.towerBest) && old.towerBest >= 0 && old.towerBest <= TOWER_MAX_FLOOR ? old.towerBest : 0;
+    const trials = Array.isArray(old.trials) ? [...new Set(old.trials.filter(id => GUARDIAN_TRIALS.some(t => t.id === id)))] : [];
+    const b = s.stageBlessing;
+    const stageBlessing = b && validBlessing(b.stage, b.id) ? {stage:b.stage, id:b.id} : null;
+    return { ...s, strategy: { ...old, towerBest, trials }, stageBlessing };
+  },
 ];
 
 // Defaults are supplied by the caller so dynamic fields (e.g. lastSeen) retain
@@ -63,5 +72,6 @@ export function migrateSave(data, defaults) {
   // Older clients could write incomplete fields even at v5. Retain the same
   // defensive repairs for every load, without changing the save version.
   for (const normalize of SAVE_MIGRATIONS.slice(0, 5)) save = normalize(save);
+  save = SAVE_MIGRATIONS[6](save);
   return save;
 }

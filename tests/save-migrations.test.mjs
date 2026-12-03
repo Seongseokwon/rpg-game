@@ -53,3 +53,15 @@ test('each numbered migration leaves its input unchanged', () => {
     assert.deepEqual(input, before);
   }
 });
+
+test('v6 saves gain safe strategy defaults without losing progression', () => {
+  const old = {ver:6, gold:123, stage:12, owned:{roro:{star:2, shards:9}}, party:['roro']};
+  const out = migrateSave(old, defaults());
+  assert.equal(out.ver, 7);
+  assert.equal(out.gold, 123);
+  assert.equal(out.stage, 12);
+  assert.deepEqual(out.owned, old.owned);
+  assert.deepEqual(out.strategy, {towerBest:0, trials:[]});
+  assert.equal(out.stageBlessing, null);
+  assert.deepEqual(migrateSave(out, defaults()), out);
+});
