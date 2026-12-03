@@ -59,7 +59,8 @@ def main() -> int:
         js("__gs.tab('enhance'); __gs.openMission()")
         pg.click("#btn-dungeon")
         r = js("({ open: !document.getElementById('dungeon-overlay').hidden, cards: document.querySelectorAll('.dg-card').length, tickets: [...document.querySelectorAll('.dg-ticket')].map(e=>e.textContent) })")
-        check(r == {"open": True, "cards": 3, "tickets": ["입장권 2/2"] * 3}, "dungeon screen: 3 cards with 2 tickets each", r)
+        # Three daily dungeons with tickets, then the two strategy cards (tower, guardian trials; #236) with none.
+        check(r == {"open": True, "cards": 5, "tickets": ["입장권 2/2"] * 3}, "dungeon screen: 3 daily cards with 2 tickets each, then 2 strategy cards", r)
 
         # gold/stone: levels; only level 1 open at start
         r = js("(() => { const c = document.querySelector('.dg-card[data-card=gold]'); return { lv: c.querySelector('.dg-lv').textContent, steps: [...c.querySelectorAll('.dg-step')].map(b => b.disabled), tiers: c.querySelectorAll('.dg-diff').length }; })()")

@@ -29,3 +29,10 @@ def chrome_path() -> str | None:
         if Path(cand).exists():
             return cand
     return None
+
+
+def save_ver() -> int:
+    """SAVE_VER from src/rules.js, so the checks follow a save format change instead of pinning a number."""
+    import re
+    rules = (Path(__file__).resolve().parent / "rules.js").read_text(encoding="utf-8")
+    return int(re.search(r"^const SAVE_VER = (\d+);", rules, re.M).group(1))

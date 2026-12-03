@@ -1,8 +1,9 @@
 import json,os,time,base64,struct
 from urllib.parse import urljoin
 from playwright.sync_api import sync_playwright
-from check_env import chrome_path
+from check_env import chrome_path, save_ver
 from check_build import dist,serve
+SAVE_VER = save_ver()
 srv=serve(dist('cloud'))
 def b64(o):return base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip('=')
 uid='00000000-0000-0000-0000-000000000014';token=b64({'alg':'none'})+'.'+b64({'sub':uid,'exp':int(time.time())+3600,'session_id':'00000000-0000-0000-0000-000000000015'})+'.test'
@@ -78,7 +79,7 @@ with sync_playwright() as p:
  assert not writes, 'periodic local save triggered a cloud write'
  page.evaluate("window.dispatchEvent(new Event('pagehide'))")
  page.wait_for_function('document.getElementById("cloud-state").textContent === "클라우드 저장됨"',timeout=5000)
- assert writes and writes[0]['data']['ver'] == 6
+ assert writes and writes[0]['data']['ver'] == SAVE_VER
  assert writes[0]['base_revision'] == 0
  previous_writes = len(writes)
  page.evaluate('window.__persistGame()')
