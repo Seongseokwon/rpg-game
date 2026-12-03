@@ -110,6 +110,8 @@ function backgroundArtKey(stage) {
   if (ov==='forest') return 'bg';
   if (isForestKingScene(stage)) return FOREST_KING_BACKDROP;
   if (!battle.dungeon) {
+    if (stage > 40 && (battle.stageClear?.fromStage === stage ||
+        (S.stage === stage && isBossStep(stage, S.step) && S.wave === 3))) return 'sky-boss';
     if (stage === 40 && (battle.stageClear?.fromStage === stage || (S.stage === stage && S.step === 20 && S.wave === 3))) {
       return MINE_KING_BACKDROP;
     }
@@ -124,6 +126,7 @@ function currentBgImg(stage = battle.stageClear?.fromStage ?? S.stage ?? 1) {
   return getArt(key)
     || (key === FOREST_KING_BACKDROP && getArt('forest-clearing'))
     || (key === MINE_KING_BACKDROP && getArt('mine-lair'))
+    || (key === 'sky-boss' && getArt('bgSky'))
     || (MINE_ON_DEMAND_ART.has(key) && getArt('bgMine'))
     || imgs.bg;
 }
