@@ -71,13 +71,14 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   async function revokeLocalSession() {
     if (revoked) return;
     revoked = true; blocked = true;
-    // Persist and queue current local progress before logging the device out.
+    // Queue the current progress before logging out: it is not the record any more, but it stays
+    // on the device as a backup the owner can read if a player asks for help.
     if (window.__persistGame) window.__persistGame();
-    report('다른 기기에서 로그인됨 · 기기 기록 보존');
+    report('다른 기기에서 로그인됨');
     const panel = document.getElementById('cloud-start');
     const status = document.getElementById('cloud-start-status');
     if (panel) panel.hidden = false;
-    if (status) status.textContent = '다른 기기에서 로그인했습니다. 이 기기의 진행은 보존됩니다.';
+    if (status) status.textContent = '다른 기기에서 로그인했습니다. 다시 로그인하면 그 기기의 진행으로 이어합니다.';
     try {
       sessionStorage.setItem('cloud-session-replaced','1');
       const {error} = await client.auth.signOut({scope:'local'});

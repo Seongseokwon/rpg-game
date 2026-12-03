@@ -46,7 +46,7 @@
       started = false;
       if (error.message === 'session_replaced') {
         await auth.signOut({scope:'local'});
-        return showError('다른 기기에서 로그인해 이 기기는 로그아웃되었습니다. 기기의 미동기화 기록은 보존됩니다.');
+        return showError('다른 기기에서 로그인해 이 기기는 로그아웃되었습니다. 다시 로그인하면 그 기기의 진행으로 이어합니다.');
       }
       return showError('서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.');
     }
@@ -172,7 +172,7 @@
       if (revoked) sessionStorage.removeItem('cloud-session-replaced');
       const deleted = sessionStorage.getItem('cloud-account-deleted');
       if (deleted) sessionStorage.removeItem('cloud-account-deleted');
-      showError(deleted ? '계정과 서버 기록을 삭제했습니다. 새로 시작하려면 아래에서 골라 주세요.' : revoked ? '다른 기기에서 로그인해 로그아웃되었습니다. 기기의 미동기화 기록은 보존됩니다.'
+      showError(deleted ? '계정과 서버 기록을 삭제했습니다. 새로 시작하려면 아래에서 골라 주세요.' : revoked ? '다른 기기에서 로그인해 로그아웃되었습니다. 다시 로그인하면 그 기기의 진행으로 이어합니다.'
         : params.get('auth') === 'recovery' ? '재설정 링크가 만료되었거나 다른 브라우저에서 열렸습니다. 메일을 다시 받아 주세요.'
         : linkError ? '로그인을 마치지 못했습니다. 다시 시도해 주세요.' : '');
     } catch { showError('로그인 상태를 확인하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'); }
