@@ -29,6 +29,16 @@ function ensureDungeon() {
   if (!S.shardBank || typeof S.shardBank !== 'object') S.shardBank = {};
   return d;
 }
+// #228: until the first entry the mission button and its dungeon button carry a dot, so the dungeon opened at
+// stage 5 is easy to find again. Read-only: it never creates or refills S.dungeon.
+function dungeonNeverEntered() {
+  const d = S.dungeon;
+  if (!d || typeof d !== 'object') return true;
+  const best = d.best || {}, cleared = d.cleared || {}, tickets = d.tickets || {};
+  return !(best.gold > 0 || best.stone > 0) && !Object.values(cleared).some(x => Array.isArray(x) && x.length)
+    && DUNGEONS.every(x => tickets[x.id] == null || tickets[x.id] >= DUNGEON_TICKETS);
+}
+function dungeonCue() { return tabOpen('dungeon') && dungeonNeverEntered(); }
 function diffDef(id) { return DUNGEON_DIFFS.find(x => x.id === id); }
 // One difficulty of a dungeon: a level (gold, stone) or a tier (shard). id is the level number or tier id.
 function dungeonDef(kind, id) {
@@ -45,6 +55,45 @@ function diffUnlocked(diff, kind) {
 }
 function diffCleared(kind, diff) {
   return LEVEL_KINDS.includes(kind) ? diff.id <= dungeonBest(kind) : ensureDungeon().cleared[kind].includes(diff.id);
+}
+// #228: the stone dungeon reuses the forest stage-boss shields (#221) so the party is a choice there: odd levels
+// want two companions of one element, even levels a guard or support skill. Gold and shard dungeons stay plain.
+function dungeonShield(kind, level) {
+  if (kind !== 'stone' || !Number.isInteger(level)) return null;
+  return STAGE_BOSS_PATTERNS[level % 2 ? 5 : 10];
+}
+// The last run of each level, in memory only (no save change): the result compares a new lineup with it.
+const dungeonRuns = {};
+function dungeonRunKey(kind, diffId) { return kind + ':' + diffId; }
+function partyChanges(before, after) {
+  const gone = before.filter(id => !after.includes(id)), came = after.filter(id => !before.includes(id));
+  return { gone, came, count: Math.max(gone.length, came.length) };
+}
+function dungeonRunHtml(dg, won) {
+  const now = { won, sec: won ? dg.clearSec : null, broken: !!dg.shieldBroken, shield: !!dg.shieldUp, party: dg.party };
+  const key = dungeonRunKey(dg.kind, dg.diff), last = dungeonRuns[key];
+  dungeonRuns[key] = now;
+  const lines = [];
+  if (won && now.sec != null) lines.push('클리어 시간 <b>' + now.sec.toFixed(1) + '초</b>');
+  if (dg.shield) lines.push(now.broken ? '보호막 <b>파괴</b>' : now.shield ? '보호막을 깨지 못함' : '보호막 전에 종료');
+  let compare = '';
+  if (last) {
+    const change = partyChanges(last.party, now.party);
+    const lineup = change.count ? '편성 ' + change.count + '자리 변경(' + [...change.gone.map(id => '−' + HEROES[id].name), ...change.came.map(id => '+' + HEROES[id].name)].join(' ') + ')' : '같은 편성';
+    let diffText = '';
+    if (won && last.won && last.sec != null) {
+      const d = last.sec - now.sec;
+      diffText = Math.abs(d) < 0.05 ? '지난 도전과 같은 시간' : '지난 도전보다 ' + Math.abs(d).toFixed(1) + '초 ' + (d > 0 ? '빠름' : '느림');
+    } else if (won && !last.won) diffText = '지난 도전은 실패';
+    else if (!won && last.won) diffText = '지난 도전은 ' + (last.sec != null ? last.sec.toFixed(1) + '초에 ' : '') + '클리어';
+    if (dg.shield && last.broken !== now.broken) diffText += (diffText ? ' · ' : '') + (now.broken ? '이번에는 보호막을 깼습니다' : '지난번에는 보호막을 깼습니다');
+    compare = '<p class="dg-compare">' + lineup + (diffText ? ' · ' + diffText : '') + '</p>';
+  }
+  return (lines.length ? '<p class="dg-run">' + lines.join(' · ') + '</p>' : '') + compare;
+}
+function dungeonShieldHint(kind, level) {
+  const p = dungeonShield(kind, level);
+  return p ? '<p class="dg-info dg-hint">보스 보호막: ' + p.name + ' · ' + p.tip + '</p>' : '';
 }
 function dungeonBossHp(diff) { return mobHp('kingslime', false, 'stage', diff.ref, 20); }
 // Same attack rule as campaign stage bosses so difficulty matches the campaign (see PR note).
@@ -109,7 +158,7 @@ function startDungeon(kind, diffId) {
   S.dungeon.tickets[kind]--;              // spent at start; defeat or giving up does not refund
   track('dungeon_enter', { kind, diff: diff.id });   // #228: the third funnel step (first summon, boss, dungeon)
   save();
-  battle.dungeon = { kind, diff: diff.id, time: diff.time };
+  battle.dungeon = { kind, diff: diff.id, time: diff.time, party: S.party.slice(), shield: !!dungeonShield(kind, diff.id) };
   clearMineStory();
   if (dungeonOpen) closeDungeon(true);
   resetPartyCombat();
@@ -123,7 +172,8 @@ function spawnDungeonBoss() {
   const dg = battle.dungeon, diff = dungeonDef(dg.kind, dg.diff), def = DUNGEONS.find(x => x.id === dg.kind);
   const hp = dungeonBossHp(diff);
   battle.mobs = [makeMob({ type:'kingslime', elite:false, boss:true, name: def.name + ' ' + diff.name,
-    hp, maxhp: hp, atk: dungeonBossAtk(diff), homeX: 338, y: groundY(0.58), scale: depthScale(0.58), groundT: 0.58, atkCd: 1.2, speed: 110 })];
+    hp, maxhp: hp, atk: dungeonBossAtk(diff), homeX: 338, y: groundY(0.58), scale: depthScale(0.58), groundT: 0.58, atkCd: 1.2, speed: 110,
+    pattern: dungeonShield(dg.kind, diff.id) })];
   battle.bossTimer = diff.time;
   battle.bossActive = true;
   sfx('bossAppear');
@@ -145,10 +195,12 @@ function finishDungeon(won) {
     if (level) { if (first) S.dungeon.best[dg.kind] = diff.id; dungeonSel[dg.kind] = 0; }
     else if (first) S.dungeon.cleared[dg.kind].push(dg.diff);
     const next = level && first && diff.id < DUNGEON_LEVEL_MAX ? ' 다음 ' + (diff.id + 1) + '단계가 열렸습니다.' : '';
-    msg = { title:'던전 클리어', body:'<p>' + DUNGEONS.find(x => x.id === dg.kind).name + ' ' + josa(diff.name, '을', '를') + ' 클리어했습니다.</p><p><b>' + dungeonRewardText(r) + '</b></p><p>이제 이 ' + (level ? '단계' : '난이도') + '는 소탕할 수 있습니다.' + next + '</p>' };
+    msg = { title:'던전 클리어', body:'<p>' + DUNGEONS.find(x => x.id === dg.kind).name + ' ' + josa(diff.name, '을', '를') + ' 클리어했습니다.</p><p><b>' + dungeonRewardText(r) + '</b></p>' + dungeonRunHtml(dg, true) + '<p>이제 이 ' + (level ? '단계' : '난이도') + '는 소탕할 수 있습니다.' + next + '</p>' };
   } else {
-    msg = { title:'던전 실패', body:'<p>' + (dg.gaveUp ? '도전을 포기했습니다.' : '제한 시간 안에 보스를 쓰러뜨리지 못했습니다.') + ' 입장권은 돌아오지 않습니다.</p>' };
+    const hint = !dg.gaveUp && dg.shield && !dg.shieldBroken ? '<p class="dg-hint">' + dungeonShield(dg.kind, dg.diff).tip + '</p>' : '';
+    msg = { title:'던전 실패', body:'<p>' + (dg.gaveUp ? '도전을 포기했습니다.' : '제한 시간 안에 보스를 쓰러뜨리지 못했습니다.') + ' 입장권은 돌아오지 않습니다.</p>' + (dg.gaveUp ? '' : dungeonRunHtml(dg, false)) + hint };
   }
+  msg.actions = dungeonResultActions(dg.kind, dg.diff);
   save();
   resetPartyCombat();
   beginAdvance(0.6);            // campaign resumes at the same stage/step/wave
@@ -176,13 +228,33 @@ function sweepDungeon(kind, diffId) {
   grantDungeonReward(r);
   sfx('reward');
   save();
-  showDungeonResult({ title:'소탕 완료', body:'<p><b>' + dungeonRewardText(r) + '</b></p>' });
+  showDungeonResult({ title:'소탕 완료', body:'<p><b>' + dungeonRewardText(r) + '</b></p>', actions: dungeonResultActions(kind, diffId) });
   renderUI();
   return r;
+}
+// #228: the result leads to the next try without going back through the mission screen.
+function dungeonResultActions(kind, diffId) {
+  const acts = [], level = LEVEL_KINDS.includes(kind);
+  const nextId = level ? Number(diffId) + 1 : null;
+  if (level && nextId <= DUNGEON_LEVEL_MAX && diffUnlocked(dungeonDef(kind, nextId), kind) && !canEnterDungeon(kind, nextId, false))
+    acts.push({ id:'next', label: nextId + '단계 도전', run: () => startDungeon(kind, nextId) });
+  if (!canEnterDungeon(kind, diffId, false)) acts.push({ id:'retry', label:'다시 도전', run: () => startDungeon(kind, diffId) });
+  if (!canEnterDungeon(kind, diffId, true)) acts.push({ id:'sweep', label:'소탕', run: () => sweepDungeon(kind, diffId) });
+  acts.push({ id:'list', label:'던전 목록', run: () => openDungeon() });
+  return acts;
 }
 function showDungeonResult(msg) {
   document.getElementById('dungeon-result-title').textContent = msg.title;
   document.getElementById('dungeon-result-body').innerHTML = msg.body;
+  const box = document.getElementById('dungeon-result-actions');
+  box.replaceChildren();
+  for (const act of msg.actions || []) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.act = act.id; b.textContent = act.label;
+    b.onclick = () => { document.getElementById('dungeon-result').close(); act.run(); };
+    box.append(b);
+  }
+  setHidden(box, !msg.actions?.length);
   const dlg = document.getElementById('dungeon-result');
   if (!dlg.open) dlg.showModal();
 }
@@ -211,6 +283,7 @@ function dungeonHtml() {
       <p class="dg-desc">${x.desc}</p>
       <div class="dg-diffs">${diffs}</div>
       <p class="dg-info">보스 체력 ${fmt(dungeonBossHp(sel))} · 제한 ${sel.time}초 · 보상 ${diffRewardLabel(x.id, sel)}</p>
+      ${dungeonShieldHint(x.id, sel.id)}
       <div class="dg-btns">
         <button type="button" class="dg-go" data-go="${x.id}" ${canGo ? '' : 'disabled'}>도전</button>
         <button type="button" class="dg-sweep" data-sweep="${x.id}" ${canGo && cleared ? '' : 'disabled'}>소탕</button>

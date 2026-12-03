@@ -221,6 +221,7 @@ function updateBossBarrier(m) {
   if (phase <= (m.barrierPhase || 0)) return;
   m.barrierPhase = phase;
   m.barrier = { until: battle.time + m.pattern.seconds, actions: new Set() };
+  if (battle.dungeon) battle.dungeon.shieldUp = true;   // #228: the dungeon result says what the shield did
 }
 
 function counterBossBarrier(hid, skill, targets) {
@@ -233,6 +234,7 @@ function counterBossBarrier(hid, skill, targets) {
   if (!boss.pattern.any && !boss.pattern.actions.every(required => boss.barrier.actions.has(required))) return;
   boss.barrier = null;
   if (boss.strategyChallenge) boss.strategyCountered = true;
+  if (battle.dungeon) battle.dungeon.shieldBroken = true;
   battle.floats.push({x:boss.x, y:boss.y - 65, text:'보호막 파괴!', t:0, vy:-28});
   sfx('armorBreak');
 }
@@ -271,6 +273,7 @@ function hitMob(m, dmg, crit) {
   if (m.hp <= 0) {
     m.hp = 0;
     m.dead = 0.01;
+    if (m.boss && battle.dungeon && battle.dungeon.clearSec == null) battle.dungeon.clearSec = Math.max(0, battle.dungeon.time - battle.bossTimer);
     onKill(m);
   } else if (m.boss && m.type === 'kingslime' && isForestKingWave()) {
     cueForestKingSplit(m);

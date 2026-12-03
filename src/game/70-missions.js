@@ -82,8 +82,11 @@ function renderMissionBadge() {
   if (!badge) return;
   ensureMissions();
   const any = boardClaimable('daily') || boardClaimable('weekly') || attendClaimable();
-  setHidden(badge, !any);
-  setAttr(document.getElementById('btn-mission'), 'aria-label', any ? '미션, 받을 보상 있음' : '미션');
+  const cue = dungeonCue();
+  setHidden(badge, !any && !cue);
+  setAttr(document.getElementById('btn-mission'), 'aria-label', any ? '미션, 받을 보상 있음' : cue ? '미션, 일일 던전 열림' : '미션');
+  const dg = document.getElementById('dungeon-new');
+  if (dg) setHidden(dg, !cue);
 }
 function boardHtml(kind) {
   const board = S.mission[kind], defs = kind === 'daily' ? DAILY_MISSIONS : WEEKLY_MISSIONS, chests = kind === 'daily' ? DAILY_CHESTS : WEEKLY_CHESTS;
