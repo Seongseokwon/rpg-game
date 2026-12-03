@@ -53,9 +53,11 @@ function renderUI() {
   renderBattleStatus();
 
   const auto = document.getElementById('btn-auto');
-  auto.classList.toggle('off', !S.auto);
-  setAttr(auto, 'aria-pressed', S.auto);
-  setText(auto.querySelector('.chk'), S.auto ? '켜짐' : '꺼짐');
+  const manualTrial = !!battle.dungeon?.manual;
+  auto.classList.toggle('off', !S.auto || manualTrial);
+  auto.disabled = manualTrial;
+  setAttr(auto, 'aria-pressed', S.auto && !manualTrial);
+  setText(auto.querySelector('.chk'), manualTrial ? '수동' : S.auto ? '켜짐' : '꺼짐');
 
   const partyHealth = document.querySelectorAll('#battle-party-list li');
   S.party.forEach((id, i) => {
