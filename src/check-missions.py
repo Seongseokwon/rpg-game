@@ -132,6 +132,9 @@ def main() -> int:
 
         # badge off when nothing to claim
         js("claimMissionChest('weekly',50); claimMissionChest('weekly',100); renderUI()")   # 110 weekly points had these open
+        # #228: a dungeon never entered also lights the badge, until the first entry.
+        check(js("dungeonCue() === !document.getElementById('mission-badge').hidden"), "with nothing to claim the badge only shows the new dungeon")
+        js("ensureDungeon().best.gold = 1; renderUI()")
         check(js("document.getElementById('mission-badge').hidden"), "badge hidden when nothing is claimable")
 
         # next days: streak, day 3 gold, daily reset, weekly kept
