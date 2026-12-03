@@ -43,6 +43,8 @@
 
 이 문구는 확인 중인 초안이며 제출용 확정 문구가 아닙니다. 생성 시점과 참조 자료를 확인한 후 각 스토어의 최신 질문과 요구사항에 맞춰 작성합니다.
 
+광산 및 등급 테마 28개 파일은 기존 생성 분류를 유지하며 #231에서 WebP로 변환했습니다. 아래 변경 이력은 원본 제작 이력입니다.
+
 ## 하늘 지역 아트 제작 기록 (#233)
 
 2026-12-03 이 작업 대화에서 OpenAI 이미지 생성 도구로 몬스터 6장과 보스 배경 1장을 제작했습니다. 구름 슬라임·박쥐새는 `art/mob/mine-bat.webp`, 날개 늑대·엘리트는 `art/mob/mine-golem.webp`, 두 보스는 `art/boss/mine-king.webp`, 배경은 `art/bg-sky.webp`를 화풍·구도 참조로 사용했습니다. 참조 이미지의 권리 상태는 별도 확인이 필요합니다. 크기 조정과 WebP 변환 후 배포합니다.
@@ -88,8 +90,8 @@
 | `art/boss/forest-boss-stump.webp` | U | `3d5a904` |
 | `art/boss/forest-boss-thorn.webp` | U | `3d5a904` |
 | `art/boss/forest-boss-wolf.webp` | U | `3d5a904` |
-| `art/boss/mine-boss-golem.png` | A | `505832e` |
-| `art/boss/mine-king.png` | A | `505832e` |
+| `art/boss/mine-boss-golem.webp` | A | `505832e` |
+| `art/boss/mine-king.webp` | A | `505832e` |
 | `art/bulssi.webp` | U | `3d5a904` |
 | `art/byeorak.webp` | U | `3d5a904` |
 | `art/chani.webp` | U | `3d5a904` |
@@ -126,30 +128,30 @@
 | `art/gear/weapon-g4-q2.webp` | U | `3d5a904` |
 | `art/gear/weapon-g4-q3.webp` | U | `3d5a904` |
 | `art/gear/weapon-g4-q4.webp` | U | `3d5a904` |
-| `art/grade/g1/badge.png` | P | `1fd6501` |
-| `art/grade/g1/card-bg.png` | P | `1fd6501` |
-| `art/grade/g1/frame-card.png` | P | `1fd6501` |
-| `art/grade/g1/frame-slot.png` | P | `1fd6501` |
-| `art/grade/g1/pillar_8f.png` | P | `1fd6501` |
+| `art/grade/g1/badge.webp` | P | `1fd6501` |
+| `art/grade/g1/card-bg.webp` | P | `1fd6501` |
+| `art/grade/g1/frame-card.webp` | P | `1fd6501` |
+| `art/grade/g1/frame-slot.webp` | P | `1fd6501` |
+| `art/grade/g1/pillar_8f.webp` | P | `1fd6501` |
 | `art/grade/g1/token.json` | P | `1fd6501` |
-| `art/grade/g2/badge.png` | P | `1fd6501` |
-| `art/grade/g2/card-bg.png` | P | `1fd6501` |
-| `art/grade/g2/frame-card.png` | P | `1fd6501` |
-| `art/grade/g2/frame-slot.png` | P | `1fd6501` |
-| `art/grade/g2/pillar_8f.png` | P | `1fd6501` |
+| `art/grade/g2/badge.webp` | P | `1fd6501` |
+| `art/grade/g2/card-bg.webp` | P | `1fd6501` |
+| `art/grade/g2/frame-card.webp` | P | `1fd6501` |
+| `art/grade/g2/frame-slot.webp` | P | `1fd6501` |
+| `art/grade/g2/pillar_8f.webp` | P | `1fd6501` |
 | `art/grade/g2/token.json` | P | `1fd6501` |
-| `art/grade/g3/badge.png` | P | `1fd6501` |
-| `art/grade/g3/card-bg.png` | P | `1fd6501` |
-| `art/grade/g3/frame-card.png` | P | `1fd6501` |
-| `art/grade/g3/frame-slot.png` | P | `1fd6501` |
-| `art/grade/g3/pillar_8f.png` | P | `1fd6501` |
+| `art/grade/g3/badge.webp` | P | `1fd6501` |
+| `art/grade/g3/card-bg.webp` | P | `1fd6501` |
+| `art/grade/g3/frame-card.webp` | P | `1fd6501` |
+| `art/grade/g3/frame-slot.webp` | P | `1fd6501` |
+| `art/grade/g3/pillar_8f.webp` | P | `1fd6501` |
 | `art/grade/g3/token.json` | P | `1fd6501` |
-| `art/grade/g4/badge.png` | P | `1fd6501` |
-| `art/grade/g4/card-bg.png` | P | `1fd6501` |
-| `art/grade/g4/frame-card.png` | P | `1fd6501` |
-| `art/grade/g4/frame-slot.png` | P | `1fd6501` |
-| `art/grade/g4/pillar_8f.png` | P | `1fd6501` |
-| `art/grade/g4/sparkle_6f.png` | P | `1fd6501` |
+| `art/grade/g4/badge.webp` | P | `1fd6501` |
+| `art/grade/g4/card-bg.webp` | P | `1fd6501` |
+| `art/grade/g4/frame-card.webp` | P | `1fd6501` |
+| `art/grade/g4/frame-slot.webp` | P | `1fd6501` |
+| `art/grade/g4/pillar_8f.webp` | P | `1fd6501` |
+| `art/grade/g4/sparkle_6f.webp` | P | `1fd6501` |
 | `art/grade/g4/token.json` | P | `1fd6501` |
 | `art/gureum.webp` | U | `3d5a904` |
 | `art/haneul-xmas.webp` | U | `3d5a904` |
@@ -215,11 +217,11 @@
 | `art/mob/forest-mushroom-elite.webp` | U | `3d5a904` |
 | `art/mob/forest-slime-elite.webp` | U | `3d5a904` |
 | `art/mob/forest-wolf-elite.webp` | U | `3d5a904` |
-| `art/mob/mine-bat.png` | A | `505832e` |
-| `art/mob/mine-goblin-elite.png` | A | `505832e` |
-| `art/mob/mine-goblin.png` | A | `505832e` |
-| `art/mob/mine-golem-elite.png` | A | `505832e` |
-| `art/mob/mine-golem.png` | A | `505832e` |
+| `art/mob/mine-bat.webp` | A | `505832e` |
+| `art/mob/mine-goblin-elite.webp` | A | `505832e` |
+| `art/mob/mine-goblin.webp` | A | `505832e` |
+| `art/mob/mine-golem-elite.webp` | A | `505832e` |
+| `art/mob/mine-golem.webp` | A | `505832e` |
 | `art/mushroom.webp` | U | `3d5a904` |
 | `art/nav-battle.webp` | U | `3d5a904` |
 | `art/nav-enhance.webp` | U | `3d5a904` |
