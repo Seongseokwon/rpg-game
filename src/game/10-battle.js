@@ -3,6 +3,7 @@ const ENGAGE_X = 318;
 const combatMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const MOB_HIT_FLASH_SEC = 0.15;
 const HERO_RECOIL_SEC = 0.18;
+const HERO_DOWN_SEC = 8;
 const battle = {
   phase: 'advance',
   advanceT: 0,
@@ -256,7 +257,6 @@ function shakeBattle(amp, dur) {
     battle.shake = { amp, t:0, dur };
 }
 function hitSpark(x, y, crit, owner) {
-  if (battle.parts.length >= 60) return;
   addPart({ typ:'hitSpark', x, y, crit, col: owner ? elemColor(owner)[0] : '255,255,255', t:0, life:0.18 });
 }
 function hitMob(m, dmg, crit, owner) {
@@ -293,7 +293,7 @@ function hitMob(m, dmg, crit, owner) {
     m.hp = 0;
     m.dead = 0.01;
     if (m.boss && battle.dungeon && battle.dungeon.clearSec == null) battle.dungeon.clearSec = Math.max(0, battle.dungeon.time - battle.bossTimer);
-    for (let i=0; i<6 && battle.parts.length<60; i++) addPart({typ:'dust', x:m.x, y:m.y, vx:(Math.random()-.5)*80, vy:-Math.random()*40, t:0, life:0.35});
+    for (let i=0; i<6; i++) addPart({typ:'dust', x:m.x, y:m.y, vx:(Math.random()-.5)*80, vy:-Math.random()*40, t:0, life:0.35});
     onKill(m);
   } else if (m.boss && m.type === 'kingslime' && isForestKingWave()) {
     cueForestKingSplit(m);
@@ -322,7 +322,7 @@ function onKill(m) {
 }
 
 function addFloat(x, y, n, crit, target, hurt = false) {
-  const overlapping = target ? battle.floats.filter(f => f.target === target && f.t < 0.9).length : 0;
+  const overlapping = target ? Math.min(3, battle.floats.filter(f => f.target === target && f.t < 0.3).length) : 0;
   battle.floats.push({ x:x + (overlapping ? (Math.random()-.5)*28 : 0), y:y - overlapping*14, n, crit, target, hurt, t:0, vy:-28, angle:(Math.random()-.5)*0.21 });
 }
 function spawnLoot(x, y, typ, amt, item) {
@@ -516,7 +516,9 @@ const MOTION_TUNING = { melee:{ ant:0.15, rel:0.06, rec:0.19 }, ranged:{ ant:0.1
 
 function startAttackMotion(p, kind, skillId) {
   p.poseFreeze = 0;
-  p.mot = { kind, skillId, role: motionRoleOf(p.id), t: 0, fired: false };
+  const role = motionRoleOf(p.id);
+  const reach = role === 'melee' && p.target ? Math.max(0, (p.target.x - 36 - p.x) * 0.6) : 0;
+  p.mot = { kind, skillId, role, reach, t: 0, fired: false };
 }
 function tickHeroMotion(p, dt) {
   if (p.joinT > 0) p.joinT = Math.max(0, p.joinT - dt);
@@ -563,7 +565,7 @@ function heroPose(p) {
   if (p.mot) {
     const t = p.poseFreeze > 0 && !combatMotion.matches ? p.poseTime : p.mot.t;
     const { ant:MOT_ANT, rel:MOT_REL, rec:MOT_REC } = MOTION_TUNING[role];
-    const distance = role === 'melee' && p.target ? Math.min(combatMotion.matches ? 20 : 90, Math.max(0, (p.target.x - 36 - p.x) * 0.6)) : 0;
+    const distance = role === 'melee' ? Math.min(combatMotion.matches ? 20 : 90, p.mot.reach) : 0;
     if (t < MOT_ANT) {
       const k = easeInCubic(t/MOT_ANT);
       pose.ox = role === 'melee' ? -10*k : 0; pose.oy = role === 'caster' ? -4*k : 2*k;
@@ -597,7 +599,7 @@ function heroPose(p) {
     pose.oy = breath*1.15;
     pose.shadow = 1 - breath*0.08;
   } else {
-    const fall = Math.min(1, (8-p.down)/0.4);
+    const fall = Math.min(1, (HERO_DOWN_SEC-p.down)/0.4);
     pose.sy = 1-0.15*fall; pose.rot = -0.9*fall; pose.oy = 4*fall;
   }
   if (p.reviveT > 0 && p.down <= 0) {
@@ -633,8 +635,8 @@ function mobPose(m) {
     pose.rot = w*0.05; pose.oy = w*1.2;
     pose.shadow = 1-w*0.08;
   }
-  if (m.boss && !m.mot && m.atkCd > 0 && m.atkCd < 0.3) { const k = 1-m.atkCd/0.3; pose.sx += 0.12*k; pose.sy -= 0.12*k; pose.flash = Math.max(pose.flash, 0.3*k); }
-  if (m.hit > 0) { const k = Math.min(1, m.hit/MOB_HIT_FLASH_SEC); pose.sx += 0.15*k; pose.sy -= 0.15*k; if (!m.boss && !combatMotion.matches) { pose.oy -= 6*k; pose.rot -= 0.12*k; } }
+  if (m.boss && !m.mot && m.atkCd > 0 && m.atkCd < 0.3) { const k = 1-m.atkCd/0.3; pose.sx += 0.12*k; pose.sy -= 0.12*k; pose.warning = 0.3*k; }
+  if (m.hit > 0) { const k = Math.max(0, 1 - easeOutBack(1-Math.min(1, m.hit/MOB_HIT_FLASH_SEC))); pose.sx += 0.15*k; pose.sy -= 0.15*k; if (!m.boss && !combatMotion.matches) { pose.oy -= 6*k; pose.rot -= 0.12*k; } }
   if (m.hp <= 0) { const k = Math.min(1, m.dead/(m.boss ? 0.6 : 0.25)); const size = k < 0.35 ? 1 + 0.25*k/0.35 : 1.25*(1-k)/0.65; pose.sx *= size; pose.sy *= size; pose.rot += 0.3*k; pose.flash = Math.max(pose.flash, 1-k); }
   if (m.mineRole === 'bat') pose.hover = 7 + Math.sin(battle.time * 4 + (m.bob || 0)) * 2;
   if (m.kind === 'king') {
@@ -904,7 +906,7 @@ function fireBasic(p) {
   if (motionRoleOf(p.id) === 'melee') {
     const shot = shotAt(m, 1);
     hitMob(m, shot.dmg, shot.crit, p.id);
-    if (battle.parts.length < 60) addPart({ typ:'swing', x:m.x-14, y:m.y-30, t:0, life:0.22, col:elemColor(p.id)[0], angle:(Math.random()-.5)*0.7 });
+    addPart({ typ:'swing', x:m.x-14, y:m.y-30, t:0, life:0.22, col:elemColor(p.id)[0], angle:(Math.random()-.5)*0.7 });
   } else if (p.id==='roro' || typ==='slashwave') {
     shots = [shotAt(m, 1)];
     launchWave('slashwave', p, p.y - 8, 260, 0.55, shots);
@@ -1229,7 +1231,7 @@ function updateBattle(dt) {
             addFloat(tgt.x, tgt.y-30, dmg, false, tgt, true);
             hitSpark(tgt.x, tgt.y-30, false);
             shakeBattle(2, 0.12);
-            if (tgt.hp<=0) { tgt.hp=0; tgt.down=8; }
+            if (tgt.hp<=0) { tgt.hp=0; tgt.down=HERO_DOWN_SEC; }
           }
         }
         if (m.mot.t >= 0.42) { m.mot = null; m.atkCd = m.boss ? 1.6 : m.mineRole === 'goblin' ? MINE_GOBLIN_ATTACK_SEC : 2.1; }

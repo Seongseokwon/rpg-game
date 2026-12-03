@@ -113,7 +113,7 @@ def main() -> int:
             check(hit["targetPose"]["offset"] > 0 and hit["targetPose"]["flash"] and
                   hit["neighborPose"] == {"offset": 0, "flash": False} and hit["hp"] == [975, 1000],
                   f"{kind} hit only moves and brightens the damaged sprite", hit)
-            check(hit["frameOrigin"] is not None and abs(hit["elapsed"] - 0.01) < 1e-9 and hit["position"] == [300, 330],
+            check(hit["frameOrigin"] is not None and all(abs(v) <= 12 for v in hit["frameOrigin"]) and abs(hit["elapsed"] - 0.01) < 1e-9 and hit["position"] == [300, 330],
                   f"{kind} hit keeps the battle running and combat coordinates intact", hit)
         pg.emulate_media(reduced_motion="reduce")
         hit = pg.evaluate(HIT_FEEDBACK, "critical")

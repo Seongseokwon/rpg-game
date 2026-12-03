@@ -365,7 +365,8 @@ function draw() {
       const h = mobH(m);
       const a = m.hp<=0 ? Math.max(0, 1-m.dead/(m.boss ? 0.6 : 0.25)) : 1;
       ctx.globalAlpha = a;
-      const laid = drawSprite(img, m.x, m.y, h, !!SPRITE_FLIP[key], null, null, pose, '#925457');
+      const warningTint = pose.warning ? `rgba(255,40,40,${pose.warning})` : null;
+      const laid = drawSprite(img, m.x, m.y, h, !!SPRITE_FLIP[key], warningTint, null, pose, '#925457');
       ctx.globalAlpha = 1;
       if (m.hp>0 && laid) {
         if (m.mineRole === 'king' && m.hp > m.maxhp * MINE_KING_ARMOR_HP) {

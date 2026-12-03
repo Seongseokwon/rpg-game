@@ -21,12 +21,24 @@ with sync_playwright() as playwright:
         maxOffset = Math.max(maxOffset, heroPose(hero).ox);
         if (impact === null && mob.hp < 1e9) impact = (i+1)*0.01;
       }
+      hero.target = mob; startAttackMotion(hero, 'basic');
+      hero.mot.t = 0.21;
+      const before = heroPose(hero).ox;
+      hero.target = null; battle.mobs = [];
+      hero.mot.t += 0.01;
+      const after = heroPose(hero).ox;
+      battle.mobs = [mob];
+      battle.floats = [];
+      for (let i=0; i<10; i++) addFloat(300, 100, 1, false, mob);
+      const maxFloatRise = 100 - Math.min(...battle.floats.map(f => f.y));
       battle.parts = Array.from({length:60}, () => ({typ:'dust'}));
       hitSpark(0, 0, false, 'roro');
-      return {impact, maxOffset, parts:battle.parts.length};
+      return {impact, maxOffset, before, after, maxFloatRise, parts:battle.parts.length};
     }''')
     assert result['impact'] is not None and result['impact'] <= 0.25, result
     assert 0 <= result['maxOffset'] <= 90, result
+    assert abs(result['after'] - result['before']) < 20, result
+    assert result['maxFloatRise'] <= 42, result
     assert result['parts'] == 60, result
     page.emulate_media(reduced_motion='reduce')
     reduced = page.evaluate('''() => {
