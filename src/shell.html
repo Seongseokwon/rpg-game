@@ -48,7 +48,7 @@
     <section id="field-wrap" aria-label="전투 화면" tabindex="-1">
       <div id="stagebar">
         <div class="stage-heading">
-          <div><div class="stage-region" id="st-region">샘마을 숲</div><h2 class="st-name" id="st-name">1-1</h2></div>
+          <div><div class="stage-region" id="st-region">샘마을 숲</div><h2 class="st-name" id="st-name">1-1</h2><div id="stage-blessing-badge" hidden></div></div>
           <div class="stage-progress">
             <div class="progress-label"><span id="stage-power">스테이지 진행</span><span id="stage-count">1 / 20 단계</span></div>
             <div id="stage-goal"></div><div class="stage-track"><progress id="st-fill" max="60" value="0" aria-label="스테이지 진행률"></progress></div>
@@ -307,6 +307,7 @@
     <dialog class="modal" id="dungeon-result" aria-labelledby="dungeon-result-title"><div class="box">
       <h3 id="dungeon-result-title">던전</h3>
       <div id="dungeon-result-body"></div>
+      <div id="dungeon-result-actions" hidden></div>
       <button class="ok" id="dungeon-result-ok">확인</button>
     </div></dialog>
     <dialog class="modal" id="gear-bag" aria-labelledby="gear-bag-title"><div class="box gear-box">
@@ -440,7 +441,7 @@
       <div class="summon-top">
         <button type="button" id="mission-back" aria-label="뒤로 가기">‹</button>
         <h2 id="mission-title">미션</h2>
-        <button type="button" id="btn-dungeon"><img class="dg-ico" data-art="dailyDungeon" alt="">일일 던전</button>
+        <button type="button" id="btn-dungeon"><img class="dg-ico" data-art="dailyDungeon" alt="">일일 던전<span id="dungeon-new" hidden>NEW</span></button>
         <button type="button" id="mission-close" aria-label="닫기">✕</button>
       </div>
       <div id="mission-tabs" role="tablist" aria-label="미션 분류">

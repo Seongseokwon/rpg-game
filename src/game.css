@@ -562,6 +562,8 @@ button:focus-visible, input:focus-visible {
 #stagebar { display: block; height: auto; margin: 0; padding: 10px 12px; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .stage-heading { display: grid; align-items: end; grid-template-columns: auto minmax(0, 1fr); gap: 14px; }
 .stage-region { color: #c4d2c3; font-size: var(--fs-xs); }
+#stage-blessing-badge { display: inline-block; margin-top: 2px; padding: 1px 6px; border: 1px solid #c9a36a; border-radius: 6px; background: #2a3a26; color: #f3dca8; font-size: var(--fs-xs); white-space: nowrap; }
+#stage-blessing-badge[hidden] { display: none; }
 #stagebar .st-name { font: var(--fs-xl)/1.1 var(--ui-font); color: var(--sand); text-shadow: none; }
 .stage-progress { padding-bottom: 3px; }
 .progress-label { display: flex; justify-content: space-between; align-items: end; gap: 4px 10px; flex-wrap: wrap; color: #c4d2c3; font-size: var(--fs-xs); margin-bottom: 5px; }
@@ -1663,6 +1665,14 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 .dg-lv b { font-size: var(--fs-lg); color: var(--color-ink-warm); font-variant-numeric: tabular-nums; }
 .dg-lv small { font-size: var(--fs-xs); color: #7a6040; }
 .dg-info { font-size: var(--fs-xs); margin: 6px 0; line-height: 1.4; word-break: keep-all; }
+.dg-hint { color: #f3dca8; }
+.modal .dg-hint { color: var(--color-ink-warm); font-weight: 600; }
+.dg-run, .dg-compare { word-break: keep-all; }
+.dg-compare { margin-top: 4px; font-size: var(--fs-xs) !important; }
+#dungeon-result-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+#dungeon-result-actions[hidden] { display: none; }
+#dungeon-result-actions button { min-height: 44px; padding: 4px 8px; border: 1px solid var(--color-border-gold); border-radius: 10px; background: #fff8e8; color: var(--color-ink-deep); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+#dungeon-result-actions button[data-act="next"], #dungeon-result-actions button[data-act="retry"]:first-child { background: linear-gradient(180deg, var(--color-gold-light), #f5a320); color: var(--ink); border-color: #a56010; }
 .dg-btns { display: grid; grid-template-columns: 2fr 1fr; gap: 6px; }
 .dg-go, .dg-sweep { min-height: 44px; border: 0; border-radius: 10px; font: inherit; font-size: var(--fs-md); cursor: pointer; }
 .dg-go { background: linear-gradient(180deg, #e8735a, #b33a28); color: var(--color-white); box-shadow: 0 3px 0 #7a2216; }
@@ -1920,6 +1930,9 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 .shop-item .ico img { display: block; width: 44px; height: 44px; margin: auto; object-fit: contain; }
 #btn-dungeon { display: inline-flex; align-items: center; gap: 4px; }
 #btn-dungeon .dg-ico { width: 26px; height: 26px; object-fit: contain; }
+#btn-dungeon { position: relative; }
+#dungeon-new { padding: 0 4px; border-radius: 6px; background: var(--color-danger); color: var(--color-white); font-size: var(--fs-xs); line-height: 16px; }
+#dungeon-new[hidden] { display: none; }
 .skin-chip .lock-ico { width: 11px; height: 11px; margin-right: 2px; vertical-align: -1px; object-fit: contain; }
 /* Hide the guide while settings are open. */
 #phone.settings-open #tutor { display: none; }

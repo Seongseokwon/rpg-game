@@ -17,6 +17,10 @@ function renderStageHeading() {
     setText(regionEl, location?.name ?? regionName(stage));
   }
   setText(document.getElementById('st-name'), stage + '스테이지');
+  // #225: the blessing picked for this stage stays visible after the choice closes.
+  const badge = document.getElementById('stage-blessing-badge'), blessing = !battle.dungeon && fromStage == null && activeBlessing(stage, S.stageBlessing);
+  setHidden(badge, !blessing);
+  if (blessing) { setText(badge, '축복 · ' + blessing.name); setAttr(badge, 'title', blessing.description); }
   setText(document.getElementById('stage-count'), step + ' / ' + stageStepCount(stage) + ' 단계');
   setProp(document.getElementById('st-fill'), 'max', stageStepCount(stage) * 3);
   setProp(document.getElementById('st-fill'), 'value', fromStage == null ? (step-1)*3 + S.wave-1 : stageStepCount(stage) * 3);
