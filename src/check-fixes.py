@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regression checks on the device Vite build for:
 corrupt saves are backed up (not overwritten), no dev wealth without ?test,
-skill level raises skill damage and caps at 10, broken gear grants no stats, uncaught errors stop saving (#103).
+skill level raises skill damage and caps at 10, broken gear grants no stats, uncaught errors stop saving only when the state is broken (#103, #241).
 """
 from __future__ import annotations
 
@@ -414,22 +414,31 @@ def main() -> int:
         check(reduced == [True, True, 21, True, True], "reduced motion softens the split and shows CLEAR without a fade", reduced)
         pg.context.close()
 
-        # #103: an uncaught error asks the player to reload and stops saving; ?test pages also show the error
+        # #103/#241: an uncaught error keeps saving while the state still passes the save check; when the state is
+        # broken, saving stops and a banner with a reload button stays up. ?test pages also show the error.
         for query in ("", "?test"):
             pg, errs = page(query)
             pg.wait_for_function("!!localStorage.getItem('%s')" % SAVE_KEY, timeout=10000)   # the first autosave
-            before = pg.evaluate("JSON.parse(localStorage.getItem('%s') || '{}').gold ?? null" % SAVE_KEY)
             pg.evaluate("setTimeout(() => { throw new Error('boom-103'); })")
             pg.wait_for_function("document.getElementById('toast').classList.contains('show')")
             toast_text = pg.evaluate("document.getElementById('toast').textContent")
-            check(toast_text == "문제가 생겼습니다. 새로고침해 주세요.", f"error notice shown{query}", toast_text)
+            check(toast_text == "일시적인 문제가 생겼습니다. 진행은 계속 저장됩니다.", f"error notice shown{query}", toast_text)
             log = pg.evaluate("document.getElementById('error-log')?.textContent || ''")
             check(("boom-103" in log) == (query == "?test"), f"error text on screen only in ?test{query}", log[:80])
+            check(pg.evaluate("document.getElementById('save-halt').hidden"), f"a sound state shows no halt banner{query}")
             pg.evaluate("__gs.state().gold = 987654321")
             pg.wait_for_timeout(5600)   # past the 5 s autosave
+            kept = pg.evaluate("JSON.parse(localStorage.getItem('%s') || '{}').gold ?? null" % SAVE_KEY)
+            check(isinstance(kept, (int, float)) and kept >= 987654321, f"saving goes on after an error with a sound state{query}", kept)
+            # A broken state (a negative currency fails validGameData): saving stops and the banner stays up.
+            pg.evaluate("__gs.state().gold = 123; __gs.save(); __gs.state().gold = -5; setTimeout(() => { throw new Error('boom-241'); })")
+            pg.wait_for_function("!document.getElementById('save-halt').hidden")
+            pg.evaluate("__gs.state().gold = 555")
+            pg.wait_for_timeout(5600)
             after = pg.evaluate("JSON.parse(localStorage.getItem('%s') || '{}').gold ?? null" % SAVE_KEY)
-            check(after == before and after != 987654321, f"saving stops after an error{query}", [before, after])
-            check(pg.evaluate("document.getElementById('toast').classList.contains('show')"), f"error notice stays up{query}")
+            check(after is not None and 123 <= after < 555, f"saving stops after an error with a broken state{query}", after)
+            check(not pg.evaluate("document.getElementById('save-halt').hidden"), f"halt banner stays up{query}")
+            check(pg.locator("#save-halt-reload").is_visible(), f"halt banner offers a reload button{query}")
             pg.context.close()
         # #194: a brand-new game opens with three skippable cards once; old saves and ?test never get them.
         pg, errs = page()

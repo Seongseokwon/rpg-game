@@ -76,7 +76,7 @@ try:
         check(isinstance(body['screen'], str) and 0 < len(body['screen']) <= 32, 'current screen is sent', [body['screen'], tab])
         check(len(body['signature']) == 16 and body['signature'] == page.evaluate(f"{SENT}[0]"), 'signature is remembered on the device', body['signature'])
         check(report['auth'] == 'Bearer fake' and report['keepalive'], 'sent with the session token, surviving a reload', report)
-        check(page.evaluate("document.getElementById('toast').textContent") == '문제가 생겼습니다. 새로고침해 주세요.', 'player still sees the reload notice')
+        check(page.evaluate("document.getElementById('toast').textContent") == '일시적인 문제가 생겼습니다. 진행은 계속 저장됩니다.', 'player still sees the error notice')
 
         boom('boom-070')
         page.wait_for_timeout(400)

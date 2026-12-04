@@ -66,6 +66,10 @@ try:
         # game.js is a module in the Vite build, so TEST_MODE is not a page global; check the shipped code instead.
         shipped = ''.join(f.read_text(encoding='utf-8') for f in (dist('cloud') / 'assets').glob('*.js'))
         assert '__gs' not in shipped and 'TEST_MODE' not in shipped and '(=|&|$)' not in shipped, 'test entry points in production build'
+        # #263: the settings test tools are not in the production markup at all.
+        html = (dist('cloud') / 'index.html').read_text(encoding='utf-8')
+        assert all(t not in html for t in ('settings-test-tools', 'btn-test-wealth', 'btn-reset-party', 'btn-reseed-mail', '테스트 재화')), 'test tools markup in production build'
+        assert page.locator('#btn-settings').count() == 1
         assert not errors, errors
         b.close()
     print('PASS cloud preparation: migrations, future save and production build')

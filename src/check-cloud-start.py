@@ -191,6 +191,8 @@ try:
             if (op === 'activate') return reply({active:true});
             if (op === 'ping') return sessionStorage.getItem('mock-down') ? reply({}, 503) : reply({active:true, server_time:new Date().toISOString()});
             if (op) return reply({});
+            // An unreachable server refuses saves too; a save that went through would rightly count as contact.
+            if (sessionStorage.getItem('mock-down')) return reply({}, 503);
             return options.method === 'POST' ? reply({revision:1, server_time:new Date().toISOString()}) : reply({save:null, server_time:new Date().toISOString()});
           };
         })()''')

@@ -938,6 +938,42 @@ function trainViolation(prev, next, elapsedMs, nowMs, linked = false, purchases 
   return spent > available ? { spent, available, train: next.train, elapsedSec: Math.round(elapsedMs / 1000) } : null;
 }
 
+// Bounds check of a save's fields (GS-006). The save server refuses data that fails it (422 invalid_game_data);
+// #241: the game also runs it after an uncaught error to decide whether its state is still safe to save.
+const isIntIn = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+// #67: past MAX_SAFE_INTEGER a currency loses precision, which no real save reaches.
+const isAmount = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= Number.MAX_SAFE_INTEGER;
+function validGameData(d) {
+  for (const k of ['gold', 'stone', 'star', 'exp', 'protect', 'restore', 'plusTicket', 'safeTicket']) if (k in d && !isAmount(d[k])) return false;
+  // GS-006: the remaining fields that feed rewards or power. The game clamps these on load, so a real save fits.
+  if ('gachaPity' in d && !isIntIn(d.gachaPity, 0, 50)) return false;   // PITY_HARD (src/game-data.js)
+  if ('train' in d && !(isPlainObj(d.train) && TRAIN_KEYS.every(k => !(k in d.train) || isIntIn(d.train[k], 0, trainCapLevel(k))))) return false;
+  if ('skillLv' in d && !(isPlainObj(d.skillLv) && Object.values(d.skillLv).every(v => isIntIn(v, 1, 10)))) return false;   // SKILL_LV_MAX
+  if ('chestStored' in d && !isIntIn(d.chestStored, 0, CHEST_MAX)) return false;
+  if ('chestAccMs' in d && !(isAmount(d.chestAccMs) && d.chestAccMs <= CHEST_FILL_MS)) return false;
+  const po = d.pendingOffline;
+  if (po != null && !(isPlainObj(po) && (!('hours' in po) || (isAmount(po.hours) && po.hours <= OFFLINE_CAP_HOURS)))) return false;
+  for (const k of ['mission', 'attend', 'dungeon']) if (d[k] != null && !isPlainObj(d[k])) return false;
+  if (isPlainObj(d.dungeon) && 'tickets' in d.dungeon && !(isPlainObj(d.dungeon.tickets) && Object.values(d.dungeon.tickets).every(v => isIntIn(v, 0, DUNGEON_TICKETS)))) return false;
+  if ('stage' in d && !isIntIn(d.stage, 1, 60)) return false;
+  if ('step' in d && !isIntIn(d.step, 1, 20)) return false;
+  if ('level' in d && !isIntIn(d.level, 1, 10000)) return false;
+  if ('job' in d && !isIntIn(d.job, 0, 2)) return false;
+  if ('gear' in d) {
+    if (!isPlainObj(d.gear)) return false;
+    for (const s of SLOTS) if (s in d.gear && !(isPlainObj(d.gear[s]) && isIntIn(d.gear[s].lv, 0, 25))) return false;
+    // Equipped item grade, level and weapon quality feed ranked power.
+    for (const s of SLOTS) if (isPlainObj(d.gear[s]) && d.gear[s].item != null && !validGearItem(d.gear[s].item, s)) return false;
+  }
+  if ('bag' in d && !(Array.isArray(d.bag) && d.bag.length <= GEAR_BAG_MAX && d.bag.every(it => validGearItem(it) && SLOTS.includes(it.slot)))) return false;
+  if ('owned' in d) {
+    if (!isPlainObj(d.owned)) return false;
+    for (const [id, o] of Object.entries(d.owned)) if (!Object.hasOwn(HEROES, id) || !isPlainObj(o) || !isIntIn(o.star, 1, STAR_MAX) || (o.shards != null && !isIntIn(o.shards, 0, Number.MAX_SAFE_INTEGER))) return false;
+  }
+  if ('party' in d && !(Array.isArray(d.party) && d.party.length <= 4 && d.party.every(id => Object.hasOwn(HEROES, id)))) return false;
+  return true;
+}
+
 export {
   SLOTS, HEROES, GRADE_STAT, STAR_ATK_HP, STAR_ULT_ATK_HP, STAR_MAX, TRAIN_SHARE, SKINS, SKIN_SET, MILE, MS_LV,
   TRAIN_DEFS, TRAIN_KNEE, TRAIN_KEYS, POWER_VER, STAGE_OPEN,
@@ -953,5 +989,5 @@ export {
   OFFLINE_STEPS_PER_HOUR, OFFLINE_STAR_PER_HOUR, OFFLINE_CAP_HOURS, IDLE_GOLD_PER_STAGE, offlineGoldFor, CHEST_FILL_MS, CHEST_MAX, CHEST_CLAIM_BONUS, CHEST_STAR_PER_CHARGE, chestClaimReward, GEAR_DROP, GEAR_SALVAGE, salvageRewardOf,
   DAILY_MISSIONS, DAILY_CHESTS, WEEKLY_MISSIONS, WEEKLY_CHESTS, ATTEND_7, ATTEND_MONTH, DUNGEON_TICKETS, DUNGEON_DIFFS, DUNGEON_LEVEL_MAX, dungeonLevelStage, dungeonLevelTime, dungeonLevelReward, MAIL_DAY, MAIL_SEED, MAIL_SEED_LEGACY, LINK_MAIL, PURCHASE_MAIL_PREFIX, purchaseMailId, creditedPurchases, ECON_CURRENCIES,
   seoulDayOf, dayShift, weekKeyOf, ECON_BASELINE_MS, ACTIVE_STEP_MIN_SEC, econHourlyCap, econEventAllowance, economyViolation, paceViolation, trainSpentOf, trainViolation,
-  PLUS_PRICE, SHOP_PRICES, ECON_ITEM_PRICE, ECON_REJECT_FACTOR,
+  PLUS_PRICE, SHOP_PRICES, ECON_ITEM_PRICE, ECON_REJECT_FACTOR, validGameData,
 };

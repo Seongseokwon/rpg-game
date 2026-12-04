@@ -1750,6 +1750,7 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 .rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-score { font-variant-numeric: tabular-nums; color: var(--color-ink-warm); }
 .rank-empty { grid-column: 1 / -1; text-align: center; color: var(--ink-soft); font-size: var(--fs-sm); padding: 18px 8px; }
+#rank-retry { margin-top: 10px; min-height: 36px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--gold, #e8b84a); color: #3a2410; font: inherit; font-weight: 700; }
 #rank-me { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #16351f; color: var(--color-parchment-text); font-size: var(--fs-sm); line-height: 1.45; flex: none; word-break: keep-all; }
 #rank-me b { color: var(--amber); }
 #rank-me form { display: flex; gap: 6px; margin-top: 6px; }
@@ -1958,6 +1959,11 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 /* GS-001: shown while the save cannot be written to this device */
 #save-warn { position: absolute; left: 10px; right: 10px; top: 46px; z-index: 8; padding: 8px 12px; border-radius: 12px; background: #7a2216; color: #fff8dc; font-size: var(--fs-sm); line-height: 1.4; text-align: center; box-shadow: 0 6px 18px #0008; }
 #save-warn[hidden] { display: none; }
+/* #241: saving stopped after an error left the state unsafe; stays up until the page is reloaded */
+#save-halt { position: absolute; left: 10px; right: 10px; top: 46px; z-index: 9; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 12px; border-radius: 12px; background: #7a2216; color: #fff8dc; font-size: var(--fs-sm); line-height: 1.4; box-shadow: 0 6px 18px #0008; }
+#save-halt span { flex: 1; }
+#save-halt button { flex: none; min-height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: #fff8dc; color: #7a2216; font: inherit; font-weight: 700; }
+#save-halt[hidden] { display: none; }
 /* GS-003: another tab already runs the game; above the cloud start panel */
 #tab-lock { position: fixed; z-index: 10000; }
 

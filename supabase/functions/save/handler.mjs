@@ -1,5 +1,7 @@
 // Pure request handler; injected dependencies make authentication and error paths testable.
-import { HEROES, SLOTS, STAR_MAX, GEAR_BAG_MAX, validGearItem, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError, tempNickname, MIN_CLIENT_VERSION, clientVersionSupported, ECON_BASELINE_MS, economyViolation, paceViolation, trainViolation, creditedPurchases, PURCHASE_MAIL_PREFIX, ECON_REJECT_FACTOR, TRAIN_KEYS, trainCapLevel, CHEST_MAX, CHEST_FILL_MS, OFFLINE_CAP_HOURS, DUNGEON_TICKETS } from '../../../src/rules.js';
+import { HEROES, SLOTS, STAR_MAX, GEAR_BAG_MAX, validGearItem, STAGE_OPEN, POWER_VER, powerV1, powerCeiling, stageScoreOf, nicknameError, tempNickname, MIN_CLIENT_VERSION, clientVersionSupported, ECON_BASELINE_MS, economyViolation, paceViolation, trainViolation, creditedPurchases, PURCHASE_MAIL_PREFIX, ECON_REJECT_FACTOR, TRAIN_KEYS, trainCapLevel, CHEST_MAX, CHEST_FILL_MS, OFFLINE_CAP_HOURS, DUNGEON_TICKETS, validGameData } from '../../../src/rules.js';
+// #241: the save bounds check lives in src/rules.js so the game can run it too; re-exported for existing callers.
+export { validGameData };
 const HERO_IDS = new Set(Object.keys(HEROES));
 // GS-071: the behaviour events the game sends (same list as the game_events.name check).
 const GAME_EVENTS = new Set(['first_run', 'tutorial_step', 'stage_reach', 'boss_fail', 'summon', 'offline_claim', 'session_start', 'session_end',
@@ -86,37 +88,6 @@ export async function saveFlags(env, auth, userId, data, nowIso, fetcher = fetch
     };
   } catch { return none; }
 }
-export function validGameData(d) {
-  for (const k of ['gold', 'stone', 'star', 'exp', 'protect', 'restore', 'plusTicket', 'safeTicket']) if (k in d && !isAmount(d[k])) return false;
-  // GS-006: the remaining fields that feed rewards or power. The game clamps these on load, so a real save fits.
-  if ('gachaPity' in d && !isInt(d.gachaPity, 0, 50)) return false;   // PITY_HARD (src/game-data.js)
-  if ('train' in d && !(isObj(d.train) && TRAIN_KEYS.every(k => !(k in d.train) || isInt(d.train[k], 0, trainCapLevel(k))))) return false;
-  if ('skillLv' in d && !(isObj(d.skillLv) && Object.values(d.skillLv).every(v => isInt(v, 1, 10)))) return false;   // SKILL_LV_MAX
-  if ('chestStored' in d && !isInt(d.chestStored, 0, CHEST_MAX)) return false;
-  if ('chestAccMs' in d && !(isAmount(d.chestAccMs) && d.chestAccMs <= CHEST_FILL_MS)) return false;
-  const po = d.pendingOffline;
-  if (po != null && !(isObj(po) && (!('hours' in po) || (isAmount(po.hours) && po.hours <= OFFLINE_CAP_HOURS)))) return false;
-  for (const k of ['mission', 'attend', 'dungeon']) if (d[k] != null && !isObj(d[k])) return false;
-  if (isObj(d.dungeon) && 'tickets' in d.dungeon && !(isObj(d.dungeon.tickets) && Object.values(d.dungeon.tickets).every(v => isInt(v, 0, DUNGEON_TICKETS)))) return false;
-  if ('stage' in d && !isInt(d.stage, 1, 60)) return false;
-  if ('step' in d && !isInt(d.step, 1, 20)) return false;
-  if ('level' in d && !isInt(d.level, 1, 10000)) return false;
-  if ('job' in d && !isInt(d.job, 0, 2)) return false;
-  if ('gear' in d) {
-    if (!isObj(d.gear)) return false;
-    for (const s of SLOTS) if (s in d.gear && !(isObj(d.gear[s]) && isInt(d.gear[s].lv, 0, 25))) return false;
-    // Equipped item grade, level and weapon quality feed ranked power.
-    for (const s of SLOTS) if (isObj(d.gear[s]) && d.gear[s].item != null && !validGearItem(d.gear[s].item, s)) return false;
-  }
-  if ('bag' in d && !(Array.isArray(d.bag) && d.bag.length <= GEAR_BAG_MAX && d.bag.every(it => validGearItem(it) && SLOTS.includes(it.slot)))) return false;
-  if ('owned' in d) {
-    if (!isObj(d.owned)) return false;
-    for (const [id, o] of Object.entries(d.owned)) if (!HERO_IDS.has(id) || !isObj(o) || !isInt(o.star, 1, STAR_MAX) || (o.shards != null && !isInt(o.shards, 0, Number.MAX_SAFE_INTEGER))) return false;
-  }
-  if ('party' in d && !(Array.isArray(d.party) && d.party.length <= 4 && d.party.every(id => HERO_IDS.has(id)))) return false;
-  return true;
-}
-
 export async function handleSave(request, env, fetcher = fetch, now = Date.now) {
   const origin = request.headers.get('origin');
   const origins = (env.allowedOrigin || '').split(',').map(value => value.trim()).filter(Boolean);
