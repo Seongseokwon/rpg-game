@@ -50,7 +50,7 @@ for (const entry of readdirSync(directory, { withFileTypes:true }).filter(item =
         ensure(f && [f.x,f.y,f.w,f.h,f.ox,f.oy].every(Number.isFinite) && f.x >= 0 && f.y >= 0 && f.w > 0 && f.h > 0 && f.x + f.w <= clipWidth && f.y + f.h <= clipHeight, `${label}: frame ${index} is outside the atlas`);
       }
       for (const [event, frame] of Object.entries(clip.events || {})) ensure(Number.isInteger(frame) && frame >= 0 && frame < clip.frames.length, `${label}: invalid ${event} event`);
-      if (name === 'atk1') ensure(Math.abs(clip.frames.length / clip.fps - 0.4) < 1e-9 && Number.isInteger(clip.events?.hit), `${label}: attack must last 0.4s and include an impact frame`);
+      if (name === 'atk1' || name === 'atk2') ensure(Math.abs(clip.frames.length / clip.fps - 0.4) < 1e-9 && Number.isInteger(clip.events?.hit), `${label}: attack must last 0.4s and include an impact frame`);
     }
     console.log(`checked ${id}: ${width}×${height}, ${bytes.length} bytes`);
   } catch (err) { issues.push(`${id}: ${err.message}`); }

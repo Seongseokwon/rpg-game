@@ -182,5 +182,6 @@
   "anim/roro-hit": "anim/roro/hit.webp",
   "anim/roro-skill": "anim/roro/skill.webp",
   "anim/roro-ko": "anim/roro/ko.webp",
-  "anim/roro-victory": "anim/roro/victory.webp"
+  "anim/roro-victory": "anim/roro/victory.webp",
+  "anim/roro-atk2": "anim/roro/atk2.webp"
 }

@@ -16,6 +16,7 @@ with sync_playwright() as p:
       await loadArt('anim/roro');
       const hero = battle.party.find(p => p.id === 'roro');
       const target = battle.mobs[0]; hero.target = target;
+      hero.animNextAttack2 = false;
       startAttackMotion(hero, 'basic');
       const indices = [0, 0.07, 0.14, 0.197, 0.198, 0.20, 0.27, 0.34].map(t => {
         hero.mot.t = t; return heroAnimationFrame(hero)?.index;
@@ -45,6 +46,18 @@ with sync_playwright() as p:
       return samples;
     }''')
     assert idle == [['idle',0], ['idle',1], ['idle',2], ['idle',3], ['idle',0]], idle
+    alternate = page.evaluate('''async () => {
+      await loadArt('anim/roro-atk2');
+      const p = {...battle.party.find(p => p.id === 'roro'), animNextAttack2:false, down:0};
+      const target = battle.mobs[0]; p.target = target;
+      startAttackMotion(p, 'basic'); const first = heroAnimationFrame(p)?.name;
+      startAttackMotion(p, 'basic'); p.mot.t = 0.198;
+      const second = heroAnimationFrame(p);
+      const saved = imgs['anim/roro-atk2']; delete imgs['anim/roro-atk2'];
+      const fallback = heroAnimationFrame(p)?.name; imgs['anim/roro-atk2'] = saved;
+      return {first, second:[second?.name,second?.index], fallback};
+    }''')
+    assert alternate == {'first':'atk1','second':['atk2',2],'fallback':'atk1'}, alternate
     extra = page.evaluate('''async () => {
       await Promise.all(['walk','hit','skill','ko','victory'].map(name => loadArt('anim/roro-' + name)));
       const p = {...battle.party.find(p => p.id === 'roro'), down:0, mot:null, recoil:0, reviveT:0, fly:false};
@@ -102,6 +115,7 @@ with sync_playwright() as p:
     page.emulate_media(reduced_motion='reduce')
     reduced = page.evaluate("""() => {
       const hero = battle.party.find(p => p.id === 'roro'); hero.target = battle.mobs[0];
+      hero.animNextAttack2 = false;
       startAttackMotion(hero, 'basic');
       return [0, 0.1, 0.2, 0.35].map(t => { hero.mot.t = t; return heroAnimationFrame(hero)?.index; });
     }""")

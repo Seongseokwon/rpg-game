@@ -12,20 +12,23 @@ function heroAnimationFrame(hero) {
   if (hero.down > 0) { name = 'ko'; time = HERO_DOWN_SEC - hero.down; }
   else if (battle.stageClear) { name = 'victory'; time = battle.stageClear.elapsed; }
   else if (hero.mot) {
-    name = hero.mot.kind === 'basic' ? 'atk1' : 'skill';
+    name = hero.mot.kind === 'basic' ? (hero.mot.clip === 'atk2' ? 'atk2' : 'atk1') : 'skill';
     time = hero.poseFreeze > 0 && !combatMotion.matches ? hero.poseTime : hero.mot.t;
   } else if (hero.reviveT > 0) { name = 'revive'; time = 0.3 - hero.reviveT; }
   else if (hero.recoil > 0) { name = 'hit'; time = HERO_RECOIL_SEC - hero.recoil; }
   else { name = hero.fly ? 'fly' : battle.phase === 'advance' ? 'walk' : 'idle'; time = battle.time; }
-  const clip = anim?.meta.anims?.[name];
+  let clip = anim?.meta.anims?.[name];
+  let sheet = clip?.sheet ? getArt(clip.sheet) : anim?.sheet;
+  if (name === 'atk2' && (!clip || !sheet)) {
+    name = 'atk1'; clip = anim?.meta.anims?.atk1; sheet = anim?.sheet;
+  }
   if (!clip || !Array.isArray(clip.frames) || !clip.frames.length || !(clip.fps > 0)) return null;
-  const sheet = clip.sheet ? getArt(clip.sheet) : anim.sheet;
   if (!sheet) return null;
   const step = Math.max(0, Math.floor(time * clip.fps));
   let index = clip.loop ? step % clip.frames.length : Math.min(clip.frames.length - 1, step);
   // Keep the visible contact frame aligned with the existing rule-time impact, without changing damage timing.
   const impactFrame = clip.events?.hit;
-  const timing = (name === 'atk1' || name === 'skill') && hero.mot && MOTION_TUNING[hero.mot.role];
+  const timing = (name === 'atk1' || name === 'atk2' || name === 'skill') && hero.mot && MOTION_TUNING[hero.mot.role];
   if (Number.isInteger(impactFrame) && impactFrame > 0 && impactFrame < clip.frames.length && timing) {
     const impactTime = hero.mot.kind === 'basic' && hero.mot.role === 'melee' ? timing.ant + timing.rel * 0.8 : timing.ant;
     if (time < impactTime && index >= impactFrame) index = impactFrame - 1;
