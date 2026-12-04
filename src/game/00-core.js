@@ -319,6 +319,8 @@ function track(name, detail) {
 // #240: the cloud runtime (loaded before this script) reports save failures through this; `now` sends at once,
 // for a conflict that reloads the page right after.
 window.__trackGameEvent = (name, detail, now = false) => { track(name, detail); if (now) flushEvents(); };
+// Failures the runtime saw before this script loaded (#278 review).
+for (const [name, detail] of (window.__pendingGameEvents || []).splice(0)) track(name, detail);
 function flushEvents() {
   if (eventsSending || !gameEvents.length || typeof window.__cloudTrack !== 'function') return;
   const batch = gameEvents.splice(0, 50);

@@ -30,6 +30,8 @@ INIT = '''(() => {
     refreshSession: async () => ({data:{session:session()}}),
     signOut: async () => ({error:null})
   }})};
+  // A failure the cloud runtime saw before the game script loaded waits here; the game sends it on (#278 review).
+  window.__pendingGameEvents = [['save_issue', {kind:'server', tries:1}]];
   const reply = (body, status = 200) => Promise.resolve(new Response(JSON.stringify(body), {status}));
   const log = name => { const l = JSON.parse(sessionStorage.getItem('mock-log') || '[]'); l.push([name, Date.now()]); sessionStorage.setItem('mock-log', JSON.stringify(l)); };
   const oldFetch = window.fetch;
@@ -47,6 +49,7 @@ INIT = '''(() => {
     if (options.method !== 'POST') return reply({save:null, server_time:new Date().toISOString()});
     const mode = sessionStorage.getItem('mock-mode');
     if (mode === 'down') { log('down'); return Promise.reject(new TypeError('Failed to fetch')); }
+    if (mode === 'reject') { log('422'); return reply({error:'invalid_game_data'}, 422); }
     const body = JSON.parse(options.body);
     const rev = Number(sessionStorage.getItem('mock-rev') || 0);
     const last = Number(sessionStorage.getItem('mock-last') || 0);
@@ -110,6 +113,13 @@ try:
         page.wait_for_function(f"{STATE} === '클라우드 저장됨'", timeout=30000)
         check(True, 'the queued save lands once the connection is back')
         check('409' not in page.evaluate(LOG), 'no revision conflict after the retries')
+
+        # A save the server refuses (422) is a rejection, not a lost connection, in the events.
+        page.evaluate("sessionStorage.setItem('mock-mode', 'reject'); sessionStorage.setItem('mock-log', '[]')")
+        page.evaluate("window.__persistGame()")
+        page.wait_for_function(f"{LOG}.includes('422')", timeout=15000)
+        page.evaluate("sessionStorage.removeItem('mock-mode'); window.__persistGame()")
+        page.wait_for_function(f"{STATE} === '클라우드 저장됨'", timeout=30000)
         # #240/#251: the failures above and a ranking load reach the behaviour events, once per run of failures.
         page.locator('#btn-rank').click()
         page.wait_for_selector('#rank-list .rank-row', timeout=5000)
@@ -118,7 +128,8 @@ try:
         page.wait_for_function("JSON.parse(sessionStorage.getItem('mock-events') || '[]').some(e => e.name === 'rank_load')", timeout=10000)
         events = page.evaluate("JSON.parse(sessionStorage.getItem('mock-events') || '[]')")
         issues = [e['detail'] for e in events if e['name'] == 'save_issue']
-        check([i['kind'] for i in issues] == ['rate_limited', 'offline'], 'one save_issue per run of failures, with its kind', issues)
+        check([i['kind'] for i in issues] == ['server', 'rate_limited', 'offline', 'rejected'],
+              'one save_issue per run of failures, with its kind, including one queued before the game loaded', issues)
         check(all(i['tries'] == 1 for i in issues), 'save_issue marks the first failure of the run', issues)
         rank = [e['detail'] for e in events if e['name'] == 'rank_load']
         check(len(rank) == 1 and rank[0]['ok'] is True and rank[0]['timeout'] is False and rank[0]['board'] == 'stage'

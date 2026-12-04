@@ -344,7 +344,8 @@ async function renderRank() {
       new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('rank_timeout')), RANK_TIMEOUT_MS); }),
     ]);
   } catch (error) {
-    loaded(false, !!error && error.message === 'rank_timeout');
+    // The runtime's fetch also gives up after 10 s (AbortError); either way it is a timeout (#278 review).
+    loaded(false, !!error && (error.message === 'rank_timeout' || error.name === 'AbortError'));
     if (seq === rankSeq) {
       list.innerHTML = '<li class="rank-empty">랭킹을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.<br><button type="button" id="rank-retry">다시 시도</button></li>';
       document.getElementById('rank-retry').onclick = () => renderRank();

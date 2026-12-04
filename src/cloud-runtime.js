@@ -167,8 +167,21 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   // waiting for the next save or the 60 s sweep; the snapshot stays queued on the device meanwhile.
   let failures = 0;
   // #240: one save_issue event per run of failures (the first failure), plus one per conflict.
+  // The game script loads after this runtime; a failure before it is up waits in __pendingGameEvents (at most 10),
+  // which the game sends on as soon as it opens __trackGameEvent.
   function saveIssue(kind, now = false) {
-    try { if (window.__trackGameEvent) window.__trackGameEvent('save_issue', { kind, tries: failures + 1 }, now); } catch { /* best effort */ }
+    const detail = { kind, tries: failures + 1 };
+    try {
+      if (window.__trackGameEvent) window.__trackGameEvent('save_issue', detail, now);
+      else (window.__pendingGameEvents ||= []).length < 10 && window.__pendingGameEvents.push(['save_issue', detail]);
+    } catch { /* best effort */ }
+  }
+  // #240 review: what kind of failure an upload error is, so a refused save is not counted as a lost connection.
+  function failureKind(error) {
+    const status = Number(/^cloud_write_(\d+)$/.exec(error.message)?.[1]);
+    if (status >= 500 || error.message === 'invalid_server_revision') return 'server';
+    if (status >= 400) return 'rejected';   // 422 invalid_game_data and other refusals (429 and 413 are handled apart)
+    return 'offline';
   }
   function retryLater() {
     if (blocked || outdated || revoked) return;
@@ -210,7 +223,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
       else if (error.message === 'save_too_large' || error.message === 'cloud_write_413') { if (!tooLargeTracked) { tooLargeTracked = true; saveIssue('too_large'); } report('저장 용량 초과 · 기기에만 저장 중'); }
       // #240: refused for saving too often even after backing off: say the save is late, not that we are offline.
       else if (error.message === 'cloud_write_429') { if (!failures) saveIssue('rate_limited'); report('저장 지연 · 다시 시도 중'); retryLater(); }
-      else { if (!failures) saveIssue('offline'); report('연결 확인 중…'); retryLater(); }
+      else { if (!failures) saveIssue(failureKind(error)); report('연결 확인 중…'); retryLater(); }
       return false;
     }
   }
