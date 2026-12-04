@@ -10,6 +10,7 @@ function heroAnimationFrame(hero) {
   const anim = getHeroAnimation(spriteKeyFor(hero.id));
   let name, time;
   if (hero.down > 0) { name = 'ko'; time = HERO_DOWN_SEC - hero.down; }
+  else if (battle.stageClear) { name = 'victory'; time = battle.stageClear.elapsed; }
   else if (hero.mot) {
     name = hero.mot.kind === 'basic' ? 'atk1' : 'skill';
     time = hero.poseFreeze > 0 && !combatMotion.matches ? hero.poseTime : hero.mot.t;
@@ -18,6 +19,8 @@ function heroAnimationFrame(hero) {
   else { name = hero.fly ? 'fly' : battle.phase === 'advance' ? 'walk' : 'idle'; time = battle.time; }
   const clip = anim?.meta.anims?.[name];
   if (!clip || !Array.isArray(clip.frames) || !clip.frames.length || !(clip.fps > 0)) return null;
+  const sheet = clip.sheet ? getArt(clip.sheet) : anim.sheet;
+  if (!sheet) return null;
   const step = Math.max(0, Math.floor(time * clip.fps));
   let index = clip.loop ? step % clip.frames.length : Math.min(clip.frames.length - 1, step);
   // Keep the visible contact frame aligned with the existing rule-time impact, without changing damage timing.
@@ -28,12 +31,12 @@ function heroAnimationFrame(hero) {
     if (time < impactTime && index >= impactFrame) index = impactFrame - 1;
     if (time >= impactTime && index < impactFrame) index = impactFrame;
   }
-  if (combatMotion.matches) index = timing && Number.isInteger(impactFrame) && impactFrame >= 0 && impactFrame < clip.frames.length ? impactFrame : 0;
+  if (combatMotion.matches) index = name === 'ko' || name === 'revive' ? clip.frames.length - 1 : timing && Number.isInteger(impactFrame) && impactFrame >= 0 && impactFrame < clip.frames.length ? impactFrame : 0;
   const frame = clip.frames[index];
   if (!frame || ![frame.x, frame.y, frame.w, frame.h, frame.ox, frame.oy].every(Number.isFinite) ||
       frame.x < 0 || frame.y < 0 || frame.w <= 0 || frame.h <= 0 ||
-      frame.x + frame.w > anim.sheet.width || frame.y + frame.h > anim.sheet.height) return null;
-  return { ...anim, frame, index, name };
+      frame.x + frame.w > sheet.width || frame.y + frame.h > sheet.height) return null;
+  return { ...anim, sheet, frame, index, name };
 }
 
 // Opt-in inspection view; selections never change combat state or saved data.
@@ -88,11 +91,12 @@ function installAnimationDebug() {
     previous = now;
     const key = skin.value || hero.value, anim = getHeroAnimation(key), clip = anim?.meta.anims?.[motion.value];
     ctx.clearRect(0,0,picture.width,picture.height);
-    if (clip?.frames?.length) {
+    const sheet = clip?.sheet ? getArt(clip.sheet) : anim?.sheet;
+    if (clip?.frames?.length && sheet) {
       const index = Math.floor(elapsed * clip.fps) % clip.frames.length, f = clip.frames[index];
       const scale = Math.min(140 / anim.meta.cell[0], 140 / anim.meta.cell[1]);
       const x = 80 + (f.ox - anim.meta.pivot[0]) * scale, y = 145 + (f.oy - anim.meta.pivot[1]) * scale;
-      ctx.drawImage(anim.sheet, f.x, f.y, f.w, f.h, x, y, f.w*scale, f.h*scale);
+      ctx.drawImage(sheet, f.x, f.y, f.w, f.h, x, y, f.w*scale, f.h*scale);
       ctx.fillStyle = '#f22'; ctx.beginPath(); ctx.arc(80,145,3,0,Math.PI*2); ctx.fill();
       frame.max = String(clip.frames.length - 1); frame.value = String(index); frame.disabled = false;
       label.textContent = `${motion.selectedOptions[0].textContent} ${index+1}/${clip.frames.length}${clip.events?.hit === index ? ' · 타격' : ''}`;

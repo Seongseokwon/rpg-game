@@ -360,6 +360,9 @@ function draw() {
       const p = item.u, pose = item.pose;
       const sprKey = spriteKeyFor(p.id);
       const anim = heroAnimationFrame(p);
+      // These sheets already contain the fall or rise; don't apply the static-art rotation a second time.
+      if (anim?.name === 'ko' || anim?.name === 'revive') { pose.rot = 0; pose.sy = 1; pose.oy = 0; }
+      if (anim?.name === 'victory') { pose.rot = 0; pose.sx = 1; pose.sy = 1; pose.ox = 0; pose.oy = 0; }
       const img = anim?.sheet || getArt(sprKey) || getArt(p.id);
       ctx.globalAlpha = p.down>0 ? 0.4 : 1;
       const sk = (p.id==='roro') ? null : equippedSkin(p.id);

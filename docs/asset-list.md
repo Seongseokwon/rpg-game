@@ -758,6 +758,7 @@ art/
 | 에셋 | 용도 | 비고 |
 | --- | --- | --- |
 | `art/anim/roro/roro.webp` + `roro.json` | 로로 기본 공격 6프레임과 대기 4프레임 파일럿 | 원본 정지 이미지 참조, 생성 시안. PSD·나머지 동작은 미제작, 실기기 품질 검수 필요 |
+| `art/anim/roro/walk.webp`, `hit.webp`, `skill.webp`, `ko.webp`, `victory.webp` | 로로 걷기·피격·스킬·전투불능·승리 각 4프레임 파일럿 | 전투불능을 역순으로 재생해 부활에 사용. 전체 시트 디코드 시 약 14.8MiB로 이슈의 영웅당 약 8MiB 목표 초과, 실기기 전환·성능 검수와 최적화 필요 |
 | `art/fx/hit_spark_1f.webp` | 일반·치명타 타격 불꽃 시안 | 단일 이미지를 확대·소멸. 미로딩 시 Canvas 선 사용 |
 | `art/fx/slash_crescent_A_5f.webp` | 근접 타격 참격 5프레임 시안 | 로딩 실패 시 기존 Canvas 효과 사용 |
 

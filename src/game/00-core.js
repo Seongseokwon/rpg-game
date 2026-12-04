@@ -143,8 +143,11 @@ let partyAnimationLoadingReady = false;
 function loadPartyAnimationArt() {
   if (!partyAnimationLoadingReady) return;
   for (const id of S.party) {
-    const key = 'anim/' + spriteKeyFor(id);
+    const sprite = spriteKeyFor(id), key = 'anim/' + sprite;
     if (Object.hasOwn(ART, key)) loadArt(key, 'low');
+    for (const clip of Object.values(window.__HERO_ANIM?.[sprite]?.anims || {})) {
+      if (clip.sheet && Object.hasOwn(ART, clip.sheet)) loadArt(clip.sheet, 'low');
+    }
   }
 }
 

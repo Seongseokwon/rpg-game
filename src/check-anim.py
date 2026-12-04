@@ -45,6 +45,36 @@ with sync_playwright() as p:
       return samples;
     }''')
     assert idle == [['idle',0], ['idle',1], ['idle',2], ['idle',3], ['idle',0]], idle
+    extra = page.evaluate('''async () => {
+      await Promise.all(['walk','hit','skill','ko','victory'].map(name => loadArt('anim/roro-' + name)));
+      const p = {...battle.party.find(p => p.id === 'roro'), down:0, mot:null, recoil:0, reviveT:0, fly:false};
+      const phase = battle.phase, time = battle.time;
+      battle.phase = 'advance'; battle.time = 0.25;
+      const walking = heroAnimationFrame(p);
+      p.recoil = 0.13;
+      const hit = heroAnimationFrame(p);
+      p.recoil = 0; p.mot = {kind:'skill', role:'melee', t:0.15};
+      const skill = heroAnimationFrame(p);
+      p.mot = null; p.down = 1;
+      const ko = heroAnimationFrame(p);
+      p.down = 0; p.reviveT = 0.2;
+      const revive = heroAnimationFrame(p);
+      p.reviveT = 0;
+      const stageClear = battle.stageClear; battle.stageClear = {elapsed:0.4};
+      p.mot = {kind:'basic', role:'melee', t:0.1};
+      const victory = heroAnimationFrame(p); battle.stageClear = stageClear; p.mot = null;
+      const saved = imgs['anim/roro-walk']; delete imgs['anim/roro-walk']; p.recoil = 0;
+      const missing = heroAnimationFrame(p) === null;
+      imgs['anim/roro-walk'] = saved; battle.phase = phase; battle.time = time;
+      return {walk:[walking?.name, walking?.index, walking?.sheet === saved],
+              hit:[hit?.name, hit?.sheet === imgs['anim/roro-hit']],
+              skill:[skill?.name, skill?.index, skill?.sheet === imgs['anim/roro-skill']],
+              ko:[ko?.name, ko?.index, ko?.sheet === imgs['anim/roro-ko']],
+              revive:[revive?.name, revive?.sheet === imgs['anim/roro-ko']],
+              victory:[victory?.name, victory?.index, victory?.sheet === imgs['anim/roro-victory']], missing};
+    }''')
+    assert extra == {'walk':['walk',2,True], 'hit':['hit',True], 'skill':['skill',2,True],
+                     'ko':['ko',3,True], 'revive':['revive',True], 'victory':['victory',2,True], 'missing':True}, extra
     states = page.evaluate('''() => {
       const original = window.__HERO_ANIM.roro;
       const originalPhase = battle.phase, originalTime = battle.time;
@@ -76,6 +106,8 @@ with sync_playwright() as p:
       return [0, 0.1, 0.2, 0.35].map(t => { hero.mot.t = t; return heroAnimationFrame(hero)?.index; });
     }""")
     assert reduced == [3,3,3,3], reduced
+    assert page.evaluate("heroAnimationFrame({...battle.party.find(p => p.id === 'roro'), down:7, mot:null})?.index") == 3
+    assert page.evaluate("heroAnimationFrame({...battle.party.find(p => p.id === 'roro'), down:0, mot:null, reviveT:0.2})?.index") == 3
     cached = page.evaluate("""() => {
       const source = document.createElement('canvas'); source.width = 2; source.height = 2;
       const a = spriteSurface(source, 3, 3, null, 1);

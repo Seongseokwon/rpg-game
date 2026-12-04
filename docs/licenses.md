@@ -69,6 +69,7 @@
 | `art/app/icon-512.png` | U | `d758538` |
 | `art/app/icon-maskable-512.png` | U | `d758538` |
 | `art/anim/roro/roro.webp` | A | 2026-12-03 기본 공격, 2026-12-04 대기 클립: OpenAI 이미지 생성 도구로 기존 `art/roro.webp`를 참조한 파일럿. 참조 이미지와 도구의 이용 조건은 #197에서 확인 필요 |
+| `art/anim/roro/walk.webp`, `hit.webp`, `skill.webp`, `ko.webp`, `victory.webp` | A | 2026-12-04, OpenAI 이미지 생성 도구로 `art/roro.webp`를 참조한 걷기·피격·스킬·전투불능·승리 파일럿. 참조 이미지와 도구의 이용 조건은 #197에서 확인 필요 |
 | `art/fx/hit_spark_1f.webp` | A | 2026-12-04, OpenAI 이미지 생성 도구로 텍스트에서 제작한 타격 불꽃 시안 |
 | `art/fx/slash_crescent_A_5f.webp` | A | 2026-12-03, OpenAI 이미지 생성 도구로 텍스트에서 제작한 참격 VFX 시안 |
 | `art/avatar-roro.webp` | U | `3d5a904` |
