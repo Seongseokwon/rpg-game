@@ -139,6 +139,15 @@ function initialArtKeys() {
   return [...new Set(keys)].filter(key => Object.hasOwn(ART, key)).slice(0, 10);
 }
 
+let partyAnimationLoadingReady = false;
+function loadPartyAnimationArt() {
+  if (!partyAnimationLoadingReady) return;
+  for (const id of S.party) {
+    const key = 'anim/' + spriteKeyFor(id);
+    if (Object.hasOwn(ART, key)) loadArt(key, 'low');
+  }
+}
+
 async function loadInitialArt() {
   // A stalled image should never leave the game unplayable.
   let timer;
@@ -151,7 +160,7 @@ async function loadInitialArt() {
 
 async function loadBackgroundArt() {
   const keys = [...new Set([...BATTLE_HUD_ART, ...Object.keys(ART)])]
-    .filter(key => !artRequests.has(key) && !MINE_ON_DEMAND_ART.has(key));
+    .filter(key => !artRequests.has(key) && !MINE_ON_DEMAND_ART.has(key) && !key.startsWith('anim/'));
   let next = 0;
   await Promise.all(Array.from({length:4}, async () => {
     while (next < keys.length) await loadArt(keys[next++], 'low');
