@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { gameSource } from '../src/game-source.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createCloudSync } from '../src/cloud-sync.mjs';
+import { createCloudSync, SAVE_LIMIT_BYTES, SAVE_429_RETRIES } from '../src/cloud-sync.mjs';
 import { SAVE_VER, SAVE_MIN_INTERVAL_MS } from '../src/rules.js';
 function setup(fetcher) {
   const map = new Map();
@@ -194,7 +194,7 @@ test('#34: account deletion forgets this account queue only after the server con
   assert.equal(sync.revision(), 0);
   assert.equal(storage.getItem('goddess-spring-cloud-v1:' + encodeURIComponent('https://example.test/save') + ':user-a:meta'), null);
 });
-test('#92: a 429 waits the time the server gives, sends once more and keeps the snapshot if refused again', async () => {
+test('#92/#240: a 429 waits the time the server gives, backs off up to 3 resends and keeps the snapshot if still refused', async () => {
   const waits = [];
   const map = new Map();
   const storage = { getItem: k => map.get(k) ?? null, setItem: (k,v) => map.set(k,v), removeItem: k => map.delete(k) };
@@ -205,12 +205,38 @@ test('#92: a 429 waits the time the server gives, sends once more and keeps the 
   replies = [Response.json({ error:'rate_limited', retry_after_ms:700 }, { status:429 }), Response.json({ revision:1 })];
   assert.equal((await sync.flush()).status, 'synced');
   assert.deepEqual(waits, [700]);
+  // A second refusal no longer gives up: the next wait may be twice as long.
+  waits.length = 0;
+  sync.stage({ ver:4, gold:25 });
+  replies = [Response.json({ error:'rate_limited', retry_after_ms:99999 }, { status:429 }), Response.json({ error:'rate_limited', retry_after_ms:3000 }, { status:429 }), Response.json({ revision:2 })];
+  assert.equal((await sync.flush()).status, 'synced');
+  assert.deepEqual(waits, [SAVE_MIN_INTERVAL_MS, 3000]);
+  // Refused every time: waits are capped at 2 s, 4 s, 8 s, then it throws and the snapshot stays queued.
+  waits.length = 0;
   sync.stage({ ver:4, gold:30 });
-  replies = [Response.json({ error:'rate_limited', retry_after_ms:99999 }, { status:429 }), Response.json({ error:'rate_limited' }, { status:429 })];
+  replies = Array.from({ length: SAVE_429_RETRIES + 1 }, () => Response.json({ error:'rate_limited' }, { status:429 }));
   await assert.rejects(sync.flush(), /cloud_write_429/);
-  assert.deepEqual(waits, [700, SAVE_MIN_INTERVAL_MS], 'the wait never exceeds the server interval');
+  assert.deepEqual(waits, [SAVE_MIN_INTERVAL_MS, SAVE_MIN_INTERVAL_MS * 2, SAVE_MIN_INTERVAL_MS * 4]);
+  assert.equal(replies.length, 0, 'one first try and SAVE_429_RETRIES resends');
   assert.equal(sync.pending().data.gold, 30);
-  assert.equal(sync.revision(), 1);
+  assert.equal(sync.revision(), 2);
+});
+test('#246: the size of the last upload is known, with the 80% warning line under the 64 KB limit', async () => {
+  const { sync } = setup(async () => Response.json({ revision:1 }));
+  sync.stage({ ver:4, gold:1 });
+  await sync.flush();
+  assert.ok(sync.lastUploadBytes() > 0 && sync.lastUploadBytes() < 200);
+  assert.equal(sync.uploadLimit, SAVE_LIMIT_BYTES);
+  assert.equal(sync.uploadWarn, Math.floor(SAVE_LIMIT_BYTES * 0.8));
+  sync.stage({ ver:4, pad:'x'.repeat(SAVE_LIMIT_BYTES) });
+  await assert.rejects(sync.flush(), /save_too_large/);
+  assert.ok(sync.lastUploadBytes() > SAVE_LIMIT_BYTES);
+});
+test('#240: the runtime retries failed uploads with a growing delay and shows a late save, not only offline', () => {
+  const runtime = readFileSync(new URL('../src/cloud-runtime.js', import.meta.url), 'utf8');
+  assert.match(runtime, /Math\.min\(3000 \* 2 \*\* failures, 60000\)/);
+  assert.match(runtime, /cloud_write_429[^\n]*report\('저장 지연[^\n]*retryLater\(\)/);
+  assert.match(runtime, /report\('저장 중…'\)/);
 });
 test('#92: the save interval in src/rules.js matches the database function and stays under the 3 s debounce', () => {
   const sql = readFileSync(new URL('../supabase/migrations/20261128000000_save_rate_limit.sql', import.meta.url), 'utf8');

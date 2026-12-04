@@ -163,24 +163,49 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     if (remote.save) adoptServer(remote.save);
     report('클라우드 연결됨');
   }
+  // #240: failed uploads in a row. Each failure retries by itself after 3 s, 6 s, 12 s … (at most 60 s) instead of
+  // waiting for the next save or the 60 s sweep; the snapshot stays queued on the device meanwhile.
+  let failures = 0;
+  function retryLater() {
+    if (blocked || outdated || revoked) return;
+    clearTimeout(timer);
+    timer = setTimeout(flush, Math.min(3000 * 2 ** failures, 60000));
+    failures++;
+  }
+  // #246: a save past 80% of the server's upload limit is reported once per page (client_errors), before it fails.
+  let sizeWarned = false;
+  function checkSize() {
+    const bytes = sync.lastUploadBytes();
+    if (sizeWarned || !(bytes > sync.uploadWarn)) return;
+    sizeWarned = true;
+    const appVersion = typeof window.__APP_VERSION === 'string' ? window.__APP_VERSION.slice(0, 32) : null;
+    Promise.resolve(sync.reportError({ signature: 'savesize80', message: `save_size_warning: ${bytes} of ${sync.uploadLimit} bytes`, app_version: appVersion, screen: 'save' })).catch(() => {});
+  }
   async function flush(options = {}) {
     if (blocked || outdated) return false;
     try {
-      if (!activated && !await activate(false)) return false;
+      if (!activated && !await activate(false)) { retryLater(); return false; }
+      if (sync.pending()) report('저장 중…');
       const result = await sync.flush(options);
+      checkSize();
       if (result.serverTime) syncClock(result.serverTime, result.serverTime);
       if (result.status === 'session_replaced') { await revokeLocalSession(); return false; }
       if (result.status === 'conflict') { takeServer(); return false; }
       if (result.status === 'client_outdated') { markOutdated(result.minClientVersion); return false; }
       misses = 0;
+      failures = 0;
       report('클라우드 저장됨');
       if (result.status === 'pending') { schedule(); return false; }
       return true;
     } catch (error) {
+      checkSize();
       if (error.message === 'session_replaced') await revokeLocalSession();
-      // GS-008: an oversized save is not a network problem; say so instead of "offline". It stays queued on the device.
-      else if (error.message === 'save_too_large' || error.message === 'cloud_write_413') report('저장 용량 초과 · 다시 시도 중');
-      else report('연결 확인 중…');
+      // GS-008: an oversized save is not a network problem; say so instead of "offline". It stays queued on the
+      // device, and resending the same size cannot help, so no automatic retry.
+      else if (error.message === 'save_too_large' || error.message === 'cloud_write_413') report('저장 용량 초과 · 기기에만 저장 중');
+      // #240: refused for saving too often even after backing off: say the save is late, not that we are offline.
+      else if (error.message === 'cloud_write_429') { report('저장 지연 · 다시 시도 중'); retryLater(); }
+      else { report('연결 확인 중…'); retryLater(); }
       return false;
     }
   }
@@ -198,7 +223,8 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
     return outdated;
   };
   window.__cloudStage = (state, urgent = true) => {
-    try { sync.stage(state); if (urgent && !blocked) schedule(); }
+    // While uploads are failing, the backoff timer (retryLater) sends the newest snapshot; a save does not cut it short.
+    try { sync.stage(state); if (urgent && !blocked && !failures) schedule(); }
     catch { report('저장 공간을 확인해 주세요'); }
     showBanner(state);
   };
