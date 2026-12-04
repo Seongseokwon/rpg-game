@@ -66,14 +66,14 @@ with sync_playwright() as p:
       const saved = imgs['anim/roro-walk']; delete imgs['anim/roro-walk']; p.recoil = 0;
       const missing = heroAnimationFrame(p) === null;
       imgs['anim/roro-walk'] = saved; battle.phase = phase; battle.time = time;
-      return {walk:[walking?.name, walking?.index, walking?.sheet === saved],
+      return {walk:[walking?.name, walking?.index, walking?.sheet === saved, Math.round(walking.frame.w * walking.clipScale)],
               hit:[hit?.name, hit?.sheet === imgs['anim/roro-hit']],
               skill:[skill?.name, skill?.index, skill?.sheet === imgs['anim/roro-skill']],
               ko:[ko?.name, ko?.index, ko?.sheet === imgs['anim/roro-ko']],
               revive:[revive?.name, revive?.sheet === imgs['anim/roro-ko']],
               victory:[victory?.name, victory?.index, victory?.sheet === imgs['anim/roro-victory']], missing};
     }''')
-    assert extra == {'walk':['walk',2,True], 'hit':['hit',True], 'skill':['skill',2,True],
+    assert extra == {'walk':['walk',2,True,264], 'hit':['hit',True], 'skill':['skill',2,True],
                      'ko':['ko',3,True], 'revive':['revive',True], 'victory':['victory',2,True], 'missing':True}, extra
     states = page.evaluate('''() => {
       const original = window.__HERO_ANIM.roro;

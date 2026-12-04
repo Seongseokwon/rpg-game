@@ -34,6 +34,7 @@ for (const entry of readdirSync(directory, { withFileTypes:true }).filter(item =
     ensure(clips.length > 0, `${id}: no clips`);
     for (const [name, clip] of clips) {
       const label = `${id}/${name}`;
+      ensure(clip.renderScale === undefined || (Number.isFinite(clip.renderScale) && clip.renderScale > 0), `${label}: invalid render scale`);
       let clipWidth = width, clipHeight = height;
       if (clip.sheet) {
         ensure(typeof clip.sheet === 'string' && clip.sheet.startsWith(`anim/${id}-`) && typeof artMap[clip.sheet] === 'string', `${label}: invalid sheet key`);

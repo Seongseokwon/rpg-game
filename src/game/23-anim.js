@@ -36,7 +36,7 @@ function heroAnimationFrame(hero) {
   if (!frame || ![frame.x, frame.y, frame.w, frame.h, frame.ox, frame.oy].every(Number.isFinite) ||
       frame.x < 0 || frame.y < 0 || frame.w <= 0 || frame.h <= 0 ||
       frame.x + frame.w > sheet.width || frame.y + frame.h > sheet.height) return null;
-  return { ...anim, sheet, frame, index, name };
+  return { ...anim, sheet, frame, index, name, clipScale:clip.renderScale || 1 };
 }
 
 // Opt-in inspection view; selections never change combat state or saved data.
@@ -94,7 +94,7 @@ function installAnimationDebug() {
     const sheet = clip?.sheet ? getArt(clip.sheet) : anim?.sheet;
     if (clip?.frames?.length && sheet) {
       const index = Math.floor(elapsed * clip.fps) % clip.frames.length, f = clip.frames[index];
-      const scale = Math.min(140 / anim.meta.cell[0], 140 / anim.meta.cell[1]);
+      const scale = Math.min(140 / anim.meta.cell[0], 140 / anim.meta.cell[1]) * (clip.renderScale || 1);
       const x = 80 + (f.ox - anim.meta.pivot[0]) * scale, y = 145 + (f.oy - anim.meta.pivot[1]) * scale;
       ctx.drawImage(sheet, f.x, f.y, f.w, f.h, x, y, f.w*scale, f.h*scale);
       ctx.fillStyle = '#f22'; ctx.beginPath(); ctx.arc(80,145,3,0,Math.PI*2); ctx.fill();

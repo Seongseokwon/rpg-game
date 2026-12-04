@@ -252,7 +252,7 @@ function draw() {
     const dscale = pose.scale || 1;
     h = h * sx / 2 * dscale * battleSpriteScale();
     const frame = anim?.frame;
-    const frameScale = frame ? h / anim.meta.bodyHeight : 0;
+    const frameScale = frame ? h / anim.meta.bodyHeight * (anim.clipScale || 1) : 0;
     const w = frame ? frame.w * frameScale : img ? img.width * (h/img.height) : h * 0.72;
     const drawX = frame ? (frame.ox - anim.meta.pivot[0]) * frameScale : -w/2;
     const drawY = frame ? (frame.oy - anim.meta.pivot[1]) * frameScale : -h;
