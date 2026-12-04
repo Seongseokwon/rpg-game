@@ -3,15 +3,19 @@ const canvas = () => document.getElementById('field');
 // Reuse each image's offscreen canvas and context across frames and resize only when needed.
 const spriteSurfaces = new WeakMap();
 function spriteSurface(img, width, height, tint, flash, frame) {
-  let surface = spriteSurfaces.get(img);
+  let surfaces = spriteSurfaces.get(img);
+  if (!surfaces) { surfaces = new Map(); spriteSurfaces.set(img, surfaces); }
+  const key = `${width}x${height}`;
+  let surface = surfaces.get(key);
   if (!surface) {
     const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
     surface = { canvas, ctx:canvas.getContext('2d') };
-    spriteSurfaces.set(img, surface);
+    // Keep recent frame sizes without growing indefinitely after repeated resizes.
+    if (surfaces.size >= 8) surfaces.delete(surfaces.keys().next().value);
+    surfaces.set(key, surface);
   }
   const { canvas, ctx } = surface;
-  if (canvas.width !== width) canvas.width = width;
-  if (canvas.height !== height) canvas.height = height;
   ctx.clearRect(0, 0, width, height);
   if (frame) ctx.drawImage(img, frame.x, frame.y, frame.w, frame.h, 0, 0, width, height);
   else ctx.drawImage(img, 0, 0, width, height);

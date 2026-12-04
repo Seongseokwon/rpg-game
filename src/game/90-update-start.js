@@ -212,6 +212,8 @@ async function startGame() {
   await window.__startGate;
   initializeStoredGame();
   await loadInitialArt();
+  partyAnimationLoadingReady = true;
+  loadPartyAnimationArt();
   if (window.__startGate) window.__persistGame = save;
   window.__haltGameSaves = (halt = true) => { savesHalted = halt; };
   applyArt();

@@ -86,6 +86,7 @@ function resetPartyCombat(keepRoroSkills = false) {
   }
 }
 function syncPartyCombat(joinId) {
+  loadPartyAnimationArt();
   const keep = new Map((battle.party||[]).map(p => [p.id, p]));
   battle.party = partyLayout().filter(p => S.party.includes(p.id)).map(slot => {
     const st = heroCombatStats(slot.id);

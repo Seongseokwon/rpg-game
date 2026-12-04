@@ -11,6 +11,7 @@ with sync_playwright() as p:
     page.on('pageerror', lambda err: errors.append(str(err)))
     page.goto(game_url('device') + '?test')
     page.wait_for_function('window.__gs && battle.mobs.length > 0', timeout=15000)
+    assert page.evaluate("artRequests.has('anim/roro')"), 'party atlas should be requested before the first attack'
     result = page.evaluate('''async () => {
       await loadArt('anim/roro');
       const hero = battle.party.find(p => p.id === 'roro');
@@ -33,6 +34,21 @@ with sync_playwright() as p:
     assert result['indices'] == [0,1,2,2,3,3,4,5], result
     assert result['missing'] and result['otherFallback'], result
     assert result['size'][0] <= 2048 and result['duration'] == 0.4 and result['hitFrame'] == 3, result
+    page.emulate_media(reduced_motion='reduce')
+    reduced = page.evaluate("""() => {
+      const hero = battle.party.find(p => p.id === 'roro'); hero.target = battle.mobs[0];
+      startAttackMotion(hero, 'basic');
+      return [0, 0.1, 0.2, 0.35].map(t => { hero.mot.t = t; return heroAnimationFrame(hero)?.index; });
+    }""")
+    assert reduced == [3,3,3,3], reduced
+    cached = page.evaluate("""() => {
+      const source = document.createElement('canvas'); source.width = 2; source.height = 2;
+      const a = spriteSurface(source, 3, 3, null, 1);
+      const b = spriteSurface(source, 4, 3, null, 1);
+      const c = spriteSurface(source, 3, 3, null, 1);
+      return a !== b && a === c && a.width === 3;
+    }""")
+    assert cached, 'resizing one frame must not reset a cached surface of another size'
     assert not errors, errors
     print('PASS animation pilot', result)
     browser.close()

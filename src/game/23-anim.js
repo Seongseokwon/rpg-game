@@ -21,6 +21,7 @@ function heroAnimationFrame(hero) {
     if (time < impactTime && index >= impactFrame) index = impactFrame - 1;
     if (time >= impactTime && index < impactFrame) index = impactFrame;
   }
+  if (combatMotion.matches) index = Number.isInteger(impactFrame) && impactFrame >= 0 && impactFrame < clip.frames.length ? impactFrame : 0;
   const frame = clip.frames[index];
   if (!frame || ![frame.x, frame.y, frame.w, frame.h, frame.ox, frame.oy].every(Number.isFinite) ||
       frame.x < 0 || frame.y < 0 || frame.w <= 0 || frame.h <= 0 ||

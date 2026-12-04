@@ -139,6 +139,15 @@ function initialArtKeys() {
   return [...new Set(keys)].filter(key => Object.hasOwn(ART, key)).slice(0, 10);
 }
 
+let partyAnimationLoadingReady = false;
+function loadPartyAnimationArt() {
+  if (!partyAnimationLoadingReady) return;
+  for (const id of S.party) {
+    const key = 'anim/' + spriteKeyFor(id);
+    if (Object.hasOwn(ART, key)) loadArt(key, 'low');
+  }
+}
+
 async function loadInitialArt() {
   // A stalled image should never leave the game unplayable.
   let timer;

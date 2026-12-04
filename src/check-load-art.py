@@ -52,7 +52,11 @@ def assert_critical_first(page, held, allowed):
     deadline = time.time() + 3
     while not held and time.time() < deadline:
         page.wait_for_timeout(50)
-    assert held and 0 < len(set(allowed)) <= 10, (len(held), allowed)
+    # The atlas has the same roro-<hash>.webp basename as the static portrait, but
+    # it is a low-priority request made only after the initial critical-art gate.
+    atlas = page.evaluate("new URL(ART['anim/roro'], location.href).href")
+    critical_allowed = {url for url in allowed if url != atlas}
+    assert held and 0 < len(critical_allowed) <= 10, (len(held), allowed)
 
 
 def main():
