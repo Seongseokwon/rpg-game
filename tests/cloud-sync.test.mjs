@@ -237,6 +237,14 @@ test('#240: the runtime retries failed uploads with a growing delay and shows a 
   assert.match(runtime, /Math\.min\(3000 \* 2 \*\* failures, 60000\)/);
   assert.match(runtime, /cloud_write_429[^\n]*report\('저장 지연[^\n]*retryLater\(\)/);
   assert.match(runtime, /report\('저장 중…'\)/);
+  // #240: a conflict reloads the page, so its save_issue is sent at once, before takeServer().
+  assert.match(runtime, /result\.status === 'conflict'\) \{ saveIssue\('conflict', true\); takeServer\(\)/);
+  // #278 review: a refused upload (4xx) and a server failure (5xx) are told apart from a lost connection.
+  const kind = new Function(`${runtime.match(/function failureKind\(error\) \{[\s\S]*?\n  \}/)[0]}; return failureKind;`)();
+  assert.equal(kind(new Error('cloud_write_422')), 'rejected');
+  assert.equal(kind(new Error('cloud_write_503')), 'server');
+  assert.equal(kind(new Error('invalid_server_revision')), 'server');
+  assert.equal(kind(new TypeError('Failed to fetch')), 'offline');
 });
 test('#92: the save interval in src/rules.js matches the database function and stays under the 3 s debounce', () => {
   const sql = readFileSync(new URL('../supabase/migrations/20261128000000_save_rate_limit.sql', import.meta.url), 'utf8');

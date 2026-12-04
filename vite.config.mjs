@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { versionManifest, parseVersion } from './src/rules.js';
 import { gameParts, gameSource } from './src/game-source.mjs';
@@ -20,6 +21,7 @@ export function buildKind(mode, env = process.env) {
 export default defineConfig(({ command, mode }) => {
   const kind = buildKind(mode);
   const cloud = kind === 'cloud';
+  let outDir;   // set by configResolved; closeBundle trims the production output
   const env = loadEnv(mode, process.cwd(), '');
   const url = process.env.SUPABASE_URL || env.SUPABASE_URL || '';
   const key = process.env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_PUBLISHABLE_KEY || '';
@@ -42,6 +44,11 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [{
       name: 'goddess-game-shell',
+      configResolved(config) { outDir = resolve(config.root, config.build.outDir); },
+      // #271's cutout rig preview (public/roro-rig-preview/) is an inspection page for check and PR (device) builds.
+      // The production build leaves it out: it is not part of the game, its parts' terms are still open (#197), and
+      // every file outside assets/ must be one the cache rules list (check-update).
+      closeBundle() { if (cloud && command === 'build') rmSync(join(outDir, 'roro-rig-preview'), { recursive: true, force: true }); },
       generateBundle() {
         this.emitFile({ type: 'asset', fileName: 'version.json', source: manifest });
         // Keep the prepared app icons in both builds for a future installation manifest.
