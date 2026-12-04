@@ -212,6 +212,9 @@ try:
         pinged.evaluate("sessionStorage.setItem('mock-down','1')")
         pinged.evaluate('window.__hide(false)')
         pinged.clock.run_for(50000)
+        # The fake clock advances timers, but async mocked fetch responses may still
+        # be settling. Wait for the visible result rather than sampling immediately.
+        pinged.locator('#cloud-start').wait_for(state='visible', timeout=5000)
         assert pinged.locator('#cloud-start').is_visible(), 'repeated failed session checks must stop the game'
         assert '인터넷 연결' in pinged.locator('#cloud-start-status').inner_text()
         assert pinged.locator('#cloud-state').text_content()   # the start panel covers the HUD, so read the node, not the render == '연결 끊김'
