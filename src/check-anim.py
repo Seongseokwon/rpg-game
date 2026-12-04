@@ -34,6 +34,17 @@ with sync_playwright() as p:
     assert result['indices'] == [0,1,2,2,3,3,4,5], result
     assert result['missing'] and result['otherFallback'], result
     assert result['size'][0] <= 2048 and result['duration'] == 0.4 and result['hitFrame'] == 3, result
+    idle = page.evaluate('''() => {
+      const p = {...battle.party.find(p => p.id === 'roro'), down:0, mot:null, recoil:0, reviveT:0, fly:false};
+      const phase = battle.phase, time = battle.time;
+      battle.phase = 'fight';
+      const samples = [0, 0.2, 0.4, 0.6, 0.8].map(t => {
+        battle.time = t; const f = heroAnimationFrame(p); return [f?.name, f?.index];
+      });
+      battle.phase = phase; battle.time = time;
+      return samples;
+    }''')
+    assert idle == [['idle',0], ['idle',1], ['idle',2], ['idle',3], ['idle',0]], idle
     states = page.evaluate('''() => {
       const original = window.__HERO_ANIM.roro;
       const originalPhase = battle.phase, originalTime = battle.time;
