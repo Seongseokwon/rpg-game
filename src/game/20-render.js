@@ -437,8 +437,9 @@ function draw() {
       ctx.fillStyle = `rgba(${p.col||'255,230,140'},${1-k})`;
       ctx.beginPath(); ctx.moveTo(0,-r); ctx.quadraticCurveTo(r*1.2,0,0,r); ctx.quadraticCurveTo(r*0.55,0,0,-r); ctx.fill(); ctx.restore();
     } else if (p.typ==='hitSpark') {
+      const sparkDrawn = drawHitSparkFx(ctx, p, X(p.x), Y(p.y), sx);
       ctx.save(); ctx.translate(X(p.x),Y(p.y)); ctx.strokeStyle = `rgba(${p.col},${1-k})`; ctx.lineWidth = 2*sx/2;
-      for (let i=0; i<(p.crit ? 10 : 8); i++) { const a=i*Math.PI*2/(p.crit ? 10 : 8); ctx.beginPath(); ctx.moveTo(Math.cos(a)*5*sx,Math.sin(a)*5*sx); ctx.lineTo(Math.cos(a)*(10+k*12)*sx,Math.sin(a)*(10+k*12)*sx); ctx.stroke(); }
+      if (!sparkDrawn) for (let i=0; i<(p.crit ? 10 : 8); i++) { const a=i*Math.PI*2/(p.crit ? 10 : 8); ctx.beginPath(); ctx.moveTo(Math.cos(a)*5*sx,Math.sin(a)*5*sx); ctx.lineTo(Math.cos(a)*(10+k*12)*sx,Math.sin(a)*(10+k*12)*sx); ctx.stroke(); }
       if (p.crit) { ctx.beginPath(); ctx.arc(0,0,(8+k*18)*sx,0,Math.PI*2); ctx.stroke(); } ctx.restore();
     } else if (p.typ==='castglow') {
       ctx.fillStyle = `rgba(${p.col||'255,160,60'},${0.45*(1-k)})`;

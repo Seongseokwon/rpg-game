@@ -18,9 +18,15 @@ with sync_playwright() as p:
       const rendered = drawSlashFx(ctx, effect, 50, 50, 1);
       delete imgs[key]; const fallback = drawSlashFx(ctx, effect, 50, 50, 1);
       imgs[key] = sheet;
-      return {rendered, fallback, width:sheet.width, height:sheet.height};
+      const sparkKey = 'fx/hit_spark_1f'; await loadArt(sparkKey);
+      const spark = imgs[sparkKey];
+      const sparkRendered = drawHitSparkFx(ctx, effect, 50, 50, 1);
+      delete imgs[sparkKey]; const sparkFallback = drawHitSparkFx(ctx, effect, 50, 50, 1);
+      imgs[sparkKey] = spark;
+      return {rendered, fallback, sparkRendered, sparkFallback, width:sheet.width, height:sheet.height};
     }''')
     assert data['rendered'] and not data['fallback'] and data['width'] % 5 == 0, data
+    assert data['sparkRendered'] and not data['sparkFallback'], data
     assert not errors, errors
     print('PASS combat VFX', data)
     browser.close()
