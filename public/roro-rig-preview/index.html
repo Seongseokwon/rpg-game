@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>로로 파츠 모션 검수</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:#101b15;color:#f6ead0}main{max-width:520px;margin:auto;padding:20px}h1{font-size:22px;margin:0 0 6px}p{color:#cbd9c5;line-height:1.5;font-size:14px}canvas{display:block;width:100%;height:auto;background:linear-gradient(#283e2d,#182b1d);border:1px solid #6e8057;border-radius:14px}label{display:block;margin-top:12px;font-size:14px}select,button{font:inherit;color:#fff;background:#344d37;border:1px solid #9bad86;border-radius:8px;padding:10px;margin:4px 4px 0 0}a{color:#e8d797}.note{padding:10px 12px;background:#253629;border-radius:10px}
+</style></head><body><main>
+<h1>로로 파츠 모션 검수</h1><p class="note">파츠를 새로 생성해 연결한 시험용 화면입니다. 게임에 적용된 완성 리그는 아니며, 얼굴·관절·무기의 연결을 검수하고 있습니다.</p>
+<canvas id="view" width="480" height="480" aria-label="로로 파츠 모션 미리보기"></canvas>
+<label for="motion">동작 선택</label><select id="motion"><option value="idle">대기</option><option value="walk">걷기</option><option value="attack">공격</option></select><button id="pause" type="button">일시 정지</button>
+<p id="status" role="status">파츠를 불러오는 중입니다.</p><a href="/">게임으로 돌아가기</a>
+</main><script src="./rig.js"></script></body></html>

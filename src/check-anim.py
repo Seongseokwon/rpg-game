@@ -145,5 +145,13 @@ with sync_playwright() as p:
     page.locator('#anim-debug button').click()
     assert page.locator('#anim-debug').count() == 0
     assert not errors, errors
+    base = page.url.split('/index.html')[0]
+    page.goto(base + '/roro-rig-preview/')
+    page.wait_for_function("document.getElementById('status')?.textContent.startsWith('동작을 선택')")
+    assert page.locator('#view').is_visible()
+    page.select_option('#motion', 'attack')
+    page.locator('#pause').click()
+    assert page.locator('#pause').inner_text() == '재생'
+    assert not errors, errors
     print('PASS animation pilot', result)
     browser.close()
