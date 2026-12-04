@@ -44,5 +44,18 @@ for (const entry of readdirSync(directory, { withFileTypes:true }).filter(item =
     console.log(`checked ${id}: ${width}×${height}, ${bytes.length} bytes`);
   } catch (err) { issues.push(`${id}: ${err.message}`); }
 }
+const fxDirectory = resolve(root, 'art/fx');
+for (const entry of readdirSync(fxDirectory, { withFileTypes:true }).filter(item => item.isFile())) {
+  const name = entry.name, match = name.match(/^.+_(\d+)f\.webp$/);
+  try {
+    ensure(!!match && Number(match[1]) > 0, `${name}: invalid VFX strip name`);
+    if (!match || !Number(match[1])) continue;
+    const path = resolve(fxDirectory, name), bytes = readFileSync(path);
+    const [width, height] = dimensions(bytes);
+    ensure(width % Number(match[1]) === 0 && height > 0, `${name}: width is not divisible by frame count`);
+    ensure(bytes.length <= 30 * 1024, `${name}: VFX strip exceeds 30 KiB`);
+    console.log(`checked ${name}: ${width}×${height}, ${bytes.length} bytes`);
+  } catch (err) { issues.push(`${name}: ${err.message}`); }
+}
 if (issues.length) { for (const issue of issues) console.error('FAIL', issue); process.exitCode = 1; }
 else console.log('PASS animation atlas metadata');
