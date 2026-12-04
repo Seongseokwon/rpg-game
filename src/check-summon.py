@@ -2,7 +2,8 @@
 """Acceptance checks for the HUD summon screen (issue #11) on the device Vite build:
 party tab has no gacha box, HUD button opens a full-phone summon screen that fits 390x844,
 only the standard banner pulls, showcase art loads, costs, daily free summon (Asia/Seoul)
-with HUD badge, odds dialog with live pity, back/close/Escape return to the previous screen.
+with HUD badge, odds dialog with live pity, back/close/Escape return to the previous screen,
+a quick double tap on a pull button does not close the result it opens (#262).
 """
 from __future__ import annotations
 
@@ -41,6 +42,10 @@ def main() -> int:
         pg.wait_for_function("window.__gs")
         pg.wait_for_timeout(400)
         js = pg.evaluate
+
+        def ok_result() -> None:
+            pg.wait_for_timeout(450)   # OK ignores taps in the first 0.4 s after the result opens (#262)
+            pg.click("#gacha-ok")
 
         # party tab keeps party/roster/skins only
         js("__gs.tab('party')")
@@ -87,11 +92,18 @@ def main() -> int:
         pg.click("#btn-pull1")
         r = js("({ star: __gs.state().star, open: document.getElementById('gacha-result').open, cards: document.querySelectorAll('#gacha-cards .rcard').length })")
         check(r == {"star": 4900, "open": True, "cards": 1}, "1x summon costs 100 and shows #gacha-result", r)
+        ok_result()
+        # #262: a quick double tap on 10x must not close the result through OK, which opens where the button was
+        box = pg.locator("#btn-pull10").bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        pg.mouse.click(x, y)
+        pg.mouse.click(x, y)
+        r = js("({ star: __gs.state().star, open: document.getElementById('gacha-result').open, cards: document.querySelectorAll('#gacha-cards .rcard').length })")
+        check(r == {"star": 3900, "open": True, "cards": 10}, "10x summon costs 1,000 and a double tap keeps the result open", r)
         pg.click("#gacha-ok")
-        pg.click("#btn-pull10")
-        r = js("({ star: __gs.state().star, cards: document.querySelectorAll('#gacha-cards .rcard').length })")
-        check(r == {"star": 3900, "cards": 10}, "10x summon costs 1,000", r)
-        pg.click("#gacha-ok")
+        check(js("document.getElementById('gacha-result').open"), "OK right after the result opens is ignored")
+        ok_result()
+        check(not js("document.getElementById('gacha-result').open"), "OK closes the result a moment later")
         js("__gs.state().star = 50")
         pg.click("#btn-pull1")
         check(js("document.getElementById('toast').textContent") == "별 구슬이 부족합니다" and js("__gs.state().star") == 50, "short on stars is blocked with a toast")
@@ -101,7 +113,7 @@ def main() -> int:
         pg.click("#btn-pull-free")
         r = js("({ star: __gs.state().star, day: __gs.state().gachaFreeDay, today: __gs.seoulDay(), open: document.getElementById('gacha-result').open, pity: __gs.state().gachaPity })")
         check(r["star"] == 0 and r["day"] == r["today"] and r["open"] and r["pity"] in (0, 6), "free summon spends no stars, stores Seoul day, counts pity", r)
-        pg.click("#gacha-ok")
+        ok_result()
         r = js("({ btn: document.getElementById('btn-pull-free').disabled, text: document.getElementById('btn-pull-free').textContent, badge: document.getElementById('summon-badge').hidden })")
         check(r["btn"] and "내일" in r["text"] and r["badge"], "free summon used: button off, badge hidden", r)
         before = js("Object.values(__gs.state().owned).reduce((t,o)=>t+o.shards,0) + Object.keys(__gs.state().owned).length")

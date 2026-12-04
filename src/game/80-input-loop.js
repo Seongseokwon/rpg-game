@@ -44,7 +44,7 @@ function bind() {
   document.querySelectorAll('#mission-tabs button').forEach(b => b.onclick = () => { missionTab = b.dataset.mtab; renderMission(); });
   document.getElementById('summon-close').onclick = closeSummon;
   document.getElementById('summon-overlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeSummon(); } });
-  document.getElementById('gacha-ok').onclick = () => document.getElementById('gacha-result').close();
+  document.getElementById('gacha-ok').onclick = closeGachaResult;
   document.getElementById('btn-gacha-odds').onclick = openGachaOdds;
   document.getElementById('gacha-odds-ok').onclick = () => document.getElementById('gacha-odds').close();
   document.getElementById('offline-ok').onclick = claimOffline;

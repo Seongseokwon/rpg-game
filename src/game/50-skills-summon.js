@@ -303,7 +303,16 @@ function showGachaResult(got) {
     sum.textContent = bits.join(' ') || '소원 우물 결과입니다.';
   }
   document.getElementById('gacha-result').showModal();
+  gachaShownAt = performance.now();
   renderSummon();
+}
+// #262: the OK button can open right where the pull button was, so the second tap of a quick double tap would
+// close the result before it is seen. Taps on OK in the first moment after the result opens are ignored.
+const GACHA_OK_GUARD_MS = 400;
+let gachaShownAt = -Infinity;
+function closeGachaResult() {
+  if (performance.now() - gachaShownAt < GACHA_OK_GUARD_MS) return;
+  document.getElementById('gacha-result').close();
 }
 // Daily free summon resets at midnight Asia/Seoul.
 const SEOUL_DAY = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' });
