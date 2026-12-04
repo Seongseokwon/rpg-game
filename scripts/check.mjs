@@ -13,7 +13,7 @@ import { gameSource } from '../src/game-source.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Every src/check-*.py. A new check must be added here, or CI will not run it.
-export const CHECKS = ['agreed', 'blessings', 'cloud-email', 'cloud-offline', 'cloud-prep', 'cloud-restore', 'cloud-start', 'combat-feel', 'dungeon', 'dungeon-tactics', 'enhance', 'errors', 'events', 'fixes', 'gacha', 'gear-drop',
+export const CHECKS = ['agreed', 'anim', 'blessings', 'cloud-email', 'cloud-offline', 'cloud-prep', 'cloud-restore', 'cloud-start', 'combat-feel', 'combat-vfx', 'dungeon', 'dungeon-tactics', 'enhance', 'errors', 'events', 'fixes', 'gacha', 'gear-drop',
   'idle', 'landscape', 'load-art', 'mine', 'missions', 'purchase-mail', 'relayout', 'render-rate', 'save-size', 'sfx', 'strategy', 'summon', 'tabs', 'targets', 'train', 'unlock', 'update', 'vite'];
 const FAKE_CLOUD_ENV = { SUPABASE_URL: 'https://example.invalid', SUPABASE_PUBLISHABLE_KEY: 'public-test-key', GAME_TEST_SDK: '1' };
 
@@ -49,6 +49,7 @@ step('node: test:cloud', npm, [...npmPre, 'run', 'test:cloud']);
 step('node: test:rules', npm, [...npmPre, 'run', 'test:rules']);
 step('node: test:balance', npm, [...npmPre, 'run', 'test:balance']);
 step('node: test:deploy', npm, [...npmPre, 'run', 'test:deploy']);
+step('node: animation assets', process.execPath, ['scripts/check-anim-assets.mjs']);
 // #67 B-2: the game script is joined from src/game/; check the joined result, as the build ships it.
 {
   const dir = mkdtempSync(join(tmpdir(), 'game-syntax-'));

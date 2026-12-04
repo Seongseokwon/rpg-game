@@ -75,13 +75,13 @@ def main() -> int:
         pg.wait_for_function("battle.dungeon && battle.mobs.some(m => m.boss && m.hp > 0 && m.arrived)", timeout=15000)
         r = js("(() => { const b = battle.mobs.find(m => m.boss); return {name: b.pattern?.name, shield: battle.dungeon.shield}; })()")
         check(r == {"name": "이끼 보호막", "shield": True}, "the stone boss carries the shield", r)
-        js("""(() => { const b = battle.mobs.find(m => m.boss); battle.bossTimer = battle.dungeon.time - 12.5;
+        js("""(() => { const b = battle.mobs.find(m => m.boss);
           hitMob(b, Math.ceil(b.hp * 0.6), false); })()""")
         check(js("!!battle.dungeon.shieldUp && !!activeBossBarrier(battle.mobs.find(m => m.boss))"), "half HP raises the shield")
         check("이끼 보호막" in (js("bossBarrierHint(battle.mobs.find(m => m.boss))") or ""), "the battle banner names the shield")
         js("counterBossBarrier('danbi', {mul: 1.5})")
         check(js("battle.dungeon.shieldBroken === true"), "a 빛 attack skill with two 빛 companions breaks it")
-        js("(() => { const b = battle.mobs.find(m => m.boss); hitMob(b, b.hp + 1, false); })()")
+        js("(() => { const b = battle.mobs.find(m => m.boss); battle.bossTimer = battle.dungeon.time - 12.5; hitMob(b, b.hp + 1, false); })()")
         pg.wait_for_function("!battle.dungeon && document.getElementById('dungeon-result').open", timeout=15000)
         body = js("document.getElementById('dungeon-result-body').textContent")
         check("클리어 시간 12.5초" in body and "보호막 파괴" in body, "result: clear time and the broken shield", body)

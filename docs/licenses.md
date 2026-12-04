@@ -4,6 +4,8 @@
 
 ## 확인된 조건과 기록
 
+- 2026-12-04 소유자는 기존 아트를 본인이 작성한 프롬프트로 AI 생성했다고 설명했고, 상업 이용에 제한이 없다고 이해하고 있다고 밝혔습니다. 이 내용은 소유자의 설명이며 파일별 입력 이미지·생성 시점·당시 약관 및 제3자 참조 여부에 대한 개별 확인은 아닙니다.
+
 - Jua는 The Jua Project Authors의 SIL Open Font License 1.1입니다. 원문은 [OFL-Jua.txt](../art/fonts/OFL-Jua.txt)이며 배포 빌드의 `/licenses.html`에도 저작권과 라이선스 전문을 제공합니다. 배포 빌드는 원본(`Jua-Regular.woff2`)을 `scripts/subset-font.py`로 나눈 서브셋 두 개(`Jua-core.woff2`, `Jua-rest.woff2`, 힌팅 제거)를 씁니다. OFL 1.1은 수정본 배포를 허용하며, 원본 고지에 예약 글꼴 이름(Reserved Font Name)이 없어 이름을 그대로 씁니다. 수정본도 같은 라이선스로 배포합니다(#204).
 - `@supabase/supabase-js` 2.49.8과 저장소의 벤더 파일에는 Supabase의 MIT 고지가 있습니다. 원문은 [SUPABASE-LICENSE.txt](../src/vendor/SUPABASE-LICENSE.txt)이며 `/licenses.html`에도 제공합니다. 다른 npm 의존성은 각 패키지의 고지와 잠금 파일을 확인합니다.
 - `@supabase/storage-js` 2.7.1의 [npm 배포본](https://registry.npmjs.org/@supabase/storage-js/-/storage-js-2.7.1.tgz)은 `package.json`에 MIT를 표시하지만 동봉 `LICENSE`는 Apache 2.0입니다. [해당 버전의 upstream LICENSE](https://github.com/supabase/storage-js/blob/v2.7.1/LICENSE)도 Apache 2.0입니다. `package-lock.json`에서 `@supabase/supabase-js` 2.49.8의 의존성으로 고정되어 있고, cloud 빌드는 `src/vite-main.js`에서 이를 가져옵니다. **결론: 표기 불일치는 실제이며 어느 조건이 적용되는지는 확정할 수 없습니다.** 배포 전 권리자에게 확인하고 실제 배포물의 포함 여부 및 필요한 고지를 검토해야 합니다. 기존 Supabase MIT 고지만으로 해결됐다고 보지 않습니다.
@@ -66,6 +68,9 @@
 | `art/app/icon-192.png` | U | `d758538` |
 | `art/app/icon-512.png` | U | `d758538` |
 | `art/app/icon-maskable-512.png` | U | `d758538` |
+| `art/anim/roro/roro.webp` | A | 2026-12-03, OpenAI 이미지 생성 도구. 기존 `art/roro.webp`를 참조한 기본 공격 파일럿. 참조 이미지의 권리는 #197에서 확인 필요 |
+| `art/fx/hit_spark_1f.webp` | A | 2026-12-04, OpenAI 이미지 생성 도구로 텍스트에서 제작한 타격 불꽃 시안 |
+| `art/fx/slash_crescent_A_5f.webp` | A | 2026-12-03, OpenAI 이미지 생성 도구로 텍스트에서 제작한 참격 VFX 시안 |
 | `art/avatar-roro.webp` | U | `3d5a904` |
 | `art/bg-forest.webp` | A | 2026-12-02, OpenAI 이미지 생성 도구로 텍스트에서 새로 제작; 참조 이미지 없음 |
 | `art/bg-mine.webp` | U | `3d5a904` |

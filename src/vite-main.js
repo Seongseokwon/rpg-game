@@ -15,9 +15,11 @@ import * as targeting from './domain/targeting.js';
 import * as strategy from './domain/strategy-challenges.js';
 import * as saveMigrations from './save-migrations.js';
 import { art } from 'virtual:game-art';
+import roroAnimation from '../art/anim/roro/roro.json';
 
 window.__saveMigrations = saveMigrations;
 window.__ART = art;
+window.__HERO_ANIM = { roro:roroAnimation };
 Object.assign(window, rules); // game.js reads the shared rules as globals, same as the packed build
 Object.assign(window, gameData); // #67 B-2: balance tables the game script reads as globals
 Object.assign(window, summon, enhance, idle, battleReward, targeting, strategy); // GS-060: pure domain functions the game script calls

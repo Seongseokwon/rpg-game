@@ -2,18 +2,23 @@
 const canvas = () => document.getElementById('field');
 // Reuse each image's offscreen canvas and context across frames and resize only when needed.
 const spriteSurfaces = new WeakMap();
-function spriteSurface(img, width, height, tint, flash) {
-  let surface = spriteSurfaces.get(img);
+function spriteSurface(img, width, height, tint, flash, frame) {
+  let surfaces = spriteSurfaces.get(img);
+  if (!surfaces) { surfaces = new Map(); spriteSurfaces.set(img, surfaces); }
+  const key = `${width}x${height}`;
+  let surface = surfaces.get(key);
   if (!surface) {
     const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
     surface = { canvas, ctx:canvas.getContext('2d') };
-    spriteSurfaces.set(img, surface);
+    // Keep recent frame sizes without growing indefinitely after repeated resizes.
+    if (surfaces.size >= 8) surfaces.delete(surfaces.keys().next().value);
+    surfaces.set(key, surface);
   }
   const { canvas, ctx } = surface;
-  if (canvas.width !== width) canvas.width = width;
-  if (canvas.height !== height) canvas.height = height;
   ctx.clearRect(0, 0, width, height);
-  ctx.drawImage(img, 0, 0, width, height);
+  if (frame) ctx.drawImage(img, frame.x, frame.y, frame.w, frame.h, 0, 0, width, height);
+  else ctx.drawImage(img, 0, 0, width, height);
   ctx.globalCompositeOperation = 'source-atop';
   if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, width, height); }
   if (flash) {
@@ -242,11 +247,16 @@ function draw() {
     ctx.beginPath(); ctx.ellipse(x, y, Math.max(10, w*0.28*ss), 6*(0.8+0.2*ss), 0, 0, Math.PI*2); ctx.fill();
     ctx.restore();
   }
-  function drawSprite(img, x, y, h, flip, tint, acc, pose, fallbackColor) {
+  function drawSprite(img, x, y, h, flip, tint, acc, pose, fallbackColor, anim) {
     pose = pose || { sx:1, sy:1, rot:0, ox:0, oy:0, shadow:1 };
     const dscale = pose.scale || 1;
     h = h * sx / 2 * dscale * battleSpriteScale();
-    const w = img ? img.width * (h/img.height) : h * 0.72;
+    const frame = anim?.frame;
+    const frameScale = frame ? h / anim.meta.bodyHeight : 0;
+    const w = frame ? frame.w * frameScale : img ? img.width * (h/img.height) : h * 0.72;
+    const drawX = frame ? (frame.ox - anim.meta.pivot[0]) * frameScale : -w/2;
+    const drawY = frame ? (frame.oy - anim.meta.pivot[1]) * frameScale : -h;
+    const drawH = frame ? frame.h * frameScale : h;
     const feetX = X(x + (pose.ox||0));
     const feetY = Y(y);
     const hover = (pose.hover||0) * sx;
@@ -265,10 +275,11 @@ function draw() {
       ctx.fill();
       ctx.stroke();
     } else if (tint || pose.flash) {
-      const tw = Math.max(2, Math.ceil(w)), th = Math.max(2, Math.ceil(h));
-      ctx.drawImage(spriteSurface(img, tw, th, tint, pose.flash), -w/2, -h, w, h);
+      const tw = Math.max(2, Math.ceil(w)), th = Math.max(2, Math.ceil(drawH));
+      ctx.drawImage(spriteSurface(img, tw, th, tint, pose.flash, frame), drawX, drawY, w, drawH);
     } else {
-      ctx.drawImage(img, -w/2, -h, w, h);
+      if (frame) ctx.drawImage(img, frame.x, frame.y, frame.w, frame.h, drawX, drawY, w, drawH);
+      else ctx.drawImage(img, -w/2, -h, w, h);
     }
     if (acc) {
       ctx.filter = 'none';
@@ -348,11 +359,12 @@ function draw() {
     if (item.kind==='hero') {
       const p = item.u, pose = item.pose;
       const sprKey = spriteKeyFor(p.id);
-      const img = getArt(sprKey) || getArt(p.id);
+      const anim = heroAnimationFrame(p);
+      const img = anim?.sheet || getArt(sprKey) || getArt(p.id);
       ctx.globalAlpha = p.down>0 ? 0.4 : 1;
       const sk = (p.id==='roro') ? null : equippedSkin(p.id);
       const sprH = (p.id==='tani' || (HEROES[p.id]&&HEROES[p.id].role==='방어')) ? 118 : 112;
-      const laid = drawSprite(img, p.x, p.y, sprH, !!SPRITE_FLIP[p.id], sk && sk.tint, sk && sk.acc, pose, '#cdaa60');
+      const laid = drawSprite(img, p.x, p.y, sprH, !!SPRITE_FLIP[p.id], sk && sk.tint, sk && sk.acc, pose, '#cdaa60', anim);
       ctx.globalAlpha = 1;
       if (!laid) continue;
       const nx = laid.feetX;
@@ -419,13 +431,15 @@ function draw() {
       ctx.fillStyle = `rgba(${p.col||'255,220,120'},${1-k})`;
       ctx.beginPath(); ctx.arc(X(p.x+p.vx*p.t), Y(p.y+p.vy*p.t), (5*(1-k)+2)*sx/2, 0, 7); ctx.fill();
     } else if (p.typ==='swing') {
+      if (drawSlashFx(ctx, p, X(p.x), Y(p.y), sx)) continue;
       ctx.save(); ctx.translate(X(p.x), Y(p.y)); ctx.rotate(p.angle || 0);
       const r = (20+20*Math.min(1,k*3))*sx/2;
       ctx.fillStyle = `rgba(${p.col||'255,230,140'},${1-k})`;
       ctx.beginPath(); ctx.moveTo(0,-r); ctx.quadraticCurveTo(r*1.2,0,0,r); ctx.quadraticCurveTo(r*0.55,0,0,-r); ctx.fill(); ctx.restore();
     } else if (p.typ==='hitSpark') {
+      const sparkDrawn = drawHitSparkFx(ctx, p, X(p.x), Y(p.y), sx);
       ctx.save(); ctx.translate(X(p.x),Y(p.y)); ctx.strokeStyle = `rgba(${p.col},${1-k})`; ctx.lineWidth = 2*sx/2;
-      for (let i=0; i<(p.crit ? 10 : 8); i++) { const a=i*Math.PI*2/(p.crit ? 10 : 8); ctx.beginPath(); ctx.moveTo(Math.cos(a)*5*sx,Math.sin(a)*5*sx); ctx.lineTo(Math.cos(a)*(10+k*12)*sx,Math.sin(a)*(10+k*12)*sx); ctx.stroke(); }
+      if (!sparkDrawn) for (let i=0; i<(p.crit ? 10 : 8); i++) { const a=i*Math.PI*2/(p.crit ? 10 : 8); ctx.beginPath(); ctx.moveTo(Math.cos(a)*5*sx,Math.sin(a)*5*sx); ctx.lineTo(Math.cos(a)*(10+k*12)*sx,Math.sin(a)*(10+k*12)*sx); ctx.stroke(); }
       if (p.crit) { ctx.beginPath(); ctx.arc(0,0,(8+k*18)*sx,0,Math.PI*2); ctx.stroke(); } ctx.restore();
     } else if (p.typ==='castglow') {
       ctx.fillStyle = `rgba(${p.col||'255,160,60'},${0.45*(1-k)})`;

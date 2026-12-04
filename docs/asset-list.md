@@ -752,3 +752,13 @@ art/
 | Apple 터치 아이콘 | iOS 홈 화면 | 있음 | `<link rel="apple-touch-icon">`(`src/shell.html`) | `app/apple-touch-icon.png` |
 | PWA 앱 아이콘 3종 | 홈 화면 | 있음(미적용) | 파일만 보관 | `app/icon-{192,512,maskable-512}.png` |
 | 공유 미리보기 | 공유 | 없음 | — | `app/` |
+
+### 전투 애니메이션 파일럿
+
+| 에셋 | 용도 | 비고 |
+| --- | --- | --- |
+| `art/anim/roro/roro.webp` + `roro.json` | 로로 기본 공격 6프레임 파일럿 | 원본 정지 이미지 참조, 생성 시안. PSD·다른 동작은 미제작 |
+| `art/fx/hit_spark_1f.webp` | 일반·치명타 타격 불꽃 시안 | 단일 이미지를 확대·소멸. 미로딩 시 Canvas 선 사용 |
+| `art/fx/slash_crescent_A_5f.webp` | 근접 타격 참격 5프레임 시안 | 로딩 실패 시 기존 Canvas 효과 사용 |
+
+원본 이미지와 참조 이미지의 상업 이용 조건은 #197에서 확인해야 한다.
