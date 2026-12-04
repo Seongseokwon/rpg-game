@@ -7,26 +7,33 @@ function getHeroAnimation(id) {
   return { meta, sheet };
 }
 function heroAnimationFrame(hero) {
-  if (!hero.mot || hero.mot.kind !== 'basic' || spriteKeyFor(hero.id) !== hero.id) return null;
-  const anim = getHeroAnimation(hero.id);
-  const clip = anim?.meta.anims?.atk1;
+  const anim = getHeroAnimation(spriteKeyFor(hero.id));
+  let name, time;
+  if (hero.down > 0) { name = 'ko'; time = HERO_DOWN_SEC - hero.down; }
+  else if (hero.mot) {
+    name = hero.mot.kind === 'basic' ? 'atk1' : 'skill';
+    time = hero.poseFreeze > 0 && !combatMotion.matches ? hero.poseTime : hero.mot.t;
+  } else if (hero.reviveT > 0) { name = 'revive'; time = 0.3 - hero.reviveT; }
+  else if (hero.recoil > 0) { name = 'hit'; time = HERO_RECOIL_SEC - hero.recoil; }
+  else { name = hero.fly ? 'fly' : battle.phase === 'advance' ? 'walk' : 'idle'; time = battle.time; }
+  const clip = anim?.meta.anims?.[name];
   if (!clip || !Array.isArray(clip.frames) || !clip.frames.length || !(clip.fps > 0)) return null;
-  const time = hero.poseFreeze > 0 && !combatMotion.matches ? hero.poseTime : hero.mot.t;
-  let index = Math.min(clip.frames.length - 1, Math.max(0, Math.floor(time * clip.fps)));
+  const step = Math.max(0, Math.floor(time * clip.fps));
+  let index = clip.loop ? step % clip.frames.length : Math.min(clip.frames.length - 1, step);
   // Keep the visible contact frame aligned with the existing rule-time impact, without changing damage timing.
   const impactFrame = clip.events?.hit;
-  const timing = MOTION_TUNING[hero.mot.role];
+  const timing = (name === 'atk1' || name === 'skill') && hero.mot && MOTION_TUNING[hero.mot.role];
   if (Number.isInteger(impactFrame) && impactFrame > 0 && impactFrame < clip.frames.length && timing) {
-    const impactTime = hero.mot.role === 'melee' ? timing.ant + timing.rel * 0.8 : timing.ant;
+    const impactTime = hero.mot.kind === 'basic' && hero.mot.role === 'melee' ? timing.ant + timing.rel * 0.8 : timing.ant;
     if (time < impactTime && index >= impactFrame) index = impactFrame - 1;
     if (time >= impactTime && index < impactFrame) index = impactFrame;
   }
-  if (combatMotion.matches) index = Number.isInteger(impactFrame) && impactFrame >= 0 && impactFrame < clip.frames.length ? impactFrame : 0;
+  if (combatMotion.matches) index = timing && Number.isInteger(impactFrame) && impactFrame >= 0 && impactFrame < clip.frames.length ? impactFrame : 0;
   const frame = clip.frames[index];
   if (!frame || ![frame.x, frame.y, frame.w, frame.h, frame.ox, frame.oy].every(Number.isFinite) ||
       frame.x < 0 || frame.y < 0 || frame.w <= 0 || frame.h <= 0 ||
       frame.x + frame.w > anim.sheet.width || frame.y + frame.h > anim.sheet.height) return null;
-  return { ...anim, frame, index };
+  return { ...anim, frame, index, name };
 }
 
 // Opt-in inspection view; selections never change combat state or saved data.

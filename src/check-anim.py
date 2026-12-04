@@ -34,6 +34,30 @@ with sync_playwright() as p:
     assert result['indices'] == [0,1,2,2,3,3,4,5], result
     assert result['missing'] and result['otherFallback'], result
     assert result['size'][0] <= 2048 and result['duration'] == 0.4 and result['hitFrame'] == 3, result
+    states = page.evaluate('''() => {
+      const original = window.__HERO_ANIM.roro;
+      const originalPhase = battle.phase, originalTime = battle.time;
+      const frames = original.anims.atk1.frames;
+      const looping = {fps:10, loop:true, frames};
+      const once = {fps:10, loop:false, frames};
+      window.__HERO_ANIM.roro = {...original, anims: {...original.anims,
+        idle:looping, walk:looping, fly:looping, hit:once, ko:once, revive:once, skill:once}};
+      const p = {...battle.party.find(p => p.id === 'roro'), down:0, mot:null, recoil:0, reviveT:0, fly:false};
+      const sample = () => { const f = heroAnimationFrame(p); return [f?.name, f?.index]; };
+      battle.time = 0.7; battle.phase = 'fight'; const idle = sample();
+      battle.phase = 'advance'; const walk = sample();
+      p.fly = true; const fly = sample(); p.fly = false;
+      p.recoil = 0.07; const hit = sample(); p.recoil = 0;
+      p.reviveT = 0.2; const revive = sample(); p.reviveT = 0;
+      p.down = 1; const ko = sample(); p.down = 0;
+      p.mot = {kind:'skill', role:'melee', t:0.1}; const skill = sample();
+      delete window.__HERO_ANIM.roro.anims.walk; p.mot = null; const missing = heroAnimationFrame(p) === null;
+      window.__HERO_ANIM.roro = original; battle.phase = originalPhase; battle.time = originalTime;
+      return {idle, walk, fly, hit, revive, ko, skill, missing};
+    }''')
+    assert states == {'idle':['idle',1], 'walk':['walk',1], 'fly':['fly',1],
+                      'hit':['hit',1], 'revive':['revive',0], 'ko':['ko',5],
+                      'skill':['skill',1], 'missing':True}, states
     page.emulate_media(reduced_motion='reduce')
     reduced = page.evaluate("""() => {
       const hero = battle.party.find(p => p.id === 'roro'); hero.target = battle.mobs[0];
