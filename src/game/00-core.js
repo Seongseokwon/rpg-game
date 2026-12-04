@@ -252,8 +252,11 @@ let curAnim = { gold:null, stone:null, star:null };
 
 let savesHalted = false;   // the account was deleted or a restore is writing the save; nothing may write it back before the reload
 
-// #103: every uncaught error lands here. The state may be half-updated, so saving stops (the last good save stays
-// on the device and the server) and the player is asked to reload. ?test pages also show the error itself.
+// #103/#241: every uncaught error lands here. Saving stops only when the state no longer passes the save bounds
+// check (validGameData, the same check the save server applies): then the last good save stays on the device and
+// the server, and a banner that stays up asks for a reload. A state that still checks out keeps saving, so one
+// stray error (a render glitch, a failed request) no longer stops every save until the page is reloaded.
+// ?test pages also show the error itself.
 let gameErrors = 0;
 // GS-070: cloud builds send a short summary of each uncaught error to the save server (client_errors table).
 // The same error (message, first stack lines, app version) goes once per device; a page sends at most 3.
@@ -310,12 +313,26 @@ function flushEvents() {
     .then(done => { if (!done) gameEvents.unshift(...batch); }, () => { gameEvents.unshift(...batch); })   // offline: next flush
     .finally(() => { eventsSending = false; });
 }
+function stateSound() {
+  try {
+    return !!S && typeof S === 'object' && !!S.owned && typeof S.owned === 'object' && Array.isArray(S.party)
+      && S.party.length > 0 && validGameData(S);
+  } catch (e) { return false; }
+}
+function showSaveHalt() {
+  const bar = document.getElementById('save-halt');
+  if (!bar || !bar.hidden) return;
+  bar.hidden = false;
+  const btn = document.getElementById('save-halt-reload');
+  if (btn) btn.onclick = () => location.reload();
+}
 function onGameError(err) {
-  savesHalted = true;
   console.error('[game] uncaught error', err);
   reportGameError(err);
-  if (gameErrors++) return;   // one notice is enough; later errors usually follow from the first
-  try { toast('문제가 생겼습니다. 새로고침해 주세요.'); clearTimeout(toastTimer); } catch (e) {}   // the notice stays up
+  const sound = stateSound();
+  if (!sound) { savesHalted = true; showSaveHalt(); }
+  if (gameErrors++) return;   // one notice is enough; later errors usually follow from the first (the halt banner still shows)
+  if (sound) { try { toast('일시적인 문제가 생겼습니다. 진행은 계속 저장됩니다.'); } catch (e) {} }
   if (TEST_MODE) {
     const box = document.createElement('pre');
     box.id = 'error-log';
