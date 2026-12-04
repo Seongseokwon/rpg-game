@@ -269,7 +269,7 @@ def main() -> int:
           Math.random = rnd;
           battle.buff = null;
           const tpl = battle.mobs[0];
-          const mob = Object.assign({}, tpl, { hp: 1e12, maxhp: 1e12, arrived: true, mot: null, atkCd: 0, atk: 1, boss: false });
+          const mob = Object.assign({}, tpl, { x: 300, homeX: 300, hp: 1e12, maxhp: 1e12, arrived: true, mot: null, atkCd: 0, atk: 1, boss: false });
           battle.mobs = [mob];
           for (const p of battle.party) { p.hp = p.maxhp; p.atkCd = p.skillCd = 99; }
           battle.phase = 'fight';
