@@ -166,6 +166,10 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   // #240: failed uploads in a row. Each failure retries by itself after 3 s, 6 s, 12 s … (at most 60 s) instead of
   // waiting for the next save or the 60 s sweep; the snapshot stays queued on the device meanwhile.
   let failures = 0;
+  // #240: one save_issue event per run of failures (the first failure), plus one per conflict.
+  function saveIssue(kind, now = false) {
+    try { if (window.__trackGameEvent) window.__trackGameEvent('save_issue', { kind, tries: failures + 1 }, now); } catch { /* best effort */ }
+  }
   function retryLater() {
     if (blocked || outdated || revoked) return;
     clearTimeout(timer);
@@ -174,6 +178,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
   }
   // #246: a save past 80% of the server's upload limit is reported once per page (client_errors), before it fails.
   let sizeWarned = false;
+  let tooLargeTracked = false;   // #240: an oversized save fails the same way on every try; report it once per page
   function checkSize() {
     const bytes = sync.lastUploadBytes();
     if (sizeWarned || !(bytes > sync.uploadWarn)) return;
@@ -190,7 +195,7 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
       checkSize();
       if (result.serverTime) syncClock(result.serverTime, result.serverTime);
       if (result.status === 'session_replaced') { await revokeLocalSession(); return false; }
-      if (result.status === 'conflict') { takeServer(); return false; }
+      if (result.status === 'conflict') { saveIssue('conflict', true); takeServer(); return false; }
       if (result.status === 'client_outdated') { markOutdated(result.minClientVersion); return false; }
       misses = 0;
       failures = 0;
@@ -202,10 +207,10 @@ window.__prepareCloud = async function (client, session, {newLogin = false} = {}
       if (error.message === 'session_replaced') await revokeLocalSession();
       // GS-008: an oversized save is not a network problem; say so instead of "offline". It stays queued on the
       // device, and resending the same size cannot help, so no automatic retry.
-      else if (error.message === 'save_too_large' || error.message === 'cloud_write_413') report('저장 용량 초과 · 기기에만 저장 중');
+      else if (error.message === 'save_too_large' || error.message === 'cloud_write_413') { if (!tooLargeTracked) { tooLargeTracked = true; saveIssue('too_large'); } report('저장 용량 초과 · 기기에만 저장 중'); }
       // #240: refused for saving too often even after backing off: say the save is late, not that we are offline.
-      else if (error.message === 'cloud_write_429') { report('저장 지연 · 다시 시도 중'); retryLater(); }
-      else { report('연결 확인 중…'); retryLater(); }
+      else if (error.message === 'cloud_write_429') { if (!failures) saveIssue('rate_limited'); report('저장 지연 · 다시 시도 중'); retryLater(); }
+      else { if (!failures) saveIssue('offline'); report('연결 확인 중…'); retryLater(); }
       return false;
     }
   }

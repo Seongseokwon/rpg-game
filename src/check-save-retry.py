@@ -2,7 +2,8 @@
 """#240/#242: rapid saves against a save server that enforces the 2 s interval (429) and revisions (409) on the
 production (cloud) build. A burst of saves never loses progress or hits a revision conflict; a 429 that outlasts the
 resends shows a late-save status and retries by itself; a dropped connection retries by itself with a growing delay
-and the status says so; the server ends with the newest progress."""
+and the status says so; the server ends with the newest progress. Each run of failures sends one save_issue event,
+and a ranking load sends rank_load (#240, #251)."""
 import json
 from playwright.sync_api import sync_playwright
 from check_env import chrome_path
@@ -35,6 +36,13 @@ INIT = '''(() => {
   window.fetch = (url, options = {}) => {
     url = String(url);
     if (!url.startsWith('https://example.invalid/functions/v1/save')) return oldFetch(url, options);
+    if (url.includes('operation=events')) {
+      const sent = JSON.parse(sessionStorage.getItem('mock-events') || '[]');
+      sent.push(...JSON.parse(options.body).events);
+      sessionStorage.setItem('mock-events', JSON.stringify(sent));
+      return reply({recorded: 1});
+    }
+    if (url.includes('operation=leaderboard')) return reply({top:[{rank:1, nickname:'샘빛용사', score:'9', detail:{stage:2, step:3}}], me:{nickname:null}, near:[], guest:false});
     if (url.includes('operation=')) return reply(url.includes('ping') || url.includes('activate') ? {active:true, server_time:new Date().toISOString()} : {recorded:true});
     if (options.method !== 'POST') return reply({save:null, server_time:new Date().toISOString()});
     const mode = sessionStorage.getItem('mock-mode');
@@ -102,6 +110,19 @@ try:
         page.wait_for_function(f"{STATE} === '클라우드 저장됨'", timeout=30000)
         check(True, 'the queued save lands once the connection is back')
         check('409' not in page.evaluate(LOG), 'no revision conflict after the retries')
+        # #240/#251: the failures above and a ranking load reach the behaviour events, once per run of failures.
+        page.locator('#btn-rank').click()
+        page.wait_for_selector('#rank-list .rank-row', timeout=5000)
+        page.locator('#rank-close').click()
+        page.evaluate("() => window.__trackGameEvent('session_end', {sec: 0}, true)")   # sends the queued batch now
+        page.wait_for_function("JSON.parse(sessionStorage.getItem('mock-events') || '[]').some(e => e.name === 'rank_load')", timeout=10000)
+        events = page.evaluate("JSON.parse(sessionStorage.getItem('mock-events') || '[]')")
+        issues = [e['detail'] for e in events if e['name'] == 'save_issue']
+        check([i['kind'] for i in issues] == ['rate_limited', 'offline'], 'one save_issue per run of failures, with its kind', issues)
+        check(all(i['tries'] == 1 for i in issues), 'save_issue marks the first failure of the run', issues)
+        rank = [e['detail'] for e in events if e['name'] == 'rank_load']
+        check(len(rank) == 1 and rank[0]['ok'] is True and rank[0]['timeout'] is False and rank[0]['board'] == 'stage'
+              and isinstance(rank[0]['ms'], int) and 0 <= rank[0]['ms'] < 10000, 'rank_load records the board, time and outcome', rank)
         check(not errors, 'no page errors', errors)
         browser.close()
 finally:

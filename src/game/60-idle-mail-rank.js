@@ -335,18 +335,23 @@ async function renderRank() {
   // #251: a request that hangs (no answer, a stuck token refresh) ends after RANK_TIMEOUT_MS like a failed one,
   // and both offer a retry instead of leaving "불러오는 중…" on screen.
   let timer;
+  const startedAt = performance.now();
+  // #251: how long the panel waited, once per request that is still the current one.
+  const loaded = (ok, timeout = false) => { if (seq === rankSeq) track('rank_load', { board: rankBoard, ms: Math.round(performance.now() - startedAt), ok, timeout }); };
   try {
     data = await Promise.race([
       window.__cloudRank.leaderboard(rankBoard),
       new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('rank_timeout')), RANK_TIMEOUT_MS); }),
     ]);
-  } catch {
+  } catch (error) {
+    loaded(false, !!error && error.message === 'rank_timeout');
     if (seq === rankSeq) {
       list.innerHTML = '<li class="rank-empty">랭킹을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.<br><button type="button" id="rank-retry">다시 시도</button></li>';
       document.getElementById('rank-retry').onclick = () => renderRank();
     }
     return;
   } finally { clearTimeout(timer); }
+  loaded(true);
   if (seq !== rankSeq) return; // a newer tab request won
   const me = data.me || {};
   list.replaceChildren(...(data.top || []).map(row => rankRow(row, me.nickname && row.nickname === me.nickname)));

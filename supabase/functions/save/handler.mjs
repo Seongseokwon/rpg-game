@@ -7,7 +7,9 @@ const HERO_IDS = new Set(Object.keys(HEROES));
 const GAME_EVENTS = new Set(['first_run', 'tutorial_step', 'stage_reach', 'boss_fail', 'summon', 'offline_claim', 'session_start', 'session_end',
   'shop_pack_view', 'shop_pack_tap',   // #196: the star bead package fake shop
   'dungeon_enter',   // #228: the first-session funnel's dungeon step
-  'dungeon_result']);   // #228: how a dungeon entry ended (won, shield broken, clear time)
+  'dungeon_result',   // #228: how a dungeon entry ended (won, shield broken, clear time)
+  'save_issue',   // #240: a failed cloud upload or a revision conflict
+  'rank_load']);   // #251: how long the ranking panel took to load
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 // #67: past MAX_SAFE_INTEGER a currency loses precision, which no real save reaches.
