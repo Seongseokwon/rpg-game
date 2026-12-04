@@ -70,7 +70,9 @@ function installAnimationDebug() {
   function resetMotion() {
     motion.replaceChildren(new Option('정지 이미지', 'static'));
     const key = skin.value || hero.value;
-    for (const name of Object.keys(window.__HERO_ANIM?.[key]?.anims || {})) motion.add(new Option(name === 'atk1' ? '기본 공격' : name, name));
+    const labels = {idle:'대기', walk:'걷기', fly:'비행', atk1:'기본 공격 1', atk2:'기본 공격 2',
+      skill:'스킬', hit:'피격', ko:'전투 불능', revive:'부활', victory:'승리'};
+    for (const name of Object.keys(window.__HERO_ANIM?.[key]?.anims || {})) motion.add(new Option(labels[name] || name, name));
     if (motion.options.length > 1) motion.selectedIndex = 1;
     elapsed = 0;
   }
