@@ -177,5 +177,11 @@
   "grade-g4-sparkle_6f": "grade/g4/sparkle_6f.webp",
   "anim/roro": "anim/roro/roro.webp",
   "fx/slash_crescent_A_5f": "fx/slash_crescent_A_5f.webp",
-  "fx/hit_spark_1f": "fx/hit_spark_1f.webp"
+  "fx/hit_spark_1f": "fx/hit_spark_1f.webp",
+  "anim/roro-walk": "anim/roro/walk.webp",
+  "anim/roro-hit": "anim/roro/hit.webp",
+  "anim/roro-skill": "anim/roro/skill.webp",
+  "anim/roro-ko": "anim/roro/ko.webp",
+  "anim/roro-victory": "anim/roro/victory.webp",
+  "anim/roro-atk2": "anim/roro/atk2.webp"
 }

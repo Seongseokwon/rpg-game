@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const directory = resolve(root, 'art/anim');
+const artMap = JSON.parse(readFileSync(resolve(root, 'src/art-map.json'), 'utf8'));
 function dimensions(bytes) {
   if (bytes.length < 30 || bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP') throw new Error('not a WebP image');
   const kind = bytes.toString('ascii', 12, 16);
@@ -33,13 +34,23 @@ for (const entry of readdirSync(directory, { withFileTypes:true }).filter(item =
     ensure(clips.length > 0, `${id}: no clips`);
     for (const [name, clip] of clips) {
       const label = `${id}/${name}`;
+      ensure(clip.renderScale === undefined || (Number.isFinite(clip.renderScale) && clip.renderScale > 0), `${label}: invalid render scale`);
+      let clipWidth = width, clipHeight = height;
+      if (clip.sheet) {
+        ensure(typeof clip.sheet === 'string' && clip.sheet.startsWith(`anim/${id}-`) && typeof artMap[clip.sheet] === 'string', `${label}: invalid sheet key`);
+        if (typeof artMap[clip.sheet] !== 'string') continue;
+        const extraPath = resolve(root, 'art', artMap[clip.sheet]);
+        const extraBytes = readFileSync(extraPath);
+        [clipWidth, clipHeight] = dimensions(extraBytes);
+        ensure(clipWidth <= 2048 && clipHeight <= 1024 && extraBytes.length <= 400 * 1024, `${label}: sheet exceeds size limits`);
+      }
       ensure(Number.isFinite(clip.fps) && clip.fps > 0 && typeof clip.loop === 'boolean' && Array.isArray(clip.frames) && clip.frames.length > 0, `${label}: invalid clip`);
       if (!Array.isArray(clip.frames)) continue;
       for (const [index, f] of clip.frames.entries()) {
-        ensure(f && [f.x,f.y,f.w,f.h,f.ox,f.oy].every(Number.isFinite) && f.x >= 0 && f.y >= 0 && f.w > 0 && f.h > 0 && f.x + f.w <= width && f.y + f.h <= height, `${label}: frame ${index} is outside the atlas`);
+        ensure(f && [f.x,f.y,f.w,f.h,f.ox,f.oy].every(Number.isFinite) && f.x >= 0 && f.y >= 0 && f.w > 0 && f.h > 0 && f.x + f.w <= clipWidth && f.y + f.h <= clipHeight, `${label}: frame ${index} is outside the atlas`);
       }
       for (const [event, frame] of Object.entries(clip.events || {})) ensure(Number.isInteger(frame) && frame >= 0 && frame < clip.frames.length, `${label}: invalid ${event} event`);
-      if (name === 'atk1') ensure(Math.abs(clip.frames.length / clip.fps - 0.4) < 1e-9 && Number.isInteger(clip.events?.hit), `${label}: attack must last 0.4s and include an impact frame`);
+      if (name === 'atk1' || name === 'atk2') ensure(Math.abs(clip.frames.length / clip.fps - 0.4) < 1e-9 && Number.isInteger(clip.events?.hit), `${label}: attack must last 0.4s and include an impact frame`);
     }
     console.log(`checked ${id}: ${width}×${height}, ${bytes.length} bytes`);
   } catch (err) { issues.push(`${id}: ${err.message}`); }

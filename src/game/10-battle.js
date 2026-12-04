@@ -524,7 +524,10 @@ function startAttackMotion(p, kind, skillId) {
   p.poseFreeze = 0;
   const role = motionRoleOf(p.id);
   const reach = role === 'melee' && p.target ? Math.max(0, (p.target.x - 36 - p.x) * 0.6) : 0;
-  p.mot = { kind, skillId, role, reach, t: 0, fired: false };
+  const hasSecondAttack = kind === 'basic' && !!window.__HERO_ANIM?.[spriteKeyFor(p.id)]?.anims?.atk2;
+  const clip = hasSecondAttack && p.animNextAttack2 ? 'atk2' : 'atk1';
+  if (hasSecondAttack) p.animNextAttack2 = !p.animNextAttack2;
+  p.mot = { kind, skillId, role, reach, clip, t: 0, fired: false };
 }
 function tickHeroMotion(p, dt) {
   if (p.joinT > 0) p.joinT = Math.max(0, p.joinT - dt);
