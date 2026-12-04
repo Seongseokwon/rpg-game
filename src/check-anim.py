@@ -9,7 +9,7 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={'width': 390, 'height': 844})
     errors = []
     page.on('pageerror', lambda err: errors.append(str(err)))
-    page.goto(game_url('device') + '?test')
+    page.goto(game_url('device') + '?test&animdebug=1')
     page.wait_for_function('window.__gs && battle.mobs.length > 0', timeout=15000)
     assert page.evaluate("artRequests.has('anim/roro')"), 'party atlas should be requested before the first attack'
     result = page.evaluate('''async () => {
@@ -49,6 +49,10 @@ with sync_playwright() as p:
       return a !== b && a === c && a.width === 3;
     }""")
     assert cached, 'resizing one frame must not reset a cached surface of another size'
+    page.wait_for_function("document.getElementById('anim-debug-frame')?.textContent.startsWith('기본 공격')")
+    assert page.locator('#anim-debug canvas').is_visible()
+    page.locator('#anim-debug button').click()
+    assert page.locator('#anim-debug').count() == 0
     assert not errors, errors
     print('PASS animation pilot', result)
     browser.close()
