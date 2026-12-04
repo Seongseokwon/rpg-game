@@ -29,10 +29,12 @@ with sync_playwright() as p:
    assert response.ok and data[:8] == b'\x89PNG\r\n\x1a\n' and struct.unpack('>II', data[16:24]) == (size,size), (kind, path, response.status)
   icon_page.close(); icon_server.shutdown()
  print('PASS device and cloud app icons are served at the expected sizes')
- rank={'nick':None}
+ rank={'nick':None,'mode':None}
  def route(r):
   u=r.request.url
   if '/auth/v1/signup' in u:r.fulfill(status=200,json={'access_token':token,'refresh_token':'test-refresh','expires_in':3600,'expires_at':int(time.time())+3600,'token_type':'bearer','user':{'id':uid,'is_anonymous':True,'app_metadata':{},'user_metadata':{},'aud':'authenticated'}})
+  elif 'operation=leaderboard' in u and rank['mode']=='error':r.fulfill(status=500,json={'error':'storage_error'})
+  elif 'operation=leaderboard' in u and rank['mode']=='hang':pass   # never answered: the panel's own timeout ends it
   elif 'operation=leaderboard' in u:
    board='power' if 'board=power' in u else 'stage'
    me={'nickname':rank['nick'],'rank':2 if rank['nick'] else None,'score':'4321','detail':{'stage':3,'step':7,'power_ver':1}} if rank['nick'] else {'nickname':None,'rank':None}
@@ -120,8 +122,16 @@ with sync_playwright() as p:
  page.locator('#rank-tabs [data-board=power]').click();page.wait_for_function("document.querySelector('#rank-list .rank-row .rank-score')?.textContent === '9.9만'",timeout=5000)
  assert page.evaluate('document.scrollingElement.scrollHeight <= innerHeight + 1'), 'ranking panel made the page scroll'
  page.screenshot(path=os.environ.get('RANK_SHOT','/dev/null'),type='png') if os.environ.get('RANK_SHOT') else None
+ # #251: a failed or unanswered request ends with a retry button instead of staying on "불러오는 중…".
+ rank['mode']='error';page.locator('#rank-tabs [data-board=stage]').click()
+ page.wait_for_selector('#rank-list #rank-retry',timeout=5000)
+ rank['mode']='hang';page.click('#rank-retry')
+ page.wait_for_function("document.querySelector('#rank-list .rank-empty')?.textContent.includes('불러오는 중')",timeout=3000)
+ page.wait_for_selector('#rank-list #rank-retry',timeout=15000)
+ rank['mode']=None;page.click('#rank-retry')
+ page.wait_for_function("document.querySelectorAll('#rank-list .rank-row').length===4",timeout=5000)
  page.locator('#rank-close').click();assert page.locator('#rank-overlay').is_hidden()
- print('PASS leaderboard: trophy button, nickname rules, my rank, tabs')
+ print('PASS leaderboard: trophy button, nickname rules, my rank, tabs, retry after a failure or timeout')
  # #34: a device clock pushed 8h ahead must not pay offline rewards; server time wins.
  real=time.time();ahead=8*3600
  tok2=b64({'alg':'none'})+'.'+b64({'sub':uid,'exp':int(real+ahead+7200),'session_id':'00000000-0000-0000-0000-000000000015'})+'.test'

@@ -283,6 +283,7 @@ function closeMail() {
 // Leaderboard (#34): cloud builds only (window.__cloudRank comes from cloud-runtime.js).
 let rankBoard = 'stage';
 let rankSeq = 0;
+const RANK_TIMEOUT_MS = 10000;
 function openRank() {
   if (!window.__cloudRank) return;
   if (document.getElementById('phone').classList.contains('mail-open')) closeMail();
@@ -331,8 +332,21 @@ async function renderRank() {
   list.innerHTML = '<li class="rank-empty">불러오는 중…</li>';
   meBox.textContent = '';
   let data;
-  try { data = await window.__cloudRank.leaderboard(rankBoard); }
-  catch { if (seq === rankSeq) list.innerHTML = '<li class="rank-empty">랭킹을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</li>'; return; }
+  // #251: a request that hangs (no answer, a stuck token refresh) ends after RANK_TIMEOUT_MS like a failed one,
+  // and both offer a retry instead of leaving "불러오는 중…" on screen.
+  let timer;
+  try {
+    data = await Promise.race([
+      window.__cloudRank.leaderboard(rankBoard),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('rank_timeout')), RANK_TIMEOUT_MS); }),
+    ]);
+  } catch {
+    if (seq === rankSeq) {
+      list.innerHTML = '<li class="rank-empty">랭킹을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.<br><button type="button" id="rank-retry">다시 시도</button></li>';
+      document.getElementById('rank-retry').onclick = () => renderRank();
+    }
+    return;
+  } finally { clearTimeout(timer); }
   if (seq !== rankSeq) return; // a newer tab request won
   const me = data.me || {};
   list.replaceChildren(...(data.top || []).map(row => rankRow(row, me.nickname && row.nickname === me.nickname)));
