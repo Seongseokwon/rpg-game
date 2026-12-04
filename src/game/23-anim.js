@@ -29,32 +29,57 @@ function heroAnimationFrame(hero) {
   return { ...anim, frame, index };
 }
 
-// Opt-in inspection view; it never changes combat state or saved data.
+// Opt-in inspection view; selections never change combat state or saved data.
 function installAnimationDebug() {
   if (new URLSearchParams(location.search).get('animdebug') !== '1' || document.getElementById('anim-debug')) return;
   const panel = document.createElement('section');
   panel.id = 'anim-debug';
   panel.setAttribute('aria-label', '모션 검수');
   Object.assign(panel.style, {position:'fixed', right:'8px', bottom:'8px', zIndex:'10000', padding:'8px',
-    background:'#132016', color:'#fff', border:'1px solid #c9a36a', borderRadius:'8px', font:'12px sans-serif'});
-  const title = document.createElement('strong'); title.textContent = '로로 모션 검수';
+    maxWidth:'calc(100vw - 32px)', background:'#132016', color:'#fff', border:'1px solid #c9a36a', borderRadius:'8px', font:'12px sans-serif'});
+  const title = document.createElement('strong'); title.textContent = '모션 검수';
+  const hero = document.createElement('select'); hero.setAttribute('aria-label', '동료');
+  for (const [id, data] of Object.entries(HEROES)) hero.add(new Option(data.name, id));
+  const skin = document.createElement('select'); skin.setAttribute('aria-label', '스킨');
+  const motion = document.createElement('select'); motion.setAttribute('aria-label', '모션');
+  const speed = document.createElement('select'); speed.setAttribute('aria-label', '재생 속도');
+  for (const n of [0, 0.5, 1, 2]) speed.add(new Option(n ? `${n}배` : '정지', String(n)));
+  speed.value = '1';
   const picture = document.createElement('canvas'); picture.width = 160; picture.height = 160;
   Object.assign(picture.style, {display:'block', background:'#263a2c', margin:'6px 0'});
   const label = document.createElement('span'); label.id = 'anim-debug-frame';
-  const speed = document.createElement('select'); speed.setAttribute('aria-label', '재생 속도');
-  for (const n of [0, 0.5, 1]) { const opt = document.createElement('option'); opt.value = String(n); opt.textContent = n ? `${n}배` : '정지'; speed.append(opt); }
-  speed.value = '1';
+  const frame = document.createElement('input'); frame.type = 'range'; frame.min = '0'; frame.max = '0'; frame.value = '0'; frame.setAttribute('aria-label', '프레임');
+  Object.assign(frame.style, {display:'block', width:'150px'});
   const close = document.createElement('button'); close.type = 'button'; close.textContent = '닫기';
-  Object.assign(close.style, {marginLeft:'8px'});
-  panel.append(title, picture, label, document.createTextNode(' '), speed, close); document.body.append(panel);
+  panel.append(title, document.createElement('br'), hero, skin, motion, picture, label, frame, speed, close); document.body.append(panel);
   const ctx = picture.getContext('2d');
   let elapsed = 0, previous = null, alive = true;
+  function resetMotion() {
+    motion.replaceChildren(new Option('정지 이미지', 'static'));
+    const key = skin.value || hero.value;
+    for (const name of Object.keys(window.__HERO_ANIM?.[key]?.anims || {})) motion.add(new Option(name === 'atk1' ? '기본 공격' : name, name));
+    if (motion.options.length > 1) motion.selectedIndex = 1;
+    elapsed = 0;
+  }
+  function resetSkin() {
+    skin.replaceChildren(new Option('기본', ''));
+    for (const item of SKINS.filter(item => item.hero === hero.value && item.image)) skin.add(new Option(item.name, item.image));
+    resetMotion();
+  }
+  hero.onchange = resetSkin;
+  skin.onchange = resetMotion;
+  motion.onchange = () => { elapsed = 0; };
+  frame.oninput = () => {
+    const clip = window.__HERO_ANIM?.[skin.value || hero.value]?.anims?.[motion.value];
+    if (clip?.fps) { speed.value = '0'; elapsed = Number(frame.value) / clip.fps; }
+  };
   close.onclick = () => { alive = false; panel.remove(); };
+  resetSkin();
   function render(now) {
     if (!alive) return;
     if (previous !== null && !combatMotion.matches) elapsed += Math.min(100, now-previous) * Number(speed.value) / 1000;
     previous = now;
-    const anim = getHeroAnimation('roro'), clip = anim?.meta.anims?.atk1;
+    const key = skin.value || hero.value, anim = getHeroAnimation(key), clip = anim?.meta.anims?.[motion.value];
     ctx.clearRect(0,0,picture.width,picture.height);
     if (clip?.frames?.length) {
       const index = Math.floor(elapsed * clip.fps) % clip.frames.length, f = clip.frames[index];
@@ -62,8 +87,17 @@ function installAnimationDebug() {
       const x = 80 + (f.ox - anim.meta.pivot[0]) * scale, y = 145 + (f.oy - anim.meta.pivot[1]) * scale;
       ctx.drawImage(anim.sheet, f.x, f.y, f.w, f.h, x, y, f.w*scale, f.h*scale);
       ctx.fillStyle = '#f22'; ctx.beginPath(); ctx.arc(80,145,3,0,Math.PI*2); ctx.fill();
-      label.textContent = `기본 공격 ${index+1}/${clip.frames.length}`;
-    } else label.textContent = '시트 불러오는 중';
+      frame.max = String(clip.frames.length - 1); frame.value = String(index); frame.disabled = false;
+      label.textContent = `${motion.selectedOptions[0].textContent} ${index+1}/${clip.frames.length}${clip.events?.hit === index ? ' · 타격' : ''}`;
+    } else {
+      const image = getArt(key);
+      if (image) {
+        const scale = Math.min(140 / image.width, 140 / image.height);
+        ctx.drawImage(image, 80 - image.width * scale / 2, 145 - image.height * scale, image.width * scale, image.height * scale);
+      }
+      frame.max = frame.value = '0'; frame.disabled = true;
+      label.textContent = motion.value === 'static' ? '정지 이미지' : '시트 불러오는 중';
+    }
     requestAnimationFrame(render);
   }
   requestAnimationFrame(render);

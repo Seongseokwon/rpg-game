@@ -51,6 +51,16 @@ with sync_playwright() as p:
     assert cached, 'resizing one frame must not reset a cached surface of another size'
     page.wait_for_function("document.getElementById('anim-debug-frame')?.textContent.startsWith('기본 공격')")
     assert page.locator('#anim-debug canvas').is_visible()
+    page.get_by_label('프레임').fill('3')
+    page.wait_for_function("document.getElementById('anim-debug-frame')?.textContent.includes('타격')")
+    assert page.get_by_label('재생 속도').input_value() == '0'
+    page.get_by_label('동료', exact=True).select_option('saebyeol')
+    page.wait_for_function("document.getElementById('anim-debug-frame')?.textContent === '정지 이미지'")
+    assert page.get_by_label('프레임').is_disabled()
+    page.get_by_label('스킨').select_option('saebyeolXmas')
+    page.wait_for_function("!!getArt('saebyeolXmas')")
+    page.get_by_label('동료', exact=True).select_option('roro')
+    page.wait_for_function("document.getElementById('anim-debug-frame')?.textContent.startsWith('기본 공격')")
     page.locator('#anim-debug button').click()
     assert page.locator('#anim-debug').count() == 0
     assert not errors, errors
