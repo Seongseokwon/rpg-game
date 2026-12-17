@@ -704,6 +704,9 @@ button:focus-visible, input:focus-visible {
 .shop-item .ico { flex: 0 0 44px; }
 .shop-item button { flex: none; }
 .shop-item .info span, .job-card p { font-size: var(--fs-xs); line-height: 1.5; }
+/* #255/#257: keep normal shop copy legible without squeezing the icon or action. */
+#shop-general .shop-item .info { min-width: 0; overflow-wrap: anywhere; }
+#shop-general .shop-item .info span { font-size: 14px; }
 .job-card.locked { opacity: 1; background: #e9ddc7; }
 #nav { grid-area: nav; height: 58px; padding: 3px; gap: 2px; border: 1px solid var(--forest-line); border-radius: 12px; background: var(--forest); }
 .navbtn { min-width: 0; gap: 4px; border-radius: 8px; font-size: var(--fs-xs); }
@@ -818,6 +821,8 @@ button:focus-visible, input:focus-visible {
   .stage-region, .progress-label { font-size: var(--fs-xs); }
   #skills, #panel .pane, #panel.battle-mode #battle-strip { padding: 14px; }
   #panel .pane { scrollbar-color: #9b8658 var(--sand); }
+  #shop-general .shop-item .info span,
+  #enh-chance, #enh-cost { font-size: 16px; }
   #panel.battle-mode #battle-strip { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; height: 100%; gap: 0; overflow: auto; }
 }
 

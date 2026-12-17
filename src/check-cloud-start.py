@@ -47,6 +47,9 @@ try:
         # #90: the privacy policy is linked from the start screen and the account panel, and ships in both builds.
         link = page.locator('#cloud-start .cloud-privacy')
         assert link.is_visible() and link.get_attribute('href') == '/privacy.html'
+        note = page.locator('#cloud-start .cloud-quick-note').inner_text()
+        assert '게스트 계정' in note and '진행을 서버에 저장' in note and '로그아웃 뒤에도' in note, note
+        assert '설정에서 계정을 연결' in note, note
         assert page.locator('#cloud-account .cloud-privacy').get_attribute('href') == '/privacy.html'
         policy = browser.new_page(viewport={'width':390,'height':844})
         for root in (server, serve(dist('device'))):
