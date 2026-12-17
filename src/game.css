@@ -1552,6 +1552,7 @@ img.ui-icon:not([src]), img.ui-icon[src] + .ui-icon-fallback { display: none; }
 }
 #summon-tabs button.on, #mission-tabs button.on { background: var(--amber); color: var(--color-ink-dark); border-color: var(--amber); }
 #summon-tabs button:disabled { opacity: .55; cursor: not-allowed; }
+#summon-tabs button[hidden], #shop-pack-preview[hidden] { display: none; }
 #summon-tabs small { font-size: var(--fs-xs); color: #b9c9bc; }
 #summon-showcase { position: relative; flex: 1 1 auto; min-height: 150px; overflow: hidden; }
 .summon-bg { position: absolute; left: 0; right: 0; top: 0; bottom: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; mask-image: linear-gradient(to bottom, black 85%, transparent 100%); }

@@ -9,7 +9,14 @@ const GAME_EVENTS = new Set(['first_run', 'tutorial_step', 'stage_reach', 'boss_
   'dungeon_enter',   // #228: the first-session funnel's dungeon step
   'dungeon_result',   // #228: how a dungeon entry ended (won, shield broken, clear time)
   'save_issue',   // #240: a failed cloud upload or a revision conflict
-  'rank_load']);   // #251: how long the ranking panel took to load
+  'rank_load', 'mission_claim', 'tab_view']);
+const FUNNEL_BOARDS = new Set(['daily', 'weekly']);
+const FUNNEL_TABS = new Set(['battle', 'enhance', 'train', 'party', 'skill', 'shop']);
+function validFunnelDetail(name, detail) {
+  if (name !== 'mission_claim' && name !== 'tab_view') return true;
+  if (!isObj(detail) || Object.keys(detail).length !== 1) return false;
+  return name === 'mission_claim' ? FUNNEL_BOARDS.has(detail.board) : FUNNEL_TABS.has(detail.tab);
+}
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 // #67: past MAX_SAFE_INTEGER a currency loses precision, which no real save reaches.
@@ -256,7 +263,7 @@ export async function handleSave(request, env, fetcher = fetch, now = Date.now) 
       try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return reply({ error: 'invalid_json' }, 400); }
       const events = body?.events;
       if (!Array.isArray(events) || !events.length || events.length > 50 || (body.app_version != null && (typeof body.app_version !== 'string' || body.app_version.length > 32))
-        || !events.every(e => isObj(e) && GAME_EVENTS.has(e.name) && (e.detail == null || (isObj(e.detail) && JSON.stringify(e.detail).length <= 200)) && (e.at == null || typeof e.at === 'string'))) return reply({ error: 'invalid_request' }, 400);
+        || !events.every(e => isObj(e) && GAME_EVENTS.has(e.name) && validFunnelDetail(e.name, e.detail) && (e.detail == null || (isObj(e.detail) && JSON.stringify(e.detail).length <= 200)) && (e.at == null || typeof e.at === 'string'))) return reply({ error: 'invalid_request' }, 400);
       const result = await rpc('record_game_events', { p_user_id: user.id, p_app_version: body.app_version ?? null,
         p_events: events.map(e => ({ name: e.name, detail: e.detail ?? {}, at: typeof e.at === 'string' ? e.at.slice(0, 40) : null })) });
       if (!result.ok) return reply({ error: 'storage_error' }, 502);

@@ -83,27 +83,19 @@ try:
         again = [e['name'] for e in page.evaluate(f"{SENT}[1].body.events")]
         check(again[:len(names)] == names and again[len(names):] == ['session_start', 'session_end'], 'a failed batch is sent again with the new events', again)
 
-        # #196: the star bead packages are shown, taps are counted and nothing is sold.
+        # #247: an unavailable offer must not appear or contribute fake-door events in release.
         page.evaluate("__setHidden(false)")
         page.wait_for_timeout(300)
-        packs = page.locator('#shop-packs .shop-item')
         page.evaluate("document.getElementById('btn-shop').click()")
-        page.wait_for_timeout(200)
-        check(packs.count() == 3, 'the shop general tab shows three star bead packages', packs.count())
-        check('준비 중' in packs.nth(0).inner_text(), 'each card says it is not on sale yet', packs.nth(0).inner_text())
-        # The cloud build has no __gs, so read the HUD. Star beads are the only currency a package would pay,
-        # and kills in the stage never pay them.
-        beads = page.locator('#cur-star span')
-        star = beads.inner_text()
-        page.evaluate("document.querySelector('[data-pack=medium]').click()")
-        page.wait_for_timeout(200)
-        check('준비 중' in page.locator('#toast').inner_text(), 'a tap shows the not-ready notice', page.locator('#toast').inner_text())
-        check(beads.inner_text() == star, 'a tap pays no star beads', star)
+        check(page.locator('#shop-pack-preview').is_hidden(), 'unavailable packages are hidden in release')
+        check(page.locator('#shop-packs .shop-item').count() == 0, 'release does not render fake package cards')
+        page.evaluate("document.getElementById('btn-summon').click()")
+        check(page.locator('#summon-tabs [aria-selected=true]').is_visible(), 'the standard summon tab remains visible')
+        check(page.locator('#summon-tabs [data-unavailable-preview]').is_hidden(), 'unavailable pickup is hidden in release')
         page.evaluate("__setHidden(true)")
         page.wait_for_function(f"{SENT}.length === 3")
         shop = [e for e in page.evaluate(f"{SENT}[2].body.events") if e['name'].startswith('shop_pack')]
-        check([e['name'] for e in shop] == ['shop_pack_view', 'shop_pack_tap'], 'a view and a tap are recorded in that order', shop)
-        check(shop[1]['detail'] == {'pack': 'medium'}, 'the tap carries the package id', shop[1])
+        check(shop == [], 'release does not record fake-door events', shop)
 
         # A returning account (save already on the device) has no first run.
         page.evaluate("__setHidden(false)")

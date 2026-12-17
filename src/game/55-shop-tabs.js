@@ -19,11 +19,10 @@ function buy(what) {
   save(); renderUI();
 }
 
-// #196: star bead packages are a fake shop that measures payment intent. The cards are shown and taps counted;
-// nothing is sold, no currency moves and there is no payment screen. `shop_pack_view` is the tap rate's
-// denominator and fires each time the packages become visible (the shop opening on the 일반 tab, or switching
-// back to it from 동료 스킨), so view and tap are counted the same way per shop visit.
+// #247: release builds hide unavailable offers. Keep #196's mock cards only for local
+// UI checks; TEST_MODE already suppresses remote analytics. Nothing is sold here.
 function renderShopPacks() {
+  if (!TEST_MODE) return;
   const box = document.getElementById('shop-packs');
   if (!box) return;
   box.innerHTML = STAR_PACKS.map(k => `<div class="shop-item pack">
@@ -37,7 +36,7 @@ function renderShopPacks() {
   });
 }
 function shopPackView() {
-  if (!document.getElementById('shop-general').hidden) track('shop_pack_view', {});
+  if (TEST_MODE && !document.getElementById('shop-general').hidden) track('shop_pack_view', {});
 }
 function showShopTab(skins) {
   document.getElementById('shop-general').hidden = skins;
@@ -105,6 +104,8 @@ function renderUnlocks() {
 
 // Action steps point at the tab first when the player is elsewhere; wait steps only show on their own tab.
 const mailShown = () => document.getElementById('phone').classList.contains('mail-open');
+const SUMMON_TUTORIAL_NEXT = 6; // The battle progress step; also defer the optional party step.
+const summonGuideDeferred = () => Object.keys(S.owned).length < 2 && !freeSummonReady();
 const TUTORIAL = [
   // GS-040: the welcome mail pays for the first enhance, so the guide starts there.
   { at: () => !mailShown() ? '#btn-mail' : mailUnclaimedCount() ? '#mail-claim-all' : '#mail-close',
@@ -113,7 +114,9 @@ const TUTORIAL = [
   { tab:'enhance', at:'#btn-enh', pin:'#enh-chance', say:'강화를 눌러 장비를 강해지게 해 보세요.', done: () => SLOTS.some(s => S.gear[s].lv >= 1) },
   { tab:'battle', wait:true, at:'#stagebar', say:'좋아요! 로로는 자동으로 싸웁니다. 1-5를 지나면 훈련이 열립니다.', done: () => tabOpen('train') },
   { tab:'train', at:'[data-train=atk]', say:'공격력 훈련을 한 번 올려 보세요.', done: () => S.train.atk >= 1 },
-  { at: () => summonOpen ? '#btn-pull-free' : '#btn-summon', say: () => summonOpen ? '무료 1회 소환으로 첫 동료를 만나 보세요.' : '소환을 눌러 보세요.', done: () => Object.keys(S.owned).length >= 2 },
+  { at: () => summonOpen ? (summonGuideDeferred() ? '#summon-close' : '#btn-pull-free') : '#btn-summon',
+    say: () => summonGuideDeferred() ? '오늘 무료 소환은 이미 사용했어요. 지금은 안내를 이어가고, 무료 소환이 다시 열리면 돌아오세요.' : summonOpen ? '무료 1회 소환으로 첫 동료를 만나 보세요.' : '소환을 눌러 보세요.',
+    defer: summonGuideDeferred, done: () => Object.keys(S.owned).length >= 2 },
   { tab:'party', at:'#roster-list', say:'새 동료를 눌러 파티에 넣어 보세요.', done: () => S.party.length >= 2 },
   { tab:'battle', wait:true, at:'#stagebar', say:'5스테이지에서 일일 던전이, 10스테이지에서 전직이 열립니다.', done: () => tabOpen('skill') },
   { tab:'skill', ack:true, at:'#pane-skill .sec-title', say:'전직 조건을 확인해 보세요. 안내는 여기까지입니다.', done: () => false },
@@ -121,6 +124,17 @@ const TUTORIAL = [
 // #228: '확인' on the last step finishes the guide; only '안내 건너뛰기' is a skip. A finish is recorded like any
 // other step (the next step number, here the end), so the funnel no longer counts finishers as skippers.
 function endTutorial(skip) {
+  if (!skip) {
+    const step = TUTORIAL[S.tutorial];
+    if (step?.defer?.()) {
+      if (summonOpen) closeSummon();
+      S.tutorial = SUMMON_TUTORIAL_NEXT;
+      track('tutorial_step', { step: S.tutorial });
+      save(); renderTutor();
+      return;
+    }
+    if (!step?.ack) return; // Ignore a stale acknowledgment after the daily reset or state update.
+  }
   track('tutorial_step', skip ? { step: S.tutorial, skip: true } : { step: TUTORIAL.length });
   S.tutorial = TUTORIAL.length; save(); renderTutor();
 }
@@ -139,7 +153,8 @@ function renderTutor() {
   const away = step && step.tab && S.tab !== step.tab;
   const sel = step && (away ? (step.wait ? null : '#nav [data-tab=' + step.tab + ']') : (typeof step.at === 'function' ? step.at() : step.at));
   const say = step && (away ? TAB_LABEL[step.tab] + ' 탭을 눌러 보세요.' : (typeof step.say === 'function' ? step.say() : step.say));
-  const key = sel ? S.tutorial + '|' + sel + '|' + say : '';
+  const deferred = !!step?.defer?.();
+  const key = sel ? S.tutorial + '|' + sel + '|' + say + '|' + deferred : '';
   const now = performance.now();
   if (!tutorDirty && key === tutorKey && now - tutorAt < 500) return;
   tutorKey = key; tutorAt = now; tutorDirty = false;
@@ -150,7 +165,7 @@ function renderTutor() {
   if (!hit || !(el === hit || el.contains(hit))) { setHidden(box, true); return; }
   const text = document.getElementById('tutor-text');
   if (text.textContent !== say) setText(text, say);
-  setHidden(document.getElementById('tutor-ok'), !(step.ack && !away));
+  setHidden(document.getElementById('tutor-ok'), !((step.ack || deferred) && !away));
   setHidden(box, false);
   const ph = document.getElementById('phone').getBoundingClientRect();
   const ring = document.getElementById('tutor-ring'), bub = document.getElementById('tutor-bubble');
