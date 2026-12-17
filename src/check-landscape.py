@@ -65,6 +65,21 @@ with sync_playwright() as p:
     page.locator('[data-tab="battle"]').first.click()
     page.wait_for_function('battle.viewW > 400')
     assert page.evaluate('S.stage') == 20
+    # #255/#257: check actual computed text, wrapped rows and touch controls across sizes.
+    for width, height in ((360, 800), (390, 844), (430, 932), (1920, 1072)):
+        page.set_viewport_size({'width': width, 'height': height})
+        page.locator('[data-tab="shop"]:visible').click()
+        shop = page.locator('#shop-general .shop-item').filter(has=page.locator('[data-buy="protect"]'))
+        detail = shop.locator('.info span')
+        assert detail.is_visible()
+        assert detail.evaluate('(e) => parseFloat(getComputedStyle(e).fontSize)') >= (16 if width >= 860 else 14), width
+        assert shop.evaluate('(e) => e.scrollWidth <= e.clientWidth + 1'), width
+        assert shop.locator('button').bounding_box()['height'] >= 44, width
+        page.locator('[data-tab="enhance"]:visible').click()
+        assert page.locator('#btn-enh').bounding_box()['height'] >= 44, width
+        if width >= 860:
+            for selector in ('#enh-chance', '#enh-cost'):
+                assert page.locator(selector).evaluate('(e) => parseFloat(getComputedStyle(e).fontSize)') >= 16, selector
     assert not errors, errors
     print('PASS landscape stage backgrounds, rotation, controls and other tabs')
     browser.close()

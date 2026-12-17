@@ -91,3 +91,31 @@ test('Vercel Git deploys are off for main and agent branches; the release workfl
   assert.ok(preview.indexOf('npm run build') < preview.indexOf('secrets.VERCEL_TOKEN'));
   for (const file of [release, preview]) for (const v of file.match(/vercel@[^\s]+/g)) assert.match(v, /^vercel@\d+\.\d+\.\d+$/, 'pin the Vercel CLI');
 });
+
+test('the shipped shell includes Korean social metadata with an absolute, existing app icon', () => {
+  const shell = readFileSync(new URL('../src/shell.html', import.meta.url), 'utf8');
+  const head = shell.match(/<head>([\s\S]*?)<\/head>/)?.[1] || '';
+  const meta = Object.fromEntries(Array.from(head.matchAll(
+    /<meta (?:name|property)="([^"]+)" content="([^"]+)">/g
+  ), ([, name, content]) => [name, content]));
+  assert.equal(meta['og:title'], '여신의 샘');
+  assert.equal(meta['twitter:title'], meta['og:title']);
+  assert.equal(meta['og:type'], 'website');
+  assert.equal(meta['og:locale'], 'ko_KR');
+  assert.match(meta.description, /방치형 판타지 RPG/);
+  assert.equal(meta['og:description'], meta.description);
+  assert.equal(meta['twitter:description'], meta.description);
+  assert.equal(meta['theme-color'], '#16351f');
+  assert.equal(meta['twitter:card'], 'summary');
+  assert.equal(meta['twitter:image'], meta['og:image']);
+  assert.match(meta['og:image:alt'], /여신의 샘/);
+  assert.equal(meta['twitter:image:alt'], meta['og:image:alt']);
+
+  const image = new URL(meta['og:image']);
+  assert.equal(image.protocol, 'https:');
+  assert.equal(image.pathname, '/icon-512.png');
+  const png = readFileSync(new URL('../art/app/icon-512.png', import.meta.url));
+  assert.equal(png.readUInt32BE(16), 512);
+  assert.equal(png.readUInt32BE(20), 512);
+  assert.doesNotMatch(head, /name="robots"|rel="manifest"/);
+});
