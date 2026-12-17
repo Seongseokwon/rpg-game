@@ -24,6 +24,8 @@ Object.assign(window, rules); // game.js reads the shared rules as globals, same
 Object.assign(window, gameData); // #67 B-2: balance tables the game script reads as globals
 Object.assign(window, summon, enhance, idle, battleReward, targeting, strategy); // GS-060: pure domain functions the game script calls
 window.__APP_VERSION = __APP_VERSION__; // #37: from package.json
+// #243: turn on only after the events migration and matching save function are deployed.
+window.__FUNNEL_EVENTS_V2 = import.meta.env.VITE_FUNNEL_EVENTS_V2 === 'true';
 window.__CLOUD_CONFIG = { url: __SUPABASE_URL__, key: __SUPABASE_PUBLISHABLE_KEY__ };
 // __TEST_SDK__ is only true in check builds (GAME_TEST_SDK=1); real builds drop this branch.
 window.SupabaseSDK = (__TEST_SDK__ && window.__fakeSDK) || { createClient };

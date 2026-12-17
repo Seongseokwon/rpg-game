@@ -1,10 +1,17 @@
 function bind() {
-  document.querySelectorAll('button[data-tab]').forEach(b => b.onclick = e => setTab(b.dataset.tab === S.tab && S.tab !== 'battle' ? 'battle' : b.dataset.tab, e.detail === 0));
+  document.querySelectorAll('button[data-tab]').forEach(b => b.onclick = e => {
+    const prev = S.tab;
+    setTab(b.dataset.tab === prev && prev !== 'battle' ? 'battle' : b.dataset.tab, e.detail === 0);
+    if (window.__FUNNEL_EVENTS_V2 === true && prev !== S.tab && Object.hasOwn(TAB_LABEL, S.tab)) {
+      track('tab_view', { tab: S.tab });
+    }
+  });
   document.getElementById('tutor-skip').onclick = () => endTutorial(true);
   document.getElementById('tutor-ok').onclick = () => endTutorial(false);
   document.getElementById('intro-next').onclick = nextIntro;
   document.getElementById('intro-skip').onclick = endIntro;
   document.querySelectorAll('[data-shop-tab]').forEach(b => b.onclick = () => showShopTab(b.dataset.shopTab === 'skins'));
+  if (TEST_MODE) document.querySelectorAll('[data-unavailable-preview]').forEach(node => { node.hidden = false; });
   renderShopPacks();
   document.getElementById('btn-auto').onclick = () => { S.auto = !S.auto; renderUI(); };
   document.getElementById('btn-boss-challenge').onclick = e => {

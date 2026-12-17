@@ -597,7 +597,16 @@ test('#228: the handler accepts exactly the event names the latest game_events m
   const names = [...latest.slice(latest.indexOf('game_events_name_check check')).split(');')[0].matchAll(/'([a-z_]+)'/g)].map(x => x[1]);
   assert.ok(names.includes('dungeon_enter'), names.join());
   const req = body => new Request('https://api.test/save?operation=events', { method:'POST', headers:auth, body:JSON.stringify(body) });
-  for (const name of names) assert.equal((await handleSave(req({ events:[{ name }] }), env, mock({ recorded:1 }).fetcher)).status, 200, name);
+  const details = { mission_claim:{ board:'weekly' }, tab_view:{ tab:'train' } };
+  for (const [name] of Object.entries(details)) assert.ok(names.includes(name), name);
+  for (const name of names) assert.equal((await handleSave(req({ events:[{ name, detail:details[name] }] }), env, mock({ recorded:1 }).fetcher)).status, 200, name);
+  const malformed = mock({ recorded:1 });
+  for (const event of [
+    { name:'mission_claim' }, { name:'mission_claim', detail:{ board:'monthly' } },
+    { name:'mission_claim', detail:{ board:'weekly', missionId:'extra' } },
+    { name:'tab_view', detail:{ tab:'mail' } }, { name:'tab_view', detail:{ tab:'train', url:'/private' } },
+  ]) assert.equal((await handleSave(req({ events:[event] }), env, malformed.fetcher)).status, 400);
+  assert.equal(malformed.calls.filter(([u]) => u.includes('/rpc/')).length, 0);
   assert.equal((await handleSave(req({ events:[{ name:'dungeon_clear' }] }), env, mock({ recorded:1 }).fetcher)).status, 400);
 });
 test('GS-007: ping answers the active check and server clock without reading the save', async () => {

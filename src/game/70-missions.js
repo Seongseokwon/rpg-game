@@ -36,6 +36,7 @@ function claimMission(kind, id) {
   t.c = true;
   board.points += d.pt;
   grantReward(d.reward);
+  if (window.__FUNNEL_EVENTS_V2 === true) track('mission_claim', { board: kind });
   save(); toast(d.name + ' 완료: ' + rewardText(d.reward) + ' · ' + d.pt + '포인트'); renderUI();
   return true;
 }
